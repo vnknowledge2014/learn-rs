@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 115 chương · 30 chủ đề · 120 crate · 2.320 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 116 chương · 30 chủ đề · 121 crate · 2.365 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–115 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–116 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -140,6 +140,15 @@ ch13–20 (FP & Laws) + ch86–91 (Agent Harness)
               │ Category Router · Hooks     │  │ Kernel Kahn 4 Pha · Slots   │
               │ AsyncGate · Boulder · WAL   │  │ Attempt Machines · UI DSL   │
               └─────────────────────────────┘  └─────────────────────────────┘
+
+ch13–20 (FP & Laws) + ch62–63 + ch86, 89
+                          │
+                          ▼
+                          ┌───────────────────────────────────────┐
+                          │ 116: PI (LÕI TỐI GIẢN 4 CÔNG CỤ)      │
+                          │ Handoff · Steering/FollowUp · LCA Tree│
+                          │ Differential TUI (`diff_screen` law)  │
+                          └───────────────────────────────────────┘
 ```
 
 **Điều kiện tiên quyết thực sự**, không phải gợi ý:
@@ -175,6 +184,7 @@ ch13–20 (FP & Laws) + ch86–91 (Agent Harness)
 | 113 | **13–20, 86–89** | Mở đầu Chủ đề 30: ghép đại số Monoid/Kleisli/Typestate ở Ch 13–20 với CQRS `EventLog`, phân quyền `Policy` & `MockRuntime` cho OpenCode |
 | 114 | **113, 90** | Xây tầng điều phối đa tác tử trên nền OpenCode: `ConfigLayer` Monoid, định tuyến 9 danh mục, hook Kleisli 5 tầng, Hashline v1 & Boulder/WAL DAG |
 | 115 | **113, 114** | Dựng tầng vỏ giao diện & runtime Rust 2024: `Slot<T>`/`Tracked<T>`, bộ lập lịch Kahn 4 pha, `OverlayStack`, máy `Attempt` (`Queue`/`WriteBehind`) & DSL `rune-parts` |
+| 116 | **13–20, 62–63, 86, 89** | Dựng lõi tác tử tối giản 4 công cụ Pi: `transform_messages` xuyên nhà cung cấp, 2 hàng đợi `Steering`/`FollowUp`, cây JSONL v3 + LCA & TUI vi sai |
 
 ---
 
@@ -214,7 +224,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 > **Lưu ý đạo đức**: toàn bộ exploit trong nhánh này chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`; không mã nào kết nối tới hệ thống thật ngoài loopback.
 
 ### Nhánh H — Kiến trúc sư Công cụ AI & Hệ thống Lập trình Hàm (Chủ đề 30)
-`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP) → `115` (OpenCode Rune: `Slot<T>`/`Tracked<T>`, `KernelBuilder` Kahn 4 pha, `OverlayStack`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, `mini-rune-parts` catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`)
+`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP) → `115` (OpenCode Rune: `Slot<T>`/`Tracked<T>`, `KernelBuilder` Kahn 4 pha, `OverlayStack`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, `mini-rune-parts` catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`) → `116` (Pi: 4 công cụ, `EventStream` & `transform_messages` đa nhà cung cấp, Dual-Queue `Steering`/`FollowUp`, cây JSONL v3 + LCA, hook `ControlFlow` & TUI vi sai `diff_screen`)
 
 > Nhánh nâng Lập trình hàm từ mô hình nghiệp vụ nhỏ sang kiến trúc lõi của các công cụ AI mã nguồn mở hiện đại bằng Rust 2024 thuần `std`, luôn tách bạch **Lõi Thuần Hàm (`step(state, event) -> (state, Vec<Effect>)`)** khỏi **Vỏ Mệnh Lệnh (`MockRuntime`)**.
 
@@ -227,6 +237,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 | `anomalyco/opencode` (`v2.4.5`, *redirect từ `sst/opencode`*) | `MIT` | `5bfde9dd9d87` | **Ch 113** | CQRS `EventLog` Free Monoid, `Policy` ADT (`Rules`/`Override`/`Fallback`) + lưới `Allow < Ask < Deny` + `ReachableSet`, `Endo<S>` plugin registry + Kleisli hooks, Shadow Merkle `TreeStore` + Revert 2 pha, `edit` 3 tầng + LCS, nén lũy tiến 5 mức, `RunCoordinator` cửa chuông + 5 phanh vòng lặp, `EventFeed` SSE |
 | `code-yeongyu/oh-my-openagent` (`v5.1.101`, *redirect từ `oh-my-opencode`*) | — | `f6fa4db30c3f` | **Ch 114** | `ConfigLayer` Monoid + `UserOnlyKeys`, `SkillScope`, 11 tác tử & 9 danh mục `resolve_model` + `ModelGate`, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, `BackgroundManager` breaker 20 lần, Typestate `PlanWork` + Boulder/Ralph→Goal + WAL DAG + AST-Grep/LSP |
 | `anomalyco/opencode-rune` *(trên `anomalyco/rune` `cd14bcba`)* | — | `7939c5a66431` | **Ch 115** | Zero-`unsafe` `Slot<T>`/`Tracked<T>`/`Memo`, Typestate `KernelBuilder` Kahn 4 pha + `Arc<Schedule<S>>`, `OverlayStack` & Kahn `OverlayDispatcher`, `Attempt`-guarded `PromptQueue` & `WriteBehind` (`64x` backoff + `Drop` scrub), `mini-rune-parts` 18-part DSL + `BudgetProfile` + catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive` |
+| `earendil-works/pi` (`v1.8.0`, *301 từ `badlogic/pi-mono`*) | — | `38884a82562f` | **Ch 116** | 4 công cụ tối giản + `*Operations`, `FifoQueue`/`EventStream` + `transform_messages` 2 lượt xuyên nhà cung cấp + `SystemMessage`/`ToolDelta` monoid, Dual-Queue `Steering`/`FollowUp` + kết quả song song theo thứ tự nguồn, `SessionTree` JSONL v3 + con trỏ `leaf` + `find_cut_point` + LCA, hook `ControlFlow` + TUI vi sai `diff_screen` (`CSI ?2026h/l`) |
 
 ---
 
@@ -362,6 +373,7 @@ cargo run -p ch112               # Red Team Capstone II: điều phối 6 module
 cargo run -p ch113               # OpenCode thuần hàm: CQRS EventLog, phân quyền đại số, ảnh chụp Merkle & MockRuntime
 cargo run -p ch114               # Oh-My-OpenCode thuần hàm: định tuyến danh mục, hook Kleisli 5 tầng, cổng lũy đẳng & Boulder/WAL trên MockOmoHost
 cargo run -p ch115               # OpenCode Rune thuần hàm: hạt nhân không unsafe, bộ lập lịch Kahn 4 pha, máy Attempt & DSL UI sinh trên Drive
+cargo run -p ch116               # Pi thuần hàm: 4 công cụ, chuyển ngữ cảnh đa nhà cung cấp, cây phiên JSONL & TUI vi sai trên MockTerminal
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.

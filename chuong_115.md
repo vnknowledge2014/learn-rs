@@ -701,4 +701,4 @@ pub fn exercise_rune_parts_catamorphism_and_contract_monoid() {
 - [anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune) (commit `7939c5a66431cc79db94c6ac9cd72071d1ff28d9`): kiến trúc `opencode-kernel`, `opencode-runtime`, `opencode-storage`, `rune-parts`, `opencode-plugin-spec`, `rune-drive`.
 - [anomalyco/rune](https://github.com/anomalyco/rune) (rev `cd14bcba7d5c1778177d0c47c832605f2da0db1e`): nền tảng GPU UI và `Tracked`/`machine`. *(Phân biệt với [Rune-kit/rune](https://github.com/Rune-kit/rune) — một bộ kỹ năng JS độc lập không liên quan.)*
 
-Chương trước: [Chương 114 — Xây Dựng Oh-My-OpenCode Từ Đầu](chuong_114.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
+Chương trước: [Chương 114 — Xây Dựng Oh-My-OpenCode Từ Đầu](chuong_114.md) · Chương tiếp theo: [Chương 116 — Xây Dựng Pi Từ Đầu](chuong_116.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
