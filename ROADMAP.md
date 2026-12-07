@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 117 chương · 30 chủ đề · 122 crate · 2.415 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 118 chương · 30 chủ đề · 123 crate · 2.463 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–117 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–118 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -156,6 +156,15 @@ ch13–20 (FP & Laws) + ch62–63 + ch86, 89
                           │ [path#4HEX] · Rollback · Internal URL │
                           │ CoW Overlay · Advisor · StablePrefix  │
                           └───────────────────────────────────────┘
+
+ch13–20 (FP & Laws) + ch30 + ch88
+                          │
+                          ▼
+                          ┌───────────────────────────────────────┐
+                          │ 118: OPENSEO (0-DOM AUDIT & GEO)      │
+                          │ SafePublicUrl · Streaming Fold · Graph│
+                          │ AuditReport Monoid · NullableSum SoV  │
+                          └───────────────────────────────────────┘
 ```
 
 **Điều kiện tiên quyết thực sự**, không phải gợi ý:
@@ -193,6 +202,7 @@ ch13–20 (FP & Laws) + ch62–63 + ch86, 89
 | 115 | **113, 114** | Dựng tầng vỏ giao diện & runtime Rust 2024: `Slot<T>`/`Tracked<T>`, bộ lập lịch Kahn 4 pha, `OverlayStack`, máy `Attempt` (`Queue`/`WriteBehind`) & DSL `rune-parts` |
 | 116 | **13–20, 62–63, 86, 89** | Dựng lõi tác tử tối giản 4 công cụ Pi: `transform_messages` xuyên nhà cung cấp, 2 hàng đợi `Steering`/`FollowUp`, cây JSONL v3 + LCA & TUI vi sai |
 | 117 | **116, 87** | Mở rộng Pi với tầng native Rust: Hashline v2 `[path#4HEX]` + `relocate_lines`, TTSR hoàn tác giữa luồng, `InternalUrlRouter`, CoW `WorkspaceOverlay` & `Advisor` |
+| 118 | **13–20, 30, 88** | Xây động cơ kiểm toán SEO/GEO thuần hàm: `SafePublicUrl` SSRF, tách HTML 0-DOM `Iterator::fold`, `AuditReport` Monoid, `SiteGraph` & `NullableSum` SoV |
 
 ---
 
@@ -232,7 +242,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 > **Lưu ý đạo đức**: toàn bộ exploit trong nhánh này chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`; không mã nào kết nối tới hệ thống thật ngoài loopback.
 
 ### Nhánh H — Kiến trúc sư Công cụ AI & Hệ thống Lập trình Hàm (Chủ đề 30)
-`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP) → `115` (OpenCode Rune: `Slot<T>`/`Tracked<T>`, `KernelBuilder` Kahn 4 pha, `OverlayStack`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, `mini-rune-parts` catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`) → `116` (Pi: 4 công cụ, `EventStream` & `transform_messages` đa nhà cung cấp, Dual-Queue `Steering`/`FollowUp`, cây JSONL v3 + LCA, hook `ControlFlow` & TUI vi sai `diff_screen`) → `117` (Oh-My-Pi: Hashline v2 `[path#4HEX]` + `PUT`/`CUT` + `relocate_lines`, TTSR 3 tầng & `discard` rollback, `InternalUrlRouter`, Staged `Preview`/`Resolve`, CoW `WorkspaceOverlay`, `AdvisorWatcher` & `StablePrefix`/`LiveSteering`)
+`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP) → `115` (OpenCode Rune: `Slot<T>`/`Tracked<T>`, `KernelBuilder` Kahn 4 pha, `OverlayStack`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, `mini-rune-parts` catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`) → `116` (Pi: 4 công cụ, `EventStream` & `transform_messages` đa nhà cung cấp, Dual-Queue `Steering`/`FollowUp`, cây JSONL v3 + LCA, hook `ControlFlow` & TUI vi sai `diff_screen`) → `117` (Oh-My-Pi: Hashline v2 `[path#4HEX]` + `PUT`/`CUT` + `relocate_lines`, TTSR 3 tầng & `discard` rollback, `InternalUrlRouter`, Staged `Preview`/`Resolve`, CoW `WorkspaceOverlay`, `AdvisorWatcher` & `StablePrefix`/`LiveSteering`) → `118` (OpenSEO: `SafePublicUrl` SSRF từng hop, tách HTML 0-DOM, `AuditReport` Monoid + `RenderDiff`, `SiteGraph` chu trình/mồ côi, Priority Frontier + 429 backoff, GEO `NullableSum` SoV & MCP JSON-RPC)
 
 > Nhánh nâng Lập trình hàm từ mô hình nghiệp vụ nhỏ sang kiến trúc lõi của các công cụ AI mã nguồn mở hiện đại bằng Rust 2024 thuần `std`, luôn tách bạch **Lõi Thuần Hàm (`step(state, event) -> (state, Vec<Effect>)`)** khỏi **Vỏ Mệnh Lệnh (`MockRuntime`)**.
 
@@ -247,6 +257,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 | `anomalyco/opencode-rune` *(trên `anomalyco/rune` `cd14bcba`)* | — | `7939c5a66431` | **Ch 115** | Zero-`unsafe` `Slot<T>`/`Tracked<T>`/`Memo`, Typestate `KernelBuilder` Kahn 4 pha + `Arc<Schedule<S>>`, `OverlayStack` & Kahn `OverlayDispatcher`, `Attempt`-guarded `PromptQueue` & `WriteBehind` (`64x` backoff + `Drop` scrub), `mini-rune-parts` 18-part DSL + `BudgetProfile` + catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive` |
 | `earendil-works/pi` (`v1.8.0`, *301 từ `badlogic/pi-mono`*) | — | `38884a82562f` | **Ch 116** | 4 công cụ tối giản + `*Operations`, `FifoQueue`/`EventStream` + `transform_messages` 2 lượt xuyên nhà cung cấp + `SystemMessage`/`ToolDelta` monoid, Dual-Queue `Steering`/`FollowUp` + kết quả song song theo thứ tự nguồn, `SessionTree` JSONL v3 + con trỏ `leaf` + `find_cut_point` + LCA, hook `ControlFlow` + TUI vi sai `diff_screen` (`CSI ?2026h/l`) |
 | `can1357/oh-my-pi` (`v19.4.6`) | — | `fd4503d9cf04` | **Ch 117** | Hashline v2 (`[path#4HEX]`, `PUT`/`CUT`/`N*`/`@register`, `seen_lines`, `relocate_lines`), TTSR 3 tầng (`ConditionTraits`, stream matcher, `rollback_and_inject`), `InternalUrlRouter`, Staged `Preview`/`Resolve`, CoW `WorkspaceOverlay` + `Workpool`/`YieldSchema`, `AdvisorWatcher`, `StablePrefix`/`LiveSteering` |
+| `every-app/open-seo` (`v0.1.34`) + `TahaHachana/OpenSEO` | `MIT` / `Apache-2.0` | `67c22388ece0` / `dc68a977c781` | **Ch 118** | `SafePublicUrl` hop-by-hop SSRF + `robots.txt`/sitemap đệ quy, tách HTML 0-DOM `Iterator::fold` + `SourceMap`, `AuditIssueType` (33+4) & `AuditReport` Monoid + `RenderDiff`, `SiteGraph` (dupes, headed chains + headless cycles, broken links, orphans), Priority Frontier + 429 backoff, GEO offset-preserving match + `NullableSum` SoV, MCP JSON-RPC |
 
 ---
 
@@ -384,6 +395,7 @@ cargo run -p ch114               # Oh-My-OpenCode thuần hàm: định tuyến 
 cargo run -p ch115               # OpenCode Rune thuần hàm: hạt nhân không unsafe, bộ lập lịch Kahn 4 pha, máy Attempt & DSL UI sinh trên Drive
 cargo run -p ch116               # Pi thuần hàm: 4 công cụ, chuyển ngữ cảnh đa nhà cung cấp, cây phiên JSONL & TUI vi sai trên MockTerminal
 cargo run -p ch117               # Oh-My-Pi thuần hàm: Hashline v2, TTSR du hành thời gian, VFS URL nội bộ & cô lập CoW trên MockOmpHost
+cargo run -p ch118               # OpenSEO thuần hàm: tách HTML 0-DOM, AuditReport Monoid, đồ thị liên kết & GEO NullableSum trên MockSiteFixture
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.
