@@ -902,4 +902,4 @@ pub fn exercise_step5_tui_diff_screen_and_equivalence_law() -> Result<(), Box<dy
 - [earendil-works/pi (`v1.8.0` @ `38884a82562f5dade0a86ba838e3c6c32c440462`)](https://github.com/earendil-works/pi) *(chuyển hướng HTTP 301 từ `badlogic/pi-mono`)*: các gói tham chiếu trực tiếp `packages/ai`, `packages/agent`, `packages/coding-agent`, `packages/tui`.
 - [ANSI / DEC Synchronized Output (`CSI ?2026h/l`)](https://gist.github.com/christianparpart/d8a62cc1ab659194337d73e399004036): chuẩn đóng khung cập nhật đầu cuối chống rách màn hình.
 
-Chương trước: [Chương 115 — OpenCode Rune](chuong_115.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+Chương trước: [Chương 115 — OpenCode Rune](chuong_115.md) · Chương tiếp theo: [Chương 117 — Xây Dựng Oh-My-Pi Từ Đầu](chuong_117.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).

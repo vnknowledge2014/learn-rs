@@ -252,7 +252,7 @@
 - [Chương 111: Methodology, Reporting, CVSS 3.1 & Legal — Rules of Engagement, Chuỗi Bằng Chứng, Tái Kiểm Thử & Báo Cáo Tất Định](chuong_111.md)
 - [Chương 112: Red Team Capstone II — Tác tử Đa Module Tự Hành, Điều Phối Scope/Checkpoint, Đối Kháng Red-vs-Blue & Báo Cáo End-to-End](chuong_112.md) — **đọc sau cùng trong nhóm này**
 
-# Chủ đề 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm (Building Modern AI Developer Tools from Scratch in Pure Rust & FP) — Chương 113 đến 116
+# Chủ đề 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm (Building Modern AI Developer Tools from Scratch in Pure Rust & FP) — Chương 113 đến 117
 
 <!-- Phân tích mã nguồn thật và xây dựng lại từ con số 0 bảy hệ sinh thái công cụ AI mã nguồn mở tiêu biểu bằng Rust 2024 thuần std theo kiến trúc Lõi Thuần Hàm / Vỏ Mệnh Lệnh (Functional Core / Imperative Shell) kèm kiểm chứng luật đại số. -->
 
@@ -260,6 +260,7 @@
 - [Chương 114: Xây Dựng Oh-My-OpenCode Từ Đầu — Định Tuyến Danh Mục, Hook Kleisli 5 Tầng, Cổng Lũy Đẳng & Vòng Lặp Bền Bỉ (Building Oh-My-OpenCode from Scratch: Category Routing, Kleisli Hooks & Continuation Loops)](chuong_114.md)
 - [Chương 115: Xây Dựng OpenCode Rune Từ Đầu — Hạt Nhân Giao Diện Không Unsafe, Bộ Lập Lịch Kahn 4 Pha, Máy Trạng Thái Attempt & DSL UI Sinh (Building OpenCode Rune from Scratch: Safe Shell Kernel, Kahn Scheduler & Generative UI DSL)](chuong_115.md)
 - [Chương 116: Xây Dựng Pi Từ Đầu — Tối Giản 4 Công Cụ, Chuyển Ngữ Cảnh Đa Nhà Cung Cấp, Cây Phiên JSONL & Bộ Kết Xuất TUI Vi Sai (Building Pi from Scratch: 4-Tool Core, Cross-Provider Handoff, JSONL Tree & Differential TUI)](chuong_116.md)
+- [Chương 117: Xây Dựng Oh-My-Pi Từ Đầu — Đại Số Chỉnh Sửa Hashline v2, Luật Dòng Du Hành Thời Gian TTSR & Cô Lập Tác Tử Phụ CoW (Building Oh-My-Pi from Scratch: Hashline v2 Edit Algebra, TTSR Rollback & CoW Subagents)](chuong_117.md)
 
 ---
 
