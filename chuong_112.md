@@ -617,4 +617,4 @@ Checklist khi áp dụng kiến trúc tác tử đa module vào **phòng lab ri�
 - [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606), [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918), [FIPS 180-4](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf): tên miền `.example`, IPv4 riêng tư và hàm băm SHA-256 dùng cho toàn vẹn chuỗi bằng chứng & checkpoint.
 - [MITRE ATT&CK](https://attack.mitre.org/) & [Microsoft AD Security Guidelines](https://learn.microsoft.com/windows-server/identity/ad-ds/plan/security-best-practices/best-practices-for-securing-active-directory): khung tham chiếu telemetry phát hiện và kiểm soát đặc quyền.
 
-Chương trước: [Chương 111 — Methodology, Reporting, CVSS 3.1 & Legal](chuong_111.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+Chương trước: [Chương 111 — Methodology, Reporting, CVSS 3.1 & Legal](chuong_111.md) · Chương tiếp theo: [Chương 113 — Xây Dựng OpenCode Từ Đầu](chuong_113.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).

@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 112 chương · 29 chủ đề · 117 crate · 2.185 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 113 chương · 30 chủ đề · 118 crate · 2.230 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–112 | Tám lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–113 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -124,6 +124,15 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
                           │ PentestModule · Checkpoint · Blue SOC │
                           │ MockCapstoneLab, 6 adapters & RL(+)   │
                           └───────────────────────────────────────┘
+
+ch13–20 (FP & Laws) + ch86–91 (Agent Harness)
+                          │
+                          ▼
+                          ┌───────────────────────────────────────┐
+                          │ 113: OPENCODE (LÕI THUẦN HÀM)         │
+                          │ EventLog · Policy Lattice · Merkle    │
+                          │ MockRuntime, CQRS & 5-level Compaction│
+                          └───────────────────────────────────────┘
 ```
 
 **Điều kiện tiên quyết thực sự**, không phải gợi ý:
@@ -156,12 +165,13 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
 | 110 | **102, 103**, 64–65 | Cần mô hình leo thang/DFS, phiên hậu khai thác và HĐH/mạng; diff/cleanup chỉ chạy trên snapshot ảo `virtual://` cô lập |
 | 111 | **86–90, 104–105, 109–110** | Cần HITL/phê duyệt, xác minh PoC, đồ thị bằng chứng và quy trình dọn dẹp hậu khai thác để lập RoE/Scope, CVSS 3.1, deduplication và báo cáo tất định trên `MockReportingLab` |
 | **112** | **105, 106, 107, 108, 109, 110, 111** | Nó **nối trọn vẹn** cả 7 mảnh Phần II + cơ chế hiến pháp/RL ở Ch 105 thành bộ điều phối đa module tất định trên `MockCapstoneLab` |
+| 113 | **13–20, 86–89** | Mở đầu Chủ đề 30: ghép đại số Monoid/Kleisli/Typestate ở Ch 13–20 với CQRS `EventLog`, phân quyền `Policy` & `MockRuntime` cho OpenCode |
 
 ---
 
-## 3. Bảy nhánh theo mục tiêu
+## 3. Tám nhánh theo mục tiêu
 
-Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng đọc song song bảy nhánh.
+Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng đọc song song tám nhánh.
 
 ### Nhánh A — Kỹ sư hệ thống / backend
 `01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng)
@@ -193,6 +203,19 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 > Nhánh dựng bộ công cụ tấn công **thật** bằng Rust thuần `std` — không phụ thuộc ngoài: proxy SOCKS5, chuyển tiếp cổng, nhận dạng dịch vụ, giả mạo ARP/DNS, SQLi mù với máy phân tích SQL thật, bẻ khoá MD4/MD5/NTLM/Kerberos, leo thang đặc quyền có **kiểm chứng sự thật nền**, đường hầm SSH, C2 mã hoá ChaCha20 + X25519. Hai chương 104–105 khép vòng nhóm OSCP đầu tiên: Ch 104 bắt buộc mọi phát hiện phải có **PoC khai thác chạy được** (tỷ lệ báo động giả = 0), Ch 105 ghép tất cả vào một tác tử pentest tự hành đa tác tử có phần thưởng RL, đối kháng red-vs-blue và hiến pháp 10 điều. Ch 106 mở Phần II với RF/802.11, WPA2/WPA3, handshake/PMKID và đánh giá evil twin trên `MockWiFiLab`. Ch 107 dựng nền Active Directory với DN/LDAP filter, Kerberos AS/TGS, group/GPO/trust/ACL và typed graph có provenance trên `MockADMapper`; không có collector hay network call thật. Ch 108 kiểm tra precondition cho roasting, delegation, ACL, DCSync và PtH/OPtH trên `MockADAttacks`, gắn từng finding với typed telemetry, remediation và retest; ACL mutation luôn rollback, không credential hay replication RPC thật. Ch 109 triển khai tác tử OSINT thụ động qua ReAct harness, 6 nguồn mock, hợp nhất `SameAs`, bảo toàn mâu thuẫn `Contradicts`, phục hồi bằng `Checkpoint` và báo cáo tách bạch `Fact`/`Inference`/`Conflict`/`Unknown` trên `MockOSINTAgent`; chỉ dùng `.example`, RFC1918 và role contact tổ chức, không query hay PII thật. Ch 110 kiểm kê trạng thái hậu khai thác chỉ đọc trên snapshot ảo `virtual://`, so sánh baseline 6 hạng mục, phân tích lateral DFS chống chu trình, phát hiện `TelemetryGap` do sửa chính sách, phân loại `DataFlow` exfil-risk metadata và chạy `CleanupPlan` lũy đẳng cô lập trên `MockPostExploit`; tuyệt đối không thu thập credential hay chạm hệ điều hành thật. Ch 111 hoàn chỉnh khung pháp lý và xuất báo cáo chuyên nghiệp trên `MockReportingLab`: thực thi cổng `RulesOfEngagement`/`Scope` (Deny > 3P > Allow), phê duyệt HITL và `StopConditionTrigger` trước khi chạy module, `EvidenceChain` SHA-256 tự che secret/PII, cấm nâng khống `Draft`/`FalsePositive` thành đã khai thác, khử trùng lặp độc lập hoán vị giữ nguyên mọi `EvidenceRef`, tính CVSS 3.1 kèm `Roundup` Appendix A tách khỏi `BusinessPriority`, và xuất JSON/Markdown tất định có kiểm tra toàn vẹn. **Ch 112 khép toàn bộ Phần II** trên `MockCapstoneLab`: thống nhất 6 adapter qua trait `PentestModule` và `ModuleInput`/`ModuleOutput` định kiểu, chặn out-of-scope/thiếu phê duyệt/prohibited (kể cả Cloud ngoài phạm vi) trước khi gọi module đầu tiên, phục hồi từ `OrchestratorCheckpoint` không chạy lại pha đã commit và không nhân đôi bằng chứng, chặn hành động Red vi phạm chính sách Blue Team kèm bảng penalty RL độ lớn dương trừ trong công thức, và xác nhận replay/resume khớp từng byte qua `CapstoneEvaluator`.
 
 > **Lưu ý đạo đức**: toàn bộ exploit trong nhánh này chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`; không mã nào kết nối tới hệ thống thật ngoài loopback.
+
+### Nhánh H — Kiến trúc sư Công cụ AI & Hệ thống Lập trình Hàm (Chủ đề 30)
+`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`)
+
+> Nhánh nâng Lập trình hàm từ mô hình nghiệp vụ nhỏ sang kiến trúc lõi của các công cụ AI mã nguồn mở hiện đại bằng Rust 2024 thuần `std`, luôn tách bạch **Lõi Thuần Hàm (`step(state, event) -> (state, Vec<Effect>)`)** khỏi **Vỏ Mệnh Lệnh (`MockRuntime`)**.
+
+---
+
+## 3.1 Bản đồ phủ 7 Kho Công Cụ AI Hiện Đại (Chủ đề 30 — Clean-Room)
+
+| Kho nguồn đã kiểm tra | Giấy phép | Commit SHA | Chương | Nội dung chắt lọc sang Rust 2024 thuần `std` + FP |
+|---|---|---|---|---|
+| `anomalyco/opencode` (`v2.4.5`, *redirect từ `sst/opencode`*) | `MIT` | `5bfde9dd9d87` | **Ch 113** | CQRS `EventLog` Free Monoid, `Policy` ADT (`Rules`/`Override`/`Fallback`) + lưới `Allow < Ask < Deny` + `ReachableSet`, `Endo<S>` plugin registry + Kleisli hooks, Shadow Merkle `TreeStore` + Revert 2 pha, `edit` 3 tầng + LCS, nén lũy tiến 5 mức, `RunCoordinator` cửa chuông + 5 phanh vòng lặp, `EventFeed` SSE |
 
 ---
 
@@ -303,6 +326,7 @@ Ghi rõ để bạn không đi tìm:
 - **Mã khai thác chạy trên hệ thống thật.** Toàn bộ Chủ đề 28 (Ch 98–105) và Chủ đề 29 (Ch 106–112) là **giáo dục thuần túy**: mọi mô phỏng chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`, `MockWiFiLab`, `MockADMapper`, `MockADAttacks`, `MockOSINTAgent`, `MockPostExploit`, `MockReportingLab`, `MockCapstoneLab`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`. Không mã nào kết nối tới hệ thống thật ngoài loopback; các socket đều bind `127.0.0.1:0`. Crate wireless không nhận interface, không điều khiển radio và không phát/deauthenticate frame. Crate AD không có LDAP/RPC/SMB query, Kerberos network call, credential thật hoặc collector; `ch108` cũng không có credential dumping, process injection, token manipulation hay replication RPC. Crate `ch109` là passive-only trên `.example` và RFC1918, không query OSINT, API key, secret thô hay dữ liệu cá nhân thật. Crate `ch110` chỉ audit snapshot read-only dùng vị trí ảo `virtual://`, không chạm OS/process/filesystem thật và cấm thu thập credential hay hướng dẫn evasion. Crate `ch111` kiểm tra Scope/RoE trước khi chạy module, tính CVSS 3.1 và kết xuất báo cáo JSON/Markdown tất định trên dữ liệu tổng hợp, tự động che secret/PII và cấm đưa credential thô hay claim khai thác chưa xác minh vào báo cáo. Crate `ch112` điều phối 6 adapter giả lập qua trait chung `PentestModule`, khóa checkpoint/resume, thực thi đối kháng Red-vs-Blue tất định và **giữ Cloud pentest nằm ngoài phạm vi Phần II**.
 - **Công cụ khai thác dùng sẵn.** Không Metasploit, không Impacket, không `hashcat`, không `sqlmap`. Tất cả được cài lại từ đầu bằng Rust thuần `std` theo đặc tả RFC/FIPS công khai.
 - **Nội dung bản quyền của các nguồn tham khảo.** Chúng ta dùng phân loại và tên bài để định hướng, rồi tự cài lại từ đầu bằng Rust.
+- **Kết nối LLM thật, crawler mạng thật hay cửa sổ GPU thật trong Chủ đề 30.** Các crate từ Chương 113 trở đi chạy 100% offline qua các `Mock*` trait/runtime (`MockRuntime`...) trên đồng hồ ảo và `BTreeMap`, giữ kiểm thử tất định dưới 100 ms trên mọi hệ điều hành.
 
 ---
 
@@ -324,6 +348,7 @@ cargo run -p ch109               # Agentic OSINT thụ động, evidence graph v
 cargo run -p ch110               # Post-exploitation audit, persistence, lateral DFS và cleanup lũy đẳng giả
 cargo run -p ch111               # Methodology, RoE/Scope, EvidenceChain, CVSS 3.1 & báo cáo tất định giả
 cargo run -p ch112               # Red Team Capstone II: điều phối 6 module, checkpoint/resume, Red-vs-Blue & RL trên MockCapstoneLab
+cargo run -p ch113               # OpenCode thuần hàm: CQRS EventLog, phân quyền đại số, ảnh chụp Merkle & MockRuntime
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.
