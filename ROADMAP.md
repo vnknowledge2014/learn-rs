@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 113 chương · 30 chủ đề · 118 crate · 2.230 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 114 chương · 30 chủ đề · 119 crate · 2.274 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–113 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–114 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -132,6 +132,13 @@ ch13–20 (FP & Laws) + ch86–91 (Agent Harness)
                           │ 113: OPENCODE (LÕI THUẦN HÀM)         │
                           │ EventLog · Policy Lattice · Merkle    │
                           │ MockRuntime, CQRS & 5-level Compaction│
+                          └───────────────────┬───────────────────┘
+                                              │
+                                              ▼
+                          ┌───────────────────────────────────────┐
+                          │ 114: OH-MY-OPENCODE (ĐIỀU PHỐI)       │
+                          │ Category Router · 5-Tier Kleisli Hook │
+                          │ AsyncGate · Boulder/Goal · WAL DAG    │
                           └───────────────────────────────────────┘
 ```
 
@@ -166,6 +173,7 @@ ch13–20 (FP & Laws) + ch86–91 (Agent Harness)
 | 111 | **86–90, 104–105, 109–110** | Cần HITL/phê duyệt, xác minh PoC, đồ thị bằng chứng và quy trình dọn dẹp hậu khai thác để lập RoE/Scope, CVSS 3.1, deduplication và báo cáo tất định trên `MockReportingLab` |
 | **112** | **105, 106, 107, 108, 109, 110, 111** | Nó **nối trọn vẹn** cả 7 mảnh Phần II + cơ chế hiến pháp/RL ở Ch 105 thành bộ điều phối đa module tất định trên `MockCapstoneLab` |
 | 113 | **13–20, 86–89** | Mở đầu Chủ đề 30: ghép đại số Monoid/Kleisli/Typestate ở Ch 13–20 với CQRS `EventLog`, phân quyền `Policy` & `MockRuntime` cho OpenCode |
+| 114 | **113, 90** | Xây tầng điều phối đa tác tử trên nền OpenCode: `ConfigLayer` Monoid, định tuyến 9 danh mục, hook Kleisli 5 tầng, Hashline v1 & Boulder/WAL DAG |
 
 ---
 
@@ -205,7 +213,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 > **Lưu ý đạo đức**: toàn bộ exploit trong nhánh này chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`; không mã nào kết nối tới hệ thống thật ngoài loopback.
 
 ### Nhánh H — Kiến trúc sư Công cụ AI & Hệ thống Lập trình Hàm (Chủ đề 30)
-`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`)
+`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP)
 
 > Nhánh nâng Lập trình hàm từ mô hình nghiệp vụ nhỏ sang kiến trúc lõi của các công cụ AI mã nguồn mở hiện đại bằng Rust 2024 thuần `std`, luôn tách bạch **Lõi Thuần Hàm (`step(state, event) -> (state, Vec<Effect>)`)** khỏi **Vỏ Mệnh Lệnh (`MockRuntime`)**.
 
@@ -216,6 +224,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 | Kho nguồn đã kiểm tra | Giấy phép | Commit SHA | Chương | Nội dung chắt lọc sang Rust 2024 thuần `std` + FP |
 |---|---|---|---|---|
 | `anomalyco/opencode` (`v2.4.5`, *redirect từ `sst/opencode`*) | `MIT` | `5bfde9dd9d87` | **Ch 113** | CQRS `EventLog` Free Monoid, `Policy` ADT (`Rules`/`Override`/`Fallback`) + lưới `Allow < Ask < Deny` + `ReachableSet`, `Endo<S>` plugin registry + Kleisli hooks, Shadow Merkle `TreeStore` + Revert 2 pha, `edit` 3 tầng + LCS, nén lũy tiến 5 mức, `RunCoordinator` cửa chuông + 5 phanh vòng lặp, `EventFeed` SSE |
+| `code-yeongyu/oh-my-openagent` (`v5.1.101`, *redirect từ `oh-my-opencode`*) | — | `f6fa4db30c3f` | **Ch 114** | `ConfigLayer` Monoid + `UserOnlyKeys`, `SkillScope`, 11 tác tử & 9 danh mục `resolve_model` + `ModelGate`, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, `BackgroundManager` breaker 20 lần, Typestate `PlanWork` + Boulder/Ralph→Goal + WAL DAG + AST-Grep/LSP |
 
 ---
 
@@ -349,6 +358,7 @@ cargo run -p ch110               # Post-exploitation audit, persistence, lateral
 cargo run -p ch111               # Methodology, RoE/Scope, EvidenceChain, CVSS 3.1 & báo cáo tất định giả
 cargo run -p ch112               # Red Team Capstone II: điều phối 6 module, checkpoint/resume, Red-vs-Blue & RL trên MockCapstoneLab
 cargo run -p ch113               # OpenCode thuần hàm: CQRS EventLog, phân quyền đại số, ảnh chụp Merkle & MockRuntime
+cargo run -p ch114               # Oh-My-OpenCode thuần hàm: định tuyến danh mục, hook Kleisli 5 tầng, cổng lũy đẳng & Boulder/WAL trên MockOmoHost
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.

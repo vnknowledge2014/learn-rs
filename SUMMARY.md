@@ -252,11 +252,12 @@
 - [Chương 111: Methodology, Reporting, CVSS 3.1 & Legal — Rules of Engagement, Chuỗi Bằng Chứng, Tái Kiểm Thử & Báo Cáo Tất Định](chuong_111.md)
 - [Chương 112: Red Team Capstone II — Tác tử Đa Module Tự Hành, Điều Phối Scope/Checkpoint, Đối Kháng Red-vs-Blue & Báo Cáo End-to-End](chuong_112.md) — **đọc sau cùng trong nhóm này**
 
-# Chủ đề 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm (Building Modern AI Developer Tools from Scratch in Pure Rust & FP) — Chương 113
+# Chủ đề 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm (Building Modern AI Developer Tools from Scratch in Pure Rust & FP) — Chương 113 đến 114
 
 <!-- Phân tích mã nguồn thật và xây dựng lại từ con số 0 bảy hệ sinh thái công cụ AI mã nguồn mở tiêu biểu bằng Rust 2024 thuần std theo kiến trúc Lõi Thuần Hàm / Vỏ Mệnh Lệnh (Functional Core / Imperative Shell) kèm kiểm chứng luật đại số. -->
 
 - [Chương 113: Xây Dựng OpenCode Từ Đầu — Event Sourcing CQRS, Phân Quyền Đại Số, Ảnh Chụp Merkle & Lõi Tác Tử Thuần Hàm (Building OpenCode from Scratch: Event Sourcing, Algebraic Policy & Merkle Snapshots)](chuong_113.md)
+- [Chương 114: Xây Dựng Oh-My-OpenCode Từ Đầu — Định Tuyến Danh Mục, Hook Kleisli 5 Tầng, Cổng Lũy Đẳng & Vòng Lặp Bền Bỉ (Building Oh-My-OpenCode from Scratch: Category Routing, Kleisli Hooks & Continuation Loops)](chuong_114.md)
 
 ---
 
