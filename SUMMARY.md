@@ -252,7 +252,7 @@
 - [Chương 111: Methodology, Reporting, CVSS 3.1 & Legal — Rules of Engagement, Chuỗi Bằng Chứng, Tái Kiểm Thử & Báo Cáo Tất Định](chuong_111.md)
 - [Chương 112: Red Team Capstone II — Tác tử Đa Module Tự Hành, Điều Phối Scope/Checkpoint, Đối Kháng Red-vs-Blue & Báo Cáo End-to-End](chuong_112.md) — **đọc sau cùng trong nhóm này**
 
-# Chủ đề 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm (Building Modern AI Developer Tools from Scratch in Pure Rust & FP) — Chương 113 đến 119
+# Chủ đề 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm (Building Modern AI Developer Tools from Scratch in Pure Rust & FP) — Chương 113 đến 120
 
 <!-- Phân tích mã nguồn thật và xây dựng lại từ con số 0 bảy hệ sinh thái công cụ AI mã nguồn mở tiêu biểu bằng Rust 2024 thuần std theo kiến trúc Lõi Thuần Hàm / Vỏ Mệnh Lệnh (Functional Core / Imperative Shell) kèm kiểm chứng luật đại số. -->
 
@@ -263,6 +263,7 @@
 - [Chương 117: Xây Dựng Oh-My-Pi Từ Đầu — Đại Số Chỉnh Sửa Hashline v2, Luật Dòng Du Hành Thời Gian TTSR & Cô Lập Tác Tử Phụ CoW (Building Oh-My-Pi from Scratch: Hashline v2 Edit Algebra, TTSR Rollback & CoW Subagents)](chuong_117.md)
 - [Chương 118: Xây Dựng OpenSEO Từ Đầu — Bộ Tách HTML Không DOM, Monoid Kiểm Toán, Đồ Thị Liên Kết & Đánh Giá Hiển Thị AI GEO (Building OpenSEO from Scratch: Zero-DOM Streaming Audit, Link-Graph Cycles & AI Visibility GEO)](chuong_118.md)
 - [Chương 119: Xây Dựng OpenDesign Từ Đầu — Hợp Đồng Design Token 4 Tầng, Đồ Thị Cảnh Auto-Layout, Huet Zipper & Hội Đồng Thẩm Định Critique Theater (Building OpenDesign from Scratch: Token Compiler, Scene-Graph Zipper, Critique Theater & CLI Adapters)](chuong_119.md)
+- [Chương 120: Đại Dự Án Tích Hợp III — Xưởng Tác Tử Lập Trình Hàm End-to-End Hợp Nhất Cả Bảy Kiến Trúc (Capstone III: End-to-End Functional Agentic Studio)](chuong_120.md) — **đọc sau cùng trong nhóm này**
 
 ---
 

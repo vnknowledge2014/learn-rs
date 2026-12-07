@@ -117,6 +117,8 @@ Các chương bảo mật: ch98 (binary exploit), ch99 (network pentest), ch100 
 
 Phần II (Chủ đề 29, đã hoàn thành) đi sau ch105, không chèn hay đánh số lại chương cũ. Đặc tả chi tiết nằm ở [docs/PHAN_II_OUTLINE.md](docs/PHAN_II_OUTLINE.md): ch106 OSWP → ch107 AD Fundamentals & Enumeration → ch108 AD Attacks → ch109 Agentic OSINT → ch110 Post-Exploitation & Persistence Audit → ch111 Methodology, Reporting & Legal → ch112 Red Team Capstone II. Cloud pentest nằm ngoài phạm vi Phần II.
 
+Chủ đề 30 (ch113–120, đã hoàn thành) đi sau ch112, xây dựng lại bảy công cụ AI hiện đại từ đầu bằng Rust 2024 thuần `std` theo kiến trúc Lõi Thuần Hàm / Vỏ Mệnh Lệnh trên dữ liệu mô phỏng tất định. Đặc tả chi tiết nằm ở [docs/CHU_DE_30_OUTLINE.md](docs/CHU_DE_30_OUTLINE.md): ch113 OpenCode → ch114 Oh-My-OpenCode → ch115 OpenCode Rune → ch116 Pi → ch117 Oh-My-Pi → ch118 OpenSEO → ch119 OpenDesign → ch120 Capstone III Functional Agentic Studio.
+
 Mỗi chương mới phải được đăng ký **trong cùng một PR hoàn chỉnh**: file chương, crate, `code/Cargo.toml`, `code/Cargo.lock`, entry `SUMMARY.md` và số liệu README/ROADMAP. Không thêm link tới chương chưa tồn tại hoặc workspace member thiếu thư mục.
 
 ---

@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 119 chương · 30 chủ đề · 124 crate · 2.509 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 120 chương · 30 chủ đề · 125 crate · 2.559 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–119 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–120 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -173,6 +173,13 @@ ch13–20 (FP & Laws) + ch62–63, 68
                           │ 119: OPENDESIGN (TOKENS & SCENE GRAPH)│
                           │ 4-Layer Tokens · AutoLayout · Zipper  │
                           │ Critique Jury · Data-Driven Adapters  │
+                          └───────────────────┬───────────────────┘
+                                              │  (hợp nhất ch113–119)
+                                              ▼
+                          ┌───────────────────────────────────────┐
+                          │ ★ 120: FUNCTIONAL AGENTIC STUDIO ★    │
+                          │ Unified Core (State,Event)->(S,Eff[]) │
+                          │ End-to-End Launch on MockStudioShell  │
                           └───────────────────────────────────────┘
 ```
 
@@ -213,6 +220,7 @@ ch13–20 (FP & Laws) + ch62–63, 68
 | 117 | **116, 87** | Mở rộng Pi với tầng native Rust: Hashline v2 `[path#4HEX]` + `relocate_lines`, TTSR hoàn tác giữa luồng, `InternalUrlRouter`, CoW `WorkspaceOverlay` & `Advisor` |
 | 118 | **13–20, 30, 88** | Xây động cơ kiểm toán SEO/GEO thuần hàm: `SafePublicUrl` SSRF, tách HTML 0-DOM `Iterator::fold`, `AuditReport` Monoid, `SiteGraph` & `NullableSum` SoV |
 | 119 | **13–20, 62–63, 68** | Xây không gian thiết kế AI: token 4 tầng + HSV, Figma IR + Auto-Layout 2 lượt, Huet `NodeZipper` + Undo/Redo, Critique Jury & `RuntimeAgentSpec` |
+| **120** | **113, 114, 115, 116, 117, 118, 119** | **Capstone III**: hợp nhất tất cả 7 kiến trúc vào một Lõi Thuần Hàm `(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` trên `MockStudioShell` |
 
 ---
 
@@ -252,7 +260,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 > **Lưu ý đạo đức**: toàn bộ exploit trong nhánh này chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`; không mã nào kết nối tới hệ thống thật ngoài loopback.
 
 ### Nhánh H — Kiến trúc sư Công cụ AI & Hệ thống Lập trình Hàm (Chủ đề 30)
-`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP) → `115` (OpenCode Rune: `Slot<T>`/`Tracked<T>`, `KernelBuilder` Kahn 4 pha, `OverlayStack`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, `mini-rune-parts` catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`) → `116` (Pi: 4 công cụ, `EventStream` & `transform_messages` đa nhà cung cấp, Dual-Queue `Steering`/`FollowUp`, cây JSONL v3 + LCA, hook `ControlFlow` & TUI vi sai `diff_screen`) → `117` (Oh-My-Pi: Hashline v2 `[path#4HEX]` + `PUT`/`CUT` + `relocate_lines`, TTSR 3 tầng & `discard` rollback, `InternalUrlRouter`, Staged `Preview`/`Resolve`, CoW `WorkspaceOverlay`, `AdvisorWatcher` & `StablePrefix`/`LiveSteering`) → `118` (OpenSEO: `SafePublicUrl` SSRF từng hop, tách HTML 0-DOM, `AuditReport` Monoid + `RenderDiff`, `SiteGraph` chu trình/mồ côi, Priority Frontier + 429 backoff, GEO `NullableSum` SoV & MCP JSON-RPC) → `119` (OpenDesign: `TOKEN_SCHEMA` 4 tầng + HSV 10 bậc, Figma Capture IR `Rc<DesignNode>` + Auto-Layout 2 lượt, Huet `NodeZipper` + `EditPatch` Undo/Redo, Codegen + `DeliverableSyntax`, `PromptComposer` 8 tầng, Critique Theater Jury & `RuntimeAgentSpec`/`od mcp`)
+`01–30` (đặc biệt `13–20` & `Phụ lục A`) → `86–91` (khung tác tử sản xuất) → `113` (OpenCode thuần hàm: CQRS `EventLog`, đại số `Policy` + diễn giải trừu tượng, `Endo<S>` plugins, Shadow Merkle `TreeStore`, nén 5 mức & `MockRuntime`) → `114` (Oh-My-OpenCode: `ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, vòng lặp Boulder/Goal & WAL DAG + AST-Grep/LSP) → `115` (OpenCode Rune: `Slot<T>`/`Tracked<T>`, `KernelBuilder` Kahn 4 pha, `OverlayStack`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, `mini-rune-parts` catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`) → `116` (Pi: 4 công cụ, `EventStream` & `transform_messages` đa nhà cung cấp, Dual-Queue `Steering`/`FollowUp`, cây JSONL v3 + LCA, hook `ControlFlow` & TUI vi sai `diff_screen`) → `117` (Oh-My-Pi: Hashline v2 `[path#4HEX]` + `PUT`/`CUT` + `relocate_lines`, TTSR 3 tầng & `discard` rollback, `InternalUrlRouter`, Staged `Preview`/`Resolve`, CoW `WorkspaceOverlay`, `AdvisorWatcher` & `StablePrefix`/`LiveSteering`) → `118` (OpenSEO: `SafePublicUrl` SSRF từng hop, tách HTML 0-DOM, `AuditReport` Monoid + `RenderDiff`, `SiteGraph` chu trình/mồ côi, Priority Frontier + 429 backoff, GEO `NullableSum` SoV & MCP JSON-RPC) → `119` (OpenDesign: `TOKEN_SCHEMA` 4 tầng + HSV 10 bậc, Figma Capture IR `Rc<DesignNode>` + Auto-Layout 2 lượt, Huet `NodeZipper` + `EditPatch` Undo/Redo, Codegen + `DeliverableSyntax`, `PromptComposer` 8 tầng, Critique Theater Jury & `RuntimeAgentSpec`/`od mcp`) → **`120` ★** (Capstone III: `Functional Agentic Studio` hợp nhất cả 7 kiến trúc trong một Lõi Thuần Hàm tất định từng bit trên `MockStudioShell`)
 
 > Nhánh nâng Lập trình hàm từ mô hình nghiệp vụ nhỏ sang kiến trúc lõi của các công cụ AI mã nguồn mở hiện đại bằng Rust 2024 thuần `std`, luôn tách bạch **Lõi Thuần Hàm (`step(state, event) -> (state, Vec<Effect>)`)** khỏi **Vỏ Mệnh Lệnh (`MockRuntime`)**.
 
@@ -269,6 +277,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 | `can1357/oh-my-pi` (`v19.4.6`) | — | `fd4503d9cf04` | **Ch 117** | Hashline v2 (`[path#4HEX]`, `PUT`/`CUT`/`N*`/`@register`, `seen_lines`, `relocate_lines`), TTSR 3 tầng (`ConditionTraits`, stream matcher, `rollback_and_inject`), `InternalUrlRouter`, Staged `Preview`/`Resolve`, CoW `WorkspaceOverlay` + `Workpool`/`YieldSchema`, `AdvisorWatcher`, `StablePrefix`/`LiveSteering` |
 | `every-app/open-seo` (`v0.1.34`) + `TahaHachana/OpenSEO` | `MIT` / `Apache-2.0` | `67c22388ece0` / `dc68a977c781` | **Ch 118** | `SafePublicUrl` hop-by-hop SSRF + `robots.txt`/sitemap đệ quy, tách HTML 0-DOM `Iterator::fold` + `SourceMap`, `AuditIssueType` (33+4) & `AuditReport` Monoid + `RenderDiff`, `SiteGraph` (dupes, headed chains + headless cycles, broken links, orphans), Priority Frontier + 429 backoff, GEO offset-preserving match + `NullableSum` SoV, MCP JSON-RPC |
 | `nexu-io/open-design` | `Apache-2.0` | `de4359c6ee6b` | **Ch 119** | `TOKEN_SCHEMA` 4 tầng + bảng màu HSV 10 bậc, Figma IR `Rc<DesignNode>` + Auto-Layout 2 lượt + WCAG/anti-AI-slop, Huet `NodeZipper` + `EditPatch` 9 biến thể + Undo/Redo, Codegen + `DeliverableSyntax`, `PromptComposer` 8 tầng, Critique Theater Jury (0.4/0.2/0.2/0.2) + ratchet, `RuntimeAgentSpec` (OpenCode/Pi/Claude/ACP) & `od mcp` |
+| Hợp nhất cả 7 kiến trúc (`ch113`–`ch119`) | `Pure std` | — | **Ch 120 ★** | Capstone III `Functional Agentic Studio`: một lõi thuần hàm `(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` nối Rune Kahn kernel + Pi `SessionTree`/TUI + OpenCode `Policy`/Merkle + OMO Router/Gate/Boulder + OMP Hashline v2/TTSR/CoW + OpenDesign Tokens/Zipper/Jury + OpenSEO 0-DOM/GEO trên `MockStudioShell` |
 
 ---
 
@@ -379,7 +388,7 @@ Ghi rõ để bạn không đi tìm:
 - **Mã khai thác chạy trên hệ thống thật.** Toàn bộ Chủ đề 28 (Ch 98–105) và Chủ đề 29 (Ch 106–112) là **giáo dục thuần túy**: mọi mô phỏng chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`, `MockWiFiLab`, `MockADMapper`, `MockADAttacks`, `MockOSINTAgent`, `MockPostExploit`, `MockReportingLab`, `MockCapstoneLab`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`. Không mã nào kết nối tới hệ thống thật ngoài loopback; các socket đều bind `127.0.0.1:0`. Crate wireless không nhận interface, không điều khiển radio và không phát/deauthenticate frame. Crate AD không có LDAP/RPC/SMB query, Kerberos network call, credential thật hoặc collector; `ch108` cũng không có credential dumping, process injection, token manipulation hay replication RPC. Crate `ch109` là passive-only trên `.example` và RFC1918, không query OSINT, API key, secret thô hay dữ liệu cá nhân thật. Crate `ch110` chỉ audit snapshot read-only dùng vị trí ảo `virtual://`, không chạm OS/process/filesystem thật và cấm thu thập credential hay hướng dẫn evasion. Crate `ch111` kiểm tra Scope/RoE trước khi chạy module, tính CVSS 3.1 và kết xuất báo cáo JSON/Markdown tất định trên dữ liệu tổng hợp, tự động che secret/PII và cấm đưa credential thô hay claim khai thác chưa xác minh vào báo cáo. Crate `ch112` điều phối 6 adapter giả lập qua trait chung `PentestModule`, khóa checkpoint/resume, thực thi đối kháng Red-vs-Blue tất định và **giữ Cloud pentest nằm ngoài phạm vi Phần II**.
 - **Công cụ khai thác dùng sẵn.** Không Metasploit, không Impacket, không `hashcat`, không `sqlmap`. Tất cả được cài lại từ đầu bằng Rust thuần `std` theo đặc tả RFC/FIPS công khai.
 - **Nội dung bản quyền của các nguồn tham khảo.** Chúng ta dùng phân loại và tên bài để định hướng, rồi tự cài lại từ đầu bằng Rust.
-- **Kết nối LLM thật, crawler mạng thật hay cửa sổ GPU thật trong Chủ đề 30.** Các crate từ Chương 113 trở đi chạy 100% offline qua các `Mock*` trait/runtime (`MockRuntime`...) trên đồng hồ ảo và `BTreeMap`, giữ kiểm thử tất định dưới 100 ms trên mọi hệ điều hành.
+- **Kết nối LLM thật, crawler mạng thật hay cửa sổ GPU thật trong Chủ đề 30.** Các crate từ Chương 113 đến 120 chạy 100% offline qua các `Mock*` trait/runtime (`MockRuntime`, `MockOmoHost`, `Drive`, `MockTerminal`, `MockOmpHost`, `MockSiteFixture`, `MockStudioShell`) trên đồng hồ ảo và `BTreeMap`, giữ kiểm thử tất định dưới 100 ms trên mọi hệ điều hành.
 
 ---
 
@@ -408,6 +417,7 @@ cargo run -p ch116               # Pi thuần hàm: 4 công cụ, chuyển ngữ
 cargo run -p ch117               # Oh-My-Pi thuần hàm: Hashline v2, TTSR du hành thời gian, VFS URL nội bộ & cô lập CoW trên MockOmpHost
 cargo run -p ch118               # OpenSEO thuần hàm: tách HTML 0-DOM, AuditReport Monoid, đồ thị liên kết & GEO NullableSum trên MockSiteFixture
 cargo run -p ch119               # OpenDesign thuần hàm: Token 4 tầng + HSV, Huet Zipper Undo/Redo, Critique Theater & CLI adapters
+cargo run -p ch120               # Capstone III: Functional Agentic Studio hợp nhất cả 7 kiến trúc trên MockStudioShell
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.

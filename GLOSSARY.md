@@ -1,6 +1,6 @@
 # Bảng thuật ngữ Việt–Anh (Vietnamese–English Glossary)
 
-Tài liệu này chốt cách dịch thuật ngữ được dùng **nhất quán trong toàn bộ 105 chương**. Mục đích không chỉ là tra cứu: nó còn là **chiếc cầu bắc sang tài liệu tiếng Anh**. Khi bạn đọc xong giáo trình này và mở tài liệu chính thức của Rust hay một cuốn sách quốc tế, những từ bên cột phải sẽ không còn xa lạ.
+Tài liệu này chốt cách dịch thuật ngữ được dùng **nhất quán trong toàn bộ 120 chương**. Mục đích không chỉ là tra cứu: nó còn là **chiếc cầu bắc sang tài liệu tiếng Anh**. Khi bạn đọc xong giáo trình này và mở tài liệu chính thức của Rust hay một cuốn sách quốc tế, những từ bên cột phải sẽ không còn xa lạ.
 
 ## Quy ước xử lý thuật ngữ kỹ thuật
 
@@ -2431,5 +2431,52 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | `MarketSnapshot::{lit_buy, lit_sell, mid_price_traditional}` | `lit_bid`, `lit_ask`, `lit_mid` |
 | `LitVenue::{buy, ban, ben, them, bot}` | `bids`, `asks`, `side_map`, `add`, `reduce` |
 | `BE_KHOI_DAU` | `INITIAL_POOL` |
+
+---
+
+## 23. Công Cụ AI Hiện Đại & Lập Trình Hàm Hệ Thống (Chương 113–120)
+
+| Tiếng Việt | English | Ghi chú |
+|---|---|---|
+| Lõi thuần hàm / Vỏ mệnh lệnh | Functional Core / Imperative Shell | Tách hàm chuyển trạng thái thuần túy `(State, Event) -> (State, Vec<Effect>)` khỏi tầng thực thi hiệu ứng phụ |
+| Đại số hiệu ứng | Effect algebra | Biểu diễn mọi I/O (LLM, FS, HTTP, đồng hồ) thành kiểu dữ liệu `Effect` thuần thay vì gọi trực tiếp |
+| Thông dịch vỏ tất định | Deterministic shell interpreter | Thành phần `Mock*` thực thi `Vec<Effect>` tái lập từng bit phục vụ kiểm thử và phát lại |
+| Nhật ký sự kiện bất biến | Append-only event log | Vị nhóm tự do lưu sự kiện bền vững có số thứ tự tăng nghiêm ngặt |
+| Phép chiếu đọc CQRS | CQRS read projection | Trạng thái đọc thu được bằng phép gấp `fold` thuần qua nhật ký sự kiện |
+| Đại số chính sách phân quyền | Algebraic permission policy | Cây `Rules` / `Override` / `Fallback` đánh giá trên dàn `Allow < Ask < Deny` |
+| Diễn giải trừu tượng tập đạt được | Reachable-set abstract interpretation | Xấp xỉ an toàn tập hiệu ứng có thể đạt tới để ẩn công cụ hoặc đóng an toàn shell |
+| Vị nhóm tự đồng cấu | Endomorphism monoid (`Endo<S>`) | Ghép các phép biến đổi miền `S -> S` có thể phát lại sạch khi nạp nóng plugin |
+| Đường ống hook Kleisli | Kleisli hook pipeline | Chuỗi hàm `A -> Result<A, E>` / `ControlFlow` ghép tuần tự với ngắt mạch an toàn |
+| Ảnh chụp cây Merkle bóng | Shadow Merkle snapshot | Kho cây băm nội dung cô lập ngoài `.git` cho phép hoàn tác hai pha nguyên tử |
+| Hoàn tác hai pha | Two-phase revert (`stage` / `clear` / `commit`) | Khôi phục thử có hoàn nguyên được trước khi chốt ranh giới lịch sử |
+| Bộ điều phối gộp chuông cửa | Doorbell coalescing coordinator | Gom nhiều lần đánh thức đồng thời thành một bước chạy tuần tự qua `pending_wake` |
+| Định tuyến theo danh mục | Category-based model routing | Ánh xạ danh mục tác vụ sang chuỗi mô hình/nhà cung cấp kèm cổng chặt `ModelGate` |
+| Cổng tiêm prompt lũy đẳng | Idempotent prompt-async gate | Khóa theo phiên + khử trùng lặp ngữ nghĩa để nhiều nguồn idle chỉ tiêm tối đa một prompt |
+| Cầu dao vòng lặp công cụ | Tool-call circuit breaker | Ngắt tác tử chạy nền khi lặp chữ ký gọi công cụ liên tiếp vượt ngưỡng |
+| Vòng lặp bền bỉ Boulder / Goal | Boulder / Ralph-to-Goal continuation loop | Giữ kế hoạch chạy qua các sóng và chỉ kết thúc khi thỏa điều kiện kiểm chứng Oracle |
+| Ô trạng thái phản ứng theo khe | Typed reactive state slots (`Slot<T>`) | Lưu trữ định kiểu truy cập `O(1)` không dùng `unsafe` nhờ `PhantomData` bất biến |
+| Bộ lập lịch Kahn bốn pha | Four-phase Kahn scheduler | Sắp xếp topo phụ thuộc `Ingest → Derive → React → Persist` trước khi chạy vòng lặp |
+| Thẻ thử đơn điệu | Monotonic attempt token (`Attempt`) | Loại bỏ tự động phản hồi bất đồng bộ hoặc hẹn giờ lỗi thời |
+| Bộ đệm ghi trễ | Write-behind persistence machine | Gộp ghi batch có hủy an toàn `Drop` chống hồi sinh khóa đã xóa và lùi mũ có trần |
+| DSL giao diện sinh | Generative UI outline DSL (`rune-parts`) | Ngữ pháp thụt lề có kiểm tra ngân sách tĩnh và catamorphism đa đích |
+| Chuyển ngữ cảnh đa nhà cung cấp | Cross-provider message handoff | Biến đổi thuần hai lượt loại `thinking` ngoại lai, chuẩn hóa tool ID và đóng tool mồ côi |
+| Hàng đợi chèn ngang / nối tiếp | Steering & follow-up queues | `Steering` ngắt giữa chuỗi công cụ; `FollowUp` chỉ rút khi tác tử rảnh |
+| Phiên cây JSONL bất biến | Append-only JSONL tree session | Chuỗi sự kiện `id`/`parentId` với con trỏ `leafId` và tóm tắt nhánh theo LCA |
+| Bộ kết xuất TUI vi sai | Differential TUI renderer (`diff_screen`) | Chỉ xuất thay đổi trong khoảng `[first_changed..last_changed]` bọc trong `CSI ?2026h/l` |
+| Định địa chỉ băm dòng / băm tệp | Hashline (`LINE#ID` & `[path#4HEX]`) | Gắn dấu băm nội dung để phát hiện mỏ neo cũ và định vị lại bằng diff |
+| Luật dòng du hành thời gian | Time-Traveling Stream Rules (TTSR) | Theo dõi luồng token theo thời gian thực, ngắt giữa chừng, hoàn tác sạch rồi tiêm luật |
+| Bộ định tuyến URL nội bộ | Internal URL router (`scheme://`) | Quy chuẩn hóa tài nguyên `conflict://`, `agent://`, `skill://`, `memory://`, `pr://` |
+| Lớp phủ sao chép khi ghi | Copy-on-Write workspace overlay (CoW) | Cô lập tác tử phụ trên bản ghi chênh lệch `upper` và phát hiện xung đột 3 chiều |
+| Cố vấn mô hình kép | Dual-model turn advisor | Mô hình thứ hai giám sát từng lượt sau lớp che bí mật để cảnh báo hoặc chặn sớm |
+| Bộ kiểm tra SSRF từng bước | Hop-by-hop SSRF URL policy (`SafePublicUrl`) | Kiểm tra dải IP riêng tư, CGNAT, metadata và IPv4-mapped IPv6 ở mỗi lần redirect |
+| Bộ phân tích HTML không DOM | Zero-DOM streaming HTML fold | Tách tiêu đề, liên kết, JSON-LD và phát hiện vỏ SPA với bộ nhớ ngăn xếp `O(1)` |
+| Monoid báo cáo kiểm toán | Audit report commutative monoid | Gom phát hiện theo `BTreeSet` chống trùng lặp và tính điểm sức khỏe bão hòa |
+| Tổng có thể vắng mặt | Nullable sum monoid (`NullableSum`) | Phân biệt thiếu dữ liệu (`None`) với bằng không (`Some(0)`) trong Share of Voice GEO |
+| Tối ưu hóa công cụ sinh | Generative Engine Optimization (GEO) | Đo lường tỷ lệ nhắc thương hiệu và trích dẫn nguồn trên câu trả lời của mô hình AI |
+| Hợp đồng token thiết kế bốn tầng | Four-layer design token contract | Phân lớp `A1`/`A2`/`B`/`C`, dẫn xuất bảng màu HSV 10 bậc và kiểm tra vòng lặp `var(--*)` |
+| Bộ giải bố cục tự động hai lượt | Two-pass auto-layout solver | Tính kích thước nội tại từ dưới lên rồi cấp hộp tọa độ từ trên xuống trên Scene Graph |
+| Con trỏ khóa kéo cây Huet | Huet tree zipper (`NodeZipper`) | Định vị nút đang sửa bằng ngữ cảnh cha-con bất biến hỗ trợ Undo/Redo tức thì |
+| Hội đồng thẩm định thiết kế | Critique Theater / Design Jury | Máy trạng thái đánh giá đa vai trò theo trọng số, pha kết thúc dính và bánh cóc tuân thủ |
+| Đặc tả bộ điều hợp hướng dữ liệu | Data-driven agent runtime spec | Mô tả 27 CLI qua dữ liệu thuần thay vì thừa kế lớp, kèm chuẩn hóa luồng sự kiện |
 
 ## Ghi chú về cách dịch

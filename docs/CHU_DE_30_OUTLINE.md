@@ -1,6 +1,6 @@
 # Chủ đề 30 — Xây Dựng 7 Công Cụ AI Hiện Đại Từ Số Không Bằng Rust 2024 Thuần `std` & Lập Trình Hàm (`ch113`–`ch120`)
 
-> Trạng thái: **đang triển khai (kế hoạch đã được phê duyệt)**. Tài liệu đặc tả này là bản thiết kế gốc cho Chủ đề 30 — đi sau Chương 112 (Chủ đề 29), không chèn hoặc đánh số lại các chương cũ. Mọi tham chiếu tiến tới các chương chưa xuất bản chỉ nằm trong `docs/` để giữ xanh `scripts/check-docs.py` trên mỗi commit từng chương.
+> Trạng thái: **đã hoàn thành**. Toàn bộ tám chương `ch113`–`ch120` cùng tám crate Rust 2024 thuần `std` (`code/ch113`–`code/ch120`) đã được xuất bản lên nhánh `feat/chu-de-30-functional-oss-agents`, đăng ký trong `SUMMARY.md` (Chủ đề 30), `Cargo.toml` / `Cargo.lock`, `README.md`, `ROADMAP.md`, `GLOSSARY.md` (Mục 23), `AGENTS.md` và vượt qua toàn bộ 7 kiểm tra CI (**120 chương · 30 chủ đề · 125 crate · 2.559 bài kiểm thử**).
 
 ---
 
@@ -142,13 +142,13 @@ Mỗi chương là **1 commit sạch qua `but commit`**, cập nhật đồng b�
 
 ## 7. Cổng Nghiệm Thu (Definition of Done)
 
-Mỗi commit chương trên nhánh `feat/chu-de-30-functional-oss-agents` chỉ được phép tạo khi **tất cả 7 kiểm tra** sau đều xanh:
+Mỗi commit chương trên nhánh `feat/chu-de-30-functional-oss-agents` đã vượt qua toàn bộ 7 cổng kiểm tra:
 1. `RUSTFLAGS="-D warnings" cargo fmt --all --check`
 2. `RUSTFLAGS="-D warnings" cargo clippy --workspace --all-targets --locked -- -D warnings`
-3. `RUSTFLAGS="-D warnings" cargo test --workspace --locked`
-4. `python3 scripts/check-docs.py`
-5. `python3 scripts/check-book-code.py --jobs 4`
-6. `python3 scripts/check-katex.py --chapters 113-N` (`0` span lỗi)
-7. `./scripts/build-book.sh` (`0` cảnh báo ngoài whitelist)
+3. `RUSTFLAGS="-D warnings" cargo test --workspace --locked` (**2.559 passed, 0 failed**)
+4. `python3 scripts/check-docs.py` (**120 chương, 125 crate: 0 lỗi**)
+5. `python3 scripts/check-book-code.py --jobs 4` (quét toàn bộ 120 chương: **Không có LỖI**)
+6. `python3 scripts/check-katex.py --chapters 113-120` (**0** span lỗi)
+7. `./scripts/build-book.sh` (**0** cảnh báo ngoài whitelist)
 
-Khi xong `ch120`, toàn nhánh có lịch sử commit sạch từng chương, `GLOSSARY.md` (Mục 23), `AGENTS.md` (§6) và tài liệu này đều được cập nhật trạng thái hoàn thành — **dừng trước `but push`** để người dùng tự kiểm tra.
+Khi xong `ch120`, toàn nhánh có lịch sử commit sạch từng chương, `GLOSSARY.md` (Mục 23), `AGENTS.md` (§6) và tài liệu này đều đã được cập nhật trạng thái hoàn thành — dừng trước `but push` để người dùng tự kiểm tra.
