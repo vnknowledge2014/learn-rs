@@ -808,4 +808,4 @@ pub fn exercise_geo_mentions_sov_monoid_and_mcp() {
 - [TahaHachana/OpenSEO](https://github.com/TahaHachana/OpenSEO) (commit `dc68a977c781ebcc1d068d8a2b9f793e9db3e8cf`): `crates/openseo-core/src/{source.rs, render.rs, rules/mod.rs}`.
 - [RFC 9309 — Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309) và [RFC 9110 — Retry-After](https://www.rfc-editor.org/rfc/rfc9110).
 
-Chương trước: [Chương 117 — Xây Dựng Oh-My-Pi Từ Đầu](chuong_117.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
+Chương trước: [Chương 117 — Xây Dựng Oh-My-Pi Từ Đầu](chuong_117.md) · Chương tiếp theo: [Chương 119 — Xây Dựng OpenDesign Từ Đầu](chuong_119.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
