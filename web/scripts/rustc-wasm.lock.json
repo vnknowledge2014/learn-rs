@@ -1,0 +1,21 @@
+{
+  "repo": "AngelOnFira/wasm-rustc",
+  "tag": "artifacts-test-7",
+  "edition": "2024",
+  "target": "wasm32-wasip1",
+  "maxChunkBytes": 16777216,
+  "assets": {
+    "rustc-wasm.tar.zst": {
+      "sha256": "a96f6d53afff3c95d6387def27f6ddb53a02575679dc6c981d60797c32dcd022",
+      "extractBasename": "rustc.wasm",
+      "stripWasm": true,
+      "key": "rustc"
+    },
+    "wasip1-sysroot.tar.zst": {
+      "sha256": "4eedff7b0cd4330bfe226734b67751a97fac5572ac55392e93f9d3e4886a277d",
+      "extractBasename": "sysroot-wasip1.bundle",
+      "stripWasm": false,
+      "key": "sysroot"
+    }
+  }
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rust Masterclass Lab — Học Rust Từ Số 0 Đến System Design</title>
+    <meta
+      name="description"
+      content="Giáo trình Rust Masterclass tương tác: 120 chương, 30 chủ đề, 8 lộ trình, 125 crate Rust 2024, 7 sơ đồ isometric, Rust Playground, SQLite nội bộ và AI Tutor 80% ASD-STE100."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var s = localStorage.getItem('color-scheme');
+        document.querySelector('meta[name="color-scheme"]').content =
+          s === 'light' || s === 'dark' ? s : 'light dark';
+        var l = localStorage.getItem('rust-lab-locale');
+        if (l === 'en' || l === 'vi') {
+          document.documentElement.lang = l;
+        }
+      } catch (e) {}
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Rust Masterclass Lab — Interactive Visual Rust Curriculum" />
+    <meta
+      property="og:description"
+      content="120 chapters, 30 topics, 8 career tracks, 125 Rust 2024 crates, 7 interactive isometric diagrams, Rust Playground, local SQLite, and 80% ASD-STE100 AI Tutor."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      :root:has(> head > meta[name='color-scheme'][content='dark']) {
+        color-scheme: dark;
+      }
+      :root:has(> head > meta[name='color-scheme'][content='light']) {
+        color-scheme: light;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        font-family:
+          ui-sans-serif,
+          -apple-system,
+          BlinkMacSystemFont,
+          'SF Pro Display',
+          'Segoe UI',
+          Inter,
+          system-ui,
+          sans-serif;
+        background-color: #f7f6f4;
+        color: #171a1f;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          background-color: #0c0f12;
+          color: #edf2f6;
+        }
+      }
+      html:has(> head > meta[name='color-scheme'][content='dark']),
+      html:has(> head > meta[name='color-scheme'][content='dark']) body {
+        background-color: #0c0f12;
+        color: #edf2f6;
+      }
+      html:has(> head > meta[name='color-scheme'][content='light']),
+      html:has(> head > meta[name='color-scheme'][content='light']) body {
+        background-color: #f7f6f4;
+        color: #171a1f;
+      }
+      #app {
+        min-height: 100dvh;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

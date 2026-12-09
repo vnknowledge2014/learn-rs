@@ -9,3 +9,11 @@ book/
 
 # Thư mục điều phối tác tử tạm thời
 .agents/teamwork/
+
+# Ứng dụng web tương tác (build/deps/generated)
+web/node_modules/
+web/dist/
+web/.pagespeed/
+web/public/content/
+web/public/rustc/
+web/src/lib/curriculum/generated/

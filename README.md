@@ -176,6 +176,18 @@ cargo install mdbook
 mdbook serve --open     # mở sách trong trình duyệt, tự tải lại khi bạn sửa nội dung
 ```
 
+### 🧪 Phòng Thí Nghiệm Tương Tác Web (Svelte 5 + `rustc.wasm` 2024 + 6 Teardown 3D + SQLite + AI Tutor STE100)
+
+Ngoài mdBook, thư mục `web/` cung cấp ứng dụng web tương tác chạy hoàn toàn trên trình duyệt (**zero-backend**, triển khai 1 chạm lên **GitHub Pages / Vercel / Cloudflare Workers**): trình biên dịch **`rustc.wasm` (Rust 2024 Edition → `wasm32-wasip1`) + `libstd` sysroot** chia chunk `<= 16 MiB` kèm Cache API offline (biên dịch, kiểm tra lỗi `rustc` và chạy `#[test]` ngay trên trình duyệt, không cần server và không cần header COOP/COEP), 7 sơ đồ Isometric SVG có Auto-Tour, 6 mô phỏng 3D Teardown Cutaway chọn lọc cho 14 chương phần cứng/hệ thống, SQLite WASM + IndexedDB, tìm kiếm 719 thuật ngữ / 63 mã lỗi `rustc`, và gia sư AI **80% ASD-STE100**:
+
+```bash
+cd web
+npm install
+npm run fetch:rustc   # tải và chia chunk <=16 MiB cho rustc.wasm + sysroot (tùy chọn khi bật biên dịch WASM local)
+npm run dev           # phát triển cục bộ
+npm run build:full    # build đầy đủ (dist/ deploy thẳng GitHub Pages, Vercel hoặc npx wrangler deploy)
+```
+
 ---
 
 ## 💡 Hướng Dẫn Sử Dụng

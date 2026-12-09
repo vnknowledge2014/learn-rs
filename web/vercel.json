@@ -1,0 +1,31 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run fetch:rustc && npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/rustc/(.*\\.part[0-9]+)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/rustc/manifest.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/ollama-cloud/(.*)",
+      "destination": "https://ollama.com/$1"
+    }
+  ]
+}

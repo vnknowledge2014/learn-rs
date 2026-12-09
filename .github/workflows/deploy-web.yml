@@ -1,0 +1,78 @@
+name: Deploy Interactive Web Lab (GitHub Pages)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "web/**"
+      - "*.md"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-web"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache rustc.wasm release archives
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/learn-rs-rustc
+          key: learn-rs-rustc-${{ hashFiles('web/scripts/rustc-wasm.lock.json') }}
+
+      - name: Fetch and chunk wasm-rustc toolchain
+        run: npm run fetch:rustc
+
+      - name: Build content, typecheck and test
+        run: npm run check && npm test
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Build production bundle
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: npm run build
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./web/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

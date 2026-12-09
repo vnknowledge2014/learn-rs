@@ -1,0 +1,38 @@
+{
+  "name": "learn-rs-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build:content": "node scripts/build-content.mjs",
+    "fetch:rustc": "node scripts/fetch-rustc-wasm.mjs",
+    "predev": "npm run build:content",
+    "dev": "vite",
+    "prebuild": "npm run build:content",
+    "build": "vite build",
+    "build:full": "npm run fetch:rustc && npm run build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "precheck": "npm run build:content",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "pretest": "npm run build:content",
+    "test": "vitest run",
+    "audit:psi": "node scripts/audit-pagespeed.mjs http://127.0.0.1:4173 --local --strategy=both"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/sql.js": "^1.16.1",
+    "@types/three": "^0.187.0",
+    "fzstd": "^0.1.1",
+    "katex": "^0.16.22",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
+    "sql.js": "^1.17.0",
+    "three": "^0.187.0"
+  }
+}
