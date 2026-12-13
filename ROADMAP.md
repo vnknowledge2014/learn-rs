@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 120 chương · 30 chủ đề · 125 crate · 2.559 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 124 chương · 31 chủ đề · 129 crate · 2.642 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–120 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–124 | Mười lĩnh vực Rust có lợi thế không thể thay thế |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -180,6 +180,20 @@ ch13–20 (FP & Laws) + ch62–63, 68
                           │ ★ 120: FUNCTIONAL AGENTIC STUDIO ★    │
                           │ Unified Core (State,Event)->(S,Eff[]) │
                           │ End-to-End Launch on MockStudioShell  │
+                          └───────────────────┬───────────────────┘
+                                              │
+                                              ▼
+                          ┌───────────────────────────────────────┐
+                          │ CHỦ ĐỀ 31: AGENT HARNESS COURSE 121–123│
+                          │ M00–11: Loop/Tools · Context · Memory │
+                          │ Typestate Plan · Semaphore · HITL/MCP │
+                          └───────────────────┬───────────────────┘
+                                              │
+                                              ▼
+                          ┌───────────────────────────────────────┐
+                          │ ★ 124: PRODUCTION AGENT HARNESS ★     │
+                          │ PromptReg · MicroUsd · FNV-1a Cache   │
+                          │ Pure-std MCP JSON-RPC · 7-Point Audit │
                           └───────────────────────────────────────┘
 ```
 
@@ -221,6 +235,10 @@ ch13–20 (FP & Laws) + ch62–63, 68
 | 118 | **13–20, 30, 88** | Xây động cơ kiểm toán SEO/GEO thuần hàm: `SafePublicUrl` SSRF, tách HTML 0-DOM `Iterator::fold`, `AuditReport` Monoid, `SiteGraph` & `NullableSum` SoV |
 | 119 | **13–20, 62–63, 68** | Xây không gian thiết kế AI: token 4 tầng + HSV, Figma IR + Auto-Layout 2 lượt, Huet `NodeZipper` + Undo/Redo, Critique Jury & `RuntimeAgentSpec` |
 | **120** | **113, 114, 115, 116, 117, 118, 119** | **Capstone III**: hợp nhất tất cả 7 kiến trúc vào một Lõi Thuần Hàm `(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` trên `MockStudioShell` |
+| 121 | **01–30, 56, 86** | Chuyển thể M00–M03 `agent-harness-course` (MIT) sang Rust thuần `std`: JSON RFC-8259 tất định (`BTreeMap`), trait `LlmProvider` (`MockLlmProvider` + `OllamaTcpProvider`), `eval_math_expr` đệ quy xuống & `ToolRegistry` |
+| 122 | **121, 20, 87** | Chuyển thể M04–M07: `ContextManager` ghim `System + Goal`, `InMemoryStore`/`JsonFileStore` ghi nguyên tử, Typestate `PlanSession<Draft \| Executing \| Done>` kèm Kahn DAG & `ReflectionRunner` |
+| 123 | **122, 48–50, 88–90** | Chuyển thể M08–M11: `Semaphore` từ `Mutex + Condvar` + `PermitGuard` RAII, `GuardrailEngine` + HITL `ApprovalGate`, `Tracer` JSONL + ASCII timeline & `SubAgentOrchestrator` cô lập ngữ cảnh |
+| **124** | **121, 122, 123** | **Capstone IV (M12–M14)**: hợp nhất `PromptRegistry` versioning/rollback, `CostTracker` số nguyên `MicroUsd(u64)`, `RequestCache` FNV-1a, giao thức **MCP JSON-RPC 2.0 thuần `std`** (`inspect_tools` 0 token LLM) & kiểm toán 7 tiêu chí `ProductionReadinessReport` |
 
 ---
 
@@ -243,9 +261,9 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 `01–30` → `74` (bố cục bộ nhớ) → `80` (CPU sâu) → `81` (GPU) → `66–67` (nhúng, phần cứng số) → `79` (FPGA cho giao dịch)
 
 ### Nhánh E — Kỹ sư Tác tử AI, Bộ khung & Hệ tự hành
-`01–30` → `34–35` (CSDL/WAL/MVCC) → `48–50, 54` (hệ phân tán/Actor/lũy đẳng) → `55–57, 59` (kiểm thử/bảo mật web/mở rộng) → `70, 76–77` (mã hóa/đồng hồ ảo/quản trị rủi ro) → `86–90` → **`91` ★**
+`01–30` → `34–35` (CSDL/WAL/MVCC) → `48–50, 54` (hệ phân tán/Actor/lũy đẳng) → `55–57, 59` (kiểm thử/bảo mật web/mở rộng) → `70, 76–77` (mã hóa/đồng hồ ảo/quản trị rủi ro) → `86–90` → **`91` ★** → `121–123` (chuyển thể M00–M11 Agent Harness thuần `std`: JSON/Tools, Context Pinning, Typestate DAG, Semaphore, HITL, JSONL Tracer, SubAgents) → **`124` ★** (Capstone IV M12–M14: `PromptRegistry`, `MicroUsd`, Cache FNV-1a, MCP JSON-RPC 2.0 thuần `std` & Kiểm toán Sản xuất 7 điểm)
 
-> Nhánh chuyên sâu về kỹ nghệ harness, quản lý ngân sách KV-cache, chuẩn hóa SKILL.md, đồ thị kép, độ bền WAL/Saga, và điều phối đa tác tử cấp sản xuất. Chương 91 tích hợp toàn bộ thành bộ khung tác tử lập trình tự hành an toàn.
+> Nhánh chuyên sâu về kỹ nghệ harness, quản lý ngân sách KV-cache, chuẩn hóa SKILL.md, đồ thị kép, độ bền WAL/Saga, điều phối đa tác tử cấp sản xuất và lộ trình thực chiến M00–M14 từ số không (`jiminelee/agent-harness-course`, MIT) bằng Rust 2024 thuần `std`. Chương 91 và Chương 124 lần lượt khép lại hai giai đoạn xây dựng bộ khung tác tử lập trình tự hành và đóng gói khai thác sản xuất.
 
 ### Nhánh F — Kỹ sư Kiến trúc LLM, Động cơ Suy luận & Hậu huấn luyện RLVR
 `01–30` → `55, 64` (kiểm thử/lập lịch HĐH) → `80–81` (CPU sâu/SIMD, GPU/SIMT) → `83–84` (toán số học/xác suất) → `92–96` → **`97` ★** *(đọc nối với `86, 94` để nắm trọn hai phía máy khách–máy chủ của KV-cache)*
@@ -278,6 +296,17 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 | `every-app/open-seo` (`v0.1.34`) + `TahaHachana/OpenSEO` | `MIT` / `Apache-2.0` | `67c22388ece0` / `dc68a977c781` | **Ch 118** | `SafePublicUrl` hop-by-hop SSRF + `robots.txt`/sitemap đệ quy, tách HTML 0-DOM `Iterator::fold` + `SourceMap`, `AuditIssueType` (33+4) & `AuditReport` Monoid + `RenderDiff`, `SiteGraph` (dupes, headed chains + headless cycles, broken links, orphans), Priority Frontier + 429 backoff, GEO offset-preserving match + `NullableSum` SoV, MCP JSON-RPC |
 | `nexu-io/open-design` | `Apache-2.0` | `de4359c6ee6b` | **Ch 119** | `TOKEN_SCHEMA` 4 tầng + bảng màu HSV 10 bậc, Figma IR `Rc<DesignNode>` + Auto-Layout 2 lượt + WCAG/anti-AI-slop, Huet `NodeZipper` + `EditPatch` 9 biến thể + Undo/Redo, Codegen + `DeliverableSyntax`, `PromptComposer` 8 tầng, Critique Theater Jury (0.4/0.2/0.2/0.2) + ratchet, `RuntimeAgentSpec` (OpenCode/Pi/Claude/ACP) & `od mcp` |
 | Hợp nhất cả 7 kiến trúc (`ch113`–`ch119`) | `Pure std` | — | **Ch 120 ★** | Capstone III `Functional Agentic Studio`: một lõi thuần hàm `(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` nối Rune Kahn kernel + Pi `SessionTree`/TUI + OpenCode `Policy`/Merkle + OMO Router/Gate/Boulder + OMP Hashline v2/TTSR/CoW + OpenDesign Tokens/Zipper/Jury + OpenSEO 0-DOM/GEO trên `MockStudioShell` |
+
+---
+
+## 3.2 Bản đồ phủ `jiminelee/agent-harness-course` (Chủ đề 31 — Clean-Room Rust `std`)
+
+| Mô-đun gốc (`jiminelee/agent-harness-course`, MIT `46847ae`) | Chương | Thành phần Rust 2024 thuần `std` tương ứng |
+|---|---|---|
+| **Modules 00–03** (`baseline`, `agent_loop`, `first_tool`, `tool_registry`) | **Ch 121** | `json` RFC-8259 (`BTreeMap`), `LlmProvider` (`MockLlmProvider` + `OllamaTcpProvider` HTTP/1.1 `TcpStream`), `eval_math_expr` đệ quy xuống, `ToolRegistry::dispatch`, `run_baseline` & `AgentLoop` |
+| **Modules 04–07** (`context`, `memory`, `planning`, `error_recovery`) | **Ch 122** | `ContextManager` ghim `System + Goal`, `InMemoryStore` / `JsonFileStore` ghi nguyên tử, Typestate `PlanSession<Draft \| Executing \| Done>` + Kahn DAG & `ReflectionRunner` (`ErrorClass`) |
+| **Modules 08–11** (`parallel`, `guardrails`, `observability`, `multi_agent`) | **Ch 123** | `Semaphore` (`Mutex + Condvar`) + RAII `PermitGuard`, `execute_parallel_bounded` / `simulate_bounded_makespan`, `GuardrailEngine` + HITL `ApprovalGate` + `AuditLog`, `Tracer` JSONL/ASCII & `SubAgentOrchestrator` |
+| **Modules 12–14** (`agent_harness/`, `mcp_tools`, `production_roadmap`) | **Ch 124 ★** | **Capstone IV**: `PromptRegistry` versioning/rollback, `CostTracker` số nguyên `MicroUsd(u64)`, `RequestCache` FNV-1a, **MCP JSON-RPC 2.0 thuần `std`** (`inspect_tools` 0 token LLM), `AgentHarness` & `ProductionReadinessReport` (7 tiêu chí) |
 
 ---
 
@@ -388,7 +417,7 @@ Ghi rõ để bạn không đi tìm:
 - **Mã khai thác chạy trên hệ thống thật.** Toàn bộ Chủ đề 28 (Ch 98–105) và Chủ đề 29 (Ch 106–112) là **giáo dục thuần túy**: mọi mô phỏng chạy trên dữ liệu tổng hợp tất định (`MockFilesystem`, `MockNetwork`, `MockShell`, `MockWiFiLab`, `MockADMapper`, `MockADAttacks`, `MockOSINTAgent`, `MockPostExploit`, `MockReportingLab`, `MockCapstoneLab`) hoặc trên binary do chính giáo trình tạo ra bằng `unsafe`. Không mã nào kết nối tới hệ thống thật ngoài loopback; các socket đều bind `127.0.0.1:0`. Crate wireless không nhận interface, không điều khiển radio và không phát/deauthenticate frame. Crate AD không có LDAP/RPC/SMB query, Kerberos network call, credential thật hoặc collector; `ch108` cũng không có credential dumping, process injection, token manipulation hay replication RPC. Crate `ch109` là passive-only trên `.example` và RFC1918, không query OSINT, API key, secret thô hay dữ liệu cá nhân thật. Crate `ch110` chỉ audit snapshot read-only dùng vị trí ảo `virtual://`, không chạm OS/process/filesystem thật và cấm thu thập credential hay hướng dẫn evasion. Crate `ch111` kiểm tra Scope/RoE trước khi chạy module, tính CVSS 3.1 và kết xuất báo cáo JSON/Markdown tất định trên dữ liệu tổng hợp, tự động che secret/PII và cấm đưa credential thô hay claim khai thác chưa xác minh vào báo cáo. Crate `ch112` điều phối 6 adapter giả lập qua trait chung `PentestModule`, khóa checkpoint/resume, thực thi đối kháng Red-vs-Blue tất định và **giữ Cloud pentest nằm ngoài phạm vi Phần II**.
 - **Công cụ khai thác dùng sẵn.** Không Metasploit, không Impacket, không `hashcat`, không `sqlmap`. Tất cả được cài lại từ đầu bằng Rust thuần `std` theo đặc tả RFC/FIPS công khai.
 - **Nội dung bản quyền của các nguồn tham khảo.** Chúng ta dùng phân loại và tên bài để định hướng, rồi tự cài lại từ đầu bằng Rust.
-- **Kết nối LLM thật, crawler mạng thật hay cửa sổ GPU thật trong Chủ đề 30.** Các crate từ Chương 113 đến 120 chạy 100% offline qua các `Mock*` trait/runtime (`MockRuntime`, `MockOmoHost`, `Drive`, `MockTerminal`, `MockOmpHost`, `MockSiteFixture`, `MockStudioShell`) trên đồng hồ ảo và `BTreeMap`, giữ kiểm thử tất định dưới 100 ms trên mọi hệ điều hành.
+- **Kết nối LLM thật, crawler mạng thật hay cửa sổ GPU thật trong Chủ đề 30–31.** Các crate từ Chương 113 đến 124 chạy 100% offline qua các `Mock*` trait/runtime (`MockRuntime`, `MockOmoHost`, `Drive`, `MockTerminal`, `MockOmpHost`, `MockSiteFixture`, `MockStudioShell`, `MockLlmProvider`, `InMemoryMcpClient`) trên đồng hồ ảo và `BTreeMap`, giữ kiểm thử tất định dưới 100 ms trên mọi hệ điều hành và sẵn sàng cho `wasm32-wasip1`. Riêng `ch121` bổ sung tùy chọn `--ollama` dùng `std::net::TcpStream` chỉ kích hoạt trên máy native (`#[cfg(not(target_arch = "wasm32"))]`).
 
 ---
 
@@ -418,6 +447,10 @@ cargo run -p ch117               # Oh-My-Pi thuần hàm: Hashline v2, TTSR du h
 cargo run -p ch118               # OpenSEO thuần hàm: tách HTML 0-DOM, AuditReport Monoid, đồ thị liên kết & GEO NullableSum trên MockSiteFixture
 cargo run -p ch119               # OpenDesign thuần hàm: Token 4 tầng + HSV, Huet Zipper Undo/Redo, Critique Theater & CLI adapters
 cargo run -p ch120               # Capstone III: Functional Agentic Studio hợp nhất cả 7 kiến trúc trên MockStudioShell
+cargo run -p ch121               # Agent Harness M00-03: Baseline vs Vòng lặp tác tử + ToolRegistry thuần std (--ollama tùy chọn)
+cargo run -p ch122               # Agent Harness M04-07: Ghim ngữ cảnh, Trí nhớ bền vững, Typestate DAG & Tự phản biện
+cargo run -p ch123               # Agent Harness M08-11: Semaphore song song, HITL guardrails, Tracer JSONL/ASCII & Đa tác tử
+cargo run -p ch124               # Capstone IV (M12-14): PromptRegistry, MicroUsd, Cache FNV-1a, MCP JSON-RPC & Kiểm toán 7 điểm
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.

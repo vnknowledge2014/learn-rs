@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { loadGlossaryAndErrors } from '../curriculum/loader';
-  import { CHAPTER_INDEX, QUIZ_INDEX, TOPICS, TRACKS } from '../curriculum/meta';
+  import { CHAPTER_INDEX, QUIZ_INDEX, REPO_STATS, TOPICS, TRACKS } from '../curriculum/meta';
   import type { GlossaryEntry, RustcErrorEntry } from '../curriculum/types';
   import { appStore } from '../state/store.svelte';
 
@@ -186,8 +186,8 @@
         class="dlg-input"
         bind:value={query}
         placeholder={appStore.locale === 'vi'
-          ? 'Tìm 120 chương, 63 lỗi E0xxx, 719 thuật ngữ, Nhánh A–H...'
-          : 'Search 120 chapters, 63 E0xxx errors, 719 glossary terms, Tracks...'}
+          ? `Tìm ${REPO_STATS.chapters} chương, ${REPO_STATS.rustcErrors} lỗi E0xxx, ${REPO_STATS.glossaryTerms} thuật ngữ, Nhánh A–H...`
+          : `Search ${REPO_STATS.chapters} chapters, ${REPO_STATS.rustcErrors} E0xxx errors, ${REPO_STATS.glossaryTerms} glossary terms, Tracks...`}
       />
       <button type="button" class="dlg-close" onclick={closeDialog}>Esc</button>
     </div>

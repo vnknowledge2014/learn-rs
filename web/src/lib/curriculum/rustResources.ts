@@ -104,7 +104,7 @@ export const LEARNING_STAGES: LearningStageMilestone[] = [
     },
     checkpoint: {
       en: 'Complete your chosen Stage II branch before entering Track A–H.',
-      vi: 'Hoàn thành nhánh Stage II tương ứng trước khi vào chuyên sâu Chủ đề 22–30.',
+      vi: 'Hoàn thành nhánh Stage II tương ứng trước khi vào chuyên sâu Chủ đề 22–31.',
     },
     chapterId: 'ch56',
   },
@@ -404,6 +404,23 @@ export const RUST_RESOURCES: RustResourceEntry[] = [
       vi: 'Chưng cất thành Lõi Thuần Hàm chuẩn mực ở Chủ đề 30 (Ch 113–120).',
     },
     relatedChapterId: 'ch120',
+  },
+  {
+    id: 'agent-harness-course',
+    title: 'Agent Harness Course — 15 Modules (jiminelee, MIT)',
+    url: 'https://jiminelee.github.io/agent-harness-course/',
+    category: 'ai-agents',
+    level: 'intermediate',
+    tracks: ['E'],
+    summary: {
+      en: 'Step-by-step curriculum from M00 Baseline to M14 Production: Tool Loop, Context Pinning, Planning, Parallelism, HITL, Tracing, Cost, Cache, and MCP.',
+      vi: 'Khóa học từ M00 Baseline tới M14 Sản xuất: Vòng lặp tool, Ghim ngữ cảnh, Lập kế hoạch, Semaphore, HITL, Trace, Chi phí, Cache & MCP.',
+    },
+    whyItMatters: {
+      en: 'Converted cleanly 100% into zero-dependency Rust 2024 pure-std crates across Topic 31 (Ch 121–124).',
+      vi: 'Đã chuyển thể 100% sang Rust 2024 thuần std không crate ngoài ở Chủ đề 31 (Ch 121–124).',
+    },
+    relatedChapterId: 'ch124',
   },
   {
     id: 'rustonomicon',

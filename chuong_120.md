@@ -713,4 +713,4 @@ Chương 120 hoàn tất hành trình **Chủ đề 30** bằng việc chứng m
 
 - Hệ sinh thái 7 dự án tham chiếu của Chủ đề 30: `anomalyco/opencode` (`ch113`), `code-yeongyu/oh-my-openagent` (`ch114`), `anomalyco/opencode-rune` (`ch115`), `earendil-works/pi` (`ch116`), `can1357/oh-my-pi` (`ch117`), `every-app/open-seo` & `TahaHachana/OpenSEO` (`ch118`), và `nexu-io/open-design` (`ch119`).
 
-Chương trước: [Chương 119 — Xây Dựng OpenDesign Từ Đầu](chuong_119.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+Chương trước: [Chương 119 — Xây Dựng OpenDesign Từ Đầu](chuong_119.md) | Chương tiếp: [Chương 121 — Từ Một Lời Gọi LLM Đến Vòng Lặp Tác Tử & Sổ Đăng Ký Công Cụ Định Kiểu](chuong_121.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).

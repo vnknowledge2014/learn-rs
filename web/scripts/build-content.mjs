@@ -692,7 +692,7 @@ function diagramKindForChapter(num, id) {
   if (num === 10 || num === 11 || num === 13 || num === 14 || (num >= 16 && num <= 20) || num === 58 || num === 60) {
     return 'iterator-fp';
   }
-  if ((num >= 43 && num <= 47) || num === 56 || (num >= 86 && num <= 120)) return 'agent-pure-core';
+  if ((num >= 43 && num <= 47) || num === 56 || (num >= 86 && num <= 124)) return 'agent-pure-core';
   return 'async-actor-system';
 }
 
@@ -702,7 +702,7 @@ function stageForTopic(topicId) {
   return 3;
 }
 
-const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120]);
+const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120, 124]);
 
 function truncateWords(text, maxWords = 24) {
   const clean = stripMarkdown(text)
@@ -947,7 +947,7 @@ for (let i = 0; i < summaryLines.length; i++) {
 // Add Appendix A (Fantasy Land)
 const appendixMeta = {
   id: 'phu-luc-a',
-  number: 121,
+  number: 125,
   file: 'PHU_LUC_A_FANTASY_LAND.md',
   topicId: 3,
   stage: 1,
@@ -1171,7 +1171,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 2559,
+    testsCount: 2642,
   },
   topics,
   chapters: chapterMetaOut,

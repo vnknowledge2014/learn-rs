@@ -145,7 +145,7 @@
       aria-pressed={!showRoadmapMode}
       onclick={() => appStore.setSidebarMode('catalog')}
     >
-      <span>{appStore.locale === 'vi' ? 'Tất cả 120' : 'All 120 Ch'}</span>
+      <span>{appStore.locale === 'vi' ? `Tất cả ${REPO_STATS.chapters}` : `All ${REPO_STATS.chapters} Ch`}</span>
     </button>
   </div>
 
@@ -211,8 +211,8 @@
           <h3>{appStore.locale === 'vi' ? 'Chưa có Lộ trình cá nhân' : 'No Active Roadmap Yet'}</h3>
           <p>
             {appStore.locale === 'vi'
-              ? 'Phỏng vấn AI (/grill-me) hoặc chọn Nhánh A–H để sắp xếp lại 120 chương theo mục tiêu của bạn.'
-              : 'Run /grill-me or pick a Track A–H so this sidebar structures your 120 chapters.'}
+              ? `Phỏng vấn AI (/grill-me) hoặc chọn Nhánh A–H để sắp xếp lại ${REPO_STATS.chapters} chương theo mục tiêu của bạn.`
+              : `Run /grill-me or pick a Track A–H so this sidebar structures your ${REPO_STATS.chapters} chapters.`}
           </p>
           <div class="rm-empty-actions">
             <button
@@ -242,11 +242,11 @@
         type="search"
         class="cat-filter"
         bind:value={filterText}
-        placeholder={appStore.locale === 'vi' ? 'Lọc nhanh 120 chương...' : 'Filter 120 chapters...'}
+        placeholder={appStore.locale === 'vi' ? `Lọc nhanh ${REPO_STATS.chapters} chương...` : `Filter ${REPO_STATS.chapters} chapters...`}
       />
     </div>
 
-    <nav class="module-list" aria-label={appStore.locale === 'vi' ? '30 Chủ đề & 120 Chương' : '30 Topics & 120 Chapters'}>
+    <nav class="module-list" aria-label={appStore.locale === 'vi' ? `${REPO_STATS.topics} Chủ đề & ${REPO_STATS.chapters} Chương` : `${REPO_STATS.topics} Topics & ${REPO_STATS.chapters} Chapters`}>
       {#each STAGES as stage (stage.id)}
         <div class="track-label mono">{stage.code} · {stage.chapterRange}</div>
         {#each TOPICS.filter((t) => t.stage === stage.id && topicMatches(t.id)) as topic (topic.id)}

@@ -1,5 +1,12 @@
 import { loadChapter } from '../curriculum/loader';
-import { CHAPTER_INDEX, getChapterMeta, QUIZ_INDEX, TOPICS, TRACKS } from '../curriculum/meta';
+import {
+  CHAPTER_INDEX,
+  getChapterMeta,
+  QUIZ_INDEX,
+  REPO_STATS,
+  TOPICS,
+  TRACKS,
+} from '../curriculum/meta';
 import type { TrackId } from '../curriculum/types';
 import {
   addMasteryNote,
@@ -35,7 +42,7 @@ export const HARNESS_TOOL_SCHEMAS = [
     function: {
       name: 'get_sitemap',
       description:
-        'Return the complete curriculum index: 3 Stages, 30 Topics, 8 Tracks (A-H), and route structure.',
+        `Return the complete curriculum index: 3 Stages, ${REPO_STATS.topics} Topics, 8 Tracks (A-H), and route structure.`,
       parameters: { type: 'object', properties: {}, required: [] },
     },
   },
@@ -44,7 +51,7 @@ export const HARNESS_TOOL_SCHEMAS = [
     function: {
       name: 'search_knowledge',
       description:
-        'Search the local SQLite knowledge index covering 120 chapters + Appendix A, 30 topics, 8 tracks, 719 glossary terms, 63 rustc error codes, and Rust resources.',
+        `Search the local SQLite knowledge index covering ${REPO_STATS.chapters} chapters + Appendix A, ${REPO_STATS.topics} topics, 8 tracks, ${REPO_STATS.glossaryTerms} glossary terms, ${REPO_STATS.rustcErrors} rustc error codes, and Rust resources.`,
       parameters: {
         type: 'object',
         properties: {

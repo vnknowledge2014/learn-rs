@@ -28,11 +28,11 @@ function collectInlineNodes(blocks: ContentBlock[]): InlineNode[] {
 
 describe('Single-source curriculum content pipeline', () => {
   it('exposes full repository statistics, topics, tracks, and quiz metadata', () => {
-    expect(REPO_STATS.chapters).toBe(120);
-    expect(REPO_STATS.topics).toBe(30);
-    expect(REPO_STATS.crates).toBe(125);
-    expect(TOPICS).toHaveLength(30);
-    expect(CHAPTER_INDEX).toHaveLength(121); // 120 chapters + phu-luc-a
+    expect(REPO_STATS.chapters).toBe(124);
+    expect(REPO_STATS.topics).toBe(31);
+    expect(REPO_STATS.crates).toBe(129);
+    expect(TOPICS).toHaveLength(31);
+    expect(CHAPTER_INDEX).toHaveLength(125); // 124 chapters + phu-luc-a
     expect(TRACKS.map((t) => t.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     expect(QUIZ_INDEX).toHaveLength(6);
   });
@@ -77,6 +77,7 @@ describe('Single-source curriculum content pipeline', () => {
       loadChapter('ch98'),
       loadChapter('ch101'),
       loadChapter('ch120'),
+      loadChapter('ch124'),
     ]);
 
     let hasMathMl = false;

@@ -119,6 +119,8 @@ Phần II (Chủ đề 29, đã hoàn thành) đi sau ch105, không chèn hay đ
 
 Chủ đề 30 (ch113–120, đã hoàn thành) đi sau ch112, xây dựng lại bảy công cụ AI hiện đại từ đầu bằng Rust 2024 thuần `std` theo kiến trúc Lõi Thuần Hàm / Vỏ Mệnh Lệnh trên dữ liệu mô phỏng tất định. Đặc tả chi tiết nằm ở [docs/CHU_DE_30_OUTLINE.md](docs/CHU_DE_30_OUTLINE.md): ch113 OpenCode → ch114 Oh-My-OpenCode → ch115 OpenCode Rune → ch116 Pi → ch117 Oh-My-Pi → ch118 OpenSEO → ch119 OpenDesign → ch120 Capstone III Functional Agentic Studio.
 
+Chủ đề 31 (ch121–124, đã hoàn thành) đi sau ch120, chuyển thể toàn bộ 15 mô-đun của khóa học [Agent Harness Course (`jiminelee/agent-harness-course`, MIT)](https://jiminelee.github.io/agent-harness-course/) sang Rust 2024 thuần `std` (0 crate ngoài), chạy tất định ngoại tuyến và sẵn sàng cho `wasm32-wasip1` (tùy chọn `--ollama` dùng `TcpStream` chỉ kích hoạt trên native). Đặc tả chi tiết nằm ở [docs/CHU_DE_31_OUTLINE.md](docs/CHU_DE_31_OUTLINE.md): ch121 Loop & Typed Tools → ch122 Context, Memory, Typestate Planner & Reflection → ch123 Parallelism, Guardrails/HITL, JSONL Tracer & SubAgents → ch124 Capstone IV Production Harness & Pure-std MCP.
+
 Mỗi chương mới phải được đăng ký **trong cùng một PR hoàn chỉnh**: file chương, crate, `code/Cargo.toml`, `code/Cargo.lock`, entry `SUMMARY.md` và số liệu README/ROADMAP. Không thêm link tới chương chưa tồn tại hoặc workspace member thiếu thư mục.
 
 ---

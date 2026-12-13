@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getTopicMeta } from '../curriculum/meta';
+  import { getTopicMeta, REPO_STATS } from '../curriculum/meta';
   import type { ChapterFull } from '../curriculum/types';
   import type { RustLabState } from '../rust/types';
   import { appStore } from '../state/store.svelte';
@@ -112,7 +112,7 @@
         {/if}
         <span class="crumb-dot" aria-hidden="true">·</span>
         <span class="crumb-lesson mono">
-          {chapter.isAppendix ? 'APPENDIX A' : `CH ${chapter.number} / 120`}
+          {chapter.isAppendix ? 'APPENDIX A' : `CH ${chapter.number} / ${REPO_STATS.chapters}`}
         </span>
       </div>
 

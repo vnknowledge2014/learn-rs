@@ -13,7 +13,7 @@ export function buildSitemapText(): string {
     '8 Career Tracks (A–H):',
     ...TRACKS.map((t) => `- ${t.code}: ${t.title.en} | Capstone: ${t.capstoneId} | Prereq: ${t.prerequisites.en}`),
     '',
-    '30 Topics:',
+    `${REPO_STATS.topics} Topics:`,
     ...TOPICS.map(
       (t) =>
         `- Topic ${t.code} (Stage ${t.stage}): ${t.titleEn} / ${t.titleVi} | Chapters: ${t.chapterIds[0]}..${t.chapterIds[t.chapterIds.length - 1]}`,
@@ -29,17 +29,17 @@ const SITEMAP_TEXT = buildSitemapText();
 export const SITE_KNOWLEDGE_SKILL: SkillDefinition = {
   id: 'site-curriculum',
   name: 'site-curriculum',
-  source: 'learn-rs Master Curriculum (120 Chapters · 30 Topics · 8 Tracks · 125 Crates)',
+  source: `learn-rs Master Curriculum (${REPO_STATS.chapters} Chapters · ${REPO_STATS.topics} Topics · 8 Tracks · ${REPO_STATS.crates} Crates)`,
   description: {
-    en: 'Complete live sitemap covering 120 chapters + Appendix A, 30 topics, 8 tracks (A–H), 6 quizzes, 719 glossary terms, and 63 rustc error codes.',
-    vi: 'Sơ đồ toàn bộ giáo trình gồm 120 chương + Phụ lục A, 30 chủ đề, 8 nhánh nghề (A–H), 6 bài kiểm tra, 719 thuật ngữ và 63 lỗi rustc.',
+    en: `Complete live sitemap covering ${REPO_STATS.chapters} chapters + Appendix A, ${REPO_STATS.topics} topics, 8 tracks (A–H), 6 quizzes, ${REPO_STATS.glossaryTerms} glossary terms, and ${REPO_STATS.rustcErrors} rustc error codes.`,
+    vi: `Sơ đồ toàn bộ giáo trình gồm ${REPO_STATS.chapters} chương + Phụ lục A, ${REPO_STATS.topics} chủ đề, 8 nhánh nghề (A–H), 6 bài kiểm tra, ${REPO_STATS.glossaryTerms} thuật ngữ và ${REPO_STATS.rustcErrors} lỗi rustc.`,
   },
   triggers: [],
   alwaysAttach: true,
   compactSummary: [
     '[Skill: site-curriculum]',
-    `Routes: #/chapter/<ch01..ch120|phu-luc-a>/1, #/quiz/quiz-foundations..quiz-frontier, #/roadmap, #/hub, #/sandbox, #/reference, #/progress.`,
-    'Pedagogy: Stage I (Ch 01–30 + App. A) is mandatory sequential. Stage II (Ch 31–69) and Stage III Tracks A–H (Ch 70–120) branch cleanly by goal.',
+    `Routes: #/chapter/<ch01..ch${REPO_STATS.chapters}|phu-luc-a>/1, #/quiz/quiz-foundations..quiz-frontier, #/roadmap, #/hub, #/sandbox, #/reference, #/progress.`,
+    `Pedagogy: Stage I (Ch 01–30 + App. A) is mandatory sequential. Stage II (Ch 31–69) and Stage III Tracks A–H (Ch 70–${REPO_STATS.chapters}) branch cleanly by goal.`,
     'Repo invariants (AGENTS.md): RC4 is synchronous; Kerberos rc4-hmac is RFC 4757 (etype 24 exp, des-cbc-crc=1); SOCKS5 is OSI Layer 5 (Leech et al.); PBKDF2 concatenates F_i; HChaCha20 uses state[0..4]||state[12..16]; Ch102 reachable_from uses DFS stack; Ch105 RL penalty weights are positive magnitudes.',
     'ALWAYS verify exact chapter IDs, error codes, or glossary entries via `search_knowledge` or `get_sitemap` before citing.',
   ].join('\n'),

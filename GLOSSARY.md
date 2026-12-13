@@ -2479,4 +2479,21 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Hội đồng thẩm định thiết kế | Critique Theater / Design Jury | Máy trạng thái đánh giá đa vai trò theo trọng số, pha kết thúc dính và bánh cóc tuân thủ |
 | Đặc tả bộ điều hợp hướng dữ liệu | Data-driven agent runtime spec | Mô tả 27 CLI qua dữ liệu thuần thay vì thừa kế lớp, kèm chuẩn hóa luồng sự kiện |
 
+## 24. Khung Điều Phối Tác Tử & Giao Thức MCP (Chủ đề 31: Ch 121–124)
+
+| Thuật ngữ tiếng Việt | Thuật ngữ tiếng Anh | Ghi chú / ngữ cảnh dùng |
+|---|---|---|
+| Khung điều phối tác tử | Agent harness | Hệ thống bao quanh LLM gồm vòng lặp hội thoại, sổ công cụ, bộ nhớ, bảo vệ và truy vết |
+| Gọi mô hình đơn phát | Baseline single-shot call | Lời gọi LLM 1 lượt không công cụ và không vòng phản hồi để đối chiếu với tác tử |
+| Bộ phân tích biểu thức đệ quy xuống | Recursive descent parser | Thuật toán phân tích biểu thức toán học an toàn thay thế hàm đánh giá động thiếu an toàn |
+| Sổ đăng ký công cụ định kiểu | Typed tool registry | Bảng tra cứu công cụ theo schema JSON chuẩn hóa và tự biến lỗi thành thông điệp phản hồi |
+| Ghim bất biến ngữ cảnh | Pinned context invariant | Cơ chế khóa cứng câu lệnh hệ thống và mục tiêu gốc không bao giờ bị xóa khi nén lịch sử |
+| Lập kế hoạch kiểu trạng thái | Typestate planner | Mã hóa chu trình `Draft`, `Executing`, `Done` thành kiểu Rust để trình biên dịch chặn gọi sai pha |
+| Vòng tự phản biện phục hồi lỗi | Reflection self-correction loop | Phân loại lỗi tạm thời, sai tham số hay chí tử để chèn gợi ý sửa ở lần thử lại tiếp theo |
+| Semaphore RAII có trần | Bounded RAII semaphore | Bộ đếm điều phối song song bằng `Mutex` và `Condvar`, tự trả vé khi `PermitGuard` rời scope |
+| Phê duyệt có con người tham gia | Human-in-the-Loop (HITL) gate | Cổng bắt buộc xác nhận thủ công trước khi gọi các công cụ có rủi ro thay đổi trạng thái (`Mutating`) |
+| Truy vết dòng thời gian phân cấp | Hierarchical span tracing | Chuỗi sự kiện JSONL liên kết `trace_id` và `parent_span_id` kèm sơ đồ cây ASCII |
+| Kế toán chi phí MicroUsd | Integer MicroUsd cost tracking | Tính chi phí bằng số nguyên (1 USD = 1.000.000 micro-USD) để tránh sai số dấu phẩy động kèm cầu dao |
+| Khám phá công cụ MCP miễn phí | Model-free MCP inspection | Giao tiếp `initialize` và `tools/list` qua JSON-RPC 2.0 thuần `std` mà không tốn token LLM |
+
 ## Ghi chú về cách dịch

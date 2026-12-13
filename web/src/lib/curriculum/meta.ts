@@ -68,13 +68,13 @@ export const STAGES: StageMeta[] = [
   {
     id: 3,
     code: 'STAGE III',
-    title: { en: 'III · Deep Domain Specialization', vi: 'III · Chuyên sâu 9 Lĩnh vực Mũi nhọn' },
+    title: { en: 'III · Deep Domain Specialization', vi: 'III · Chuyên sâu 10 Lĩnh vực Mũi nhọn' },
     subtitle: {
-      en: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, AI Agents, Micro-LLM, Offensive Sec, Functional AI Studio.',
-      vi: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, Tác tử AI, Micro-LLM, Bảo mật, Xưởng AI Thuần hàm.',
+      en: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, AI Agents & Harness, Micro-LLM, Offensive Sec, Functional AI Studio.',
+      vi: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, Tác tử & Harness AI, Micro-LLM, Bảo mật, Xưởng AI Thuần hàm.',
     },
-    chapterRange: 'Ch 70–120',
-    topicIds: [22, 23, 24, 25, 26, 27, 28, 29, 30],
+    chapterRange: 'Ch 70–124',
+    topicIds: [22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
   },
 ];
 
@@ -160,13 +160,13 @@ export const TRACKS: TrackMeta[] = [
     code: 'Track E',
     title: { en: 'Production AI Agent Harness Engineer', vi: 'Nhánh E · Kỹ nghệ Bộ khung Tác tử AI' },
     subtitle: {
-      en: 'SSE loops, KV-cache prefix freeze, SKILL.md, InfoGraph/StateGraph HITL, WAL/Saga, MCP/A2A/ANP, LoopDrill.',
-      vi: 'Vòng lặp SSE, kinh tế KV-cache, chuẩn SKILL.md, Đồ thị kép HITL, WAL/Saga, MCP/A2A, LoopDrill.',
+      en: 'SSE loops, KV-cache, SKILL.md, WAL/Saga, LoopDrill plus Pure-std 15-module Agent Harness & JSON-RPC MCP.',
+      vi: 'Vòng lặp SSE, KV-cache, SKILL.md, WAL/Saga, MCP/A2A và Bộ khung Agent Harness 15 mô-đun thuần std.',
     },
     prerequisites: { en: 'Chapters 01–30 + 34–35 + 48–50 + 55–57', vi: 'Chương 01–30, 34–35, 48–50, 55–57' },
-    chapterIds: ['ch34', 'ch35', 'ch48', 'ch49', 'ch50', 'ch54', 'ch55', 'ch56', 'ch57', 'ch59', 'ch70', 'ch76', 'ch77', 'ch86', 'ch87', 'ch88', 'ch89', 'ch90', 'ch91'],
-    capstoneId: 'ch91',
-    starterCmd: 'cargo run -p ch91',
+    chapterIds: ['ch34', 'ch35', 'ch48', 'ch49', 'ch50', 'ch54', 'ch55', 'ch56', 'ch57', 'ch59', 'ch70', 'ch76', 'ch77', 'ch86', 'ch87', 'ch88', 'ch89', 'ch90', 'ch91', ...rangeIds(121, 124)],
+    capstoneId: 'ch124',
+    starterCmd: 'cargo run -p ch124',
     caveat: {
       en: 'Focuses on deterministic agent control planes and safety gates rather than external API wrappers.',
       vi: 'Tập trung vào tầng điều khiển, bền vững WAL và cổng an toàn của tác tử.',
@@ -268,9 +268,9 @@ export const QUIZ_INDEX: QuizMeta[] = [
   {
     id: 'quiz-frontier',
     stage: 3,
-    title: { en: 'Checkpoint 6 · Deep Tech: HFT, LLM, Security & Functional AI (Ch 70–120)', vi: 'Kiểm tra 6 · Chuyên sâu: HFT, LLM, Bảo mật & AI Thuần hàm (Ch 70–120)' },
+    title: { en: 'Checkpoint 6 · Deep Tech: HFT, LLM, Security & Agent Harness (Ch 70–124)', vi: 'Kiểm tra 6 · Chuyên sâu: HFT, LLM, Bảo mật & Agent Harness (Ch 70–124)' },
     questionCount: 4,
-    relatedChapterId: 'ch120',
+    relatedChapterId: 'ch124',
   },
 ];
 

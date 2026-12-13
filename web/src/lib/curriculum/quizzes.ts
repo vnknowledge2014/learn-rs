@@ -450,10 +450,10 @@ export const QUIZZES: QuizDef[] = [
       vi: 'Kiểm tra 6 · Hệ thống Chuyên sâu & Xưởng AI Thuần hàm',
     },
     description: {
-      en: 'Verify invariants across Blockchain, HFT, AI Agents, Micro-LLM, Security clean-room, and Ch 120 Pure Core (Ch 70–120).',
-      vi: 'Kiểm chứng bất biến từ Blockchain, HFT, Tác tử AI, Micro-LLM, Bảo mật clean-room tới Ch 120 (Ch 70–120).',
+      en: 'Verify invariants across Blockchain, HFT, AI Agents & Harness, Micro-LLM, Security clean-room, and Ch 120/124 Capstones (Ch 70–124).',
+      vi: 'Kiểm chứng bất biến từ Blockchain, HFT, Tác tử & Harness AI, Micro-LLM, Bảo mật clean-room tới Ch 120/124 (Ch 70–124).',
     },
-    relatedChapterId: 'ch120',
+    relatedChapterId: 'ch124',
     questions: [
       {
         id: 'q6-1',

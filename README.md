@@ -4,7 +4,7 @@ Chào mừng bạn đến với khóa học **Rust Masterclass** bằng tiếng 
 
 Dựa trên cốt lõi của cuốn *Rust All-in-One For Dummies*, giáo trình đã được biên soạn lại hoàn toàn, mở rộng và tùy biến để giải thích những khái niệm phức tạp nhất của khoa học máy tính thông qua các ví dụ thực tế trong đời sống hằng ngày (quán phở, bãi đỗ xe, thư viện, phòng công chứng, cửa kiểm tra sân bay).
 
-**120 chương · 30 chủ đề · 125 crate · 2.559 bài kiểm thử.** Toàn bộ mã nguồn biên dịch được; 110/125 crate có bộ kiểm thử riêng (các chương nhập môn là chương trình minh hoạ để chạy và đọc, không phải thư viện để kiểm thử).
+**124 chương · 31 chủ đề · 129 crate · 2.642 bài kiểm thử.** Toàn bộ mã nguồn biên dịch được; 113/129 crate có bộ kiểm thử riêng (các chương nhập môn là chương trình minh hoạ để chạy và đọc, không phải thư viện để kiểm thử).
 
 ---
 
@@ -14,7 +14,7 @@ Dựa trên cốt lõi của cuốn *Rust All-in-One For Dummies*, giáo trình 
 - **Người "sợ toán":** Không có công thức đại số hay hình học nào bắt buộc. Mọi khái niệm — kể cả Big-O hay Vị nhóm — đều được giải thích bằng tư duy logic và ví dụ đời thực trước, ký hiệu toán học chỉ đến sau.
 - **Lập trình viên muốn học Rust:** Nếu bạn đã biết code nhưng thấy Rust khó hiểu (đặc biệt là Borrow Checker), những "ví dụ không dùng toán" ở đây sẽ giúp bạn giác ngộ.
 - **Kỹ sư muốn đi xuống tầng thấp hoặc ra ngoài web:** Chủ đề 18–21 đưa bạn tới hệ điều hành, giao thức mạng, vi điều khiển `no_std`, thiết kế mạch số, game engine và hệ thống giao dịch — những nơi Rust có lợi thế thật sự chứ không chỉ là lựa chọn thời thượng.
-- **Người muốn đi thật sâu vào một lĩnh vực:** Chủ đề 22–30 (Chương 70–120) là chín chặng chuyên sâu độc lập — blockchain dựng từ số không, hệ sinh thái giao dịch tần suất cao, hiệu năng cấp phần cứng FPGA/CPU/GPU, tài chính định lượng, kỹ nghệ bộ khung tác tử AI cấp sản xuất, kiến trúc suy luận/hậu huấn luyện LLM/RLVR từ số không, kỹ sư bảo mật tấn công/tác tử pentest tự hành, wireless/Active Directory/Agentic OSINT/kiểm kê hậu khai thác/methodology-reporting-CVSS cùng Red Team Capstone II, và xây dựng lại từ đầu bảy hệ sinh thái công cụ AI hiện đại kèm đại dự án Capstone III bằng Rust 2024 thuần `std` & lập trình hàm. Mỗi chặng đọc được riêng sau khi đã xong Chương 01–30.
+- **Người muốn đi thật sâu vào một lĩnh vực:** Chủ đề 22–31 (Chương 70–124) là mười chặng chuyên sâu độc lập — blockchain dựng từ số không, hệ sinh thái giao dịch tần suất cao, hiệu năng cấp phần cứng FPGA/CPU/GPU, tài chính định lượng, kỹ nghệ bộ khung tác tử AI cấp sản xuất, kiến trúc suy luận/hậu huấn luyện LLM/RLVR từ số không, kỹ sư bảo mật tấn công/tác tử pentest tự hành, wireless/Active Directory/Agentic OSINT/kiểm kê hậu khai thác/methodology-reporting-CVSS cùng Red Team Capstone II, xây dựng lại từ đầu bảy hệ sinh thái công cụ AI hiện đại kèm đại dự án Capstone III, và chuyển thể trọn vẹn khóa học **Agent Harness** (`jiminelee/agent-harness-course`, Modules 00–14) sang Rust 2024 thuần `std` kèm giao thức MCP & kiểm toán sản xuất Capstone IV. Mỗi chặng đọc được riêng sau khi đã xong Chương 01–30.
 - **Người đã biết Rust muốn học lập trình hàm nghiêm túc:** Chủ đề 3 (Chương 13–20) đi trọn con đường từ hàm thuần túy tới Monad và mô hình hóa nghiệp vụ bằng kiểu — đầy đủ luật, đầy đủ kiểm thử.
 
 ---
@@ -40,7 +40,7 @@ Không muốn cài gì cả? Các đoạn mã chỉ dùng thư viện chuẩn đ
 
 ---
 
-## 📚 Lộ Trình Học Tập (30 Chủ Đề — 120 Chương)
+## 📚 Lộ Trình Học Tập (31 Chủ Đề — 124 Chương)
 
 Mục lục đầy đủ nằm ở **[SUMMARY.md](./SUMMARY.md)**. Thứ tự đọc, đồ thị phụ thuộc và tám nhánh theo mục tiêu nằm ở **[ROADMAP.md](./ROADMAP.md)** — đọc nó trước. Lộ trình chia làm ba chặng:
 
@@ -48,7 +48,7 @@ Mục lục đầy đủ nằm ở **[SUMMARY.md](./SUMMARY.md)**. Thứ tự đ
 |---|---|---|---|
 | **I. Nền tảng** | 1–5 | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II. Hệ thống** | 6–21 | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III. Chuyên sâu** | 22–30 | 70–120 | Chín lĩnh vực Rust có lợi thế không thể thay thế |
+| **III. Chuyên sâu** | 22–31 | 70–124 | Mười lĩnh vực Rust có lợi thế không thể thay thế |
 
 Tóm tắt từng chủ đề:
 
@@ -84,11 +84,12 @@ Tóm tắt từng chủ đề:
 | 28 | **OSCP Thế Hệ Mới** | 98–105 | Phòng thí nghiệm khai thác nhị phân (De Bruijn, shellcode encoder, ROP); bộ công cụ mạng (SOCKS5, fingerprint, ARP/DNS spoofing); động cơ khai thác web & bảo mật LLM (blind SQLi, JWT, prompt injection); Kerberos & bẻ khoá băm (MD4/MD5/RC4/AES, ASN.1); leo thang đặc quyền Linux/Windows có kiểm chứng sự thật nền; xoay chiều & C2 (ChaCha20, X25519, obfuscation); và hai đại dự án: Red Team Exploit Kit + Tác tử Pentest Tự hành đa tác tử |
 | 29 | **OSWP, Active Directory, OSINT & Red Team Methodology — Phần II** | 106–112 | RF/802.11, WPA2/WPA3, handshake/PMKID trên `MockWiFiLab`; AD domain/LDAP/Kerberos/GPO/ACL và typed graph trên `MockADMapper`; roasting/delegation/DCSync/PtH-OPtH, evidence và remediation trên `MockADAttacks`; Agentic OSINT thụ động, 6 nguồn mock, evidence graph và checkpoint/resume trên `MockOSINTAgent`; kiểm kê hậu khai thác read-only, persistence, lateral DFS, telemetry gap, exfil-risk metadata và cleanup lũy đẳng trên `MockPostExploit`; Rules of Engagement, Scope/third-party/stop-condition gates, EvidenceChain tự che secret/PII, khử trùng lặp độc lập hoán vị, CVSS v3.1 FIRST.org (Roundup Appendix A), BusinessPriority, retest và báo cáo JSON/Markdown tất định trên `MockReportingLab`; và đại dự án tốt nghiệp Red Team Capstone II trên `MockCapstoneLab` (trait `PentestModule` chung cho 6 adapter, `ModuleRegistry`, preflight chặn trước module 1, `OrchestratorCheckpoint`/`resume`, đối kháng Red-vs-Blue, thưởng RL với bảng penalty dương trừ trong công thức, và `CapstoneEvaluator` khớp byte); không radio, socket, directory, OSINT network call, Cloud pentest hay thao tác OS thật |
 | 30 | **Công Cụ AI Hiện Đại Bằng Rust Thuần & Lập Trình Hàm** | 113–120 | Ch 113 OpenCode (Event Sourcing CQRS, phân quyền đại số `Policy`, `Endo<S>` plugins, Shadow Merkle, nén 5 mức, SSE `EventFeed`); Ch 114 Oh-My-OpenCode (`ConfigLayer` Monoid + `UserOnlyKeys`, định tuyến 9 danh mục + `ModelGate`, Hashline v1 `LINE#ID`, hook Kleisli 5 tầng, `ConcurrencyPool` FIFO + `PromptAsyncGate`, Boulder/Ralph→Goal & WAL DAG + AST-Grep/LSP); Ch 115 OpenCode Rune (zero-`unsafe` `Slot<T>`/`Tracked<T>`, Typestate `KernelBuilder` Kahn 4 pha, `OverlayStack` & `OverlayDispatcher`, `Attempt`-guarded `PromptQueue` & `WriteBehind`, DSL UI `mini-rune-parts` + catamorphism, `ContractSpec` + `CommandRegistry` & headless `Drive`); Ch 116 Pi (tối giản 4 công cụ, `EventStream` Mealy fold + chuyển ngữ cảnh đa nhà cung cấp `transform_messages`, máy trạng thái 2 hàng đợi `Steering`/`FollowUp`, cây phiên JSONL v3 + con trỏ `leaf` + LCA, hook `ControlFlow` bảo toàn `SystemMessage` & TUI vi sai `diff_screen`); Ch 117 Oh-My-Pi (Hashline v2 `[path#4HEX]` + `PUT`/`CUT` + `@register` + `relocate_lines`, TTSR 3 tầng & hoàn tác phẫu thuật `discard`, `InternalUrlRouter`, CoW `WorkspaceOverlay` + `Workpool` + `AdvisorWatcher` + `StablePrefix`/`LiveSteering`); Ch 118 OpenSEO (`SafePublicUrl` SSRF từng hop, bộ tách HTML 0-DOM `Iterator::fold` + `SourceMap`, `AuditReport` Monoid + `RenderDiff`, `SiteGraph` chu trình/mồ côi, Priority Frontier + 429 backoff, GEO `NullableSum` & MCP JSON-RPC); Ch 119 OpenDesign (hợp đồng token 4 tầng + bảng màu HSV 10 bậc, Figma IR `Rc<DesignNode>` + Auto-Layout 2 lượt, Huet `NodeZipper` + `EditPatch` Undo/Redo, Codegen + `DeliverableSyntax`, `PromptComposer` 8 tầng, Critique Theater Jury & bộ thích ứng CLI hướng dữ liệu); và **Ch 120 Capstone III: Functional Agentic Studio** hợp nhất cả 7 kiến trúc trong một Lõi Thuần Hàm tất định trên `MockStudioShell` |
+| 31 | **Tác Tử AI Thực Chiến Bằng Rust Thuần `std` (Agent Harness)** | 121–124 | Chuyển thể trọn vẹn 15 mô-đun từ `jiminelee/agent-harness-course` (MIT) sang Rust 2024 thuần `std` (0 crate ngoài): Ch 121 JSON RFC-8259 tất định (`BTreeMap`), `MockLlmProvider` + `OllamaTcpProvider` (`TcpStream`), máy tính đệ quy xuống `eval_math_expr` & `ToolRegistry`; Ch 122 `ContextManager` ghim `System + Goal`, `InMemoryStore`/`JsonFileStore` ghi nguyên tử, Typestate `PlanSession<Draft \| Executing \| Done>` + Kahn DAG & `ReflectionRunner`; Ch 123 `Semaphore` (`Mutex + Condvar` + RAII), HITL `ApprovalGate` + `AuditLog`, `Tracer` JSONL/ASCII & `SubAgentOrchestrator` cô lập ngữ cảnh; và **Ch 124 Capstone IV** hợp nhất `PromptRegistry`, kế toán số nguyên `MicroUsd`, cache FNV-1a, **MCP JSON-RPC 2.0 thuần `std`** (`inspect_tools` 0 token LLM) & kiểm toán 7 tiêu chí sản xuất |
 
 **Phụ lục tra cứu:**
-- **[Lộ trình học tập](./ROADMAP.md)**: đồ thị phụ thuộc giữa các chương, tám nhánh học theo mục tiêu, bản đồ phủ 15 nguồn kỹ nghệ tác tử & LLM từ số không, bản đồ phủ 33 kho Red/Blue team cho Chủ đề 28, bản đồ phủ các kho công cụ AI hiện đại cho Chủ đề 30, bản đồ phủ đầy đủ OpenAlgo (13 khoá / 407 chương), LeetCPU (22 bài) và LeetGPU (99 thử thách) — kèm danh sách những gì **cố tình không** có trong giáo trình.
+- **[Lộ trình học tập](./ROADMAP.md)**: đồ thị phụ thuộc giữa các chương, tám nhánh học theo mục tiêu, bản đồ phủ 15 nguồn kỹ nghệ tác tử & LLM từ số không, bản đồ phủ 33 kho Red/Blue team cho Chủ đề 28, bản đồ phủ các kho công cụ AI hiện đại cho Chủ đề 30, bản đồ phủ khóa **Agent Harness (Modules 00–14)** cho Chủ đề 31, bản đồ phủ đầy đủ OpenAlgo (13 khoá / 407 chương), LeetCPU (22 bài) và LeetGPU (99 thử thách) — kèm danh sách những gì **cố tình không** có trong giáo trình.
 - **[Phụ lục A: 24 Cấu trúc Đại số Fantasy Land trong Rust](./PHU_LUC_A_FANTASY_LAND.md)**: bản đồ đầy đủ từ Setoid tới Profunctor, mỗi cấu trúc kèm định nghĩa, luật, ánh xạ sang thư viện chuẩn Rust và mã chạy được. Đọc sau Chương 18–20.
-- **[Bảng thuật ngữ Việt–Anh](./GLOSSARY.md)**: 722 thuật ngữ chốt cách dịch nhất quán toàn giáo trình (76 thuật ngữ bảo mật ở mục 21 và 40 thuật ngữ hệ thống công cụ AI & FP ở mục 23), cộng hơn 1500 cặp đối chiếu định danh cũ ↔ mới cho ai đã đọc bản trước.
+- **[Bảng thuật ngữ Việt–Anh](./GLOSSARY.md)**: 732 thuật ngữ đối chiếu nhất quán trên toàn hệ thống (76 thuật ngữ bảo mật ở mục 21, 40 thuật ngữ hệ thống công cụ AI & FP ở mục 23, 12 thuật ngữ Agent Harness & MCP ở mục 24), cộng hơn 1500 cặp đối chiếu định danh cũ ↔ mới cho ai đã đọc bản trước.
 
 ---
 
@@ -159,6 +160,10 @@ cargo run  -p ch117             # Chương 117: Oh-My-Pi từ đầu — Hashlin
 cargo run  -p ch118             # Chương 118: OpenSEO từ đầu — bộ tách HTML 0-DOM, AuditReport Monoid, đồ thị liên kết & GEO NullableSum trên MockSiteFixture
 cargo run  -p ch119             # Chương 119: OpenDesign từ đầu — Token 4 tầng + HSV, Huet Zipper Undo/Redo, Critique Theater & CLI adapters
 cargo run  -p ch120             # Chương 120: Capstone III — Functional Agentic Studio hợp nhất cả 7 kiến trúc trên MockStudioShell
+cargo run  -p ch121             # Chương 121: Agent Harness M00-03 — Baseline vs Vòng lặp tác tử + ToolRegistry thuần std (--ollama tùy chọn)
+cargo run  -p ch122             # Chương 122: Agent Harness M04-07 — Ghim ngữ cảnh, Trí nhớ bền vững, Typestate DAG & Tự phản biện
+cargo run  -p ch123             # Chương 123: Agent Harness M08-11 — Semaphore song song, HITL guardrails, Tracer JSONL/ASCII & Đa tác tử
+cargo run  -p ch124             # Chương 124: Capstone IV (M12-14) — PromptRegistry, MicroUsd, Cache FNV-1a, MCP JSON-RPC & Kiểm toán 7 điểm
 cargo test -p ch19              # Chạy riêng bài kiểm thử của Chương 19
 cargo test --workspace          # Chạy TẤT CẢ
 ```
@@ -169,7 +174,7 @@ Các chương về lập trình hàm đi kèm bộ kiểm thử biến **luật 
 
 ## 📖 Đọc Dưới Dạng Sách Điện Tử (tùy chọn)
 
-Giáo trình đã có sẵn cấu hình [mdBook](https://rust-lang.github.io/mdBook/) — biến 120 tệp Markdown thành một website có mục lục, tìm kiếm toàn văn và chế độ tối:
+Giáo trình đã có sẵn cấu hình [mdBook](https://rust-lang.github.io/mdBook/) — biến 124 tệp Markdown thành một website có mục lục, tìm kiếm toàn văn và chế độ tối:
 
 ```bash
 cargo install mdbook
@@ -178,7 +183,7 @@ mdbook serve --open     # mở sách trong trình duyệt, tự tải lại khi 
 
 ### 🧪 Phòng Thí Nghiệm Tương Tác Web (Svelte 5 + `rustc.wasm` 2024 + 6 Teardown 3D + SQLite + AI Tutor STE100)
 
-Ngoài mdBook, thư mục `web/` cung cấp ứng dụng web tương tác chạy hoàn toàn trên trình duyệt (**zero-backend**, triển khai 1 chạm lên **GitHub Pages / Vercel / Cloudflare Workers**): trình biên dịch **`rustc.wasm` (Rust 2024 Edition → `wasm32-wasip1`) + `libstd` sysroot** chia chunk `<= 16 MiB` kèm Cache API offline (biên dịch, kiểm tra lỗi `rustc` và chạy `#[test]` ngay trên trình duyệt, không cần server và không cần header COOP/COEP), 7 sơ đồ Isometric SVG có Auto-Tour, 6 mô phỏng 3D Teardown Cutaway chọn lọc cho 14 chương phần cứng/hệ thống, SQLite WASM + IndexedDB, tìm kiếm 719 thuật ngữ / 63 mã lỗi `rustc`, và gia sư AI **80% ASD-STE100**:
+Ngoài mdBook, thư mục `web/` cung cấp ứng dụng web tương tác chạy hoàn toàn trên trình duyệt (**zero-backend**, triển khai 1 chạm lên **GitHub Pages / Vercel / Cloudflare Workers**): trình biên dịch **`rustc.wasm` (Rust 2024 Edition → `wasm32-wasip1`) + `libstd` sysroot** chia chunk `<= 16 MiB` kèm Cache API offline (biên dịch, kiểm tra lỗi `rustc` và chạy `#[test]` ngay trên trình duyệt, không cần server và không cần header COOP/COEP), 7 sơ đồ Isometric SVG có Auto-Tour, 6 mô phỏng 3D Teardown Cutaway chọn lọc cho 14 chương phần cứng/hệ thống, SQLite WASM + IndexedDB, tìm kiếm 732 thuật ngữ / 63 mã lỗi `rustc`, và gia sư AI **80% ASD-STE100**:
 
 ```bash
 cd web
@@ -203,7 +208,7 @@ npm run build:full    # build đầy đủ (dist/ deploy thẳng GitHub Pages, V
 ## ✅ Cam Kết Chất Lượng
 
 - **Toàn bộ mã nguồn biên dịch được** bằng `rustc` bản ổn định, Rust 2024 Edition — và bạn có thể tự kiểm chứng bằng `cargo build --workspace`.
-- **Mọi bài kiểm thử đều xanh**: `cargo test --workspace` — 2.559 passed, 0 failed.
+- **Mọi bài kiểm thử đều xanh**: `cargo test --workspace` — 2.642 passed, 0 failed.
 - **`cargo clippy --workspace --all-targets -- -D warnings` sạch.** Những chỗ cố ý viết dài để *dạy* (ví dụ `assert_eq!(x.and_then(f), x.map(f).flatten())` kiểm chứng **luật Monad**) được giữ nguyên bằng `#[allow(clippy::…)]` cục bộ kèm chú thích giải thích vì sao. Đừng chạy `clippy --fix` mù quáng trên kho này.
 - **`cargo fmt --check` sạch**, và GitHub Actions chạy cả bốn bước (fmt, clippy, build, test) trên mỗi push/PR.
 - Các đoạn mã **cố tình sai** (dùng để minh họa lỗi biên dịch) đều được đánh dấu rõ bằng ký hiệu `❌` và đóng trong dấu chú thích, để chúng không phá vỡ quá trình biên dịch.
@@ -229,5 +234,6 @@ Sau khi hoàn thành giáo trình này, đây là những nguồn tiếng Anh đ
 - **CosmWasm Book** — <https://book.cosmwasm.com/> và **Anchor** — <https://www.anchor-lang.com/> — tiếp nối Chương 72
 - **LeetGPU challenges** — <https://github.com/AlphaGPU/leetgpu-challenges> — 99 bài tập GPU; tiếp nối Chương 81
 - **OpenAlgo Learn** — <https://www.openalgo.in/learn> — giáo trình gốc của Chương 82–84
+- **Agent Harness Course** — <https://jiminelee.github.io/agent-harness-course/> (MIT) — giáo trình gốc Modules 00–14 được chuyển thể 100% sang Rust 2024 thuần `std` ở Chương 121–124
 
 Chúc bạn có một hành trình học Rust đầy thú vị và không còn "sợ" lập trình nữa! 🦀🚀

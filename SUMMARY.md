@@ -265,6 +265,15 @@
 - [Chương 119: Xây Dựng OpenDesign Từ Đầu — Hợp Đồng Design Token 4 Tầng, Đồ Thị Cảnh Auto-Layout, Huet Zipper & Hội Đồng Thẩm Định Critique Theater (Building OpenDesign from Scratch: Token Compiler, Scene-Graph Zipper, Critique Theater & CLI Adapters)](chuong_119.md)
 - [Chương 120: Đại Dự Án Tích Hợp III — Xưởng Tác Tử Lập Trình Hàm End-to-End Hợp Nhất Cả Bảy Kiến Trúc (Capstone III: End-to-End Functional Agentic Studio)](chuong_120.md) — **đọc sau cùng trong nhóm này**
 
+# Chủ đề 31: Tác Tử AI Thực Chiến Bằng Rust Thuần std — Agent Harness (Practical AI Agent Harness in Pure std Rust) — Chương 121 đến 124
+
+<!-- Chuyển thể toàn bộ 15 mô-đun khóa học Agent Harness (jiminelee/agent-harness-course, MIT) sang Rust 2024 thuần std không phụ thuộc ngoài: từ vòng lặp đa lượt, ngữ cảnh trượt, lập kế hoạch Typestate, Semaphore song song, HITL guardrails, JSONL tracing, MCP JSON-RPC 2.0 tới kiểm toán sẵn sàng sản xuất. -->
+
+- [Chương 121: Từ Một Lời Gọi LLM Đến Vòng Lặp Tác Tử & Sổ Đăng Ký Công Cụ Định Kiểu (From Single LLM Call to Agent Loop & Typed Tool Registry)](chuong_121.md)
+- [Chương 122: Ngữ Cảnh Trượt, Trí Nhớ Bền Vững, Lập Kế Hoạch Typestate & Tự Phục Hồi (Context Compaction, Persistent Memory, Typestate Planning & Self-Correction)](chuong_122.md)
+- [Chương 123: Thực Thi Song Song Giới Hạn, Hàng Rào An Toàn HITL, Truy Vết Observability & Đa Tác Tử (Parallel Bounded Execution, Safety Guardrails, Tracing & Sub-Agents)](chuong_123.md)
+- [Chương 124: Đại Dự Án Tích Hợp IV — Khai Thác Sản Xuất, Giao Thức MCP Thuần std & Kiểm Toán Sẵn Sàng (Capstone IV: Production Agent Harness, Pure-std MCP & Readiness Audit)](chuong_124.md) — **đọc sau cùng trong nhóm này**
+
 ---
 
 [Phụ lục A: Bản đồ đầy đủ 24 Cấu trúc Đại số của Fantasy Land trong Rust](PHU_LUC_A_FANTASY_LAND.md)

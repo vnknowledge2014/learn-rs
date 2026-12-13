@@ -31,6 +31,7 @@
     type ChatSessionRecord,
   } from '../db/repository';
   import { ensureKnowledgeSeeded } from '../db/seed';
+  import { REPO_STATS } from '../curriculum/meta';
   import { appStore } from '../state/store.svelte';
   import EditorialDiagram from './EditorialDiagram.svelte';
 
@@ -543,8 +544,8 @@
       <div class="td-welcome">
         <p class="td-welcome-txt">
           {appStore.locale === 'vi'
-            ? 'Kết nối Ollama Local (http://127.0.0.1:11434) hoặc Ollama Cloud (/api/ollama-cloud — proxy tới https://ollama.com) với chuẩn 80% ASD-STE100, tra cứu 120 chương + 719 thuật ngữ SQLite và vẽ sơ đồ Editorial SVG.'
-            : 'Connect Local Ollama (http://127.0.0.1:11434) or Ollama Cloud (/api/ollama-cloud proxy to https://ollama.com) with 80% ASD-STE100 clarity, searching 120 chapters + 719 glossary terms in SQLite and rendering Editorial SVGs.'}
+            ? `Kết nối Ollama Local (http://127.0.0.1:11434) hoặc Ollama Cloud (/api/ollama-cloud — proxy tới https://ollama.com) với chuẩn 80% ASD-STE100, tra cứu ${REPO_STATS.chapters} chương + ${REPO_STATS.glossaryTerms} thuật ngữ SQLite và vẽ sơ đồ Editorial SVG.`
+            : `Connect Local Ollama (http://127.0.0.1:11434) or Ollama Cloud (/api/ollama-cloud proxy to https://ollama.com) with 80% ASD-STE100 clarity, searching ${REPO_STATS.chapters} chapters + ${REPO_STATS.glossaryTerms} glossary terms in SQLite and rendering Editorial SVGs.`}
         </p>
         <div class="starter-list">
           {#each starters as st (st.label)}
