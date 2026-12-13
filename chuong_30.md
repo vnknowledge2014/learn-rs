@@ -2,443 +2,726 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Chào mừng bạn đến với chương kết thúc của **Chủ đề 5: Cấu trúc dữ liệu & Giải thuật trong Rust**! Đến thời điểm này, bạn đã nắm vững từ các cấu trúc tuyến tính (Mảng, Vector, Danh sách liên kết (Linked list), Ngăn xếp, Hàng đợi) đến các cấu trúc phân cấp cây nhị phân. Trong chương này, chúng ta sẽ làm chủ hai cấu trúc dữ liệu và giải thuật tối thượng của ngành khoa học máy tính: **Bảng băm (Hash Table)** và **Đồ thị (Graph)**, cùng hai thuật toán kinh điển đi kèm là **Tìm kiếm theo chiều rộng (BFS)** và **Sắp xếp nhanh (Quicksort)**.
+Tháng 12 năm 2011, hàng loạt máy chủ web dùng PHP, Python, Ruby và Java trên toàn cầu bỗng nhiên tê liệt chỉ vì những gói tin HTTP POST nặng vài kilobyte. Thủ phạm không phải lỗ hổng tràn bộ đệm hay khai thác SQL, mà là cuộc tấn công từ chối dịch vụ mang tên **HashDoS** (*Hash Collision DoS* — CVE-2011-4885 và CVE-2011-5034). Khi ứng dụng nhận tham số từ người dùng và đưa trực tiếp vào bảng băm mặc định không có khóa bí mật, kẻ tấn công chỉ việc tính trước hàng chục nghìn chuỗi có cùng giá trị băm. Cấu trúc vốn tự hào chạy ở $O(1)$ lập tức sụp đổ thành chuỗi dò $O(N)$ cho mỗi khóa, biến thao tác phân tích một yêu cầu HTTP thành thảm họa $O(N^2)$ khóa chặt nhân CPU suốt nhiều phút. Chính bài học xương máu này là lý do vì sao `HashMap` mặc định của Rust chọn hàm băm **SipHash 1-3** kết hợp hạt giống ngẫu nhiên hóa theo từng tiến trình (`RandomState`), chấp nhận chậm hơn vài nano-giây để đổi lấy lá chắn mật mã học trước dữ liệu thù địch.
 
-Nếu như Mảng cho phép truy cập $O(1)$ nhưng phải thông qua số thứ tự, thì Bảng băm (`HashMap`) mang lại phép màu: **Tra cứu dữ liệu bất kỳ bằng từ khóa (Key) bằng chữ trong thời gian tức thì $O(1)$**! Bảng băm là trái tim của mọi hệ thống bộ nhớ đệm (cache), hệ thống từ điển, và cơ sở dữ liệu khóa-giá trị (Key-Value Store).
+Ở mảng thuật toán tìm kiếm và sắp xếp, những lỗi tưởng chừng sơ đẳng cũng có thể ngủ yên hàng thập kỷ trong hệ thống sản xuất. Năm 2006, Joshua Bloch công bố rằng hàm tìm kiếm nhị phân trong thư viện chuẩn Java đã chứa một lỗi tràn số âm thầm suốt chín năm trời: dòng lệnh kinh điển `int mid = (low + high) / 2` hoạt động hoàn hảo trên mọi bài kiểm thử nhỏ, nhưng ngay khi tổng `low + high` vượt ngưỡng $2^{31} - 1$, phép cộng tràn sang số âm và đánh sập phép truy xuất mảng. Tương tự, thuật toán Quicksort viết theo lối chọn phần tử cuối cùng sẽ trượt từ $O(N \log N)$ xuống $O(N^2)$ và làm nổ ngăn xếp cuộc gọi (*Stack Overflow*) ngay khi gặp dữ liệu đã sắp xếp sẵn — câu chuyện khiến Rust 1.81 chuyển hẳn `slice::sort()` sang **driftsort** và `slice::sort_unstable()` sang **ipnsort**. Trong khi đó, ở bài toán biểu diễn đồ thị phụ thuộc (như cây gói Cargo hay sơ đồ lớp mạng), việc cố gắng mô phỏng kiểu con trỏ hướng đối tượng bằng `Rc<RefCell<Node>>` thường dẫn thẳng tới rò rỉ bộ nhớ vĩnh viễn do chu trình tham chiếu.
 
-Trong khi đó, Đồ thị (Graph) là mô hình mạnh mẽ nhất để biểu diễn các mối quan hệ đa chiều trong thế giới thực: Mạng xã hội kết nối bạn bè, bản đồ giao thông đường bộ, mạng lưới các máy chủ Internet, hay chuỗi phụ thuộc giữa các gói thư viện (crate dependencies) trong Cargo. Chúng ta sẽ khám phá cách biểu diễn đồ thị cực kỳ thanh lịch và an toàn bằng Rust mà không sợ vướng vào "cuộc chiến" với trình kiểm tra mượn (Borrow Checker).
+Chương 30 khép lại **Chủ đề 5: Cấu trúc dữ liệu & Giải thuật trong Rust** bằng cách kết nối toàn bộ nền tảng phần cứng CPU và bộ nhớ đệm ở [Chương 01](./chuong_01.md) và [Chương 25](./chuong_25.md), bố cục Ngăn xếp và Vùng nhớ tự do tại [Chương 05](./chuong_05.md), quy tắc sở hữu và vay mượn ở [Chương 06](./chuong_06.md) và [Chương 07](./chuong_07.md), kiểu `Option` và `Result` tại [Chương 10](./chuong_10.md) và [Chương 11](./chuong_11.md), mảng liền kề ở [Chương 26](./chuong_26.md), bài học chu trình `Rc` tại [Chương 27](./chuong_27.md), `VecDeque` và `BinaryHeap` ở [Chương 28](./chuong_28.md) cùng cây suy biến ở [Chương 29](./chuong_29.md). Nền tảng bảng băm, đồ thị chỉ số và tìm kiếm nhị phân từ chương này cũng là bệ phóng trực tiếp cho động cơ lưu trữ cơ sở dữ liệu ở [Chương 31](./chuong_31.md), phép nối băm (`Hash Join`) trong [Chương 58](./chuong_58.md) và băm nhất quán tại [Chương 59](./chuong_59.md) (mọi thuật ngữ Việt–Anh được thống nhất tại [Bảng thuật ngữ](./GLOSSARY.md)).
 
 Mục tiêu học tập của chương này:
-- Nắm vững cơ chế vận hành của **Bảng băm (Hash Table)**: Hàm băm (Hash function), phân phối xô ô nhớ (Buckets), và nghệ thuật sử dụng Entry API (`.entry().or_insert()`).
-- Hiểu cấu trúc **Đồ thị (Graph)**: Đỉnh (Vertex/Node), Cạnh (Edge), Đồ thị có hướng vs Vô hướng.
-- Làm chủ kỹ thuật biểu diễn Đồ thị an toàn 100% bằng **Danh sách kề dùng chỉ số (Index-based Adjacency List)** thay vì con trỏ chéo.
-- Cài đặt và ứng dụng thuật toán **Tìm kiếm theo chiều rộng (Breadth-First Search - BFS)** để tìm đường đi ngắn nhất giữa hai nút.
-- Cài đặt thuật toán **Sắp xếp nhanh (Quicksort)** tại chỗ (in-place) trên lát cắt mượn `&mut [T]` với độ phức tạp $O(N \log N)$.
+- Giải thích cơ chế bảng băm SwissTable, hàm băm SipHash 1-3 và lỗ hổng tấn công va chạm HashDoS.
+- Cài đặt bảng băm dò tuyến tính dùng địa chỉ mở và kiểm soát hệ số tải an toàn.
+- Biểu diễn đồ thị bằng danh sách kề dùng chỉ số để tránh vòng tham chiếu và lỗi mượn.
+- Triển khai thuật toán BFS, DFS, sắp xếp topo Kahn, Dijkstra, Union-Find và Kruskal MST trên Rust.
+- Viết tìm kiếm nhị phân không tràn chỉ số, Quicksort ba chiều và Mergesort ổn định chuẩn mực.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-Hãy quan sát hai hình ảnh vô cùng sinh động trong đời sống thực tế:
+Để nắm được bản chất của bốn trụ cột trong chương — Bảng băm, Đồ thị, Tìm kiếm nhị phân và Sắp xếp — trước khi đi vào bố cục byte và mã Rust 2024, hãy quan sát bốn mô hình vận hành trực quan trong đời sống dưới đây:
 
-```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│              HÌNH TƯỢNG HÓA BẢNG BĂM (HASH TABLE) VÀ ĐỒ THỊ (GRAPH)              │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│ [1. BẢNG BĂM: HÒM THƯ BƯU ĐIỆN VÀ ĐẦU ĐỌC QUÉT MÃ VẠCH]                         │
-│                                                                                  │
-│ Tên người nhận: "Nguyễn Văn An"                                                  │
-│        │                                                                         │
-│        ▼ [Máy quét mã vạch (Hàm băm Hash)]                                       │
-│    Mã số tính ra: Hộp #42                                                        │
-│        │                                                                         │
-│        ▼                                                                         │
-│ ┌─────────┬─────────┬─────────┬─────────┬─────────┐                              │
-│ │ Hộp #40 │ Hộp #41 │ Hộp #42 │ Hộp #43 │ Hộp #44 │ -> Mở đúng hộp #42 tốn 1 giây│
-│ │ [Trống] │ [Trống] │ [Thư từ]│ [Trống] │ [Trống] │    Bất kể bưu điện có vạn hộp│
-│ └─────────┴─────────┴─────────┴─────────┴─────────┘                              │
-│                                                                                  │
-│ [2. ĐỒ THỊ: MẠNG LƯỚI BẢN ĐỒ TÀU ĐIỆN NGẦM ĐÔ THỊ]                               │
-│                                                                                  │
-│      [Trạm Bến Thành (0)] ══════════════ [Trạm Nhà Hát (1)]                      │
-│               ║                                 ║                                │
-│               ║ Tuyến 1                         ║ Tuyến 2                        │
-│               ║                                 ║                                │
-│      [Trạm Chợ Lớn (2)]   ══════════════ [Trạm Tân Bình (3)]                     │
-│                                                                                  │
-│ - Mỗi trạm dừng chân là một ĐỈNH (Vertex).                                       │
-│ - Mỗi đường ray kết nối giữa 2 trạm là một CẠNH (Edge).                          │
-│ - Muốn đi từ Bến Thành đến Tân Bình nhanh nhất? Dùng thuật toán BFS!             │
-└──────────────────────────────────────────────────────────────────────────────────┘
+```text
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG ĐỜI SỐNG: BẢNG BĂM, ĐỒ THỊ, TÌM KIẾM NHỊ PHÂN & SẮP XẾP            │
+├────────────────────────────────────────────┬─────────────────────────────────────────────┤
+│ 1. BẢNG BĂM: TỦ THƯ & MÁY QUÉT BÍ MẬT      │ 2. ĐỒ THỊ: MẠNG TÀU ĐIỆN & PHỤ THUỘC BUILD  │
+│                                            │                                             │
+│  Khóa: "Nguyễn An" ──► [SipHash + Khóa K]  │   [core (0)] ───► [parser (1)] ───► [cli (2)]│
+│                              │             │        ▲                 ▲                  │
+│                              ▼             │   (Vô hướng: Đường ray nối 2 chiều Bến Thành│
+│                         Hộc số #42         │    Có hướng DAG: `core` xong mới tới `cli`) │
+│   ┌──────┬──────┬──────┬──────┬──────┐     │                                             │
+│   │  40  │  41  │  42  │  43  │  44  │     │   Mạng không trọng số -> BFS tìm ít chặng   │
+│   │ Trống│ Đã ở │ "An" │ Bia  │ Trống│     │   Mạng có chi phí   -> Dijkstra / Kruskal   │
+│   └──────┴──────┴──────┴──────┴──────┘     │                                             │
+├────────────────────────────────────────────┴─────────────────────────────────────────────┤
+│ 3. TÌM KIẾM NHỊ PHÂN (`lower_bound`): TRA TỪ ĐIỂN GIẤY BẰNG CÁCH XẺ ĐÔI LIÊN TIẾP        │
+│   - Không lật từng trang từ đầu (O(N)): mở chính giữa 1.000 trang -> bỏ phăng 500 trang! │
+│   - Luôn chỉ điểm ranh giới ĐẦU TIÊN nơi từ cần tìm có thể đứng (`partition_point`).     │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ 4. SẮP XẾP CỐT LÕI: CHIA XẤP BÀI THI (QUICKSORT) VS GHÉP ĐÔI XẤP SẴN THỨ TỰ (MERGESORT) │
+│   - Quicksort 3 chiều: Chọn 1 điểm chuẩn, gom < / = / > về 3 vùng rồi chia nhỏ tiếp.    │
+│   - Mergesort ổn định: Cắt đôi tới từng tờ, gộp lại giữ nguyên thứ tự gốc khi bằng điểm. │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 1. Bảng băm — Hệ thống phân loại thư tại bưu điện
-- Khi người đưa thư cầm một lá thư gửi tới cho "Nguyễn Văn An":
-  - Thay vì đi gõ cửa từng căn nhà trong thành phố để hỏi ($O(N)$ tìm kiếm tuần tự), người đưa thư đưa bức thư qua một **Máy quét mã bưu chính (Hàm băm - Hash Function)**.
-  - Chiếc máy lập tức tính toán ra một con số toán học: Ví dụ số **42**.
-  - Người đưa thư chỉ việc bước thẳng tới **Hộc tủ số 42** và nhét bức thư vào đó.
-  - Khi người nhận tới lấy thư, họ cũng đưa căn cước quét qua máy, máy báo hộc số 42, mở tủ lấy thư mất đúng 1 giây ($O(1)$).
-  - Dù bưu điện có 100 hộc tủ hay 1 triệu hộc tủ, thời gian lấy thư vẫn không hề thay đổi!
-
-### 2. Đồ thị — Bản đồ mạng lưới xe buýt / Tàu điện ngầm
-- Hãy nhìn vào bản đồ giao thông của một thành phố:
-  - Các nhà ga, bến xe, hoặc các nút giao là các **Đỉnh (Vertices)**.
-  - Các đoạn đường nối giữa hai địa điểm là các **Cạnh (Edges)**.
-- Khác với Cây (nơi chỉ có quan hệ cha-con một chiều và không có vòng lặp), Đồ thị cho phép các con đường đan xen chằng chịt, có thể quay vòng lại điểm xuất phát (chu trình - Cycle).
-- **Thuật toán BFS (Tìm kiếm theo chiều rộng)** giống như việc bạn ném một viên sỏi xuống mặt hồ nước phẳng lặng: Sóng nước sẽ lan tỏa đều ra xung quanh theo từng vòng tròn đồng tâm: Đầu tiên là các trạm cách bạn 1 chặng đi, sau đó là các trạm cách 2 chặng, rồi 3 chặng... Nhờ cơ chế lan tỏa từng lớp này, lần đầu tiên bạn chạm tới điểm đích cũng chính là con đường ngắn nhất!
+- **Bảng băm giống dãy hòm thư bưu điện gắn máy quét mật mã**: Khi nhận một bức thư gửi cho `"Nguyễn An"`, thay vì đi gõ cửa hàng vạn căn nhà để hỏi (`O(N)`), nhân viên đưa tên người nhận qua máy quét hàm băm để nhận ngay số hộc tủ `#42` và mở lấy thư trong tích tắc (`O(1)`). Nếu hai người vô tình bị máy quét gán trùng vào cùng hộc `#42` (**va chạm băm — *hash collision***), chiến lược **địa chỉ mở (*open addressing*)** chỉ việc nhìn sang hộc bên cạnh `#43`, `#44` cho tới khi gặp chỗ trống. Còn nếu ai đó rút thư ở hộc `#43` đi mất mà không dán mảnh giấy báo **"đã từng có người ở đây" (*tombstone*)**, người đến sau tìm thư ở `#44` sẽ tưởng nhầm `#43` trống hoàn toàn và quay về tay không! Và nhờ chiếc chìa khóa bí mật của **SipHash**, kẻ xấu không thể đoán trước công thức tính số hộc để dồn hàng nghìn lá thư giả cùng lúc vào một hộc duy nhất (`HashDoS`).
+- **Đồ thị giống mạng lưới giao thông và dây chuyền lắp ráp**: Ở mạng tàu điện ngầm, các nhà ga là **đỉnh (*vertices*)** và đoạn đường ray là **cạnh (*edges*)** đi lại hai chiều. Để tìm lộ trình qua ít trạm trung chuyển nhất từ Bến Thành tới Tân Bình, thuật toán **BFS (*Breadth-First Search*)** lan tỏa như những vòng sóng đồng tâm trên mặt hồ: mọi trạm cách `1` chặng được ghé trước, kế tiếp là vòng `2` chặng, rồi `3` chặng, bảo đảm lần chạm đích đầu tiên luôn là ngắn nhất. Trong khi đó, ở dây chuyền biên dịch phần mềm hay gói thư viện Cargo, các cạnh mang **chiều mũi tên phụ thuộc (*directed edges*)**: gói `core` phải biên dịch xong trước `parser`, rồi mới tới `cli`. Thuật toán **sắp xếp topo (*topological sort*)** tìm ra thứ tự thi công hợp lệ hoặc báo động ngay nếu hai gói phụ thuộc vòng tròn lẫn nhau!
+- **Tìm kiếm nhị phân giống tra cuốn từ điển dày hàng nghìn trang**: Mở chính giữa cuốn sách để kiểm tra xem từ cần tìm nằm trước hay sau trang giữa, chỉ qua một cái liếc mắt bạn đã vứt bỏ được phân nửa số trang còn lại. Ngay cả khi một từ xuất hiện lặp lại nhiều lần hoặc không tồn tại trong sổ, phép tìm kiếm **`lower_bound`** vẫn chỉ chính xác ranh giới đầu tiên nơi từ đó phải đứng nếu được chèn thêm vào.
+- **Quicksort và Mergesort giống hai cách chấm xấp bài thi lớn**: Với **Quicksort**, giám khảo chọn một điểm chuẩn làm mốc (ví dụ chọn trung vị của 3 bài đầu–giữa–cuối để tránh chọn nhầm bài điểm thấp nhất) rồi phân làm ba xấp: nhỏ hơn mốc, bằng mốc và lớn hơn mốc; nếu xử lý xấp nhỏ trước và xoay vòng ngay trên xấp lớn, bàn làm việc (ngăn xếp) không bao giờ bị chất đống quá chiều cao $\log_2 N$. Với **Mergesort**, hai trợ lý chia đôi chồng bài mãi tới khi mỗi người cầm đúng một tờ rồi lần lượt ghép từng cặp chồng đã xếp sẵn thứ tự — tốn thêm một mặt bàn phụ để trộn bài nhưng đổi lại bảo đảm tuyệt đối không bao giờ chậm quá $O(N \log N)$ và luôn giữ nguyên thứ tự nộp bài ban đầu đối với các bài đồng điểm (**tính ổn định — *stability***).
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-### 1. Bản chất của Bảng băm (`HashMap`) trong Rust
+### 1. Bên trong `HashMap<K, V>` của Rust: SwissTable, Control Bytes SIMD, `SipHash 1-3` & Đánh đổi Địa chỉ mở
 
-Trong Rust, `HashMap<K, V>` được xây dựng dựa trên thuật toán **SwissTable** (nằm trong thư viện nổi tiếng `hashbrown` được tích hợp thẳng vào thư viện chuẩn `std::collections`):
-1. **Hàm băm (Hash Function)**: Mặc định Rust sử dụng thuật toán `SipHash 1-3`, một hàm băm mật mã học được thiết kế đặc biệt để ngăn chặn các cuộc tấn công từ chối dịch vụ **HashDoS** (khi kẻ tấn công cố tình tạo ra hàng triệu khóa có cùng giá trị băm để mọi phép tra cứu suy biến về dò tuần tự $O(N)$).
-2. **Kiểm soát nhóm xô (Group of Buckets & SIMD Control Bytes)**: SwissTable sử dụng các byte điều khiển và các lệnh vi xử lý song song SIMD để kiểm tra cùng lúc 16 xô ô nhớ chỉ bằng vài lệnh máy, mang lại tốc độ tra cứu khủng khiếp.
-3. **Tuyệt chiêu Entry API**: Thay vì kiểm tra xem khóa có tồn tại rồi mới chèn (tốn 2 lần băm dữ liệu), Rust cung cấp cú pháp `entry(key)`:
-   ```rust
-   let mut word_count = std::collections::HashMap::new();
-   let word = "rust";
-   // Đếm số lần xuất hiện của từ chỉ với 1 lần tính băm duy nhất!
-   *word_count.entry(word).or_insert(0) += 1;
-   ```
+Nếu bạn chuyển từ C++ hoặc Java sang Rust, rất dễ mặc định rằng `HashMap<K, V>` bên trong cũng là một mảng con trỏ trỏ tới các danh sách liên kết rời rạc (**Separate Chaining**) như `std::unordered_map` của C++. Thực tế hoàn toàn khác: từ Rust 1.36 trở đi, thư viện chuẩn `std::collections::HashMap` sử dụng động cơ **`hashbrown`** — cài đặt chuẩn công nghiệp của kiến trúc **SwissTable** (do nhóm kỹ sư Google phát triển cho Abseil C++).
 
-### 2. Giải mã bí mật: Biểu diễn Đồ thị không sợ Borrow Checker
+Để hiểu vì sao SwissTable nhanh vượt trội trên phần cứng hiện đại, hãy đối chiếu hai mô hình bộ nhớ dưới góc độ **Cache Line 64 byte** đã học ở [Chương 25](./chuong_25.md):
 
-Nếu bạn cố gắng tạo một nút đồ thị chứa các con trỏ trỏ trực tiếp sang các nút khác trong Rust (`struct Node { neighbors: Vec<Rc<RefCell<Node>>> }`), bạn sẽ sớm rơi vào "địa ngục con trỏ": Mã nguồn trở nên rối rắm, bộ nhớ bị rò rỉ do các liên kết vòng (Reference Cycles) ngăn cản cơ chế giải phóng tự động.
+1. **Separate Chaining truyền thống (`std::unordered_map` trong C++)**: Mỗi xô (*bucket*) là một con trỏ dẫn tới một nút cấp phát rời trên Heap chứa `(key, value, next_ptr)`. Khi tra cứu một khóa bị va chạm nhẹ, CPU phải nhảy qua nhiều địa chỉ Heap rời rạc (**pointer chasing**), kích hoạt hàng loạt lượt trượt bộ nhớ đệm (*cache miss*) đắt đỏ ($\sim 80\text{ ns}$ mỗi lần chạm DRAM) và phân mảnh Heap nặng nề.
+2. **SwissTable trong `std::collections::HashMap` (Open Addressing + Metadata SIMD)**: Toàn bộ bảng được xếp phẳng trong một vùng cấp phát liền kề trên Heap chia thành **vùng byte điều khiển (*control bytes*)** gồm `1` byte siêu dữ liệu cho mỗi ô, nằm tách riêng khỏi **vùng dữ liệu `(K, V)`**. Mỗi byte điều khiển lưu `1` bit trạng thái và `7` bit thấp của giá trị băm (**`H2` fingerprint**):
+   - `0b1111_1111` (`0xFF`): ô đang trống (**Empty**).
+   - `0b1000_0000` (`0x80`): ô từng chứa phần tử nay đã bị xóa (**Deleted / Tombstone**).
+   - `0b0xxx_xxxx`: ô đang có dữ liệu (**Full**), với 7 bit `xxx_xxxx` chính là dấu vân tay `H2` của khóa nằm tại ô tương ứng!
 
-**Phương pháp chuẩn công nghiệp trong Rust: Danh sách kề dùng chỉ số (Index-based Adjacency List)**:
-- Toàn bộ các đỉnh trong đồ thị được đánh số thứ tự từ `0, 1, 2, ...` và lưu trong một `Vec`.
-- Mỗi đỉnh chỉ cần lưu một danh sách các số nguyên đại diện cho các đỉnh láng giềng: `Vec<Vec<usize>>`.
+Nhờ tách riêng mảng byte điều khiển mỗi ô chỉ tốn đúng `1` byte, **một nhóm gồm 16 ô liên tiếp chiếm trọn đúng 16 byte** — vừa khít vào **một thanh ghi SIMD 128-bit** (`SSE2` trên x86-64 hoặc `NEON` trên ARM64). Khi gọi `map.get(&key)`:
+- `HashMap` tính mã băm 64-bit của `key` một lần duy nhất, tách thành hai phần: `57` bit cao **`H1`** chọn nhóm 16 ô xuất phát (`h1 % num_groups`), và `7` bit thấp **`H2`** làm dấu vân tay cần tìm.
+- CPU nạp cả `16` byte điều khiển của nhóm vào một thanh ghi SIMD và **so sánh song song `H2` với cả 16 ô chỉ trong một lệnh máy duy nhất**! Chỉ những ô nào khớp cả `7` bit `H2` (xác suất dương tính giả chỉ $1/128 \approx 0{,}78\%$) mới phải chạm tới vùng nhớ chứa khóa `K` thật để gọi phép so sánh `k == key`. Toàn bộ phép kiểm tra 16 vị trí gần như tốn **0 lần chạm dữ liệu `K, V` dư thừa**!
+
+```text
+BỐ CỤC SWISSTABLE TRONG `std::collections::HashMap<K, V>` & ĐỊA CHỈ MỞ `LinearProbingMap`
+───────────────────────────────────────────────────────────────────────────────────────────────
+[A] Kiến trúc SwissTable (`hashbrown`): Nhóm 16 byte điều khiển SIMD + Mảng cặp (K, V) tách rời
+    Hash 64-bit(key) ──► [ 57 bit cao H1: chọn Group ]  [ 7 bit thấp H2: dấu vân tay 0xxxxxxx ]
+
+    Control Bytes (16B / Group -> 1 thanh ghi SSE2/NEON):
+    ┌──────┬──────┬──────┬──────┬──────┬──────┬─────┬──────┐
+    │ 0x3A │ 0xFF │ 0x80 │ 0x3A │ 0x19 │ 0xFF │ ... │ 0x12 │  ◄── 1 lệnh SIMD tìm khớp H2 = 0x3A
+    └──────┴──────┴──────┴──────┴──────┴──────┴─────┴──────┘      ra mặt nạ bit: ô #0 và ô #3!
+       │                    │
+       ▼                    ▼  (Chỉ đọc tới mảng dữ liệu cho các ô khớp H2!)
+    ┌──────────────┬───┬───┬──────────────┬──────────────┐
+    │ (K0, V0)     │ _ │ _ │ (K3, V3)     │ (K4, V4)     │  ◄── Nằm liền kề trên 1 vùng Heap!
+    └──────────────┴───┴───┴──────────────┴──────────────┘
+
+[B] Bẫy Xóa Không Bia mộ (Tombstone) trong `LinearProbingMap` (Sức chứa 8, cùng Hash = 1):
+    1. Chèn K1, K2, K3 (đều băm vào ô 1):
+       [ 0:Empty | 1:K1 | 2:K2 | 3:K3 | 4:Empty | ... ]
+    2. Xóa K2 SAI (đặt thẳng ô 2 = Empty):
+       [ 0:Empty | 1:K1 | 2:Empty | 3:K3 | ... ] ──► Tìm K3 từ ô 1 -> gặp Empty ở ô 2 -> TRẢ NONE! (SAI!)
+    3. Xóa K2 ĐÚNG (đặt ô 2 = Tombstone):
+       [ 0:Empty | 1:K1 | 2:Tombstone | 3:K3 | ... ] ──► Tìm K3 bước qua Tombstone -> TÌM THẤY K3 ở ô 3!
 ```
-Đỉnh 0 (Bến Thành) -> Kề với: [1, 2]
-Đỉnh 1 (Nhà Hát)   -> Kề với: [0, 3]
-Đỉnh 2 (Chợ Lớn)   -> Kề với: [0, 3]
-Đỉnh 3 (Tân Bình)  -> Kề với: [1, 2]
+
+Nhìn sơ đồ `[B]` phía trên, ta thấy ngay bài học kiến trúc sâu sắc của mọi bảng băm địa chỉ mở (kể cả `LinearProbingMap` tự cài trong crate `ch30` lẫn SwissTable): **xóa một phần tử không thể đơn giản đặt lại ô nhớ thành `Empty`**. Bởi vì thao tác tra cứu chỉ dừng lại khi chạm tới một ô `Empty`, nếu bạn xóa trắng ô `#2` thành `Empty`, mọi khóa nằm sau ô `#2` trong cùng cụm dò (`K3` ở ô `#3`) sẽ trở nên "tàng hình" hoàn toàn trước hàm `get(&K3)`! Do đó, thao tác `remove()` bắt buộc phải đánh dấu ô vừa xóa bằng trạng thái **`Tombstone`** (bia mộ): phép tra cứu `get()` tiếp tục bước qua `Tombstone` để không làm đứt xích dò, còn phép chèn `insert()` được phép ghi đè tái sử dụng chính ô `Tombstone` đó nếu tìm chưa thấy khóa ở phía sau.
+
+Tuy nhiên, `Tombstone` cũng ẩn chứa một cái bẫy hiệu năng thầm lặng: nếu một dịch vụ chạy dài ngày liên tục `insert` rồi `remove` hàng triệu khóa, bảng băm có thể chỉ giữ `len = 5` phần tử sống nhưng lại chất đầy `Tombstone` ở hầu hết mọi ô trống còn lại! Khi ấy mọi phép tìm kiếm `get()` đối với khóa không tồn tại sẽ phải bước qua gần hết toàn bộ mảng trước khi gặp ô `Empty` duy nhất — thoái hóa về $O(N)$! Giải pháp chuẩn mực trong `LinearProbingMap::insert` của crate `ch30` là kiểm tra **tổng phần tử sống cộng bia mộ** so với ngưỡng hệ số tải $75\%$ (`(self.len + self.tombstones + 1) * 4 > cap * 3`):
+- Nếu lượng dữ liệu thật lớn (`self.len * 2 >= cap`), bảng nhân đôi sức chứa lên `cap * 2` và tái băm (*rehash*).
+- Ngược lại, nếu bảng đầy chỉ vì tích tụ quá nhiều `Tombstone`, bảng giữ nguyên kích thước `cap` hiện tại nhưng vẫn thực hiện `rehash(cap)` để quét sạch toàn bộ bia mộ về `Empty` — vừa chặn rò rỉ hiệu năng, vừa không làm RAM phình to vô ích!
+
+#### Tại sao Rust mặc định chọn `SipHash 1-3` và khi nào mới nên đổi `BuildHasher`?
+
+Thư viện chuẩn `std::collections::HashMap<K, V, S = RandomState>` khởi tạo mọi bảng băm với một `RandomState` sinh cặp khóa bí mật 128-bit lấy từ bộ sinh số ngẫu nhiên an toàn của hệ điều hành khi bảng ra đời. Thuật toán băm mặc định **`SipHash 1-3`** là một hàm giả ngẫu nhiên (*Pseudorandom Function — PRF*) kháng tấn công dự đoán va chạm: ngay cả khi kẻ tấn công quan sát được thời gian phản hồi của máy chủ, chúng vẫn không thể tính ra hai chuỗi khác nhau có cùng giá trị băm để dựng cuộc tấn công **HashDoS** như minh họa với `CollidingBuildHasher` trong crate `ch30`.
+
+Chi phí của lá chắn SipHash là tốc độ băm từng byte chậm hơn một chút đối với các khóa ngắn so với các hàm băm phi mật mã như **FNV-1a** (cài ở `Fnv1aBuildHasher` trong `ch30`), **FxHash** (dùng phép xoay bit và nhân hằng số của trình biên dịch `rustc`) hay **AHash** (dùng tập lệnh phần cứng AES-NI). Bạn **chỉ nên** thay thế `BuildHasher` mặc định khi thỏa mãn đồng thời hai điều kiện: (1) hồ sơ đo đạc (*profiler*) chứng minh hàm băm thực sự là nút thắt cổ chai nóng nhất, và (2) toàn bộ khóa đưa vào bảng băm đều đến từ nguồn tin cậy nội bộ (chẳng hạn chỉ số nút AST bên trong trình biên dịch) — **tuyệt đối không** dùng hàm băm không khóa cho dữ liệu đến từ HTTP header, JSON, tham số URL hay tên tệp do người dùng tải lên!
+
+#### Nghệ thuật `Entry` API, Quyền Mượn `Borrow<Q>` & Phép nối Băm (`Hash Join`)
+
+Rất nhiều lập trình viên mới từ Python hay Go viết đoạn mã đếm tần suất từ theo kiểu hai lượt tra cứu:
+
+```rust,ignore
+if !counts.contains_key(&word) {
+    counts.insert(word.clone(), 0);
+}
+*counts.get_mut(&word).unwrap() += 1;
 ```
-Mã nguồn giờ đây là **Safe Rust 100%**: Không có con trỏ, không có `unsafe`, không sợ Borrow Checker, và tốc độ truy cập đạt đỉnh cao nhờ tính liên tục của bộ nhớ RAM!
 
-### 3. Thuật toán Sắp xếp nhanh (Quicksort - trung bình $O(N \log N)$, xấu nhất $O(N^2)$)
+Cách viết này mắc ba nhược điểm cùng lúc: vừa **tính băm và dò bảng tới 2–3 lần**, vừa thường ép gọi `.clone()` trước khi cần, lại vừa dễ đụng phải bài toán mượn kinh điển của trình kiểm tra mượn (*Borrow Checker* — trường hợp giữ `&mut V` từ `get_mut()` trong nhánh `Some` rồi lại muốn gọi `insert()` trong nhánh `None`). Cú pháp **`Entry` API** của Rust giải quyết triệt để cả ba vấn đề: `counts.entry(key)` chỉ thực hiện phép băm và xác định vị trí ô nhớ đúng **1 lần duy nhất**, trả về enum `Entry::Occupied(OccupiedEntry)` hoặc `Entry::Vacant(VacantEntry)` nắm giữ quyền thao tác trực tiếp ngay tại ô nhớ vừa tìm được!
 
-Quicksort là một trong những thuật toán sắp xếp thực chiến hiệu quả nhất lịch sử:
-1. **Chọn phần tử chốt (Pivot)**: Chọn một phần tử bất kỳ (ví dụ phần tử cuối cùng của mảng).
-2. **Phân vùng (Partitioning)**: Duyệt qua mảng và dồn tất cả các phần tử nhỏ hơn chốt về bên trái, các phần tử lớn hơn chốt về bên phải. Đặt phần tử chốt vào đúng vị trí ranh giới chính giữa.
-3. **Đệ quy**: Lặp lại quy trình trên cho hai nửa mảng bên trái và bên phải cho đến khi toàn bộ mảng được sắp xếp hoàn tất.
+Một cơ chế tinh tế khác của `HashMap` là chữ ký phương thức tra cứu: `fn get<Q: ?Sized>(&self, k: &Q) -> Option<&V> where K: Borrow<Q>, Q: Hash + Eq`. Nhờ ràng buộc `String: Borrow<str>`, trên một `HashMap<String, usize>`, bạn có thể gọi thẳng `counts.get("rust")` bằng lát cắt `&str` mà **không cần cấp phát một `String` tạm trên Heap** chỉ để đi tra cứu! Quy tắc sắt duy nhất cho kiểu tự cài đặt `Borrow` là giá trị `Hash` và `Eq` của `&Q` bắt buộc phải khớp hoàn toàn với `K` (chuỗi `"rust"` cho ra đúng từng bit mã băm giống `String::from("rust")`). Cuối cùng, với dữ liệu dạng bảng lớn (như ở [Chương 58](./chuong_58.md)), `hash_join` tận dụng `HashMap<&K, Vec<&R>>` dựng chỉ mục một lượt trên bảng nhỏ rồi quét qua bảng lớn để ghép mọi cặp khớp khóa trong thời gian trung bình $O(N + M)$ thay vì vòng lặp lồng $O(N \times M)$.
 
-> **Cạm bẫy phải biết — Quicksort KHÔNG phải lúc nào cũng $O(N \log N)$:**
-> Con số $O(N \log N)$ chỉ đúng ở **trường hợp trung bình**, khi phần tử chốt chia mảng thành hai nửa tương đối cân bằng.
-> Nếu bạn luôn chọn phần tử cuối làm chốt và đưa vào một mảng **đã được sắp xếp sẵn**, mỗi lần phân vùng chỉ tách ra được 1 phần tử —
-> cây đệ quy suy biến thành một chuỗi thẳng đúng như hiện tượng *Cây suy biến* ở Chương 29, và độ phức tạp tụt xuống **$O(N^2)$**.
-> Cách hóa giải trong thực chiến: chọn chốt ngẫu nhiên, hoặc dùng kỹ thuật "trung vị của ba" (median-of-three).
-> Đây cũng là lý do thư viện chuẩn Rust không dùng quicksort ngây thơ. Từ Rust 1.81, `slice::sort()` dùng **driftsort** (lai giữa merge sort và sắp xếp theo các đoạn đã có thứ tự, ổn định, $O(N \log N)$ ở mọi trường hợp — trước đó là một biến thể Timsort),
-> còn `slice::sort_unstable()` dùng **ipnsort** — hậu duệ của *pattern-defeating quicksort*, tự động phát hiện trường hợp xấu và chuyển sang heapsort để vẫn giữ $O(N \log N)$.
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Giả sử bạn cài đặt một `LinearProbingMap` có sức chứa `8` và dùng hàm băm cố tình đẩy mọi khóa về chỉ số xuất phát `0`. Bạn lần lượt chèn `"alpha"`, `"beta"`, `"gamma"`, rồi gọi `remove(&"beta")`.
+1. Nếu `remove` đặt thẳng ô `#1` (nơi `"beta"` đang đứng) về `Empty` thay vì `Tombstone`, điều gì xảy ra khi gọi `get(&"gamma")` và khi gọi `insert("gamma", 99)`?
+2. Tại sao hàm `HashMap::entry(key)` chỉ tốn một lần băm ngay cả khi khóa chưa tồn tại và ta dùng `.or_insert_with(|| expensive())`?
+
+- **Phân tích**:
+  1. Ở bước `remove` đặt sai về `Empty`, mảng có dạng `[0: "alpha", 1: Empty, 2: "gamma", ...]`. Khi gọi `get(&"gamma")`, vòng lặp dò từ ô `#0` sang ô `#1`, thấy `Empty` và kết luận ngay `"gamma"` không có trong bảng (trả `None` — lỗi sai kết quả thầm lặng!). Tệ hơn nữa, nếu gọi `insert("gamma", 99)`, thuật toán dừng ngay tại ô `#1` (`Empty`) và chèn thêm một bản sao `"gamma"` thứ hai vào ô `#1`, phá vỡ hoàn toàn tính duy nhất của khóa trong bảng băm!
+  2. Phương thức `entry(key)` băm `key` một lần, định vị sẵn ô mục tiêu trên bảng rồi gói kết quả định vị vào `OccupiedEntry` (nếu đã có) hoặc `VacantEntry` (nếu chưa có). Hàm `.or_insert_with(...)` chỉ thực thi closure khi `Entry` rơi vào nhánh `VacantEntry`, ghi thẳng giá trị mới vào đúng con trỏ ô vừa định vị mà không tính lại mã băm hay dò lại bảng; nếu rơi vào `OccupiedEntry`, closure thậm chí không bao giờ được gọi!
+</details>
 
 ---
 
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
+### 2. Đồ thị Chỉ số (`Index-based Adjacency List`), Aquascope `E0502`, BFS & Sắp xếp Topo Kahn
 
-Dưới đây là một chương trình Rust hoàn chỉnh và độc lập, minh họa trọn vẹn ba nội dung cốt lõi:
-1. Ứng dụng Bảng băm (`HashMap`) thống kê tần suất từ vựng với Entry API.
-2. Cài đặt Đồ thị bằng danh sách kề chỉ số và chạy thuật toán BFS tìm khoảng cách ngắn nhất.
-3. Cài đặt thuật toán Sắp xếp nhanh (Quicksort) in-place trên lát cắt mượn `&mut [T]`:
+Mọi lập trình viên xuất thân từ Java, Python hay C++ khi lần đầu viết cấu trúc đồ thị bằng Rust thường thử định nghĩa nút đồ thị giống hệt danh sách liên kết hay cây:
+
+```rust,ignore
+struct Node {
+    name: String,
+    neighbors: Vec<Rc<RefCell<Node>>>, // ❌ ĐỊA NGỤC CON TRỎ & RÒ RỈ BỘ NHỚ!
+}
+```
+
+Cách thiết kế này vấp phải ba bức tường chí mạng trong Rust:
+1. **Rò rỉ bộ nhớ vĩnh viễn do chu trình (*Reference Cycle Leak*)**: Chỉ cần hai nút `A` và `B` nối cạnh hai chiều tới nhau (`A` giữ `Rc` tới `B`, `B` giữ `Rc` tới `A`), bộ đếm tham chiếu mạnh của cả hai luôn tối thiểu bằng `1`. Ngay cả khi biến gốc biến mất khỏi hàm, vùng nhớ Heap của toàn bộ đồ thị không bao giờ được giải phóng — đúng thảm họa vòng tham chiếu mà ta đã giải phẫu ở [Chương 27](./chuong_27.md)!
+2. **Hoảng loạn lúc chạy (`BorrowMutError`)**: Khi thuật toán duyệt đồ thị muốn đọc cạnh của một nút mà cùng lúc cập nhật trạng thái trên chính nút đó qua `RefCell::borrow_mut()`, chỉ một lần giữ tham chiếu đọc vắt qua ranh giới gọi hàm sửa là tiến trình `panic!` ngay lúc vận hành.
+3. **Phân mảnh bộ nhớ đệm CPU**: Các nút nằm rải rác khắp Heap, mất hoàn toàn tính cục bộ không gian (*spatial locality*).
+
+**Chuẩn mực công nghiệp trong Rust là Đồ thị Chỉ số (*Index-based Adjacency List / Arena Graph*)**: thay vì để các đỉnh trực tiếp sở hữu lẫn nhau qua con trỏ, cấu trúc `Graph` đóng vai trò chủ sở hữu tập trung toàn bộ dữ liệu đỉnh trên hai mảng phẳng song song (`vertex_names: Vec<String>` và `adjacency_list: Vec<Vec<usize>>`), còn mối liên kết giữa các đỉnh chỉ là các **chỉ số nguyên `usize` gọn nhẹ 8 byte**. Cấu trúc giờ đây đạt **100% Safe Rust** (`#![forbid(unsafe_code)]`), tự động giải phóng trọn vẹn chỉ trong một lệnh `Drop` khi `Graph` hết vòng đời bất kể có bao nhiêu chu trình chằng chịt bên trong, và hoàn toàn miễn nhiễm với `Rc`/`RefCell`.
+
+Tuy vậy, khi thao tác trực tiếp trên `Graph`, trình kiểm tra mượn (*Borrow Checker*) vẫn sẽ chặn bạn bằng lỗi **`E0502`** nếu bạn vừa duyệt danh sách láng giềng của một đỉnh vừa sửa đổi đồ thị trong cùng vòng lặp. Hãy nhìn sơ đồ quyền truy cập **Aquascope (`R / W / O`)** sau:
+
+```text
+MÃ NGUỒN RUST TRÊN ĐỒ THỊ CHỈ SỐ          QUYỀN AQUASCOPE CỦA `graph`    BỘ NHỚ & NGUY CƠ TIỀM ẨN
+──────────────────────────────────────────────────────────────────────────────────────────────────
+1. let mut graph = Graph::new();           graph: [R W O]
+   // Giả sử có 3 đỉnh 0, 1, 2
+
+2. for &nbr in &graph.adjacency_list[0] {  graph.adjacency_list: [R - -] `Vec<Vec<usize>>` đang bị
+                                           (mượn `&` toàn bộ mảng!)       mượn đọc bất biến tới hết vòng!
+
+3.     graph.add_edge(nbr, 2); // E0502!   cần graph: [- W -]            Nếu `add_edge` thêm đỉnh/cạnh làm
+                                           NHƯNG `graph` chỉ có [R - -]!  `adjacency_list` tái cấp phát Heap,
+                                                                          lát cắt đang lặp ở bước 2 trở
+4. }                                       (kết thúc vòng lặp mới trả R)  thành CON TRỎ LƠ LỬNG!
+```
+
+Tại sao `rustc` chặn bước `3` ngay cả khi bạn chắc chắn `nbr != 0` và `add_edge` chỉ đẩy vào `adjacency_list[nbr]`? Vì phép đánh chỉ số `Vec<Vec<usize>>` gọi tới hàm `Index::index(&self, 0)` vốn ký hợp đồng mượn toàn bộ `graph.adjacency_list` (hoặc toàn bộ `graph`), và trình kiểm tra mượn không suy luận giá trị động `nbr != 0` tại thời điểm biên dịch. Cách giải quyết chuẩn mực cực kỳ gọn gàng: thu thập danh sách cần sửa sang một `Vec<usize>` tạm (hoặc tách mượn bằng `split_at_mut` như đã học ở [Chương 26](./chuong_26.md)) trước khi gọi thao tác ghi!
+
+#### Duyệt theo chiều rộng (BFS), Duyệt theo chiều sâu (DFS) & Sắp xếp Topo Kahn
+
+Dựa trên nền tảng đồ thị chỉ số, ba thuật toán duyệt nền tảng giải quyết hầu hết bài toán đồ thị trong kỹ nghệ phần mềm:
+
+1. **Tìm kiếm theo chiều rộng (*Breadth-First Search — BFS*)**:
+   Dùng hàng đợi FIFO **`VecDeque`** để mở rộng từng lớp đỉnh có cùng khoảng cách cạnh từ `start`. Một lỗi cài đặt kinh điển mà rất nhiều người mắc phải là **đánh dấu `visited[v] = true` lúc rút đỉnh ra khỏi hàng đợi (`pop_front`) thay vì lúc đẩy đỉnh vào (`push_back`)**. Nếu một đỉnh `v` nối với `k` đỉnh ở tầng trước, việc chậm trễ đánh dấu `visited` khiến `v` bị đẩy vào hàng đợi tới `k` lần; trên đồ thị lưới dày đặc, hàng đợi phình to theo cấp số nhân và phá vỡ độ phức tạp $O(V + E)$! Đánh dấu `visited[neighbor] = true` và gán `parent[neighbor] = Some(current)` ngay thời điểm đẩy vào `VecDeque` bảo đảm mỗi đỉnh chỉ vào hàng đợi **tối đa đúng 1 lần**. Khi chạm tới `target`, đi ngược mảng `parent` rồi `.reverse()` giúp `bfs_shortest_path` khôi phục toàn bộ lộ trình ngắn nhất chỉ trong $O(V)$.
+2. **Duyệt theo chiều sâu (*Depth-First Search — DFS*) & Thành phần liên thông**:
+   Dùng đệ quy hoặc ngăn xếp tường minh `Vec<usize>` để đi sâu hết một nhánh trước khi quay lui, thích hợp để kiểm tra tính liên thông (`dfs_connected`), phân rã các thành phần liên thông (`connected_components`) hay phát hiện chu trình. Lưu ý kiểm tra độ sâu: với đồ thị có chuỗi dài hàng trăm nghìn đỉnh, phiên bản dùng ngăn xếp tường minh trên Heap tránh được hoàn toàn rủi ro tràn ngăn xếp cuộc gọi (*Stack Overflow*) như đã phân tích ở [Chương 28](./chuong_28.md).
+3. **Đồ thị có hướng không chu trình (DAG) & Sắp xếp Topo theo thuật toán Kahn (`DirectedGraph::topological_sort`)**:
+   Trong hệ thống biên dịch như Cargo hay trình lập lịch tác vụ `build DAG`, cạnh có hướng `u -> v` mang nghĩa *"việc `u` phải hoàn tất trước khi việc `v` có thể chạy"*. Thuật toán Kahn đếm **bậc vào (`in_degree[v]`)** — số điều kiện tiên quyết còn chưa xong của từng đỉnh `v`:
+   - Mọi đỉnh có `in_degree == 0` không chờ ai cả nên được đẩy ngay vào hàng đợi sẵn sàng. Thay vì `VecDeque`, dùng **`BinaryHeap<Reverse<usize>>`** giúp luôn rút đỉnh có chỉ số nhỏ nhất trước khi nhiều đỉnh đồng thời sẵn sàng, bảo đảm thứ tự đầu ra **tất định 100%**.
+   - Mỗi khi lấy đỉnh `u` ra đưa vào danh sách kết quả, ta duyệt mọi láng giềng `v` của `u` và giảm `in_degree[v]` đi `1`; hễ `in_degree[v]` chạm `0`, đẩy `v` vào hàng đợi.
+   - Khi hàng đợi cạn: nếu `order.len() == V`, ta thu được một lịch trình biên dịch hợp lệ không vi phạm bất kỳ cạnh phụ thuộc nào; ngược lại, nếu `order.len() < V`, phần đỉnh còn sót lại chắc chắn chứa ít nhất một **chu trình phụ thuộc**, và hàm trả về `Err(CycleError)` rõ ràng!
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Xét một đồ thị lưới $4 \times 4$ (hoặc hình thoi kim cương nối liên tiếp `k` tầng: mỗi đỉnh ở tầng $i$ nối tới cả `2` đỉnh ở tầng $i+1$).
+1. Nếu viết BFS mà đặt dòng `visited[current] = true;` ngay sau `while let Some(current) = queue.pop_front()` thay vì đặt `visited[neighbor] = true;` ngay trước `queue.push_back(neighbor)`, chuyện gì xảy ra với số lượng phần tử trong `queue` ở tầng thứ `k`?
+2. Trong `DirectedGraph::topological_sort`, nếu một đồ thị có 4 đỉnh `0 -> 1`, `1 -> 2`, `2 -> 1`, `3` đứng độc lập, giá trị `CycleError` trả về có `processed_count` bằng bao nhiêu và gồm những đỉnh nào đã được xử lý trước khi dừng?
+
+- **Phân tích**:
+  1. Ở đồ thị kim cương nối tiếp `k` tầng, đỉnh duy nhất ở tầng `1` nối tới 2 đỉnh ở tầng `2`; cả 2 đỉnh tầng `2` cùng đẩy chung đỉnh tiếp theo ở tầng `3` vào `queue` (`2` bản sao!); mỗi bản sao đó lại đẩy `2` bản sao ở tầng `4` (`4` bản sao!)... Sau `k` tầng, `queue` bị bơm phồng tới $2^k$ bản sao trùng lặp thay vì chỉ $O(V)$ phần tử! Đặt `visited[neighbor] = true;` ngay lúc `push_back` cắt đứng sự trùng lặp ngay từ gốc.
+  2. Lúc khởi tạo, `in_degree` của các đỉnh là `[0, 2, 1, 0]` (đỉnh `1` nhận cạnh từ `0` và `2`). Ban đầu cả `0` và `3` đều có `in_degree == 0` nên được đưa vào `ready`. Kahn rút `0`, giảm `in_degree[1]` từ `2` xuống `1` (chưa về `0` nên `1` không được đẩy vào!). Kế tiếp Kahn rút `3` (không có cạnh ra). Hàng đợi `ready` rỗng khi mới xử lý được `processed_count = 2` đỉnh (`[0, 3]`) trên `total_vertices = 4`, nên thuật toán kết luận ngay có chu trình ở phần còn lại `{1, 2}`!
+</details>
+
+---
+
+### 3. Thuật toán Đồ thị Nâng cao: `Union-Find` (DSU), `Dijkstra` & `Kruskal MST`
+
+Khi chuyển từ câu hỏi *"từ A đến B qua ít bước nhất"* sang *"chi phí nối mạng thấp nhất"* hay *"kiểm tra kết nối động theo thời gian thực"*, Rust cung cấp đủ nền tảng để cài đặt bộ ba thuật toán đồ thị kinh điển với hiệu năng ngang bằng C++ nhưng an toàn bộ nhớ tuyệt đối:
+
+1. **`UnionFind` (*Disjoint Set Union — DSU*) với Nén đường lặp & Hợp theo hạng**:
+   Quản lý hàng triệu nút phân tách thành nhiều cụm (*components*) và trả lời truy vấn *"hai nút `x`, `y` có liên thông không?"* gần như trong thời gian hằng số. Khi `union(x, y)` nối hai tập hợp rời rạc, ta luôn gắn gốc cây có **hạng (`rank`) thấp hơn** vào dưới gốc cây có hạng cao hơn để giữ chiều cao cây luôn bị chặn bởi $\log_2 N$. Đặc biệt, ở hàm `find(&mut self, x: usize)`, thay vì viết đệ quy `self.parent[x] = self.find(self.parent[x])` vốn có thể gây **tràn ngăn xếp cuộc gọi** nếu ai đó kiểm thử một chuỗi sâu `100.000` nút, cài đặt trong `code/ch30/src/main.rs` dùng **vòng lặp hai lượt (*iterative two-pass path compression*)**: lượt 1 đi bộ lên tìm `root`, lượt 2 quay lại gán trực tiếp `parent[curr] = root` cho mọi nút dọc đường. Kết hợp cả hai tối ưu hóa này kéo độ phức tạp khấu hao mỗi thao tác xuống $O(\alpha(N))$ — trong đó hàm Ackermann ngược $\alpha(N) \le 4$ với mọi $N$ nhỏ hơn số nguyên tử trong vũ trụ quan sát được!
+2. **`WeightedGraph::dijkstra` & Truy vết Đường đi Ngắn nhất**:
+   Với đồ thị có trọng số **không âm (`u64`)**, thuật toán Dijkstra duy trì mảng khoảng cách tốt nhất `dist: Vec<Option<u64>>` và dùng **`BinaryHeap<Reverse<(u64, usize)>>`** đóng vai trò **Min-Heap** (như đã khảo sát ở [Chương 28](./chuong_28.md), vì `BinaryHeap` mặc định của Rust là Max-Heap).
+   Một kỹ thuật cài đặt đặc trưng khi dùng `std::collections::BinaryHeap` là **xóa lười (*lazy deletion*)**: vì `BinaryHeap` của Rust không cung cấp thao tác `decrease_key` để sửa giá trị phần tử đang nằm giữa đống, mỗi khi tìm thấy đường đi ngắn hơn tới `v`, ta cứ đẩy thẳng cặp mới `Reverse((new_dist, v))` vào đống. Khi `heap.pop()` lôi ra một mục cũ đã lỗi thời (`if let Some(d) = dist[u] && cost > d { continue; }`), ta chỉ việc bỏ qua nó ngay lập tức! Đồng thời, phép cộng trọng số `cost.checked_add(w)` bảo vệ hệ thống trước lỗi tràn số nguyên `u64` nếu một cạnh mang trọng số cực lớn gần `u64::MAX`. Lưu ý bất biến toán học cốt lõi: **Dijkstra chỉ đúng khi mọi trọng số cạnh đều $\ge 0$**; chỉ cần xuất hiện một cạnh âm, nguyên lý tham lam *"đỉnh gần nhất vừa rút ra đã đạt khoảng cách tối ưu vĩnh viễn"* lập tức sụp đổ.
+3. **Thuật toán Tham lam `kruskal_mst` tìm Cây khung Nhỏ nhất (*Minimum Spanning Tree — MST*)**:
+   Bài toán đặt đường cáp quang chi phí nhỏ nhất nối $V$ trạm biến áp không cần tạo vòng khép kín chính là bài toán MST. Thuật toán Kruskal làm đúng hai bước tuyệt đẹp: sắp xếp toàn bộ $E$ cạnh theo trọng số tăng dần trong $O(E \log E)$, rồi duyệt từng cạnh và gọi `uf.union(edge.u, edge.v)`. Nếu `union` trả về `true` (hai đầu đang nằm ở hai cụm tách rời), ta thu nạp cạnh đó vào MST; nếu `false` (hai đầu vốn đã nối thông qua các cạnh rẻ hơn trước đó), cạnh hiện tại chắc chắn tạo chu trình nên bị loại bỏ ngay trong $O(\alpha(V))$. Nếu toàn đồ thị có nhiều vùng tách rời, thuật toán tự động trả về **rừng khung nhỏ nhất** hợp lệ mà không bao giờ bị lỗi!
+
+---
+
+### 4. Tìm kiếm Nhị phân Không Tràn Chỉ số (`lower_bound`) & Sắp xếp Lõi: `Quicksort` 3 chiều vs `Mergesort`
+
+#### `lower_bound` và Hai Cạm bẫy Bất hủ của Tìm kiếm Nhị phân
+
+Viết một hàm tìm kiếm nhị phân có vẻ dễ chỉ mất mười dòng mã, nhưng theo thống kê kinh điển của Jon Bentley (*Programming Pearls*), hơn $90\%$ lập trình viên chuyên nghiệp từng viết sai ít nhất một trường hợp biên trong bản nháp đầu tiên. Có hai cái bẫy chết người khi cài đặt trên Rust:
+
+1. **Bẫy tràn cộng chỉ số (`(lo + hi) / 2`)**: Nếu `lo` và `hi` cùng lớn hơn nửa dải biểu diễn của kiểu số nguyên (`usize::MAX / 2`), phép cộng `lo + hi` sẽ tràn số (`panic!` ở chế độ debug, quay vòng về giá trị nhỏ ở release). Phép viết bất biến an toàn là:
+   $$\text{mid} = \text{lo} + \lfloor (\text{hi} - \text{lo}) / 2 \rfloor$$
+   Vì luôn bảo đảm `lo < hi`, hiệu `hi - lo` luôn dương và nhỏ hơn hoặc bằng `hi`, nên `mid` luôn nằm gọn trong đoạn `[lo, hi)` mà không bao giờ tràn số!
+2. **Bẫy trừ âm chỉ số `usize` ở nửa đóng `[lo, hi]`**: Nhiều sách C/C++ dùng biến có dấu `int lo = 0, hi = n - 1` rồi cập nhật `hi = mid - 1`. Nếu chuyển nguyên xi sang Rust nơi chỉ số bắt buộc là **`usize` không dấu**, ngay khi `n == 0` thì `0usize - 1` làm nổ chương trình ở dòng khởi tạo, hoặc khi `target` nhỏ hơn phần tử đầu tiên tại `mid == 0`, phép `hi = mid - 1` gây **tràn dưới (`integer underflow`)**!
+   Cách hóa giải sạch sẽ tuyệt đối là chuẩn hóa mọi vòng lặp tìm kiếm nhị phân về **nửa khoảng `[lo, hi)`** (`lo = 0`, `hi = slice.len()`, điều kiện lặp `while lo < hi`):
+   - Khi `&slice[mid] < target`: mọi phần tử từ `0..=mid` đều quá nhỏ -> thu hẹp về nửa phải bằng `lo = mid + 1`.
+   - Khi `&slice[mid] >= target`: `mid` vẫn có thể chính là điểm đầu tiên thỏa mãn -> thu hẹp về nửa trái bằng `hi = mid` (**không bao giờ trừ `1`**!).
+   - Khi vòng lặp dừng (`lo == hi`), `lo` chính là **`lower_bound`** — chỉ số nhỏ nhất thỏa mãn `slice[lo] >= target` (chính là logic của phương thức chuẩn `slice::partition_point(|x| x < target)`!). Từ `lower_bound`, `binary_search` chỉ cần thêm đúng một phép kiểm tra `idx < slice.len() && &slice[idx] == target` là tìm ra ngay vị trí khớp **đầu tiên** kể cả khi mảng chứa đầy giá trị trùng lặp!
+
+#### Tại sao `Quicksort` Ngây thơ Gây Crash & Cách Chữa bằng Phân vùng 3 chiều + Đệ quy Nửa nhỏ
+
+Thuật toán `quicksort` cũ thường chọn phần tử cuối làm chốt (*Lomuto partition*) và đệ quy hai nhánh liên tiếp. Dù dễ hiểu, cài đặt ngây thơ đó mang trong mình **ba điểm yếu chí tử** khi gặp dữ liệu thực tế:
+- **Suy biến $O(N^2)$ trên mảng đã sắp xếp**: Mỗi lần phân vùng chỉ tách ra được `1` phần tử ở rìa và `N - 1` phần tử ở nửa còn lại.
+- **Suy biến $O(N^2)$ trên mảng có nhiều phần tử trùng lặp**: Với mảng toàn giá trị giống nhau (`[7; 10_000]`), phân vùng 2 chiều ngây thơ đẩy gần như toàn bộ phần tử bằng nhau về một phía!
+- **Tràn ngăn xếp cuộc gọi (`Stack Overflow`)**: Ở cây đệ quy lệch hẳn về một phía có độ sâu `N = 100.000`, tiến trình chạm trần dung lượng Stack của luồng hệ điều hành và chết tức thì!
+
+Hãy đối chiếu hai cây đệ quy dưới đây để thấy cách **crate `ch30`** giải quyết dứt điểm cả ba vấn đề:
+
+```text
+SO SÁNH QUICKSORT NGÂY THƠ VS QUICKSORT 3 CHIỀU + ĐỆ QUY NỬA NHỎ HƠN (`code/ch30/src/main.rs`)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+[A] Quicksort ngây thơ (chốt cuối, đệ quy 2 nhánh trên mảng đã sắp xếp 1..N):
+    [1..N] ──► (1) + [2..N] ──► (2) + [3..N] ──► ... ──► Độ sâu Stack = O(N) -> NỔ STACK OVERFLOW!
+
+[B] Quicksort chuẩn hóa (`choose_median_of_three_pivot` + 3-way Dutch Flag + Đệ quy nửa nhỏ hơn):
+    1. Bốc 3 mẫu (đầu, giữa, cuối), lấy trung vị đặt tại `data[0]` -> Phá thế mảng đã sắp xếp!
+    2. Phân vùng 3 chiều trong 1 lượt quét không cần `Clone`:
+       ┌──────────────┬────────────────────┬──────────────────┬───────────────┐
+       │   < pivot    │      == pivot      │  chưa phân loại  │    > pivot    │
+       └──────────────┴────────────────────┴──────────────────┴───────────────┘
+       0            lt                   i                  gt             len-1
+       ► Vùng `== pivot` nằm chết đúng chỗ, KHÔNG BAO GIỜ bị chia tiếp -> Toàn phần tử trùng = O(N)!
+    3. Gọi đệ quy DUY NHẤT vào nửa NGẮN HƠN (luôn <= N/2), gán `data = nửa dài hơn` cho vòng `while`!
+       ► Độ sâu Stack Frames tối đa trong MỌI trường hợp bị chặn cứng bởi <= log2(N) (chỉ ~20 khung với 1M phần tử)!
+```
+
+#### `Mergesort` Ổn định & Kiến trúc Sắp xếp Thực chiến trong Thư viện chuẩn Rust 2024
+
+Dù `quicksort` tại chỗ có ưu thế bộ nhớ đệm xuất sắc và không cần thêm RAM ($O(\log N)$ khung ngăn xếp), nó lại **không ổn định (*unstable*)**: khi hai sinh viên có cùng điểm số `9.0`, thao tác hoán đổi xa qua chốt có thể đảo thứ tự ban đầu của họ. Trong những bài toán sắp xếp bảng nhiều cột (*multi-key sort*, chẳng hạn sắp theo Tên trước rồi sắp theo Điểm sau mà vẫn muốn giữ thứ tự Tên ở các bạn đồng điểm), ta cần một thuật toán **sắp xếp ổn định (*stable sort*)**.
+
+`mergesort` trong `code/ch30/src/main.rs` đạt **tính ổn định tuyệt đối** chỉ bằng đúng một dấu bất đẳng thức nhỏ ở bước trộn: `if left[i] <= right[j]` (khi bằng nhau, luôn lấy phần tử ở nửa **trái** đưa vào trước!). Đồng thời, thay vì cấp phát `Vec` mới ở mỗi tầng đệ quy (gây ra $O(N)$ lần gọi bộ cấp phát hệ thống), ta cấp phát **duy nhất một vùng đệm phụ `scratch = data.to_vec()`** ngay trước khi vào đệ quy — giảm áp lực lên Heap xuống còn đúng $1$ lần cấp phát cho toàn bộ mảng.
+
+Trong thư viện chuẩn **Rust 2024** (từ phiên bản Rust 1.81 trở đi), hai hàm sắp xếp có sẵn còn tiến xa hơn thế:
+- **`slice::sort()`** sử dụng thuật toán **`driftsort`** (ổn định, kế thừa và nâng cấp từ tư tưởng Timsort/merge sort): tự động phát hiện các đoạn con vốn đã tăng hoặc giảm sẵn trong dữ liệu thực tế (*natural runs*), dùng Insertion Sort cho đoạn ngắn và trộn cân bằng, đạt **$O(N \log N)$ ở mọi trường hợp xấu nhất** và **$O(N)$ trên dữ liệu gần như đã sắp xếp**.
+- **`slice::sort_unstable()`** sử dụng **`ipnsort`** (*in-place pattern-defeating quicksort* thế hệ mới): kết hợp Quicksort chọn chốt thông minh, chuyển xuống Insertion Sort cho lát cắt nhỏ ($\le 20\text{–}32$ phần tử để ăn trọn L1 Cache) và tự động chuyển hẳn sang **Heapsort** ngay khi độ sâu đệ quy vượt ngưỡng $\approx 2 \log_2 N$ để khóa chặt cận trên $O(N \log N)$ ngay cả trước đầu vào thù địch! Trong code sản xuất hằng ngày, bạn hãy luôn dùng `sort()` hoặc `sort_unstable()` của thư viện chuẩn; tự viết `quicksort` và `mergesort` giúp bạn làm chủ hoàn toàn lý thuyết chia để trị, phân vùng và kiểm soát bộ nhớ bên dưới.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+1. Nếu viết hàm `lower_bound(slice: &[i32], target: i32)` theo nửa đóng `[lo, hi]` với `let mut hi = slice.len() - 1;` và cập nhật `hi = mid - 1`, những đầu vào nào sẽ làm hàm **hoảng loạn (`panic!`) ngay ở chế độ debug**?
+2. Tại sao trong `quicksort` 3 chiều ở `code/ch30/src/main.rs`, dòng `gt -= 1;` khi gặp `Ordering::Greater` **không bao giờ** có thể gây tràn dưới (`underflow`) kiểu `usize`? Và tại sao dùng vòng `while` cho nửa dài hơn lại chặn được `Stack Overflow`?
+
+- **Phân tích**:
+  1. Hai đầu vào gây `panic!` lập tức trên kiểu không dấu `usize`: (a) khi `slice` **rỗng (`len() == 0`)**, phép gán khởi tạo `slice.len() - 1` bị `0usize - 1` ngay dòng đầu; và (b) khi `target` **nhỏ hơn mọi phần tử trong mảng** (hoặc nằm ở đầu mảng có kích thước `1`–`2`), `mid` chạm `0` và nhánh `hi = mid - 1` thực hiện `0usize - 1`! Nửa khoảng `[lo, hi)` với `hi = slice.len()` và `hi = mid` loại trừ tuyệt đối cả hai phép trừ âm này.
+  2. Trong vòng lặp phân vùng 3 chiều, ta khởi tạo `lt = 0`, `i = 1`, `gt = data.len() - 1` (với `data.len() >= 3`). Trong suốt vòng lặp `while i <= gt`, biến `i` chỉ đứng yên hoặc tăng lên (`i >= 1` luôn đúng), suy ra bất cứ khi nào thân vòng lặp chạy thì `gt >= i >= 1`! Do đó `gt -= 1` tối đa chỉ đưa `gt` về `0`, hoàn toàn an toàn trước lỗi tràn dưới `usize`. Còn việc đệ quy duy nhất trên nửa **nhỏ hơn** bảo đảm kích thước nửa đó luôn $\le N/2$, nên độ sâu ngăn xếp bị chặn cứng bởi $\lfloor \log_2 N \rfloor$: kể cả mảng $4$ tỷ phần tử cũng chỉ tiêu tốn tối đa $32$ khung ngăn xếp!
+</details>
+
+---
+
+### 5. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Bảng dưới đây đối chiếu trực diện cách tiếp cận Bảng băm, Đồ thị, Tìm kiếm và Sắp xếp của **Rust 2024** với hai nhóm ngôn ngữ công nghiệp quen thuộc:
+
+| Tiêu chí kỹ thuật | `C / C++` | `Python / JS / Go` | `Rust 2024` |
+|---|---|---|---|
+| **Bảng băm chuẩn & Bố cục RAM** | `std::unordered_map` dùng **Separate Chaining** (con trỏ nút rời, nhiều *cache miss*, dễ bị HashDoS nếu không đổi hash) | Python `dict` & Go `map` dùng bảng địa chỉ mở/bucket; JS `Map` giữ thứ tự chèn; Go & Python có hạt giống chống DoS | **`HashMap<K, V>` (`hashbrown` SwissTable)**: mảng phẳng + 16B SIMD control bytes; mặc định **`SipHash 1-3`** (`RandomState`) chống HashDoS |
+| **Biểu diễn Đồ thị** | Con trỏ thô / `std::vector<std::vector<int>>` (nguy cơ rò rỉ hoặc *dangling pointer* nếu đỉnh bị xóa) | Object/dict trỏ chéo lẫn nhau (an toàn nhờ GC, nhưng tốn RAM và chi phí truy dấu rác) | **Danh sách kề chỉ số `Vec<Vec<usize>>`** hoặc Arena: 100% Safe Rust, không chu trình `Rc`, một lệnh `Drop` giải phóng trọn đồ thị |
+| **Tìm kiếm nhị phân chuẩn** | `std::lower_bound` (trả về iterator; cẩn thận tràn hiệu nếu tự viết bằng chỉ số) | Python `bisect.bisect_left`; Go `sort.Search` / `slices.BinarySearch` | **`slice.binary_search(&x)`** (trả `Result<usize, usize>` vừa báo tìm thấy vừa chỉ vị trí chèn!) và **`slice.partition_point(...)`** |
+| **Sắp xếp chuẩn trong stdlib** | `std::sort` (**Introsort** — *unstable*); `std::stable_sort` (**Mergesort** — *stable*, cấp phát phụ) | Python `list.sort` (**Timsort** — *stable*); Go `slices.Sort` (**pdqsort**); JS V8 **Timsort** | **`slice.sort()` (`driftsort`, *stable*)** & **`slice.sort_unstable()` (`ipnsort`, *unstable*, 0 cấp phát)** |
+| **Ràng buộc kiểu khi Tra cứu / Sắp xếp** | Lỗi template dài hàng trang tại điểm khởi tạo nếu thiếu `operator<` hoặc `std::hash` | Lỗi kiểu chỉ nổ lúc chạy (*TypeError* khi gặp khóa `unhashable` hoặc không so được) | Kiểm tra tĩnh **`Eq + Hash`** hoặc **`Ord`** ngay lúc biên dịch; chặn `f64` chứa `NaN` bằng lỗi `E0277` rõ ràng |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Tra cứu hai lượt `contains_key` + `get_mut` hoặc giữ tham chiếu mượn vắt qua `insert`**:
+   - ❌ **Đối mẫu**: Gọi `if !map.contains_key(&k) { map.insert(k.clone(), 0); } *map.get_mut(&k).unwrap() += 1;` — vừa băm khóa nhiều lần vô ích, vừa dễ gọi `.clone()` thừa và dễ đụng `E0502`/`E0499`.
+   - ✅ **Chuẩn mực**: Dùng **`*map.entry(key).or_insert(0) += 1;`** hoặc `entry(key).or_insert_with(...)` để tra cứu đúng `1` lần duy nhất; dùng `.get("lit")` trên `HashMap<String, V>` nhờ `Borrow<str>` để không cấp phát `String`.
+2. **Dựng đồ thị bằng `Rc<RefCell<Node>>`**:
+   - ❌ **Đối mẫu**: Cố chuyển nguyên xi mô hình OOP với `neighbors: Vec<Rc<RefCell<Node>>>`, tạo rò rỉ bộ nhớ vĩnh viễn khi có cạnh vòng và dễ gây `panic!` lúc chạy với `RefCell::borrow_mut()`.
+   - ✅ **Chuẩn mực**: Lưu toàn bộ đỉnh tập trung và nối cạnh qua chỉ số `usize` (`Vec<Vec<usize>>`), đạt tốc độ truy cập tuần tự cao và bảo đảm an toàn hoàn toàn ở pha biên dịch.
+3. **Tin tưởng thứ tự duyệt `HashMap` hoặc dùng hàm băm yếu cho đầu vào từ mạng**:
+   - ❌ **Đối mẫu**: Duyệt `for (k, v) in &map` rồi mặc định thứ tự xuất ra luôn cố định giữa các lần chạy (dẫn tới lỗi không tất định!), hoặc thay `SipHash` bằng hàm băm đơn giản cho đầu vào HTTP/JSON từ ngoài.
+   - ✅ **Chuẩn mực**: Giữ `RandomState` (`SipHash 1-3`) cho mọi đầu vào không tin cậy; khi cần thứ tự xuất tất định (như `top_k_frequent`), đổ kết quả ra `Vec` rồi `.sort_by(...)` kèm tiêu chí phụ phá vỡ thế hòa, hoặc dùng `BTreeMap`.
+4. **Viết `(lo + hi) / 2` và `hi = mid - 1` trên `usize` trong tìm kiếm nhị phân**:
+   - ❌ **Đối mẫu**: Áp dụng nguyên xi công thức nửa đóng từ C khiến `slice.len() - 1` hoặc `mid - 1` tràn dưới `usize` khi mảng rỗng hay tìm giá trị nhỏ nhất.
+   - ✅ **Chuẩn mực**: Luôn dùng nửa khoảng `[lo, hi)` với `lo + (hi - lo) / 2` và `hi = mid`, hoặc ưu tiên sẵn **`slice::binary_search`** / **`slice::partition_point`** từ thư viện chuẩn.
+5. **Dùng Quicksort chốt cuối trên dữ liệu đã có thứ tự hoặc bỏ qua tính ổn định**:
+   - ❌ **Đối mẫu**: Dùng Lomuto partition phần tử cuối đệ quy cả hai nhánh (gây $O(N^2)$ + Stack Overflow trên mảng tăng dần/trùng lặp) hoặc dùng `sort_unstable` khi cần giữ thứ tự gốc của các bản ghi đồng khóa.
+   - ✅ **Chuẩn mực**: Khi tự cài đặt, dùng **trung vị 3 điểm + phân vùng 3 chiều + đệ quy nửa nhỏ hơn** (hoặc `mergesort` với một vùng đệm `scratch`); trong ứng dụng thực tế, dùng `slice::sort_unstable()` cho tốc độ tối đa và `slice::sort()` khi cần tính ổn định.
+
+---
+
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
+
+Năm thí nghiệm độc lập dưới đây tuân thủ chuẩn **Rust 2024** thuần thư viện chuẩn (`0` cảnh báo, chạy hoàn toàn ngoại tuyến). Hãy chạy lần lượt từng bài để quan sát trực tiếp từng cơ chế vừa phân tích:
+
+### Thí nghiệm 1: `HashMap` `Entry` API, `Borrow<str>`, Mô phỏng Va chạm `HashDoS` & `Hash Join` $O(N + M)$
 
 ```rust
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
+use std::hash::{BuildHasher, Hash, Hasher};
 
-/// PHẦN 1: THỐNG KÊ TẦN SUẤT TỪ VỚI BẢNG BĂM HASHMAP
-pub fn word_frequencies(text: &str) -> HashMap<String, usize> {
-    let mut counts = HashMap::new();
-    for word in text.split_whitespace() {
-        // Chuẩn hóa từ về chữ thường
-        let normalized = word.to_lowercase();
-        // Entry API: Tra cứu một lần, nếu chưa có thì khởi tạo giá trị 0, sau đó tăng 1
-        let count = counts.entry(normalized).or_insert(0);
-        *count += 1;
-    }
-    counts
+#[derive(Default)]
+struct BadZeroBuildHasher;
+struct BadZeroHasher;
+impl Hasher for BadZeroHasher {
+    fn finish(&self) -> u64 { 0 }
+    fn write(&mut self, _: &[u8]) {}
 }
-
-/// PHẦN 2: CẤU TRÚC ĐỒ THỊ AN TOÀN VÀ THUẬT TOÁN BFS
-pub struct Graph {
-    adjacency_list: Vec<Vec<usize>>,
-    vertex_names: Vec<String>,
-}
-
-impl Graph {
-    pub fn new() -> Self {
-        Graph {
-            adjacency_list: Vec::new(),
-            vertex_names: Vec::new(),
-        }
-    }
-
-    /// Thêm một đỉnh mới vào đồ thị và trả về chỉ số của đỉnh đó
-    pub fn add_vertex(&mut self, name: &str) -> usize {
-        let index = self.vertex_names.len();
-        self.vertex_names.push(name.to_string());
-        self.adjacency_list.push(Vec::new());
-        index
-    }
-
-    /// Thêm một cạnh nối hai chiều giữa hai đỉnh u và v
-    pub fn add_edge(&mut self, u: usize, v: usize) {
-        if u < self.adjacency_list.len() && v < self.adjacency_list.len() {
-            self.adjacency_list[u].push(v);
-            self.adjacency_list[v].push(u); // Đồ thị vô hướng 2 chiều
-        }
-    }
-
-    /// Thuật toán BFS tìm đường đi ngắn nhất (Số chặng) giữa hai đỉnh
-    pub fn bfs_shortest_distance(&self, start: usize, target: usize) -> Option<usize> {
-        if start >= self.adjacency_list.len() || target >= self.adjacency_list.len() {
-            return None;
-        }
-
-        // Mảng đánh dấu các đỉnh đã thăm để tránh chu trình lặp vô tận
-        let mut visited = vec![false; self.adjacency_list.len()];
-        // Hàng đợi lưu cặp (chỉ_số_đỉnh, khoảng_cách)
-        let mut queue: VecDeque<(usize, usize)> = VecDeque::new();
-
-        visited[start] = true;
-        queue.push_back((start, 0));
-
-        while let Some((current, distance)) = queue.pop_front() {
-            if current == target {
-                return Some(distance); // Tìm thấy đích đến!
-            }
-
-            for &neighbor in &self.adjacency_list[current] {
-                if !visited[neighbor] {
-                    visited[neighbor] = true;
-                    queue.push_back((neighbor, distance + 1));
-                }
-            }
-        }
-
-        None // Không có đường đi kết nối giữa hai đỉnh này
-    }
-
-    pub fn vertex_name(&self, index: usize) -> &str {
-        &self.vertex_names[index]
-    }
-}
-
-impl Default for Graph {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// PHẦN 3: THUẬT TOÁN SẮP XẾP NHANH (QUICKSORT) TẠI CHỖ
-pub fn quicksort<T: Ord>(data: &mut [T]) {
-    if data.len() <= 1 {
-        return;
-    }
-    let pivot_pos = partition(data);
-    // Chia đôi mảng và đệ quy sắp xếp hai nửa
-    quicksort(&mut data[0..pivot_pos]);
-    quicksort(&mut data[pivot_pos + 1..]);
-}
-
-fn partition<T: Ord>(data: &mut [T]) -> usize {
-    let length = data.len();
-    let pivot_index = length - 1;
-    let mut i = 0;
-
-    for j in 0..pivot_index {
-        if data[j] <= data[pivot_index] {
-            data.swap(i, j);
-            i += 1;
-        }
-    }
-    data.swap(i, pivot_index);
-    i
+impl BuildHasher for BadZeroBuildHasher {
+    type Hasher = BadZeroHasher;
+    fn build_hasher(&self) -> Self::Hasher { BadZeroHasher }
 }
 
 fn main() {
-    println!("============================================================");
-    println!("    BẢNG BĂM, ĐỒ THỊ VÀ CÁC THUẬT TOÁN CỐT LÕI TRONG RUST   ");
-    println!("============================================================");
-
-    // 1. Kiểm thử Bảng băm đếm tần suất từ
-    println!("[1] Thống kê tần suất từ vựng bằng HashMap Entry API:");
-    let text = "học rust thật vui học lập trình rust thật tuyệt vời";
-    let frequencies = word_frequencies(text);
-    for (word, count) in &frequencies {
-        println!("    - Từ '{:8}': xuất hiện {} lần", word, count);
+    // 1. Entry API & tra cứu bằng `&str` không cần cấp phát String mới (nhờ `Borrow<str>`)
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for word in "rust nhanh rust an toàn rust".split_whitespace() {
+        *counts.entry(word.to_string()).or_insert(0) += 1;
     }
-    assert_eq!(frequencies.get("rust"), Some(&2));
-    assert_eq!(frequencies.get("học"), Some(&2));
-    assert_eq!(frequencies.get("vui"), Some(&1));
+    assert_eq!(counts.get("rust"), Some(&3)); // &str tra cứu trực tiếp trên HashMap<String, _>!
 
-    // 2. Kiểm thử Mạng lưới Đồ thị và Thuật toán BFS
-    println!("\n[2] Mô phỏng mạng xã hội kết nối bạn bè bằng Đồ thị & BFS:");
-    let mut social_network = Graph::new();
-    let an = social_network.add_vertex("An"); // Đỉnh 0
-    let binh = social_network.add_vertex("Bình"); // Đỉnh 1
-    let chi = social_network.add_vertex("Chi"); // Đỉnh 2
-    let dung = social_network.add_vertex("Dũng"); // Đỉnh 3
-    let hoa = social_network.add_vertex("Hoa"); // Đỉnh 4 (ở xa)
+    // 2. Hash Join giữa bảng Users và Orders trong O(N + M)
+    let users = [(1, "An"), (2, "Bình"), (3, "Chi")];
+    let orders = [(1, "Bàn phím"), (1, "Chuột"), (3, "Màn hình")];
+    let mut order_index: HashMap<u32, Vec<&str>> = HashMap::new();
+    for &(uid, item) in &orders {
+        order_index.entry(uid).or_default().push(item);
+    }
+    let mut joined = Vec::new();
+    for &(uid, name) in &users {
+        if let Some(items) = order_index.get(&uid) {
+            for &item in items {
+                joined.push((name, item));
+            }
+        }
+    }
+    assert_eq!(joined, vec![("An", "Bàn phím"), ("An", "Chuột"), ("Chi", "Màn hình")]);
 
-    // Thiết lập các mối quan hệ bạn bè (Cạnh)
-    // An quen Bình, Bình quen Chi, Chi quen Dũng, An quen Dũng (lối tắt)
-    social_network.add_edge(an, binh);
-    social_network.add_edge(binh, chi);
-    social_network.add_edge(chi, dung);
-    social_network.add_edge(an, dung); // Lối tắt trực tiếp từ An đến Dũng!
-
-    println!(
-        "    - Tìm khoảng cách kết nối giữa '{}' và '{}':",
-        social_network.vertex_name(an),
-        social_network.vertex_name(chi)
-    );
-    let dist_an_chi = social_network.bfs_shortest_distance(an, chi);
-    println!("      => Khoảng cách ngắn nhất: {:?} chặng", dist_an_chi);
-    assert_eq!(dist_an_chi, Some(2)); // An -> Bình -> Chi hoặc An -> Dũng -> Chi
-
-    println!(
-        "    - Tìm khoảng cách kết nối giữa '{}' và '{}':",
-        social_network.vertex_name(an),
-        social_network.vertex_name(dung)
-    );
-    let dist_an_dung = social_network.bfs_shortest_distance(an, dung);
-    println!(
-        "      => Khoảng cách ngắn nhất: {:?} chặng (nhờ lối tắt trực tiếp!)",
-        dist_an_dung
-    );
-    assert_eq!(dist_an_dung, Some(1));
-
-    println!(
-        "    - Tìm khoảng cách đến '{}' (Chưa có kết nối):",
-        social_network.vertex_name(hoa)
-    );
-    let dist_an_hoa = social_network.bfs_shortest_distance(an, hoa);
-    println!("      => Kết quả: {:?} (Không có đường đi)", dist_an_hoa);
-    assert_eq!(dist_an_hoa, None);
-
-    // 3. Kiểm thử Thuật toán Sắp xếp nhanh Quicksort
-    println!("\n[3] Kiểm thử Thuật toán Sắp xếp nhanh Quicksort tại chỗ:");
-    let mut numbers = [42, 12, 88, 5, 63, 19, 77, 3];
-    println!("    - Mảng trước khi sắp xếp: {:?}", numbers);
-    quicksort(&mut numbers);
-    println!("    - Mảng sau khi sắp xếp   : {:?}", numbers);
-    assert_eq!(numbers, [3, 5, 12, 19, 42, 63, 77, 88]);
-    println!("    => Quicksort O(N log N) hoàn tất thành công!");
-
-    println!("============================================================");
-    println!("               HOÀN TẤT THỰC NGHIỆM CHƯƠNG 30               ");
-    println!("============================================================");
+    // 3. Cho thấy mọi khóa cùng rơi về bucket 0 nếu dùng hàm băm suy biến (nguy cơ HashDoS)
+    let mut bad_map: HashMap<&str, usize, BadZeroBuildHasher> = HashMap::with_hasher(BadZeroBuildHasher);
+    bad_map.insert("k1", 10);
+    bad_map.insert("k2", 20);
+    let mut h1 = bad_map.hasher().build_hasher();
+    "k1".hash(&mut h1);
+    let mut h2 = bad_map.hasher().build_hasher();
+    "k2".hash(&mut h2);
+    assert_eq!(h1.finish(), h2.finish()); // Va chạm 100%!
+    println!("Thí nghiệm 1 thành công: Hash Join cho {joined:?}, va chạm hash={}", h1.finish());
 }
 ```
+
+### Thí nghiệm 2: Đồ thị Chỉ số (`Vec<Vec<usize>>`), BFS Khoảng cách & Truy vết Lộ trình Ngắn nhất
+
+```rust
+use std::collections::VecDeque;
+
+struct SimpleGraph {
+    adj: Vec<Vec<usize>>,
+    names: Vec<&'static str>,
+}
+
+impl SimpleGraph {
+    fn new() -> Self {
+        Self { adj: Vec::new(), names: Vec::new() }
+    }
+    fn add_vertex(&mut self, name: &'static str) -> usize {
+        let id = self.names.len();
+        self.names.push(name);
+        self.adj.push(Vec::new());
+        id
+    }
+    fn add_edge(&mut self, u: usize, v: usize) {
+        self.adj[u].push(v);
+        self.adj[v].push(u);
+    }
+    fn shortest_path(&self, start: usize, target: usize) -> Option<Vec<&'static str>> {
+        let n = self.adj.len();
+        let mut visited = vec![false; n];
+        let mut parent = vec![None; n];
+        let mut q = VecDeque::new();
+        visited[start] = true;
+        q.push_back(start);
+
+        while let Some(u) = q.pop_front() {
+            if u == target {
+                let mut route = Vec::new();
+                let mut cur = Some(target);
+                while let Some(node) = cur {
+                    route.push(self.names[node]);
+                    cur = parent[node];
+                }
+                route.reverse();
+                return Some(route);
+            }
+            for &v in &self.adj[u] {
+                if !visited[v] {
+                    visited[v] = true; // Đánh dấu ngay lúc đẩy vào hàng đợi!
+                    parent[v] = Some(u);
+                    q.push_back(v);
+                }
+            }
+        }
+        None
+    }
+}
+
+fn main() {
+    let mut metro = SimpleGraph::new();
+    let ben_thanh = metro.add_vertex("Bến Thành");
+    let nha_hat = metro.add_vertex("Nhà Hát");
+    let cho_lon = metro.add_vertex("Chợ Lớn");
+    let tan_binh = metro.add_vertex("Tân Bình");
+    let cu_chi = metro.add_vertex("Củ Chi"); // Cô lập
+
+    metro.add_edge(ben_thanh, nha_hat);
+    metro.add_edge(nha_hat, tan_binh);
+    metro.add_edge(ben_thanh, cho_lon);
+    metro.add_edge(cho_lon, tan_binh);
+
+    let path = metro.shortest_path(ben_thanh, tan_binh).unwrap();
+    assert_eq!(path.len() - 1, 2);
+    assert_eq!(metro.shortest_path(ben_thanh, cu_chi), None);
+    println!("Thí nghiệm 2 thành công: lộ trình 2 chặng = {path:?}");
+}
+```
+
+### Thí nghiệm 3: Sắp xếp Topo Tất định (Kahn + `BinaryHeap<Reverse<usize>>`) & Phát hiện Chu trình Cargo
+
+```rust
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+fn topo_order(n: usize, edges: &[(usize, usize)]) -> Result<Vec<usize>, usize> {
+    let mut adj = vec![Vec::new(); n];
+    let mut in_deg = vec![0usize; n];
+    for &(u, v) in edges {
+        adj[u].push(v);
+        in_deg[v] += 1;
+    }
+    let mut ready = BinaryHeap::new();
+    for (i, &deg) in in_deg.iter().enumerate() {
+        if deg == 0 {
+            ready.push(Reverse(i));
+        }
+    }
+    let mut order = Vec::with_capacity(n);
+    while let Some(Reverse(u)) = ready.pop() {
+        order.push(u);
+        for &v in &adj[u] {
+            in_deg[v] -= 1;
+            if in_deg[v] == 0 {
+                ready.push(Reverse(v));
+            }
+        }
+    }
+    if order.len() == n { Ok(order) } else { Err(order.len()) }
+}
+
+fn main() {
+    let names = ["core", "net", "parser", "app"];
+    // core -> net, core -> parser, net -> app, parser -> app
+    let ok = topo_order(4, &[(0, 1), (0, 2), (1, 3), (2, 3)]).unwrap();
+    let labels: Vec<&str> = ok.iter().map(|&i| names[i]).collect();
+    assert_eq!(labels, vec!["core", "net", "parser", "app"]);
+
+    // Chu trình net <-> parser chặn tiến trình hoàn tất!
+    let err = topo_order(4, &[(0, 1), (1, 2), (2, 1), (2, 3)]);
+    assert_eq!(err, Err(1)); // Chỉ xong được `core` (0), kẹt ở 3 đỉnh còn lại!
+    println!("Thí nghiệm 3 thành công: build order = {labels:?}, cycle trapped = {err:?}");
+}
+```
+
+### Thí nghiệm 4: `Union-Find`, `Dijkstra` (`BinaryHeap<Reverse<...>>`) & `Kruskal MST`
+
+```rust
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+struct Dsu { parent: Vec<usize>, rank: Vec<usize> }
+impl Dsu {
+    fn new(n: usize) -> Self { Self { parent: (0..n).collect(), rank: vec![0; n] } }
+    fn find(&mut self, mut x: usize) -> usize {
+        let mut r = x;
+        while self.parent[r] != r { r = self.parent[r]; }
+        while self.parent[x] != r { let next = self.parent[x]; self.parent[x] = r; x = next; }
+        r
+    }
+    fn union(&mut self, a: usize, b: usize) -> bool {
+        let (ra, rb) = (self.find(a), self.find(b));
+        if ra == rb { return false; }
+        if self.rank[ra] < self.rank[rb] { self.parent[ra] = rb; }
+        else if self.rank[ra] > self.rank[rb] { self.parent[rb] = ra; }
+        else { self.parent[rb] = ra; self.rank[ra] += 1; }
+        true
+    }
+}
+
+fn main() {
+    // 1. Kruskal MST nối 4 trạm mạng
+    let mut edges = vec![(0, 1, 10_u64), (0, 2, 6), (0, 3, 5), (2, 3, 4), (1, 3, 15)];
+    edges.sort_by_key(|e| e.2);
+    let mut dsu = Dsu::new(4);
+    let mut mst_cost = 0;
+    for &(u, v, w) in &edges {
+        if dsu.union(u, v) { mst_cost += w; }
+    }
+    assert_eq!(mst_cost, 19); // 2-3(4) + 0-3(5) + 0-1(10)
+
+    // 2. Dijkstra trên đồ thị có hướng trọng số không âm
+    let adj = vec![vec![(1, 4_u64), (2, 1)], vec![(3, 1)], vec![(1, 2), (3, 5)], vec![]];
+    let mut dist = vec![None; 4];
+    dist[0] = Some(0);
+    let mut pq = BinaryHeap::from([Reverse((0_u64, 0_usize))]);
+    while let Some(Reverse((d, u))) = pq.pop() {
+        if dist[u].is_some_and(|best| d > best) { continue; }
+        for &(v, w) in &adj[u] {
+            let nd = d + w;
+            if dist[v].is_none_or(|old| nd < old) {
+                dist[v] = Some(nd);
+                pq.push(Reverse((nd, v)));
+            }
+        }
+    }
+    assert_eq!(dist, vec![Some(0), Some(3), Some(1), Some(4)]);
+    println!("Thí nghiệm 4 thành công: MST={mst_cost}, Dijkstra dist={dist:?}");
+}
+```
+
+### Thí nghiệm 5: `lower_bound` Không Tràn Chỉ số, `Quicksort` 3 chiều & Tính Ổn định của `Mergesort`
+
+```rust
+use std::cmp::Ordering;
+
+fn lower_bound<T: Ord>(s: &[T], target: &T) -> usize {
+    let (mut lo, mut hi) = (0, s.len());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if &s[mid] < target { lo = mid + 1; } else { hi = mid; }
+    }
+    lo
+}
+
+fn stable_mergesort<T: Ord + Clone>(data: &mut [T]) {
+    if data.len() <= 1 { return; }
+    let mid = data.len() / 2;
+    stable_mergesort(&mut data[..mid]);
+    stable_mergesort(&mut data[mid..]);
+    let merged = {
+        let (left, right) = (&data[..mid], &data[mid..]);
+        let (mut i, mut j) = (0, 0);
+        let mut buf = Vec::with_capacity(data.len());
+        while i < left.len() && j < right.len() {
+            if left[i] <= right[j] { buf.push(left[i].clone()); i += 1; }
+            else { buf.push(right[j].clone()); j += 1; }
+        }
+        buf.extend_from_slice(&left[i..]);
+        buf.extend_from_slice(&right[j..]);
+        buf
+    };
+    data.clone_from_slice(&merged);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Entry { score: u32, id: &'static str }
+impl Ord for Entry { fn cmp(&self, o: &Self) -> Ordering { self.score.cmp(&o.score) } }
+impl PartialOrd for Entry { fn partial_cmp(&self, o: &Self) -> Option<Ordering> { Some(self.cmp(o)) } }
+
+fn main() {
+    let nums = [10, 20, 20, 20, 35, 50];
+    let first_20 = lower_bound(&nums, &20);
+    let after_20 = lower_bound(&nums, &21);
+    assert_eq!((first_20, after_20), (1, 4)); // Đếm ngay có 4 - 1 = 3 số 20!
+
+    let mut rows = vec![
+        Entry { score: 8, id: "An" },
+        Entry { score: 9, id: "Bình" },
+        Entry { score: 8, id: "Chi" },
+    ];
+    stable_mergesort(&mut rows);
+    let ids: Vec<&str> = rows.iter().map(|r| r.id).collect();
+    assert_eq!(ids, vec!["An", "Chi", "Bình"]); // "An" luôn đứng trước "Chi" khi đồng điểm 8!
+    println!("Thí nghiệm 5 thành công: dải số 20 = {first_20}..{after_20}, thứ tự ổn định = {ids:?}");
+}
+```
+
+> **Mã nguồn chuẩn thực hành đầy đủ (`code/ch30/src/main.rs`)**: Biên dịch sạch theo chuẩn **Rust 2024** thuần `std` (`#![forbid(unsafe_code)]`, `0` cảnh báo dưới `-D warnings`, `0` `#[allow(dead_code)]`) kèm **25 unit tests** tất định chạy hoàn toàn ngoại tuyến.
+
+### Giải phẫu Kiến trúc Crate `ch30` & Bất biến Kỹ thuật
+
+Để nối liền trực tiếp cơ chế lý thuyết với mã nguồn sản xuất, crate [`code/ch30/src/main.rs`](./code/ch30/src/main.rs) tổ chức thành năm phân hệ tách bạch rõ ràng trách nhiệm và bất biến kiểm chứng:
+
+1. **Phân hệ Bảng băm (`word_frequencies`, `top_k_frequent`, `hash_join`, `LinearProbingMap`)**:
+   - `word_frequencies` và `top_k_frequent` tận dụng `HashMap::entry().or_insert(0)` để đếm tần suất trong một lần băm và phá vỡ thế hòa bằng tiêu chí từ điển nhằm bảo đảm đầu ra tất định 100%. `hash_join` cài phép nối bảng $O(N + M)$ trên hai lát cắt bất kỳ có khóa `K: Eq + Hash`.
+   - `LinearProbingMap<K, V, S>` tự triển khai bảng băm địa chỉ mở dùng chiến lược **Tombstone**, ép sức chứa luôn là lũy thừa của `2` để dùng phép `& (cap - 1)` và kích hoạt tái băm khi `len + tombstones` vượt $75\%$. Đi kèm hai `BuildHasher`: `Fnv1aBuildHasher` (phân phối nhanh tất định) và `CollidingBuildHasher` (ép va chạm toàn phần để kiểm chứng trực tiếp cuộc tấn công **HashDoS** qua `get_with_probes`).
+2. **Phân hệ Đồ thị Chỉ số (`Graph`, `DirectedGraph`, `CycleError`)**:
+   - `Graph` giữ danh sách kề `Vec<Vec<usize>>` cùng `vertex_names`, cung cấp `bfs_shortest_distance`, `bfs_shortest_path` (đánh dấu `visited` ngay khi đẩy vào `VecDeque` để chặn chèn trùng), và `connected_components` trả về các thành phần liên thông theo thứ tự chỉ số chuẩn hóa.
+   - `DirectedGraph` cài thuật toán Kahn (`topological_sort`) dùng `BinaryHeap<Reverse<usize>>` để sắp xếp phụ thuộc có hướng tất định và trả về lỗi có cấu trúc `Err(CycleError)` nếu tồn tại chu trình.
+3. **Phân hệ Tập rời rạc `UnionFind`**:
+   - Dùng **nén đường lặp hai lượt** trong `find()` để miễn nhiễm tuyệt đối với lỗi tràn ngăn xếp trên chuỗi nút dài, kết hợp **hợp theo hạng** (`rank`) và bộ đếm `component_count()` cập nhật mỗi khi nối hai cụm rời rạc.
+4. **Phân hệ Đồ thị Có Trọng số (`WeightedGraph`, `Edge`, `kruskal_mst`)**:
+   - `WeightedGraph::dijkstra` và `dijkstra_path` dùng `BinaryHeap<Reverse<(u64, usize)>>` với kỹ thuật xóa lười và phép cộng an toàn `checked_add` để chặn tràn `u64`. `kruskal_mst` sắp xếp cạnh tất định theo `(weight, u, v)` rồi chọn lọc cây/rừng khung nhỏ nhất qua `UnionFind`.
+5. **Phân hệ Tìm kiếm & Sắp xếp Cốt lõi (`lower_bound`, `binary_search`, `quicksort`, `mergesort`)**:
+   - `lower_bound` và `binary_search` hoạt động trên nửa khoảng `[lo, hi)` với `lo + (hi - lo) / 2` chống tràn chỉ số và tràn dưới `usize`.
+   - `quicksort` dùng chọn chốt trung vị ba điểm + phân vùng 3 chiều Dutch National Flag không cần `T: Clone` + luôn đệ quy vào nửa ngắn hơn để chặn độ sâu ngăn xếp ở $O(\log N)$, còn `mergesort` bảo toàn tính ổn định với duy nhất một vùng đệm phụ `scratch` cấp phát trước.
 
 ---
 
 ## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
 
-Dưới đây là các lỗi biên dịch điển hình nhất khi lập trình Bảng băm và Đồ thị trong Rust:
+Khi lập trình Bảng băm, Đồ thị và Thuật toán sắp xếp trong Rust 2024, bạn sẽ thường xuyên gặp năm mã lỗi biên dịch cốt lõi dưới đây:
 
-| Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi | Cách khắc phục chuẩn mực |
 |---|---|---|---|
-| **E0599** | `the method 'insert' exists for struct 'HashMap<UserBroken, &str>', but its trait bounds were not satisfied` | Bạn sử dụng một kiểu dữ liệu tự định nghĩa làm Khóa (Key) cho `HashMap` nhưng kiểu đó chưa cài đặt trait `Hash` và `Eq`. Vì `HashMap::new()` không đòi hai trait này, lỗi chỉ lộ ra khi gọi `insert`/`get` — các phương thức có ràng buộc `K: Hash + Eq`. | Thêm chỉ dẫn derive tự động: `#[derive(Hash, PartialEq, Eq)]` phía trên khai báo struct. |
-| **E0502** | `cannot borrow '...' as mutable because it is also borrowed as immutable` | Bạn đang lặp qua danh sách láng giềng mượn bất biến `&graph.adjacency_list[u]` nhưng bên trong thân vòng lặp lại gọi `graph.add_edge()` làm thay đổi đồ thị. | Thu thập các chỉ số cần biến đổi vào một vector tạm trước khi thực hiện ghi đè. |
-| **E0382** | `use of moved value: 'word'` | Bạn gọi `counts.insert(word, 1)` khiến chuỗi `word` bị di chuyển quyền sở hữu (ownership), sau đó lại dùng lại `word` ở dòng lệnh tiếp theo. | Dùng phương thức `.clone()` tạo bản sao độc lập, hoặc lưu tham chiếu mượn chuỗi `&str` nếu chuỗi có thời gian sống (lifetime) dài hơn bảng băm. |
-| **E0308** | `mismatched types: expected '&_', found 'String'` | Bạn truyền một giá trị sở hữu `String` vào phương thức tra cứu `.get()` của HashMap vốn đòi hỏi một tham chiếu (`&String` hoặc `&str`). | Thêm dấu `&` phía trước biến chuỗi: `counts.get(&word)`. |
+| **E0599** | `the method 'insert' exists for struct 'HashMap<UserKey, &str>', but its trait bounds were not satisfied` | Khởi tạo `HashMap::new()` không đòi `Hash + Eq`, nên lỗi chỉ lộ ra lúc gọi `insert`/`get` trên struct thiếu hai trait này. | Thêm `#[derive(Hash, PartialEq, Eq)]` lên khai báo struct dùng làm khóa. |
+| **E0382** | `borrow of moved value: 'key'` | Gọi `counts.insert(key, 1)` làm `String` bị di chuyển quyền sở hữu (*Move*) vào trong `HashMap`, rồi dòng sau lại đọc `key`. | Dùng `.clone()` nếu cần bản sao, hoặc để bảng băm giữ tham chiếu `&str` nếu vòng đời cho phép. |
+| **E0502** | `cannot borrow 'adj' as mutable because it is also borrowed as immutable` | Đang duyệt vòng `for &nbr in &adj[0]` (mượn `&` toàn mảng kề) mà bên trong lại gọi `adj[nbr].push(...)` hoặc `graph.add_edge(...)`. | Thu thập các chỉ số mục tiêu sang một `Vec` tạm trước khi sửa đổi, hoặc dùng `split_at_mut`. |
+| **E0308** | `mismatched types: expected '&_', found 'String'` | Truyền thẳng biến sở hữu `String` vào `counts.get(key)` thay vì tham chiếu `&key` hay lát cắt `&str` (`Borrow<str>`). | Truyền tham chiếu `counts.get(&key)` hoặc lát cắt chuỗi `counts.get(key.as_str())`. |
+| **E0277** | `the trait bound 'f64: Ord' is not satisfied` (hoặc `f64: Eq` / `f64: Hash`) | Đưa số thực `f64` (hay struct chứa `f64`) vào khóa `HashMap`, `quicksort` hoặc `BinaryHeap`; vì `NaN != NaN` nên `f64` không có `Eq`/`Ord`/`Hash`. | Quy đổi sang số nguyên cố định (*fixed-point `u64`*) hoặc dùng kiểu bọc kiểm tra loại `NaN` trước khi so sánh. |
 
-### Ví dụ phân tích lỗi `E0599` khi dùng struct làm khóa cho `HashMap`:
+### Chẩn đoán Thực tế từ `rustc --edition 2024` Khi Quên Trait, Di chuyển Khóa & Xung đột Mượn trên Đồ thị
 
-```rust
-// Struct chưa thỏa mãn trait Hash và Eq
-struct UserBroken {
-    id: u32,
-}
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (đánh dấu `rust,ignore` để minh họa):
+use std::collections::HashMap;
 
-fn broken_hash() {
-    // Tạo map rỗng thì được (HashMap::new không đòi Hash/Eq)...
-    let mut map: std::collections::HashMap<UserBroken, &str> = std::collections::HashMap::new();
-    // ...nhưng insert/get đòi K: Hash + Eq:
-    // map.insert(UserBroken { id: 1 }, "Admin"); // LỖI E0599: trait bounds were not satisfied!
-    map.clear();
-}
+struct UserKey { id: u32 } // Thiếu derive(Eq, Hash, PartialEq)
 
-// Cách sửa chữa đúng chuẩn: Derive đầy đủ PartialEq, Eq, Hash
-#[derive(Hash, PartialEq, Eq, Debug)]
-struct UserIdiomatic {
-    id: u32,
-}
+pub fn broken_examples() {
+    let mut users: HashMap<UserKey, &str> = HashMap::new();
+    users.insert(UserKey { id: 1 }, "An"); // LỖI E0599
 
-fn correct_hash() {
-    let mut map = std::collections::HashMap::new();
-    map.insert(UserIdiomatic { id: 1 }, "Admin");
-    println!("Tra cứu khóa người dùng thành công: {:?}", map.get(&UserIdiomatic { id: 1 }));
+    let mut counts = HashMap::new();
+    let key = String::from("rust");
+    counts.insert(key, 1);
+    println!("key={key}");                 // LỖI E0382: `key` đã Move vào `counts`!
+
+    let mut adj: Vec<Vec<usize>> = vec![vec![1], vec![0]];
+    for &nbr in &adj[0] {
+        adj[nbr].push(2);                  // LỖI E0502: mượn `&mut adj` khi đang lặp `&adj[0]`!
+    }
 }
 ```
+
+Đầu ra chẩn đoán thực tế từ trình biên dịch `rustc --edition 2024`:
+
+```text
+error[E0599]: the method `insert` exists for struct `HashMap<UserKey, &str>`, but its trait bounds were not satisfied
+ --> src/lib.rs:8:11
+  |
+3 | struct UserKey { id: u32 }
+  | -------------- doesn't satisfy `UserKey: Eq` or `UserKey: Hash`
+...
+8 |     users.insert(UserKey { id: 1 }, "An");
+  |           ^^^^^^
+  |
+  = note: the following trait bounds were not satisfied:
+          `UserKey: Eq`
+          `UserKey: Hash`
+help: consider annotating `UserKey` with `#[derive(Eq, Hash, PartialEq)]`
+
+error[E0382]: borrow of moved value: `key`
+  --> src/lib.rs:13:20
+   |
+11 |     let key = String::from("rust");
+   |         --- move occurs because `key` has type `String`, which does not implement the `Copy` trait
+12 |     counts.insert(key, 1);
+   |                   --- value moved here
+13 |     println!("key={key}");
+   |                    ^^^ value borrowed here after move
+
+error[E0502]: cannot borrow `adj` as mutable because it is also borrowed as immutable
+  --> src/lib.rs:17:9
+   |
+16 |     for &nbr in &adj[0] {
+   |                 -------
+   |                 ||
+   |                 |immutable borrow occurs here
+   |                 immutable borrow later used here
+17 |         adj[nbr].push(2);
+   |         ^^^ mutable borrow occurs here
+```
+
+Hãy quan sát cách `rustc` phân biệt rạch ròi ba pha kiểm tra: lỗi thiếu trait `Eq + Hash` (`E0599`) được chỉ rõ ngay tại khai báo struct kèm gợi ý `#[derive(Eq, Hash, PartialEq)]`; sau khi qua pha ràng buộc trait, *Borrow Checker* bắt ngay dòng `key` bị di chuyển trước khi đọc (`E0382`) và điểm xung đột giữa vòng lặp mượn đọc `&adj[0]` với lệnh sửa `adj[nbr].push(2)` (`E0502`). Giải mã chính xác ba dòng chỉ điểm của `rustc` giúp bạn xử lý dứt điểm mọi lỗi khi làm việc với bảng băm và đồ thị chỉ số trong vài giây.
 
 ---
 
-## Kiểm thử tự động (Automated Tests)
-
-Cấu trúc dữ liệu và thuật toán là nơi kiểm thử tỏ ra hữu ích nhất: một lỗi ở biên (mảng rỗng, một phần tử, giá trị trùng, trường hợp xấu nhất) thường ẩn rất kỹ. Thêm module `#[cfg(test)]` dưới đây vào cuối tệp `main.rs`, rồi chạy `cargo test`. Một mẫu rất mạnh xuất hiện ở đây: **kiểm chứng chéo** — so kết quả thuật toán tự viết với hàm chuẩn của Rust (`quicksort` đối chiếu `slice::sort`, tìm kiếm nhị phân đối chiếu tìm tuyến tính).
-
-```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn word_frequency_count() {
-        let freq = word_frequencies("rust rust an toàn rust");
-        assert_eq!(freq.get("rust"), Some(&3));
-        assert_eq!(freq.get("an"), Some(&1));
-        assert_eq!(freq.get("không-có"), None);
-    }
-
-    #[test]
-    fn quicksort_matches_std_sort() {
-        let mut a = vec![5, 2, 9, 1, 5, 6, 3, 3, 8];
-        let mut b = a.clone();
-        quicksort(&mut a);
-        b.sort();
-        assert_eq!(a, b); // kiểm chứng chéo với thư viện chuẩn
-    }
-
-    #[test]
-    fn quicksort_edge_cases() {
-        let mut empty: Vec<i32> = vec![];
-        quicksort(&mut empty);
-        assert!(empty.is_empty());
-
-        let mut single = vec![42];
-        quicksort(&mut single);
-        assert_eq!(single, vec![42]);
-
-        // Trường hợp XẤU NHẤT O(N^2): mảng đã sắp xếp sẵn — vẫn phải đúng
-        let mut sorted: Vec<i32> = (1..=100).collect();
-        quicksort(&mut sorted);
-        assert_eq!(sorted, (1..=100).collect::<Vec<i32>>());
-    }
-
-    #[test]
-    fn bfs_finds_shortest_path() {
-        let mut g = Graph::new();
-        let a = g.add_vertex("A");
-        let b = g.add_vertex("B");
-        let c = g.add_vertex("C");
-        let d = g.add_vertex("D");
-        g.add_edge(a, b);
-        g.add_edge(b, c);
-        g.add_edge(a, d);
-        g.add_edge(d, c);
-        assert_eq!(g.bfs_shortest_distance(a, c), Some(2));
-        assert_eq!(g.bfs_shortest_distance(a, a), Some(0));
-    }
-
-    #[test]
-    fn bfs_reports_no_path() {
-        let mut g = Graph::new();
-        let a = g.add_vertex("A");
-        let b = g.add_vertex("B"); // cô lập
-        assert_eq!(g.bfs_shortest_distance(a, b), None);
-    }
-}
-```
-
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ:
-1. **Sức mạnh $O(1)$ của Bảng băm**: `HashMap` mang lại khả năng tra cứu khóa-giá trị tức thời nhờ thuật toán băm phân phối vào các xô ô nhớ (buckets).
-2. **Kỹ thuật Entry API**: Giúp tra cứu, khởi tạo mặc định và cập nhật giá trị chỉ với một lần tính toán băm duy nhất, tối ưu hóa tối đa chu kỳ CPU.
-3. **Đồ thị dùng chỉ số**: Biểu diễn Đồ thị bằng danh sách kề `Vec<Vec<usize>>` là phương pháp chuẩn mực trong Rust để đạt 100% Safe Rust và giải phóng lập trình viên khỏi gánh nặng con trỏ.
-4. **BFS tìm đường ngắn nhất**: Thuật toán Tìm kiếm theo chiều rộng (BFS) kết hợp với Hàng đợi FIFO (`VecDeque`) là công cụ hoàn hảo để tìm khoảng cách chặng ngắn nhất trong đồ thị không trọng số.
+### 5 Điểm cốt lõi cần ghi nhớ
+1. **SwissTable & `SipHash 1-3`**: `std::collections::HashMap` lưu phẳng trên Heap với nhóm `16` byte điều khiển SIMD và khóa bí mật ngẫu nhiên hóa chống **HashDoS**; bảng địa chỉ mở cần **Tombstone** khi xóa để không làm đứt chuỗi dò và nên tái băm theo `len + tombstones`.
+2. **Entry API & `Borrow<Q>`**: Dùng `.entry(key).or_insert(...)` để băm đúng `1` lần duy nhất; dùng `&str` tra cứu `HashMap<String, V>` không cấp phát thừa; và không bao giờ tin vào thứ tự duyệt thô của `HashMap`.
+3. **Đồ thị Chỉ số (`Vec<Vec<usize>>`)**: Thay thế hoàn toàn mô hình `Rc<RefCell<Node>>` để loại bỏ rò rỉ bộ nhớ vòng và đạt `100%` Safe Rust; khi dùng BFS luôn đánh dấu `visited[neighbor] = true` ngay lúc đẩy vào `VecDeque`, còn với DAG hãy dùng thuật toán Kahn để phát hiện chu trình.
+4. **Bộ ba Đồ thị Kinh điển**: `UnionFind` (nén đường lặp + hợp theo hạng) chạy ở $O(\alpha(N))$; `Dijkstra` dùng `BinaryHeap<Reverse<...>>` kèm xóa lười và `checked_add` cho cạnh không âm; `Kruskal` ghép sắp xếp cạnh và `UnionFind` tìm MST trong $O(E \log E)$.
+5. **Tìm kiếm & Sắp xếp Không Bẫy Biên**: Viết `lower_bound` trên nửa khoảng `[lo, hi)` với `lo + (hi - lo) / 2`; cài `quicksort` 3 chiều trung vị ba điểm và đệ quy nửa nhỏ hơn để khóa độ sâu Stack ở $O(\log N)$, hoặc chọn `mergesort` / `slice::sort()` khi cần tính ổn định.
 
-### Bài tập rèn luyện tự giải:
-1. **Bài tập 1 (Tìm kiếm phần tử xuất hiện nhiều nhất)**:  
-   Sử dụng `HashMap`, hãy viết một hàm `fn most_common(list: &[i32]) -> Option<i32>` tìm số nguyên có tần suất xuất hiện nhiều nhất trong mảng trong thời gian $O(N)$.
-2. **Bài tập 2 (Phát hiện đỉnh cô lập trong đồ thị)**:  
-   Viết phương thức `fn isolated_vertices(&self) -> Vec<usize>` cho cấu trúc `Graph` để liệt kê tất cả các đỉnh không có bất kỳ cạnh kết nối nào với các đỉnh khác trong mạng lưới (`adjacency_list[i].is_empty()`).
-3. **Bài tập 3 (Thuật toán DFS - Tìm kiếm theo chiều sâu)**:  
-   Dựa trên cấu trúc `Graph` đã học, hãy viết một hàm `fn dfs_connected(&self, u: usize, v: usize) -> bool` sử dụng đệ quy để kiểm tra xem có tồn tại bất kỳ con đường nào nối giữa hai đỉnh `u` và `v` hay không (không bắt buộc phải là con đường ngắn nhất).
+### Bài tập rèn luyện tự giải
+
+1. **Bài tập 1 (Cơ bản — Tìm phần tử xuất hiện nhiều nhất `most_common` tất định)**:
+   Sử dụng `HashMap` và Entry API, viết hàm `pub fn most_common(list: &[i32]) -> Option<i32>` trả về số nguyên có tần suất xuất hiện cao nhất trong $O(N)$, bảo đảm kết quả luôn tất định khi có nhiều giá trị cùng tần suất cực đại (ưu tiên khóa lớn hơn hoặc nhất quán theo thứ tự xác định) và không phụ thuộc thứ tự duyệt ngẫu nhiên của `HashMap`.
+2. **Bài tập 2 (Trung bình — Phát hiện đỉnh cô lập `isolated_vertices` trên `Graph`)**:
+   Mở rộng kiểu `Graph` đã học bằng phương thức `pub fn isolated_vertices(&self) -> Vec<usize>` trả về danh sách chỉ số các đỉnh không nối cạnh nào trong mạng lưới, kèm unit test kiểm chứng cả trường hợp còn đỉnh cô lập lẫn sau khi nối cạnh vào.
+3. **Bài tập 3 (Nâng cao — Kiểm tra liên thông bằng DFS `dfs_connected` an toàn trước chu trình)**:
+   Cài đặt phương thức `pub fn dfs_connected(&self, u: usize, v: usize) -> bool` trên `Graph` kiểm tra sự tồn tại của một đường đi bất kỳ giữa `u` và `v`, xử lý đúng các biên chỉ số ngoài mảng, đỉnh tự nối chính nó và đồ thị có chu trình mà không lặp vô tận.
 
 ---
 
@@ -447,60 +730,62 @@ mod tests {
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Một lượt duyệt để đếm tần suất vào `HashMap`, một lượt nữa để tìm khoá có tần suất cao nhất. Hai lượt O(N) vẫn là O(N).
+Duyệt một lượt đưa tần suất vào `HashMap<i32, usize>` bằng `.entry(x).or_insert(0)`, rồi tìm phần tử cực đại với cặp khóa so sánh `(count, value)` để phá vỡ thế hòa một cách hoàn toàn tất định.
 </details>
 
-<details>
-<summary><b>Bài tập 1 — Lời giải</b></summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 use std::collections::HashMap;
 
-/// Tìm số xuất hiện nhiều nhất trong O(N).
+/// Tìm số nguyên xuất hiện nhiều nhất trong O(N), kết quả tất định khi đồng hạng.
 pub fn most_common(list: &[i32]) -> Option<i32> {
-    if list.is_empty() { return None; }
+    if list.is_empty() {
+        return None;
+    }
 
     let mut counts: HashMap<i32, usize> = HashMap::new();
     for &x in list {
-        *counts.entry(x).or_insert(0) += 1;     // O(1) khấu hao mỗi phần tử
+        *counts.entry(x).or_insert(0) += 1;
     }
-    // max_by_key trả phần tử CUỐI khi hoà; thêm khoá vào tiêu chí
-    // so sánh để kết quả TẤT ĐỊNH thay vì phụ thuộc thứ tự duyệt HashMap.
-    counts.into_iter().max_by_key(|&(value, n)| (n, value)).map(|(value, _)| value)
+
+    counts
+        .into_iter()
+        .max_by_key(|&(value, count)| (count, value))
+        .map(|(value, _)| value)
 }
 
 #[test]
-fn finds_most_common() {
+fn finds_most_common_deterministically() {
     assert_eq!(most_common(&[1, 3, 3, 2, 3, 1]), Some(3));
     assert_eq!(most_common(&[]), None);
     assert_eq!(most_common(&[7]), Some(7));
-    // Hoà nhau -> luôn cho cùng kết quả, không phụ thuộc thứ tự HashMap.
-    let a = most_common(&[1, 1, 2, 2]);
-    let b = most_common(&[2, 2, 1, 1]);
-    assert_eq!(a, b);
+    // Hòa nhau giữa 1 và 2 -> luôn trả Some(2) bất kể thứ tự duyệt HashMap ngẫu nhiên
+    assert_eq!(most_common(&[1, 1, 2, 2]), Some(2));
+    assert_eq!(most_common(&[2, 2, 1, 1]), Some(2));
 }
 ```
 
-Chi tiết dễ bỏ qua: `max_by_key(|&(value, n)| (n, value))` chứ không phải `(n)`. Thứ tự duyệt `HashMap` **không xác định**, nên khi hai giá trị hoà tần suất, chỉ so `n` sẽ cho kết quả khác nhau giữa các lần chạy. Thêm khoá vào tiêu chí khiến kết quả tất định — đúng nguyên tắc mà Chương 76 phải trả giá mới học được.
+Chi tiết cốt lõi nằm ở biểu thức `max_by_key(|&(value, count)| (count, value))`. Bởi vì `HashMap` của Rust ngẫu nhiên hóa hạt giống `RandomState` ở mỗi lần chạy (để chống HashDoS), thứ tự duyệt qua `into_iter()` hoàn toàn không cố định. Nếu chỉ so sánh theo `count`, hàm `max_by_key` (vốn trả về phần tử cuối cùng khi bằng nhau) sẽ trả kết quả nhảy qua lại giữa `1` và `2` trên các lần chạy khác nhau! Thêm `value` làm tiêu chí phụ ép hành vi của hàm trở nên tất định tuyệt đối.
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-Đỉnh cô lập là đỉnh có danh sách kề rỗng. Chú ý: đồ thị ở đây **vô hướng**, nên nếu `add_edge` thêm cả hai chiều thì một lần kiểm là đủ.
+Vì `Graph` là đồ thị vô hướng luôn ghi cạnh vào cả hai phía `u` và `v`, một đỉnh cô lập hoàn toàn khi và chỉ khi vector kề `self.adjacency_list[i]` rỗng (`is_empty()`).
 </details>
 
-<details>
-<summary><b>Bài tập 2 — Lời giải</b></summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 impl Graph {
-    /// Đỉnh không nối với ai. Với đồ thị VÔ HƯỚNG, danh sách kề rỗng
-    /// là đủ để kết luận — vì mọi cạnh đều được ghi ở cả hai đầu.
+    /// Trả về danh sách các đỉnh không có bất kỳ cạnh nối nào trong đồ thị vô hướng.
     pub fn isolated_vertices(&self) -> Vec<usize> {
-        self.adjacency_list.iter().enumerate()
-            .filter(|(_, neighbor)| neighbor.is_empty())
-            .map(|(i, _)| i)
+        self.adjacency_list
+            .iter()
+            .enumerate()
+            .filter(|(_, neighbors)| neighbors.is_empty())
+            .map(|(idx, _)| idx)
             .collect()
     }
 }
@@ -510,277 +795,71 @@ fn finds_isolated_vertices() {
     let mut g = Graph::new();
     let a = g.add_vertex("A");
     let b = g.add_vertex("B");
-    let c = g.add_vertex("C");     // C không nối với ai
+    let c = g.add_vertex("C");
     g.add_edge(a, b);
 
     assert_eq!(g.isolated_vertices(), vec![c]);
 
-    // Nối C vào -> không còn đỉnh cô lập nào.
     g.add_edge(b, c);
     assert!(g.isolated_vertices().is_empty());
 }
 ```
 
-**Cảnh báo cho đồ thị CÓ HƯỚNG:** danh sách kề rỗng chỉ nghĩa là "không có cạnh **đi ra**". Một đỉnh có thể nhận rất nhiều cạnh đi vào mà vẫn có danh sách kề rỗng — nó không cô lập chút nào. Muốn tìm đỉnh thực sự cô lập trong đồ thị có hướng, phải kiểm cả bậc vào, tức là quét toàn bộ danh sách kề của mọi đỉnh khác.
+Lưu ý quan trọng khi mở rộng sang **đồ thị có hướng** (`DirectedGraph`): kiểm tra `adj[i].is_empty()` lúc đó chỉ khẳng định đỉnh `i` có **bậc ra bằng `0`** (không đi tới đâu), chứ chưa chứng minh nó không nhận cạnh đi vào từ đỉnh khác! Muốn tìm đỉnh cô lập thực sự trên đồ thị có hướng, bạn phải kết hợp kiểm tra đồng thời cả bậc ra bằng `0` lẫn bậc vào bằng `0` (như mảng `in_degree` trong thuật toán Kahn).
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-DFS đệ quy cần một tập `visited` để không lặp vô tận khi đồ thị có chu trình. Đây chính là chỗ hầu hết mọi người quên.
+Kiểm tra biên `u >= n || v >= n` trước tiên, rồi dùng một tập `visited: HashSet<usize>` (hoặc `Vec<bool>`) truyền xuống hàm trợ giúp đệ quy để chặn chu trình. Nhờ giá trị trả về `bool` của `visited.insert(node)`, bạn gộp luôn thao tác kiểm tra và đánh dấu vào đúng một bước.
 </details>
 
-<details>
-<summary><b>Bài tập 3 — Lời giải</b></summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 use std::collections::HashSet;
 
 impl Graph {
-    /// Có đường đi nào giữa u và v không? Không cần ngắn nhất.
+    /// Kiểm tra xem có tồn tại đường đi giữa `u` và `v` bằng DFS hay không.
     pub fn dfs_connected(&self, u: usize, v: usize) -> bool {
-        if u >= self.adjacency_list.len() || v >= self.adjacency_list.len() {
+        let n = self.adjacency_list.len();
+        if u >= n || v >= n {
             return false;
         }
         let mut visited = HashSet::new();
-        self.dfs(u, v, &mut visited)
+        self.dfs_visit(u, v, &mut visited)
     }
 
-    fn dfs(&self, current: usize, target: usize, visited: &mut HashSet<usize>) -> bool {
-        if current == target { return true; }
-        // `insert` trả false nếu đã có -> chặn lặp vô tận khi có chu trình.
-        if !visited.insert(current) { return false; }
-        self.adjacency_list[current].iter()
-            .any(|&neighbor| self.dfs(neighbor, target, visited))
+    fn dfs_visit(&self, current: usize, target: usize, visited: &mut HashSet<usize>) -> bool {
+        if current == target {
+            return true;
+        }
+        if !visited.insert(current) {
+            return false;
+        }
+        self.adjacency_list[current]
+            .iter()
+            .any(|&neighbor| self.dfs_visit(neighbor, target, visited))
     }
 }
 
 #[test]
-fn dfs_finds_path_and_reports_none() {
+fn dfs_handles_cycles_and_out_of_bounds() {
     let mut g = Graph::new();
-    let (a, b, c, d) = (g.add_vertex("A"), g.add_vertex("B"),
-                        g.add_vertex("C"), g.add_vertex("D"));
+    let a = g.add_vertex("A");
+    let b = g.add_vertex("B");
+    let c = g.add_vertex("C");
+    let d = g.add_vertex("D");
     g.add_edge(a, b);
     g.add_edge(b, c);
-    // D tách rời
+    g.add_edge(c, a); // Tạo chu trình A - B - C - A
 
-    assert!(g.dfs_connected(a, c), "A-B-C có đường");
-    assert!(g.dfs_connected(a, a), "chính nó luôn tới được");
-    assert!(!g.dfs_connected(a, d), "D tách rời");
-    assert!(!g.dfs_connected(a, 99), "đỉnh không tồn tại");
-
-    // Có CHU TRÌNH -> phải dừng, không lặp vô tận.
-    g.add_edge(c, a);
     assert!(g.dfs_connected(a, c));
+    assert!(g.dfs_connected(a, a));
     assert!(!g.dfs_connected(a, d));
+    assert!(!g.dfs_connected(a, 99));
 }
 ```
 
-`visited.insert(x)` trả `false` nếu `x` đã có — dùng luôn giá trị trả về làm điều kiện dừng, gọn hơn `if visited.contains(&x) { return ... }` rồi mới `insert`.
-
-**DFS khác BFS ở đâu:** DFS trả lời "có đường không?" và tiết kiệm bộ nhớ hơn (chỉ giữ một nhánh trong ngăn xếp), nhưng đường nó tìm ra **không nhất thiết ngắn nhất**. Cần ngắn nhất thì phải dùng BFS, như `bfs_shortest_distance` ở phần trên chương.
+Cách gọi `if !visited.insert(current) { return false; }` rất gọn chuẩn Rust: `HashSet::insert` trả về `true` nếu phần tử mới được thêm vào, và `false` nếu nó đã có sẵn — loại bỏ hoàn toàn hai lần tra cứu thừa `contains` rồi `insert`. Khi làm việc với đồ thị khổng lồ có đường đi thẳng dài hàng trăm nghìn đỉnh, bạn chỉ cần thay lệnh đệ quy bằng một ngăn xếp tường minh `let mut stack = vec![u];` trên Heap để tránh giới hạn khung ngăn xếp hệ điều hành.
 </details>
-
----
-
-### Bài tập bổ sung: Thuật toán đồ thị nâng cao
-
-**Bài 1 — Union-Find & Kruskal MST:**
-Cho danh sách `N` thành phố (đánh số `0..N-1`) và `M` con đường nối giữa các cặp thành phố, mỗi đường có chi phí xây dựng. Hãy dùng cấu trúc `UnionFind` và thuật toán Kruskal để tìm tổng chi phí nhỏ nhất cần thiết để nối tất cả các thành phố lại với nhau (Cây khung nhỏ nhất — MST). Nếu không thể nối hết, hãy trả về `None`.
-
-*Gợi ý: Kiểm tra xem MST có đúng `N-1` cạnh không để xác nhận đồ thị liên thông.*
-
-<details>
-<summary>Gợi ý</summary>
-
-1. Biểu diễn mỗi con đường bằng `Edge { u, v, weight }`.
-2. Gọi `kruskal_mst(n, &mut edges)` để lấy MST.
-3. Nếu `mst_edges.len() == n - 1` thì đồ thị liên thông → trả về `Some(total)`.
-4. Ngược lại, trả về `None` — không thể nối hết.
-
-</details>
-
-<details>
-<summary>Lời giải</summary>
-
-```rust
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
-
-/// Cạnh có trọng số giữa hai đỉnh.
-pub struct Edge {
-    pub u: usize,
-    pub v: usize,
-    pub weight: u64,
-}
-
-/// Union-Find với nén đường và hợp theo hạng.
-pub struct UnionFind {
-    parent: Vec<usize>,
-    rank: Vec<usize>,
-}
-
-impl UnionFind {
-    pub fn new(n: usize) -> Self {
-        UnionFind {
-            parent: (0..n).collect(),
-            rank: vec![0; n],
-        }
-    }
-
-    pub fn find(&mut self, x: usize) -> usize {
-        if self.parent[x] != x {
-            self.parent[x] = self.find(self.parent[x]);
-        }
-        self.parent[x]
-    }
-
-    pub fn union(&mut self, x: usize, y: usize) -> bool {
-        let rx = self.find(x);
-        let ry = self.find(y);
-        if rx == ry { return false; }
-        match self.rank[rx].cmp(&self.rank[ry]) {
-            std::cmp::Ordering::Less => self.parent[rx] = ry,
-            std::cmp::Ordering::Greater => self.parent[ry] = rx,
-            std::cmp::Ordering::Equal => {
-                self.parent[ry] = rx;
-                self.rank[rx] += 1;
-            }
-        }
-        true
-    }
-}
-
-/// Tìm chi phí MST. Trả None nếu đồ thị không liên thông.
-pub fn min_cost_connect(n: usize, edges: &mut [Edge]) -> Option<u64> {
-    edges.sort_by_key(|e| e.weight);
-    let mut uf = UnionFind::new(n);
-    let mut total = 0u64;
-    let mut count = 0usize;
-
-    for e in edges.iter() {
-        if uf.union(e.u, e.v) {
-            total += e.weight;
-            count += 1;
-        }
-    }
-
-    if count == n - 1 { Some(total) } else { None }
-}
-
-#[test]
-fn test_min_cost_connect() {
-    let mut roads = vec![
-        Edge { u: 0, v: 1, weight: 10 },
-        Edge { u: 0, v: 2, weight: 6 },
-        Edge { u: 0, v: 3, weight: 5 },
-        Edge { u: 1, v: 3, weight: 15 },
-        Edge { u: 2, v: 3, weight: 4 },
-    ];
-    // MST: 2-3(4) + 0-3(5) + 0-1(10) = 19
-    assert_eq!(min_cost_connect(4, &mut roads), Some(19));
-
-    // Đồ thị không liên thông
-    let mut disconnected = vec![
-        Edge { u: 0, v: 1, weight: 1 },
-    ];
-    assert_eq!(min_cost_connect(3, &mut disconnected), None);
-}
-```
-
-</details>
-
-**Bài 2 — Dijkstra tìm đường ngắn nhất:**
-Cho đồ thị có hướng với `N` đỉnh và các cạnh có trọng số không âm. Viết hàm `fn shortest_path(n: usize, edges: &[(usize, usize, u64)], start: usize, end: usize) -> Option<u64>` trả về khoảng cách ngắn nhất từ `start` đến `end`, hoặc `None` nếu không tới được.
-
-*Gợi ý: Dựng `WeightedGraph`, chạy Dijkstra từ `start`, đọc `dist[end]`.*
-
-<details>
-<summary>Gợi ý</summary>
-
-1. Tạo `WeightedGraph::new(n)`, thêm từng cạnh bằng `add_edge(u, v, w)`.
-2. Gọi `dijkstra(start)` lấy vector khoảng cách.
-3. Trả về `dist[end]` — đã là `Option<u64>` sẵn rồi.
-
-</details>
-
-<details>
-<summary>Lời giải</summary>
-
-```rust
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
-
-/// Đồ thị có trọng số biểu diễn bằng danh sách kề.
-pub struct WeightedGraph {
-    adj: Vec<Vec<(usize, u64)>>,
-}
-
-impl WeightedGraph {
-    pub fn new(n: usize) -> Self {
-        WeightedGraph { adj: vec![Vec::new(); n] }
-    }
-
-    pub fn add_edge(&mut self, u: usize, v: usize, w: u64) {
-        self.adj[u].push((v, w));
-    }
-
-    pub fn dijkstra(&self, start: usize) -> Vec<Option<u64>> {
-        let n = self.adj.len();
-        let mut dist: Vec<Option<u64>> = vec![None; n];
-        dist[start] = Some(0);
-        let mut heap: BinaryHeap<Reverse<(u64, usize)>> = BinaryHeap::new();
-        heap.push(Reverse((0, start)));
-
-        while let Some(Reverse((cost, u))) = heap.pop() {
-            if let Some(d) = dist[u] {
-                if cost > d { continue; }
-            }
-            for &(v, w) in &self.adj[u] {
-                let nd = cost + w;
-                let better = match dist[v] {
-                    None => true,
-                    Some(old) => nd < old,
-                };
-                if better {
-                    dist[v] = Some(nd);
-                    heap.push(Reverse((nd, v)));
-                }
-            }
-        }
-        dist
-    }
-}
-
-/// Tìm đường ngắn nhất giữa hai đỉnh.
-pub fn shortest_path(
-    n: usize,
-    edges: &[(usize, usize, u64)],
-    start: usize,
-    end: usize,
-) -> Option<u64> {
-    let mut g = WeightedGraph::new(n);
-    for &(u, v, w) in edges {
-        g.add_edge(u, v, w);
-    }
-    g.dijkstra(start)[end]
-}
-
-#[test]
-fn test_shortest_path() {
-    let edges = vec![
-        (0, 1, 4),
-        (0, 2, 1),
-        (2, 1, 2),
-        (1, 3, 1),
-        (2, 3, 5),
-    ];
-    // 0 ->2(1) ->1(2) ->3(1) = 4, ngắn hơn 0->1(4)->3(1) = 5
-    assert_eq!(shortest_path(4, &edges, 0, 3), Some(4));
-    assert_eq!(shortest_path(4, &edges, 0, 0), Some(0));
-    assert_eq!(shortest_path(4, &edges, 3, 0), None); // Không có đường ngược
-}
-```
-
-</details>
-

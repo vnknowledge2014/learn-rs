@@ -56,8 +56,8 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 | **T02** | `ch06`–`ch12` | `[CCCCCCC]` prose ~2.179w; `0_TESTS:4`, `THIN_TECH:2` | `[x]` Hoàn thành SOTA v2 (`ch06`–`ch12` hạng A) |
 | **T03** | `ch13`–`ch20` | `[BCCCCCCC]` prose ~2.918w; `0_TESTS:2` (`ch15, ch16`), `LOW_TESTS:2`, `DUMP_371L:1` | `[x]` Hoàn thành SOTA v2 (`ch13`–`ch20` hạng A) |
 | **T04** | `ch21`–`ch24` | `[DCCD]` prose ~2.084w; `THIN_TECH:4`, `LOW_TESTS:3`, `MD_KATEX:3` | `[x]` Hoàn thành SOTA v2 (`ch21`–`ch24` hạng A) |
-| **T05** | `ch25`–`ch30` | `[BBBCCB]` prose ~2.341w; `THIN_TECH:4`, `LOW_TESTS:4` | `[ ]` Chờ |
-| **T06** | `ch31`–`ch36` | `[CCCCCD]` thiếu chiều sâu & bài kiểm thử | `[ ]` Chờ |
+| **T05** | `ch25`–`ch30` | `[BBBCCB]` prose ~2.341w; `THIN_TECH:4`, `LOW_TESTS:4` | `[x]` Hoàn thành SOTA v2 (`ch25`–`ch30` hạng A) |
+| **T06** | `ch31`–`ch36` | `[CCCCCD]` thiếu chiều sâu & bài kiểm thử | `[x]` Hoàn thành SOTA v2 (`ch31`–`ch36` hạng A) |
 | **T07** | `ch37`–`ch42` | `[CCCCCB]` `0_TESTS:3` (`ch37, ch38, ch39`) | `[ ]` Chờ |
 | **T08** | `ch43`–`ch47` | `[CCCCD]` + STE100 EN `'paradigm'` (`ch43`) | `[ ]` Chờ |
 | **T09** | `ch48`–`ch54` | `[CCCCCCC]` + crate net/thread chưa gate (`ch49, 50, 52, 54`) | `[ ]` Chờ |
@@ -90,3 +90,6 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 - **Wave 2 — Chủ đề 03–04 (`T03`: `ch13`–`ch20`, `T04`: `ch21`–`ch24`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`12/12` chương)**:
   - **`ch13`** (`7.926w`, `24` tests), **`ch14`** (`8.499w`, `22` tests), **`ch15`** (`7.162w`, `24` tests), **`ch16`** (`8.798w`, `22` tests + `ch16_mo_rong`), **`ch17`** (`9.118w`, `24` tests), **`ch18`** (`7.350w`, `24` tests), **`ch19`** (`8.076w`, `24` tests), **`ch20`** (`7.958w`, `25` tests), **`ch21`** (`8.263w`, `24` tests), **`ch22`** (`8.587w`, `23` tests), **`ch23`** (`8.260w`, `24` tests + `ch23_macros`), **`ch24`** (`8.832w`, `21` tests + `ch24_macros`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `81` khối mã, `30` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
   - **Workspace Cargo sau Wave 2**: **`3.173 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
+- **Wave 3 — Chủ đề 05–06 (`T05`: `ch25`–`ch30`, `T06`: `ch31`–`ch36`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`12/12` chương)**:
+  - **`ch25`** (`7.747w`, `22` tests), **`ch26`** (`7.438w`, `23` tests), **`ch27`** (`7.223w`, `24` tests), **`ch28`** (`7.935w`, `26` tests), **`ch29`** (`8.519w`, `23` tests), **`ch30`** (`7.907w`, `25` tests), **`ch31`** (`8.219w`, `25` tests), **`ch32`** (`8.325w`, `25` tests), **`ch33`** (`8.180w`, `25` tests), **`ch34`** (`7.641w`, `24` tests), **`ch35`** (`8.853w`, `26` tests), **`ch36`** (`8.362w`, `24` tests) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `63` khối mã, `36` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
+  - **Workspace Cargo sau Wave 3**: **`3.405 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
