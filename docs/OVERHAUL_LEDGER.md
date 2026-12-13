@@ -53,7 +53,7 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 |---|---|---|---|
 | **Đợt 0** | Nền tảng Web Lab + KaTeX Markdown + STE100 + `llms.txt` | Web default `step`; 19 Web `katex-error`; 101 rò rỉ dollar; 126 MD KaTeX spans; 249 STE100 `…`; thiếu `llms.txt` | `[x]` Hoàn thành |
 | **T01** | `ch01`–`ch05` | `[CDCCC]` prose ~2.251w; `0_TESTS:4`, `THIN_TECH:2` | `[x]` Hoàn thành SOTA v2 (`ch01`–`ch05` hạng A) |
-| **T02** | `ch06`–`ch12` | `[CCCCCCC]` prose ~2.179w; `0_TESTS:4`, `THIN_TECH:2` | `[ ]` Chờ |
+| **T02** | `ch06`–`ch12` | `[CCCCCCC]` prose ~2.179w; `0_TESTS:4`, `THIN_TECH:2` | `[x]` Hoàn thành SOTA v2 (`ch06`–`ch12` hạng A) |
 | **T03** | `ch13`–`ch20` | `[BCCCCCCC]` prose ~2.918w; `0_TESTS:2` (`ch15, ch16`), `LOW_TESTS:2`, `DUMP_371L:1` | `[ ]` Chờ |
 | **T04** | `ch21`–`ch24` | `[DCCD]` prose ~2.084w; `THIN_TECH:4`, `LOW_TESTS:3`, `MD_KATEX:3` | `[ ]` Chờ |
 | **T05** | `ch25`–`ch30` | `[BBBCCB]` prose ~2.341w; `THIN_TECH:4`, `LOW_TESTS:4` | `[ ]` Chờ |
@@ -84,3 +84,6 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
   - **`ch04`** ([code/ch04/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch04/src/main.rs) · `24` unit tests · `0` `allow(dead_code)`): xây dựng `evaluate_launch`, `pressurize_chamber`, `scan_sensor_matrix` (`'stage_scan`), `validate_telemetry_window` (nhãn khối `'validate`), `collatz_steps` và `countdown_sequence`; [chuong_04.md](file:///Users/mike/Downloads/learn-rs/chuong_04.md) đạt **4.040** từ văn xuôi thuần (**5.751** tổng từ), phân tích Never Type (`!`), MIR CFG và Rust 2024 `let`-chains.
   - **`ch05`** ([code/ch05/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch05/src/main.rs) · `24` unit tests · loại bỏ hoàn toàn `allow(dead_code)`): xây dựng `compute_bmi`, `body_status`, `trace_string_growth`, `inspect_string_vs_slice` (chuẩn `size_of::<usize>()` cho cả 64-bit và `wasm32`), `read_positive_f64<R: BufRead, W: Write>` và `run_bmi_session` chạy tất định qua `Cursor`; [chuong_05.md](file:///Users/mike/Downloads/learn-rs/chuong_05.md) đạt **4.104** từ văn xuôi thuần (**5.859** tổng từ).
   - **Workspace Cargo & Web Lab sau Chủ đề 01**: **`2.756 passed, 0 failed`** trên **117/129** crate có bộ kiểm thử (`fmt` & `clippy --all-targets --locked -- -D warnings` sạch 100%).
+- **Wave 1 — Chủ đề 02 (`T02`: `ch06`–`ch12`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`7/7` chương)**:
+  - **`ch06`** (`7.605w`, `26` tests), **`ch07`** (`7.401w`, `24` tests), **`ch08`** (`6.583w`, `22` tests), **`ch09`** (`6.889w`, `24` tests), **`ch10`** (`8.914w`, `24` tests), **`ch11`** (`8.666w`, `26` tests), **`ch12`** (`9.516w`, `24` tests) — mỗi chương đạt đủ `3` Kiểm tra tư duy, bảng đối chiếu, Effective Rust `❌`/`✅`, chẩn đoán `rustc` và `3` bài tập `<details>` biên dịch sạch (`check-book-code`: `56` khối mã, `21` nhóm lời giải, `0` lỗi; `check-katex`: `0` span).
+  - **Workspace Cargo sau Wave 1**: **`2.919 passed, 0 failed`** (`fmt`, `clippy --locked -- -D warnings` sạch 100%, Web JSON `0` `katex-error`/STE100 lỗi).
