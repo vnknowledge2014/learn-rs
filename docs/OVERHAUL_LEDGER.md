@@ -68,7 +68,7 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 | **T28** | `ch98`–`ch105` | `[BAAAAAAA]` + `MD_KATEX` (`ch100, 101, 104`), khối mã dài `1.346–2.230L` | `[ ]` Chờ |
 | **T29** | `ch106`–`ch112` | `[ABBBBBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
 | **T30** | `ch113`–`ch120` | `[AAABABBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
-| **T31** | `ch121`–`ch124` | `[BCCC]` prose ~1.546w; `THIN_PROSE:4`, `NO_WALKTHROUGH:3` | `[ ]` Chờ |
+| **T31** | `ch121`–`ch124` | `[BCCC]` prose ~1.546w; `THIN_PROSE:4`, `NO_WALKTHROUGH:3` | `[x]` Hoàn thành SOTA v2 (`ch121`–`ch124` + Phụ lục A hạng A) |
 
 ---
 
@@ -103,3 +103,6 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 - **Wave 6 — Chủ đề 20–25 (`T20–T25`: `ch68`–`ch85`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`18/18` chương)**:
   - **`ch68`** (`9.960w`, `30` tests), **`ch69`** (`7.907w`, `27` tests), **`ch70`** (`9.164w`, `28` tests), **`ch71`** (`8.986w`, `27` tests), **`ch72`** (`8.634w`, `32` tests), **`ch73`** (`9.485w`, `31` tests), **`ch74`** (`8.923w`, `30` tests), **`ch75`** (`8.640w`, `36` tests), **`ch76`** (`9.169w`, `33` tests), **`ch77`** (`10.141w`, `46` tests), **`ch78`** (`9.423w`, `29` tests), **`ch79`** (`9.774w`, `32` tests), **`ch80`** (`9.673w`, `32` tests), **`ch81`** (`9.583w`, `31` tests), **`ch82`** (`8.110w`, `37` tests), **`ch83`** (`10.648w`, `39` tests), **`ch84`** (`9.788w`, `33` tests), **`ch85`** (`9.028w`, `53` tests) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `95` khối mã, `54` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
   - **Workspace Cargo sau Wave 6**: **`3.975 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
+- **Wave 7 — Chủ đề 31 (`T31`: `ch121`–`ch124`) & Phụ lục A (`PHU_LUC_A_FANTASY_LAND.md`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`5/5` tài liệu)**:
+  - **`ch121`** (`6.367w`, `22` tests), **`ch122`** (`7.578w`, `21` tests), **`ch123`** (`8.072w`, `20` tests), **`ch124`** (`7.910w`, `20` tests), **`PHU_LUC_A_FANTASY_LAND.md`** (`9.074w`, `21` tests trong `phu_luc_a`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `22` khối mã, `12` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
+  - **Workspace Cargo sau Wave 7**: **`3.975 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
