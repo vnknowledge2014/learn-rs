@@ -2,279 +2,369 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Đọc đến đây bạn đã viết được rất nhiều đường ống dữ liệu. Nhưng hãy thử nhìn lại bốn đoạn mã sau và tìm điểm chung:
+Trong các hệ thống phân tán xử lý nhật ký truy cập hoặc dữ liệu đo lường lớn, một lỗi kiến trúc kinh điển thường chỉ lộ diện khi dịch vụ chuyển từ chạy đơn luồng sang chạy song song theo phân mảnh (*MapReduce* / *sharding*). Giả sử đội ngũ kỹ thuật cần báo cáo độ trễ trung bình và tổng số lỗi `5xx` trên hàng chục triệu bản ghi máy chủ mỗi giờ. Để tăng tốc, hệ thống chia luồng bản ghi cho nhiều luồng CPU hoặc nhiều nút xử lý độc lập, mỗi nút tính ra độ trễ trung bình cục bộ trên mảnh dữ liệu của mình rồi ghép kết quả từng cặp bằng công thức trực giác `(avg_left + avg_right) / 2.0`. Khi chạy thử ở môi trường nội bộ với một kích thước lô cố định, bảng điều khiển hiển thị bình thường; nhưng trên hạ tầng thật, mỗi lần bộ điều phối thay đổi số lượng phân mảnh (`shard_size = 1.000` hay `4.096`), các chỉ số SLA trên màn hình giám sát âm thầm lệch tới hàng chục phần trăm mà không hề phát ra bất kỳ ngoại lệ hay `panic!` nào.
 
-```rust
-let total: i64       = numbers.iter().sum();                       // gộp các số
-let sentence: String = words.concat();                             // gộp các chuỗi
-let all: Vec<i32>    = nested.into_iter().flatten().collect();     // gộp các danh sách
-let all_pass: bool   = scores.iter().all(|d| *d >= 5.0);           // gộp các giá trị đúng/sai
-```
+Một sự cố anh em khác xảy ra khi hệ thống tổng hợp dùng số thực dấu phẩy động `f64` để cộng dồn hàng tỷ phép đo vi giây có biên độ chênh lệch lớn, hoặc lưu các nhãn giá trị số thực vào tập khóa duy nhất nhằm khử trùng lặp. Chỉ cần một phép chia `0.0 / 0.0` sinh ra giá trị `NaN` (*Not a Number*), luật phản xạ `x == x` lập tức sụp đổ. Nếu ngôn ngữ lập trình cho phép chèn giá trị vi phạm luật đó vào bảng băm hoặc cây tìm kiếm như cách C++ và JavaScript âm thầm cho phép, phần tử vừa chèn sẽ vĩnh viễn không thể tra cứu lại được hoặc làm đảo lộn cấu trúc sắp xếp cây. Điểm chung của cả hai thảm họa trên không nằm ở lỗi cú pháp hay lỗi bộ nhớ, mà nằm ở việc **trừu tượng hóa chỉ có tên gọi mà thiếu luật toán học bảo chứng đi kèm**.
 
-Bốn dòng này trông khác hẳn nhau. Nhưng thực ra chúng là **cùng một phép toán**, chỉ khác kiểu dữ liệu:
-
-> *Lấy một đống thứ cùng loại, có một cách "gộp hai cái thành một", và một "giá trị rỗng" để bắt đầu. Cứ thế gộp dần cho tới khi còn đúng một kết quả.*
-
-Cái khuôn mẫu đó có tên riêng trong toán học: **Vị nhóm (Monoid)**. Và khi bạn nhận ra nó, bạn có thể viết **một hàm gộp duy nhất** dùng được cho *mọi* kiểu dữ liệu — thay vì viết đi viết lại hàng chục hàm `sum_all`, `concat_all`, `merge_lists`.
-
-Nhưng chương này còn dạy một thứ quan trọng hơn cả nội dung: khái niệm **Luật (Law)**.
-
-> **Một trừu tượng không phải là một cái tên. Nó là cái tên CỘNG VỚI những đẳng thức luôn luôn phải đúng.**
-
-Nếu bạn chỉ đặt tên "Vị nhóm" cho kiểu dữ liệu của mình mà phép gộp không tuân luật, mọi tối ưu hóa dựa trên trừu tượng đó (gộp song song, chia nhỏ, đảo thứ tự) sẽ cho kết quả sai. Vì vậy chương này cũng là chương đầu tiên trong giáo trình mà **luật được biến thành bài kiểm thử chạy được** — nền móng cho toàn bộ Chương 19.
+Kế thừa cơ chế sở hữu và di chuyển ở [Chương 06](./chuong_06.md), kiểu cấu trúc tuple ở [Chương 09](./chuong_09.md), giao ước hành vi `Trait` cùng quy tắc mồ côi ở [Chương 12](./chuong_12.md), tư duy hàm thuần túy ở [Chương 13](./chuong_13.md), luật ghép hàm ở [Chương 14](./chuong_14.md), hàm bậc cao ở [Chương 17](./chuong_17.md) và những gợi mở đầu tiên về `fold`/`rfold` song song ở [Chương 16](./chuong_16.md), chương này hệ thống hóa nền tảng **Cấu trúc đại số (*Algebraic Structures*)** trong **Rust 2024** — đồng thời mở đường trực tiếp cho `Functor`, `Applicative` và `Monad` ở [Chương 19](./chuong_19.md), kỹ thuật mô hình hóa miền bằng kiểu bọc ở [Chương 20](./chuong_20.md), và bức tranh toàn cảnh 24 cấu trúc tại [Phụ lục A](./PHU_LUC_A_FANTASY_LAND.md). Tra cứu thuật ngữ chuẩn hóa Việt–Anh tại [GLOSSARY.md](./GLOSSARY.md).
 
 Mục tiêu học tập của chương này:
-- Nắm được thang bậc **Magma → Nửa nhóm → Vị nhóm → Nhóm** và biết mỗi bậc đòi hỏi thêm điều gì.
-- Viết được `trait Semigroup` và `trait Monoid` trong Rust, cài đặt cho `String`, `Vec<T>`, số, giá trị logic và các kiểu bọc (newtype).
-- Hiểu **vì sao `i64` có tận HAI vị nhóm** (`Sum` và `Product`) và vì sao Rust buộc phải dùng kiểu bọc để phân biệt.
-- Nhận ra các vị nhóm **đã có sẵn trong thư viện chuẩn Rust**: `Default`, `Sum`, `Product`, `Extend`, `Ordering::then`, `Option::or`.
-- Hiểu **luật phản xạ** và lý do sâu xa vì sao `f64` chỉ có `PartialEq` chứ không có `Eq` — bài học sống động nhất về "luật có thật".
-- Biến luật thành **kiểm thử theo tính chất (property-based testing)** chạy được bằng `cargo test`.
+- Phân biệt thang bậc đại số Magma, Nửa nhóm, Vị nhóm và Nhóm qua từng luật ràng buộc.
+- Thiết kế trait Semigroup, Monoid và Group theo cơ chế nhận self để tái sử dụng bộ đệm Heap.
+- Giải quyết xung đột đa nghĩa và quy tắc mồ côi bằng kiểu bọc chi phí bằng không.
+- Xây dựng vị nhóm tích và vị nhóm lồng để tổng hợp đa chỉ số trong một lượt duyệt.
+- Nhận diện vị nhóm ẩn trong thư viện chuẩn và lý do f64 không cài đặt Eq.
+- Viết kiểm thử theo tính chất kèm bộ thu nhỏ phản ví dụ và kiểm tra đồng cấu.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-```
+Hãy hình dung quy trình vận hành một **kho phân loại và xếp chồng kiện hàng tự động** có nhiều đội bốc xếp làm việc song song theo từng khu vực:
+
+```text
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│           HÌNH TƯỢNG ĐỜI SỐNG: XẾP CHỒNG HỘP CARTON TRONG KHO HÀNG               │
+│           HÌNH TƯỢNG ĐỜI SỐNG: XẾP CHỒNG KIỆN HÀNG TRONG KHO SONG SONG           │
 ├──────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                  │
-│  Quy tắc của kho: hai hộp bất kỳ luôn CHỒNG ĐƯỢC lên nhau thành MỘT chồng mới.   │
+│  1. ĐÓNG KÍN & NỬA NHÓM (Semigroup): hai chồng hàng bất kỳ gộp thành MỘT chồng   │
 │                                                                                  │
-│   ┌───┐   ┌───┐          ┌───┐                                                   │
-│   │ A │ ⊕ │ B │   ==>    │ A │   → Đây là NỬA NHÓM (Semigroup):                  │
-│   └───┘   └───┘          ├───┤     "luôn gộp được 2 thành 1"                     │
-│                          │ B │                                                   │
-│                          └───┘                                                   │
+│     ┌───┐   ┌───┐       ┌───┐      LUẬT KẾT HỢP:                                 │
+│     │ A │ ⊕ │ B │  ==>  │ A │      (A ⊕ B) ⊕ C  ==  A ⊕ (B ⊕ C)                  │
+│     └───┘   └───┘       ├───┤      • Nhóm 1 xếp (A+B) rồi ghép C                 │
+│                         │ B │      • Nhóm 2 xếp (B+C) rồi ghép dưới A            │
+│                         └───┘      → Chồng hàng cuối cùng GIỐNG HỆT NHAU!        │
 │                                                                                  │
-│  LUẬT KẾT HỢP: xếp (A trên B) rồi đặt lên C  ==  xếp A lên (B trên C)            │
-│  ┌───┐ ┌───┐ ┌───┐        Chồng cuối cùng GIỐNG HỆT NHAU, chỉ khác thứ tự thao   │
-│  │ A │ │ B │ │ C │        tác. → Nhờ luật này, 100 nhân viên có thể chia nhau    │
-│  └───┘ └───┘ └───┘        xếp từng đoạn rồi ghép lại — SONG SONG HÓA ĐƯỢC!       │
+│  2. KHAY RỖNG = PHẦN TỬ ĐƠN VỊ (Identity), nâng cấp thành VỊ NHÓM (Monoid):      │
 │                                                                                  │
-│  ┌ ─ ─ ─ ┐                                                                       │
-│  │ HỘP   │  ⊕ bất kỳ chồng nào  ==  chính chồng đó (không đổi gì cả)             │
-│  │ RỖNG  │  → Đây là PHẦN TỬ ĐƠN VỊ. Có nó thì Nửa nhóm lên hạng VỊ NHÓM.        │
-│  └ ─ ─ ─ ┘     Hộp rỗng cực hữu ích: nó là "điểm bắt đầu" khi kho TRỐNG TRƠN.    │
+│     ┌ ─ ─ ─ ┐                                                                    │
+│     │ KHAY  │ ⊕ Chồng A  ==  Chồng A  ==  Chồng A ⊕ KHAY                         │
+│     │ RỖNG  │ → Điểm khởi đầu an toàn khi một ca làm việc không có kiện hàng nào │
+│     └ ─ ─ ─ ┘   (tổng = 0, tích = 1, chuỗi = "", danh sách = [], max = MIN)      │
 │                                                                                  │
-│  ┌───┐ ┌───┐                                                                     │
-│  │ A │⊕│A⁻¹│ == HỘP RỖNG   → Mỗi hộp có một "hộp nghịch đảo" hủy được nó:        │
-│  └───┘ └───┘                  Đây là NHÓM (Group). Ví dụ: +5 và −5.              │
+│  3. PHIẾU BÙ TRỪ = NGHỊCH ĐẢO (Inverse), nâng cấp thành NHÓM (Group):            │
+│                                                                                  │
+│     ┌────┐   ┌────┐                                                              │
+│     │ +A │ ⊕ │ -A │  ==  KHAY RỖNG   → Cho phép hoàn tác hoặc trượt cửa sổ O(1) │
+│     └────┘   └────┘                                                              │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 1. Chồng hộp được = Nửa nhóm (Semigroup)
-
-Trong kho hàng, hai chồng carton bất kỳ luôn chồng lên nhau được thành một chồng mới. Phép "chồng lên" này có ba đặc điểm:
-- **Đóng kín**: kết quả vẫn là một chồng carton, không biến thành cái xe đạp. (Trong lập trình: `compose(T, T) -> T`.)
-- **Kết hợp**: chồng A lên B rồi đặt cả hai lên C, hay chồng B lên C rồi đặt A lên trên — kết quả cuối cùng y hệt.
-- **Không nhất thiết đổi chỗ được**: A trên B khác B trên A (nếu A nặng và B mỏng thì đổi chỗ là bẹp!).
-
-### 2. Hộp rỗng = Phần tử đơn vị (Identity), nâng cấp thành Vị nhóm (Monoid)
-
-Kho có một chiếc "hộp rỗng" đặc biệt: chồng nó lên bất cứ thứ gì cũng không làm thay đổi gì cả.
-
-Nghe có vẻ vô dụng, nhưng nó giải quyết một tình huống rất thực tế: **kho trống trơn thì trả về cái gì?** Nếu bạn phải tính tổng của một danh sách rỗng, câu trả lời phải là `0`. Tính tích của danh sách rỗng thì phải là `1`. Nối một danh sách chuỗi rỗng thì ra `""`. Ba con số ấy chính là ba "hộp rỗng" của ba vị nhóm khác nhau.
-
-### 3. Vì sao phải quan tâm? — Vì luật kết hợp cho phép SONG SONG HÓA
-
-Đây là lý do thực dụng nhất, không phải lý do toán học:
-
-```
-Tính tổng 8 con số theo kiểu tuần tự  : ((((((a+b)+c)+d)+e)+f)+g)+h   → 7 bước NỐI TIẾP
-Tính tổng 8 con số theo kiểu chia đôi : ((a+b)+(c+d)) + ((e+f)+(g+h)) → 3 tầng, mỗi tầng SONG SONG
-```
-
-Cả hai cho **cùng một kết quả** — và điều đó được bảo đảm bởi *luật kết hợp*, không phải bởi may mắn. Đây chính là nền tảng để thư viện `rayon` chia dữ liệu ra nhiều nhân CPU rồi ghép lại. Nếu phép gộp của bạn không kết hợp, chương trình song song sẽ cho kết quả sai **một cách ngẫu nhiên** — loại lỗi khó tìm nhất trên đời.
+- **Chồng hàng có quy tắc xếp cố định chính là Nửa nhóm (*Semigroup*)**: Khi hai chồng kiện hàng bất kỳ ghép lại, kết quả bắt buộc phải vẫn là một chồng kiện hàng hợp lệ cùng kiểu (*closure*, hay tính đóng kín). Quan trọng hơn, phép xếp phải tuân **Luật Kết hợp (*Associativity*)**: nếu bạn chia băng chuyền thành ba đoạn liên tiếp `A`, `B`, `C`, việc nhóm `1` gộp `(A ⊕ B)` trước rồi mới ghép `C` hay nhóm `2` gộp `(B ⊕ C)` trước rồi ghép sau `A` đều cho ra cùng một thứ tự kiện hàng từ trên xuống dưới. Nhờ luật này, kho hàng có thể giao từng phân đoạn rời nhau cho hàng trăm nhân công xử lý song song mà không làm sai kết quả chung. Lưu ý rằng kết hợp **không đòi hỏi** phải đổi chỗ `A` và `B` cho nhau được: xếp kiện `A` lên trên `B` tạo thành chồng `(A, B)`, khác với xếp `B` lên trên `A` tạo thành `(B, A)`.
+- **Chiếc khay rỗng giải quyết bài toán ca trực trống trải (Vị nhóm — *Monoid*)**: Điều gì xảy ra nếu cuối ngày kiểm kê, khu vực số `4` không nhận được kiện hàng nào? Một hệ thống cẩu thả sẽ báo lỗi hoặc trả về giá trị rác. Trong mô hình Vị nhóm, mỗi loại thống kê phải định nghĩa trước một chiếc **khay rỗng (*Identity element*)** sao cho ghép khay rỗng vào bên trái hay bên phải bất kỳ chồng hàng nào đều giữ nguyên chồng hàng ấy không đổi. Nhưng chiếc khay rỗng không chỉ có một hình dạng duy nhất: với bài toán cộng khối lượng kiện hàng, khay rỗng là `0`; với bài toán nhân hệ số chiết khấu liên tiếp, khay rỗng bắt buộc phải là `1` (vì nhân với `0` sẽ xóa sạch mọi giá trị phía sau); còn với phép ghép chuỗi nhật ký, khay rỗng là chuỗi rỗng `""`.
+- **Phiếu bù trừ hoàn tác biến Vị nhóm thành Nhóm (*Group*)**: Nếu bảng kiểm kê ghi nhận một lô `+45` sản phẩm rồi phát hiện nhập nhầm, kế toán không cần xóa toàn bộ sổ cái tính lại từ đầu mà chỉ cần phát hành một phiếu `-45`. Khi ghép `+45` với nghịch đảo `-45`, chúng triệt tiêu nhau trở về đúng `0` (khay rỗng). Không phải vị nhóm nào cũng có nghịch đảo: bạn có thể cộng rồi trừ một khoản tiền, nhưng một khi đã nối hai chuỗi văn bản thành một hoặc lấy giá trị lớn nhất `max`, bạn không có phép nghịch đảo tổng quát nào để "cắt bỏ" hay "trừ lùi" một số hạng khi chưa lưu lịch sử.
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-### 1. Thang bậc các cấu trúc đại số
+### 1. Thang bậc Cấu trúc Đại số & Vì sao mỗi Luật mở khóa một Tối ưu Hệ thống
 
-Mỗi bậc chỉ thêm đúng **một** đòi hỏi so với bậc dưới:
+Trong toán học trừu tượng lẫn kỹ nghệ phần mềm hàm, một trừu tượng hóa (*abstraction*) không bao giờ chỉ gồm một tập hợp hàm rời rạc. Một trừu tượng hóa đầy đủ được định nghĩa bằng **chữ ký kiểu (*signature*) cộng với tập hợp các đẳng thức (*laws*)** mà mọi cài đặt hợp lệ bắt buộc phải thỏa mãn. Đi từ dưới lên trên của thang bậc đại số, mỗi nấc thang chỉ bổ sung đúng **một tiên đề mới**, nhưng lại mở khóa thêm một nhóm phép biến đổi hệ thống hoàn toàn mới cho trình biên dịch và kiến trúc sư phần mềm:
 
-| Bậc | Đòi hỏi | Ví dụ trong Rust |
-|---|---|---|
-| **Magma** | Có phép `⊕: (T, T) -> T` đóng kín. Chấm hết. | Phép trừ trên `i64` (không kết hợp!) |
-| **Nửa nhóm (Semigroup)** | Magma + **luật kết hợp** | `String` nối chuỗi, `Vec` nối mảng, `max`, `min` |
-| **Vị nhóm (Monoid)** | Nửa nhóm + **phần tử đơn vị** `e` với `e ⊕ a = a ⊕ e = a` | `String` với `""`, `i64` cộng với `0` |
-| **Nhóm (Group)** | Vị nhóm + **phần tử nghịch đảo** `a⁻¹` với `a ⊕ a⁻¹ = e` | `i64` cộng với phép đổi dấu |
-| **Nhóm giao hoán (Abelian)** | Nhóm + **luật giao hoán** `a ⊕ b = b ⊕ a` | `i64` cộng (nối chuỗi thì KHÔNG) |
+| Bậc cấu trúc | Tiên đề bổ sung so với bậc dưới | Đẳng thức bắt buộc | Tối ưu hệ thống được mở khóa | Phản ví dụ điển hình |
+|---|---|---|---|---|
+| **Magma** | Phép toán hai ngôi đóng kín `compose(T, T) -> T` | Không có luật nào ngoài đóng kín kiểu | Cho phép gộp cặp rời rạc, nhưng **cấm** đổi dấu ngoặc hay chia lô | Phép trừ `i64`: `(10 - 3) - 2 != 10 - (3 - 2)` |
+| **Nửa nhóm** (*Semigroup*) | Magma + **Luật Kết hợp** | `(a ⊕ b) ⊕ c = a ⊕ (b ⊕ c)` | **Song song hóa cây nhị phân `O(log N)`**, chia mảnh MapReduce tùy ý, cây phân đoạn (*Segment Tree*) | `NonEmptyVec<T>` hợp lệ ở bậc này, nhưng không lên được Vị nhóm |
+| **Vị nhóm** (*Monoid*) | Nửa nhóm + **Phần tử Đơn vị** `e` | `e ⊕ a = a = a ⊕ e` | Xử lý **luồng rỗng** an toàn không cần `Option`, khởi tạo điểm gốc `fold`, gộp bản đồ `BTreeMap` | Phép chia trung bình `(a + b) / 2` không thỏa cả kết hợp lẫn đơn vị |
+| **Nhóm** (*Group*) | Vị nhóm + **Phần tử Nghịch đảo** `a⁻¹` | `a ⊕ a⁻¹ = e = a⁻¹ ⊕ a` | **Hoàn tác / giao dịch bù trừ**, rút phần tử cũ khỏi **cửa sổ trượt** trong thời gian `O(1)` | `Max(i64)`, `String`, `Product(i64)` (trừ `0` không có nghịch đảo nhân) |
+| **Nhóm Giao hoán** (*Abelian*) | Nhóm + **Luật Giao hoán** | `a ⊕ b = b ⊕ a` | Cộng dồn **không cần giữ thứ tự**, bộ đếm nguyên tử khóa-tự-do (*lock-free atomics*) | Nối chuỗi `String` và `Vec<T>` (kết hợp nhưng **không** giao hoán) |
 
-Viết thành các luật hình thức:
+Hãy dừng lại phân tích thật kỹ hai hiểu lầm phổ biến nhất của lập trình viên hệ thống khi nhìn vào bảng trên:
 
-```
-(L1) Kết hợp   : (a ⊕ b) ⊕ c  =  a ⊕ (b ⊕ c)
-(L2) Đơn vị    : e ⊕ a  =  a  =  a ⊕ e
-(L3) Nghịch đảo: a ⊕ a⁻¹  =  e  =  a⁻¹ ⊕ a
-(L4) Giao hoán : a ⊕ b  =  b ⊕ a
-```
+1. **Hiểu lầm thứ nhất: "Giao hoán và Kết hợp là một, hoặc chỉ cần giao hoán là chia song song được."**
+   Hoàn toàn sai. **Tính kết hợp (*Associativity*)** quyết định **cách đặt dấu ngoặc** (tức là cách cắt dữ liệu thành các đoạn con chạy độc lập trên nhiều nút hoặc nhiều nhân CPU rồi ghép lại theo cây). Trong khi đó, **tính giao hoán (*Commutativity*)** quyết định **thứ tự hai phần tử đứng cạnh nhau**.
+   - Phép nối chuỗi `String` **có tính kết hợp** (`("a" + "b") + "c" == "a" + ("b" + "c")`), nhưng **không giao hoán** (`"a" + "b" != "b" + "a"`). Bạn hoàn toàn có thể chia tệp log `100 MB` cho `8` nhân CPU xử lý song song từng đoạn liên tiếp rồi ghép chuỗi kết quả của nhân `0`, nhân `1`, ..., nhân `7` lại theo đúng thứ tự chỉ mục mảnh — kết quả khớp `100%` so với chạy một nhân!
+   - Ngược lại, phép lấy trung bình từng cặp `NaiveMean(a, b) = (a + b) / 2` **rõ ràng có tính giao hoán** (`(0 + 2) / 2 == (2 + 0) / 2`), nhưng lại **vi phạm Luật Kết hợp**: với bộ ba `(0, 0, 2)`, nhánh trái cho `((0 + 0) / 2 + 2) / 2 = 1`, còn nhánh phải cho `(0 + (0 + 2) / 2) / 2 = 0` (trong chia nguyên) hoặc `0.5 != 1.0` (trong số thực). Chỉ vì thiếu đúng một luật đặt ngoặc, mọi hệ thống song song dùng phép toán này đều hỏng nặng!
 
-> **Ví dụ phản chứng đáng nhớ**: phép trừ trên số nguyên là Magma nhưng **không** phải nửa nhóm, vì
-> `(10 − 3) − 2 = 5` trong khi `10 − (3 − 2) = 9`. Đây là lý do bạn không bao giờ được chia nhỏ một phép trừ dài ra nhiều luồng!
+2. **Hiểu lầm thứ hai: "Số nguyên bão hòa `saturating_add` hay số thực `f64` đương nhiên tạo thành Vị nhóm cộng."**
+   Đây là cái bẫy tinh vi chỉ người làm lập trình hệ thống mới hay đụng phải:
+   - Trên số nguyên `i64` chuẩn hai bù (`two's complement`), phép cộng vòng `wrapping_add` tương ứng với vành đồng dư $\mathbb{Z}/2^{64}\mathbb{Z}$, vì vậy nó **vừa kết hợp, vừa giao hoán, vừa có đơn vị `0`, vừa có nghịch đảo `wrapping_neg()` với mọi giá trị kể cả `i64::MIN`** (bởi vì `i64::MIN.wrapping_neg() == i64::MIN` và `i64::MIN.wrapping_add(i64::MIN) == 0`).
+   - Thế nhưng nếu bạn dùng phép cộng bão hòa **`saturating_add`** để chống tràn số, tính kết hợp lập tức sụp đổ tại biên `i64::MAX`:
+     - `(i64::MAX.saturating_add(1)).saturating_add(-1) = i64::MAX.saturating_add(-1) = i64::MAX - 1`
+     - `i64::MAX.saturating_add(1.saturating_add(-1)) = i64::MAX.saturating_add(0) = i64::MAX`
+     Hai kết quả khác nhau đúng `1` đơn vị chỉ vì bị kẹp trần ở bước trung gian!
+   - Tương tự, với số thực dấu phẩy động **`f64`** theo chuẩn IEEE 754 (chỉ có `53` bit phần định trị), phần lớn các số nhỏ bị nuốt mất khi cộng cạnh một số khổng lồ: `(1e16 + (-1e16)) + 1.0` trả về `1.0`, nhưng `1e16 + ((-1e16) + 1.0)` lại trả về `0.0` vì `1.0` bị làm tròn biến mất trước khi `-1e16` triệt tiêu `1e16`. Đó là lý do các hệ thống tài chính và đo lường chính xác trong Rust (như `MeanSketch` trong crate `ch18`) phải giữ bộ tích lũy bằng số nguyên rộng `i128` hoặc đơn vị nguyên nhỏ nhất (cent, microsecond) trong toàn bộ quá trình MapReduce kết hợp, rồi mới chuyển sang `f64` ở bước chia cuối cùng!
 
-### 2. Định nghĩa trait trong Rust
+Sơ đồ dưới đây minh họa trực quan lý do Luật Kết hợp cho phép biến đường ống gộp tuần tự có độ trễ tuyến tính $O(N)$ thành cây gộp song song có độ sâu $O(\log N)$:
 
-```rust
-/// Nửa nhóm: bất kỳ kiểu nào có phép gộp hai thành một, tuân luật kết hợp.
-pub trait Semigroup {
-    fn compose(self, other: Self) -> Self;
-}
+```text
+VÌ SAO LUẬT KẾT HỢP LÀ "GIẤY PHÉP SONG SONG HÓA" (CHUỖI 8 PHẦN TỬ [x0..x7])
 
-/// Vị nhóm: nửa nhóm có thêm một "phần tử rỗng".
-pub trait Monoid: Semigroup + Sized {
-    fn empty() -> Self;
-}
-```
+[A] GẤP TUẦN TỰ `fold` (Độ sâu phụ thuộc = 7 bước nối tiếp — không tận dụng được đa nhân):
+    (((((((x0 ⊕ x1) ⊕ x2) ⊕ x3) ⊕ x4) ⊕ x5) ⊕ x6) ⊕ x7)
 
-Chú ý hai chi tiết thiết kế rất "Rust":
-- `fn compose(self, other: Self) -> Self` nhận `self` **theo giá trị**, không phải `&self`. Nhờ vậy, khi gộp hai `String` ta có thể *tái sử dụng* bộ đệm của chuỗi thứ nhất thay vì cấp phát mới — đúng tinh thần zero-cost.
-- `Monoid: Semigroup` là quan hệ **siêu trait (supertrait)**: mọi vị nhóm bắt buộc trước hết phải là một nửa nhóm. Đây chính là cách Rust biểu diễn quan hệ "kế thừa" giữa các cấu trúc đại số. (Bạn đã gặp mẫu này ở Chương 15 với `Fn: FnMut: FnOnce`.)
+[B] CHIA CÂY CÂN BẰNG `combine_tree` / MapReduce (Độ sâu chỉ = log2(8) = 3 tầng song song):
 
-Có hai trait đó rồi, ta viết được **một hàm gộp duy nhất dùng chung cho mọi kiểu**:
+    Shard 0: [x0, x1]     Shard 1: [x2, x3]     Shard 2: [x4, x5]     Shard 3: [x6, x7]
+          │                     │                     │                     │
+       (x0 ⊕ x1)             (x2 ⊕ x3)             (x4 ⊕ x5)             (x6 ⊕ x7)     <-- Tầng 1 (4 nhân song song)
+          └──────────┬──────────┘                     └──────────┬──────────┘
+                     ▼                                           ▼
+           ((x0 ⊕ x1) ⊕ (x2 ⊕ x3))                     ((x4 ⊕ x5) ⊕ (x6 ⊕ x7))         <-- Tầng 2 (2 nhân song song)
+                     └─────────────────────┬─────────────────────┘
+                                           ▼
+                     (((x0 ⊕ x1) ⊕ (x2 ⊕ x3)) ⊕ ((x4 ⊕ x5) ⊕ (x6 ⊕ x7)))               <-- Tầng 3 (1 phép ghép cuối)
 
-```rust
-pub fn combine_all<M: Monoid>(list: impl IntoIterator<Item = M>) -> M {
-    list.into_iter().fold(M::empty(), |acc, x| acc.compose(x))
-}
-```
-
-Hàm 3 dòng này thay thế được `sum_all`, `concat_all`, `merge_lists`, `find_max`… và mọi hàm gộp mà bạn sẽ cần trong tương lai. Đó là sức mạnh của việc gọi đúng tên một trừu tượng.
-
-### 3. Vì sao số nguyên cần KIỂU BỌC (newtype)?
-
-Kiểu `i64` có tận **hai** cấu trúc vị nhóm hoàn toàn hợp lệ:
-
-| Vị nhóm | Phép gộp | Phần tử đơn vị |
-|---|---|---|
-| Cộng | `a + b` | `0` |
-| Nhân | `a * b` | `1` |
-
-Rust không cho phép viết `impl Monoid for i64` hai lần (lỗi **E0119: conflicting implementations**). Cách giải quyết chuẩn mực của cả Rust lẫn Haskell là **bọc số vào một kiểu mới**:
-
-```rust
-pub struct Sum(pub i64);       // đại diện vị nhóm cộng
-pub struct Product(pub i64);   // đại diện vị nhóm nhân
+    ĐẲNG THỨC BẢO CHỨNG: Nhờ `(a ⊕ b) ⊕ c = a ⊕ (b ⊕ c)`, kết quả ở [A] và [B]
+    khớp nhau TUYỆT ĐỐI bất kể số phân mảnh `shard_size` thay đổi ra sao!
 ```
 
-Đây là lần đầu tiên trong giáo trình bạn gặp **mẫu kiểu bọc (newtype pattern)** — một kỹ thuật cực kỳ quan trọng mà chúng ta sẽ khai thác triệt để ở Chương 20 để mô hình hóa nghiệp vụ. Ghi nhớ: *kiểu bọc là cách bạn nói với trình biên dịch rằng "cùng một con số nhưng mang ý nghĩa khác nhau"*.
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
 
-### 4. Bạn đã dùng vị nhóm mà không biết — bản đồ sang thư viện chuẩn Rust
+Hãy phân loại bốn phép toán hai ngôi sau đây vào đúng nấc thang cao nhất mà chúng đạt được (**Magma**, **Nửa nhóm**, **Vị nhóm**, **Nhóm**, hoặc **Nhóm Giao hoán**) và cho biết phép toán nào an toàn khi chia mảnh song song theo `combine_tree`:
 
-| Ý tưởng đại số | Nó nằm ở đâu trong Rust chuẩn |
-|---|---|
-| Phần tử đơn vị | Trait **`Default`** — `String::default()` là `""`, `i32::default()` là `0`, `Vec::default()` là `[]` |
-| Vị nhóm cộng | Trait **`Sum`** đứng sau phương thức `.sum()` mà bạn đã dùng ở Chương 16 |
-| Vị nhóm nhân | Trait **`Product`** đứng sau `.product()` |
-| Gộp tập hợp | Trait **`Extend`** đứng sau `.extend()` |
-| Vị nhóm "so sánh nhiều tiêu chí" | **`Ordering::then`** / `then_with` — gộp nhiều kết quả so sánh, đơn vị là `Ordering::Equal` |
-| Vị nhóm "lấy cái đầu tiên có" | **`Option::or`** — đơn vị là `None` |
+1. Phép nối hai danh sách chắc chắn khác rỗng `NonEmptyVec<T>`.
+2. Phép cộng bão hòa `SaturatingSum(i64)` dùng `a.saturating_add(b)`.
+3. Phép cộng `Sum(i64)` dùng `a.wrapping_add(b)`.
+4. Phép nối chuỗi `String` dùng `push_str`.
 
-Ví dụ đẹp nhất là sắp xếp theo nhiều tiêu chí. Nó chính là phép gộp của một vị nhóm:
-
-```rust
-employees.sort_by(|a, b| {
-    a.department.cmp(&b.department)            // tiêu chí 1
-        .then(b.seniority.cmp(&a.seniority))   // ⊕ tiêu chí 2 (giảm dần)
-        .then(a.full_name.cmp(&b.full_name))   // ⊕ tiêu chí 3
-});
-```
-
-`Ordering::Equal` chính là "hộp rỗng": gộp nó vào không làm đổi kết quả — đúng nghĩa "hai người bằng nhau ở tiêu chí này, xét tiếp tiêu chí sau".
-
-### 5. Luật có thật: câu chuyện `f64`, `NaN` và trait `Eq`
-
-Đây là bằng chứng sống động nhất cho thấy luật **không phải chuyện lý thuyết suông** — chúng được mã hóa thẳng vào thư viện chuẩn Rust.
-
-Rust có hai trait so sánh bằng:
-- **`PartialEq`**: chỉ đòi hỏi phép `==` tồn tại.
-- **`Eq`**: đòi hỏi thêm rằng `==` là một **quan hệ tương đương**, tức phải thỏa mãn ba luật:
-  - *Phản xạ (reflexive)*: `a == a` luôn đúng.
-  - *Đối xứng (symmetric)*: `a == b` thì `b == a`.
-  - *Bắc cầu (transitive)*: `a == b` và `b == c` thì `a == c`.
-
-Bây giờ hãy thử với số thực:
-
-```rust
-let nan = f64::NAN;
-println!("{}", nan == nan);   // in ra: false  (!!)
-```
-
-`NaN` ("Not a Number", kết quả của `0.0/0.0`) **không bằng chính nó** theo chuẩn IEEE 754. Luật phản xạ bị phá vỡ. Vì vậy Rust **từ chối** cài đặt `Eq` cho `f64` — và hệ quả dây chuyền rất cụ thể:
-
-```rust
-use std::collections::HashSet;
-// let mut set: HashSet<f64> = HashSet::new(); set.insert(1.0);  // LỖI E0599: f64 không có Eq + Hash
-let set: HashSet<i64> = HashSet::new();     // OK
-```
-
-Bạn không thể dùng `f64` làm khóa `HashMap` hay phần tử `HashSet`. Đây không phải Rust khó tính vô cớ — nếu cho phép, bảng băm sẽ chứa một phần tử mà bạn **vĩnh viễn không tra cứu lại được**, vì phép so sánh khóa luôn trả `false`.
-
-> **Bài học rút ra**: khi bạn tuyên bố một kiểu thỏa mãn một trừu tượng, bạn đang **hứa** với mọi đoạn mã sử dụng nó. Trình biên dịch kiểm tra được chữ ký, nhưng chỉ **bài kiểm thử** mới kiểm tra được lời hứa.
-
-### 6. Kiểm thử theo tính chất (Property-Based Testing)
-
-Kiểm thử thông thường kiểm tra **một ví dụ cụ thể**:
-
-```rust
-assert_eq!(Sum(2).compose(Sum(3)), Sum(5));   // đúng với 2 và 3... còn các số khác?
-```
-
-Kiểm thử theo tính chất kiểm tra **một đẳng thức đúng với mọi đầu vào**:
-
-```rust
-// Với MỌI a, b, c: (a ⊕ b) ⊕ c == a ⊕ (b ⊕ c)
-for (a, b, c) in sample_triples {
-    // compose nhận self theo giá trị, nên vế trái phải dùng bản sao (clone)
-    assert_eq!(a.clone().compose(b.clone()).compose(c.clone()), a.compose(b.compose(c)));
-}
-```
-
-Trong dự án thực tế, bạn dùng crate `proptest` hoặc `quickcheck` để sinh hàng nghìn bộ dữ liệu ngẫu nhiên và **tự động thu nhỏ (shrink)** phản ví dụ khi tìm thấy lỗi. Ở giáo trình này, để không phụ thuộc thư viện ngoài, chúng ta tự viết một bộ sinh số giả ngẫu nhiên (thuật toán *đồng dư tuyến tính* — LCG) chỉ trong 6 dòng. Cách làm giống hệt nhau, chỉ khác quy mô.
+- **Phân tích**:
+  1. **`NonEmptyVec<T>` dừng ở bậc Nửa nhóm (*Semigroup*)**: Nối hai danh sách khác rỗng luôn ra một danh sách khác rỗng và tuân tuyệt đối luật kết hợp, nên chia mảnh song song hoàn toàn an toàn. Tuy nhiên nó **không thể lên bậc Vị nhóm** vì kiểu dữ liệu này cấm danh sách rỗng — không tồn tại phần tử đơn vị `empty()`. Khi gộp một luồng chưa biết rỗng hay không, bạn buộc phải dùng `combine_non_empty` (dựa trên `Iterator::reduce`) và trả về `Option<NonEmptyVec<T>>`.
+  2. **`SaturatingSum(i64)` chỉ là Magma**: Nó đóng kín trong `i64`, có phần tử đơn vị `0`, nhưng **vi phạm luật kết hợp** ở biên `i64::MAX` / `i64::MIN` (ví dụ `(MAX + 1) + (-1) = MAX - 1 != MAX + (1 + (-1)) = MAX`). Vì gãy luật kết hợp ngay từ tầng Nửa nhóm, chia cây song song sẽ làm kết quả phụ thuộc vào cách chia nhóm!
+  3. **`Sum(i64)` đạt bậc cao nhất: Nhóm Giao hoán (*Abelian Group*)**: `wrapping_add` đóng kín, kết hợp trên mọi tổ hợp `i64`, có đơn vị `0`, có nghịch đảo chính xác `wrapping_neg()` cho mọi số kể cả `i64::MIN`, và giao hoán hoàn toàn. Chia song song hay đảo thứ tự đều cho một đáp án duy nhất.
+  4. **`String` đạt bậc Vị nhóm (*Monoid*)**: Kết hợp và có đơn vị `""`, nên an toàn tuyệt đối cho MapReduce giữ nguyên thứ tự phân mảnh (`combine_tree`), nhưng **không** có nghịch đảo (chưa lên được Nhóm) và **không** giao hoán (không được đảo thứ tự các phân mảnh).
+</details>
 
 ---
 
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
+### 2. Mã hóa Trait trong Rust 2024: Quyền sở hữu `self`, Tái sử dụng Heap & Vết quyền `R/W/O`
 
-Chương trình dưới đây xây dựng một **Bộ thống kê nhật ký máy chủ (Server Log Aggregator)**. Điểm đắt giá: nó tính **bốn chỉ số khác nhau chỉ trong MỘT lượt duyệt duy nhất**, nhờ ghép bốn vị nhóm lại thành một *vị nhóm tích*.
+Khi dịch khái niệm `Semigroup`, `Monoid` và `Group` sang hệ thống kiểu Rust 2024, quyết định thiết kế quan trọng nhất nằm ngay tại chữ ký phương thức `compose`:
 
 ```rust
-// Tệp: src/main.rs
-// Chương trình thực chiến: Nửa nhóm, Vị nhóm và Kiểm thử theo tính chất
-
-use std::cmp::Ordering;
-use std::fmt::Debug;
-
-// ============================================================================
-// PHẦN 1: HAI TRAIT NỀN TẢNG
-// ============================================================================
-
-/// Nửa nhóm (Semigroup): có phép gộp hai thành một, tuân LUẬT KẾT HỢP.
 pub trait Semigroup {
     fn compose(self, other: Self) -> Self;
 }
 
-/// Vị nhóm (Monoid): nửa nhóm có thêm PHẦN TỬ ĐƠN VỊ.
 pub trait Monoid: Semigroup + Sized {
     fn empty() -> Self;
 }
 
-/// Hàm gộp vạn năng: dùng được cho MỌI vị nhóm.
-/// Nó thay thế cho sum_all, concat_all, merge_lists, find_max... tất cả.
-pub fn combine_all<M: Monoid>(list: impl IntoIterator<Item = M>) -> M {
-    list.into_iter().fold(M::empty(), |acc, x| acc.compose(x))
+pub trait Group: Monoid {
+    fn invert(self) -> Self;
+}
+```
+
+Tại sao phương thức `compose` lại nhận `self` và `other` **theo giá trị (*by value*)** chứ không nhận `&self` và `&Self` như nhiều ngôn ngữ dùng bộ gom rác thường làm? Câu trả lời nằm trực tiếp ở mô hình bộ nhớ Heap và quy tắc di chuyển quyền sở hữu bạn đã học từ [Chương 05](./chuong_05.md) và [Chương 06](./chuong_06.md):
+
+1. **Tái sử dụng vùng đệm Heap với chi phí bằng không (*In-Place Buffer Reuse*)**:
+   Nếu chữ ký là `fn compose(&self, other: &Self) -> Self`, mỗi lần gộp `acc.compose(&item)` cho `String` hoặc `Vec<T>`, trình biên dịch bị cấm sửa vào bộ nhớ của `acc` vì `acc` chỉ được mượn bất biến `&self`. Do đó ở **mỗi bước lặp**, chương trình buộc phải gọi cấp phát Heap mới với tổng kích thước `acc.len() + item.len()` rồi sao chép toàn bộ nội dung cũ lẫn mới sang vùng nhớ mới. Nếu bạn gộp `10.000` chuỗi bằng vòng gấp trái với `&self`, tổng số byte bị sao chép phình lên thành $O(N^2)$!
+   Ngược lại, khi `compose(mut self, other: Self) -> Self` nhận **quyền sở hữu trọn vẹn** của `self`:
+   - Với `String`, lệnh `self.push_str(&other)` kiểm tra dung lượng `cap` hiện có trên Heap của `self`. Khi `cap` đủ chỗ (nhờ chiến lược nhân đôi dung lượng lũy tiến của `Vec`/`String`), ký tự từ `other` được chép nối tiếp thẳng vào đuôi vùng đệm cũ của `self` với **0 lần cấp phát Heap mới**; sau đó vùng đệm của `other` tự động giải phóng ngay cuối hàm `compose`.
+   - Với `Vec<T>`, lệnh `self.append(&mut other)` cũng tái sử dụng ngay vùng đệm của `self` và di chuyển con trỏ/phần tử thô của `other` sang mà không phải nhân bản từng phần tử `T` (không đòi hỏi `T: Clone`!).
+   - Với kiểu nhỏ cài `Copy` như `Sum(i64)` hay `EndpointMetrics`, nhận theo giá trị `self` truyền thẳng qua thanh ghi CPU với `0` chi phí giải tham chiếu con trỏ.
+
+2. **Tại sao `Monoid` đòi hỏi siêu trait `Semigroup + Sized`?**
+   - Ràng buộc `Monoid: Semigroup` diễn đạt mối quan hệ phân cấp: bạn **không thể** khai báo một kiểu dữ liệu là Vị nhóm nếu trước đó kiểu ấy chưa cài đặt Nửa nhóm. Nhờ siêu trait này, bất kỳ hàm tổng quát nào ghi `fn f<M: Monoid>` đều tự động được quyền gọi `.compose(...)`, `.invert()` (nếu đòi `Group`), hoặc truyền `M` vào các hàm chỉ đòi `Semigroup` như `combine_non_empty`.
+   - Ràng buộc `Sized` bắt buộc phải có vì `fn empty() -> Self` trả về một giá trị sở hữu `Self` trên khung ngăn xếp (*Stack*) của hàm gọi — mà mọi giá trị trả về trực tiếp qua thanh ghi hoặc Stack trong Rust bắt buộc phải có kích thước biết trước lúc biên dịch (không thể áp dụng trực tiếp lên kiểu không cố định kích thước như `str` hay `[u8]`).
+
+3. **Cái giá của thiết kế nhận `self`: Quyền `R/W/O` khi kiểm chứng luật**:
+   Hãy theo dõi dấu vết quyền truy cập **`R / W / O`** (*Aquascope / Brown Ownership Trace*) khi so sánh đường ống gộp thật với hàm kiểm chứng luật:
+
+```text
+VẾT QUYỀN TRUY CẬP (AQUASCOPE R/W/O) & TÁI SỬ DỤNG BỘ ĐỆM HEAP
+
+[A] Đường ống gộp `combine_all` trên `String` (Nhận `self` theo giá trị = TỐI ƯU BỘ NHỚ):
+    acc = String::from("Rust ")      // acc: [ R  W  O ] -> Heap: [R|u|s|t| |_,_,_] (cap=8)
+    item = String::from("2024")      // item: [ R  W  O ] -> Heap: [2|0|2|4]
+    acc = acc.compose(item);         // Quyền O của cả `acc` và `item` chuyển vào `compose`:
+                                     //   • `self.push_str(&other)` ghi thẳng vào Heap cũ của `acc`!
+                                     //   • `other` bị Drop cuối `compose`, trả lại Heap [2|0|2|4].
+                                     //   • Giá trị trả về tiếp tục giữ vùng đệm cũ nếu đủ cap!
+
+[B] Trong hàm kiểm chứng luật `verify_associativity`:
+    let (a, b, c) = ...;             // a, b, c đều giữ quyền [ R  W  O ]
+    // Nếu viết trực tiếp: `let left = a.compose(b).compose(c);`
+    //   -> `a`, `b`, `c` ĐỀU MẤT HẾT QUYỀN [ -  -  - ] (moved)!
+    //   -> Dòng sau viết `a.compose(...)` lập tức bị `rustc` chặn bằng lỗi E0382!
+    // Giải pháp chuẩn mực: ràng buộc `M: Clone` trong bộ kiểm thử luật:
+    let left  = a.clone().compose(b.clone()).compose(c.clone()); // Chỉ dùng bản sao ở nhánh trái
+    let right = a.clone().compose(b.clone().compose(c.clone())); // `a`, `b`, `c` gốc vẫn còn để báo cáo phản ví dụ!
+```
+
+Chú ý chi tiết sắc bén ở nhánh `[B]`: trong hàm `verify_associativity` của `code/ch18/src/main.rs`, ngay cả ở nhánh `right` ta cũng gọi `.clone()` để giữ nguyên bộ ba `(a, b, c)` gốc — nhờ đó nếu `left != right`, hàm vẫn còn đủ quyền sở hữu để đóng gói `(a, b, c)` trả ra trong struct báo lỗi `LawViolation { initial_witness: (a, b, c), ... }`!
+
+---
+
+### 3. Tính nhất quán (`E0119`), Quy tắc Mồ côi (`E0117`) & Kiểu bọc Chi phí Bằng không (`Newtype`)
+
+Một câu hỏi tự nhiên khi mới thiết kế `trait Monoid` là: *"Tại sao không cài đặt thẳng `impl Monoid for i64` cho ngắn gọn?"*
+
+Câu trả lời cho thấy sự chặt chẽ của hệ thống kiểu Rust so với nhiều ngôn ngữ khác. Kiểu số nguyên `i64` có ít nhất **bốn** cấu trúc vị nhóm hoàn toàn tự nhiên và thường xuyên dùng chung trong cùng một chương trình: cộng (`0`), nhân (`1`), cực đại (`i64::MIN`), và cực tiểu (`i64::MAX`). Trong Rust, nguyên tắc **Tính nhất quán (*Coherence*)** đòi hỏi tại mọi điểm gọi `M::empty()` hoặc `x.compose(y)`, chỉ được phép tồn tại **tối đa một cài đặt duy nhất** cho cặp `(Trait, Type)`. Nếu bạn viết hai khối `impl Semigroup for i64` khác nhau, trình biên dịch lập tức dừng lại với lỗi **`E0119: conflicting implementations of trait 'Semigroup' for type 'i64'`**.
+
+Thậm chí ngay cả khi bạn muốn cài đặt một trait thuộc thư viện ngoài (như `std::fmt::Display` hay `Default`) cho một kiểu cũng nằm ở thư viện ngoài (như `Vec<i64>` hay `f64`), **Quy tắc Mồ côi (*Orphan Rule*)** sẽ chặn đứng bằng lỗi **`E0117`**. Lý do: nếu hai crate độc lập cùng cài `Display for Vec<i64>` theo hai định dạng khác nhau rồi một dự án thứ ba nhập cả hai crate đó vào, trình biên dịch sẽ không thể quyết định chọn bản nào mà không phá vỡ tính kết hợp mô-đun.
+
+Giải pháp chuẩn mực của cả Haskell (`newtype`) lẫn Rust 2024 là **Mẫu Kiểu bọc (*Newtype Pattern*)**: gói kiểu gốc vào một Tuple Struct cục bộ có đúng một trường, gắn thuộc tính **`#[repr(transparent)]`**:
+
+```text
+BỐ CỤC ABI & BỘ NHỚ CỦA KIỂU BỌC `#[repr(transparent)]` TRÊN KIẾN TRÚC 64-BIT
+
+  Ở TẦNG KIỂU BIÊN DỊCH (Compile-Time Nominal Types):
+    Sum(i64)  ──┐
+    Product(i64)├─► Ba kiểu HOÀN TOÀN TÁCH BIỆT! Không cộng nhầm Sum + Product (`E0308`),
+    Max(i64)  ──┘   mỗi kiểu mang một `Semigroup`/`Monoid` riêng biệt không đụng `E0119`!
+
+  Ở TẦNG MÃ MÁY & BỘ NHỚ (Runtime ABI Layout):
+    Sum(42):       [ 8 byte i64: 0x0000_0000_0000_002A ]  size = 8B, align = 8B (thanh ghi 64-bit)
+    Product(42):   [ 8 byte i64: 0x0000_0000_0000_002A ]  size = 8B, align = 8B (thanh ghi 64-bit)
+    Dual<Sum>(42): [ 8 byte i64: 0x0000_0000_0000_002A ]  size = 8B, align = 8B (0 byte phụ trội!)
+```
+
+Vì `#[repr(transparent)]` bảo đảm với trình biên dịch và ABI hệ thống rằng bố cục bit, kích thước (`size_of`) và độ căn chỉnh (`align_of`) của `Sum(i64)` hay `Dual<Sum>` giống hệt `i64` nguyên thủy, mọi phép bọc và mở bọc (`Sum(x)` và `s.0`) biến mất hoàn toàn sau bước biên dịch — **zero runtime overhead**, không cấp phát Heap, không con trỏ gián tiếp!
+
+Ngoài việc phân tách các vị nhóm số học (`Sum`, `Product`, `Max`, `Min`) và logic (`All`, `Any`), kiểu bọc còn giúp xây dựng những bộ chuyển đổi đại số bậc cao như **`Dual<T>`**. Kiểu bọc `Dual<T>(pub T)` đảo ngược thứ tự hai toán hạng khi gộp: `Dual(a).compose(Dual(b))` được định nghĩa thành `Dual(b.compose(a))`. Một tính chất tuyệt đẹp xuất hiện ngay lập tức:
+- Nếu `T` là một Vị nhóm không giao hoán (như `String`), `Dual<T>` **vẫn tự động thỏa mãn mọi luật Vị nhóm** nhưng gộp theo chiều ngược lại (`combine_all(["A", "B", "C"].map(Dual))` ra `"CBA"`).
+- Cặp vị nhóm `First<T>` (lấy `Some` đầu tiên) và `Last<T>` (lấy `Some` cuối cùng) thực chất là **đối ngẫu của nhau**: `Last(x)` có hành vi đại số y hệt `Dual(First(x))` trên mọi dãy đầu vào!
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy trả lời ba câu hỏi sau dựa trên cơ chế Rust 2024 và kiến trúc `ch18`:
+
+1. Trên máy `64-bit`, giá trị của `std::mem::size_of::<Dual<Dual<Sum>>>()` bằng bao nhiêu byte? Và kết quả của `combine_all(["1", "2", "3"].map(|s| Dual(Dual(s.to_string()))))` là `"123"` hay `"321"`?
+2. Tại sao đoạn mã `impl std::fmt::Display for Vec<i64> { ... }` bị chặn bởi `E0117`, trong khi `impl Semigroup for String { ... }` trong `code/ch18/src/main.rs` lại biên dịch hoàn toàn hợp lệ dù `String` cũng là kiểu của thư viện chuẩn `std`?
+3. Nếu trong hàm `verify_associativity`, bạn cố tránh `.clone()` bằng cách viết `let left = a.compose(b).compose(c);` trước rồi sau đó viết `let right = a.compose(b.compose(c));`, chuyện gì xảy ra?
+
+- **Phân tích**:
+  1. **Kích thước bằng đúng `8` byte và chuỗi kết quả là `"123"`!** Vì `Sum`, `Dual<Sum>` và `Dual<Dual<Sum>>` đều gắn `#[repr(transparent)]`, chúng không thêm một bit thẻ nào nên kích thước luôn bằng `size_of::<i64>() = 8` byte. Ngoài ra, đảo ngược thứ tự hai lần (`Dual` bọc `Dual`) khôi phục đúng thứ tự gốc `(a ⊕ b) -> (b ⊕ a) -> (a ⊕ b)`, nên kết quả trở lại `"123"`.
+  2. **Sự khác biệt nằm ở quyền sở hữu Trait đối với Quy tắc Mồ côi (`E0117`)**: Quy tắc mồ côi chỉ cấm khi **cả hai** vế đều nằm ngoài crate hiện tại (`ForeignTrait` cho `ForeignType`). Trong `impl Display for Vec<i64>`, cả `Display` và `Vec<i64>` đều thuộc `std` nên bị `E0117` chặn. Ngược lại, trong `impl Semigroup for String`, trait `Semigroup` được định nghĩa ngay trong chính crate `ch18` (là *local trait*), nên bạn hoàn toàn được phép cài đặt nó cho `String`, `Vec<T>`, `Ordering` hay `BTreeMap<K, V>`.
+  3. **Bị `rustc` chặn đứng với lỗi `E0382: use of moved value`!** Vì `Semigroup::compose(self, other)` nhận tham số theo giá trị, ngay sau biểu thức `a.compose(b).compose(c)`, cả ba biến `a`, `b`, `c` (với các kiểu không `Copy` như `String`, `Vec`, `BTreeMap`) đều đã bị di chuyển vào nhánh trái và bị giải phóng; mọi nỗ lực sử dụng lại ở nhánh phải đều vi phạm an toàn bộ nhớ lúc biên dịch.
+</details>
+
+---
+
+### 4. Vị nhóm Tích, Vị nhóm Lồng (`BTreeMap`) & Đường ống MapReduce Một lượt (`fold_map`)
+
+Sức mạnh công nghiệp thực sự của Vị nhóm nằm ở **tính chất đóng kín dưới phép ghép tích và phép ánh xạ điểm (*point-wise composition*)**:
+
+1. **Vị nhóm Tích (*Product Monoid*)**:
+   Nếu `A` và `B` đều là Nửa nhóm (hoặc Vị nhóm), thì cặp `(A, B)` — và tổng quát hơn là bộ ba `(A, B, C)`, bộ bốn `(A, B, C, D)`, hay một `struct` đặt tên rõ ràng như `EndpointMetrics` — **tự động trở thành Nửa nhóm / Vị nhóm** bằng cách gộp từng thành phần tương ứng:
+   - `(a1, b1).compose((a2, b2)) == (a1.compose(a2), b1.compose(b2))`
+   - `(A, B)::empty() == (A::empty(), B::empty())`
+   Hệ quả hiệu năng cực kỳ lớn: thay vì phải duyệt qua một mảng `10.000.000` bản ghi `AccessRecord` bốn lần riêng biệt (một vòng tính `sum`, một vòng tính `max`, một vòng tính `min`, một vòng kiểm tra `any`), hàm `fold_map(&records, to_stats)` chiếu mỗi bản ghi sang `Stats = (Sum, Max, Min, Any)` và gộp toàn bộ **trong đúng một lượt duyệt tuyến tính duy nhất**. Dữ liệu chỉ được nạp từ RAM vào dòng bộ nhớ đệm `L1 d-cache` một lần, không tạo mảng trung gian, và vẫn giữ nguyên khả năng chia nhỏ song song cho nhiều luồng nhờ tính kết hợp bảo toàn qua từng tọa độ.
+
+2. **Vị nhóm Lồng trên Bảng có Thứ tự (`BTreeMap<K, V>`)**:
+   Tình huống phổ biến hơn nữa là tổng hợp *theo từng nhóm khóa* (ví dụ gom thống kê độ trễ và lỗi `5xx` riêng cho từng đường dẫn `/api/orders`, `/api/pay`). Nhiều người nghĩ rằng để `BTreeMap<K, V>` là Vị nhóm thì giá trị `V` cũng phải là Vị nhóm. Nhưng xét kỹ lại, `BTreeMap<K, V>` chỉ cần **`K: Ord` và `V: Semigroup`** (thậm chí không cần `V: Monoid`!):
+   - Phần tử đơn vị của `BTreeMap` là **bảng rỗng `BTreeMap::new()`**.
+   - Khi gộp `map_a.compose(map_b)`: nếu một khóa `k` chỉ xuất hiện ở một bảng thì giữ nguyên giá trị đó; nếu khóa `k` xuất hiện ở cả hai bảng thì gộp hai giá trị bằng `val_a.compose(val_b)`.
+   Vì mọi phép gộp theo từng khóa `k` độc lập đều kế thừa trực tiếp Luật Kết hợp từ `V: Semigroup`, phép gộp toàn bộ hai bảng `ClusterReport = BTreeMap<String, EndpointMetrics>` cũng tuân chặt Luật Kết hợp và Luật Đơn vị! Đặc biệt, dùng `BTreeMap` thay vì `HashMap` còn bảo đảm thứ tự khóa ổn định tuyệt đối mỗi lần chạy và cài đặt sẵn `Eq` bất biến theo nội dung.
+
+3. **Giải bài toán Độ trễ Trung bình bằng `MeanSketch` kết hợp với `fold_map`**:
+   Quay lại sự cố mở đầu chương: làm sao tính giá trị trung bình cộng một cách kết hợp được để chạy song song qua `aggregate_routes_sharded`? Quy tắc vàng trong thiết kế vị nhóm thống kê là: **không bao giờ gộp trực tiếp kết quả đã chia (giá trị trung bình), mà hãy mang theo trạng thái thô chưa chia `(tổng, số lượng)`**.
+   Cấu trúc `MeanSketch { sum: i128, count: u64 }` cài đặt `Semigroup` bằng `(self.sum + other.sum, self.count + other.count)` và `empty()` là `{ sum: 0, count: 0 }`. Bằng cách dùng `i128` cho tổng vi giây hoặc mili giây nguyên, phép gộp giữ được tính kết hợp chính xác tuyệt đối không bị sai số làm tròn IEEE-754 như `f64`, và chỉ gọi `.mean() -> Option<f64>` ở công đoạn xuất báo cáo cuối cùng — đồng thời trả về `None` văn minh khi `count == 0` thay vì chia cho `0` ra `NaN`.
+
+---
+
+### 5. Vị nhóm Ẩn trong `std`, Luật Setoid (`PartialEq`/`Eq`) & Biến thể `OrderedF64`
+
+Bạn không cần tự định nghĩa `trait Monoid` mới gặp cấu trúc này trong Rust. Thư viện chuẩn `std` cài đặt sẵn phần lớn cấu trúc nhánh 1 của đại số ngay trong các API quen thuộc nhất:
+
+| Ý niệm đại số | Tên gọi trong thư viện chuẩn Rust | Phần tử đơn vị & Luật ẩn bên dưới |
+|---|---|---|
+| **Phần tử đơn vị** | `Default::default()` | Trả về `0`, `false`, `""`, `Vec::new()`, `None`, `BTreeMap::new()` |
+| **Vị nhóm cộng / nhân** | `std::iter::Sum` / `std::iter::Product` | Đứng sau `.sum()` (trả `0` khi rỗng) và `.product()` (trả `1` khi rỗng) |
+| **Gộp tập hợp vào đích** | `Extend::extend` | Gộp thêm luồng phần tử mới vào `Vec`, `String`, `BTreeMap`, `HashSet` |
+| **Vị nhóm so sánh đa tiêu chí** | `Ordering::then` / `Ordering::then_with` | `Equal.then(x) == x == x.then(Equal)`: đơn vị là `Ordering::Equal`, kết hợp nhưng không giao hoán! |
+| **Vị nhóm lựa chọn ưu tiên** | `Option::or` / `Option::or_else` | Chính là `First<T>`: đơn vị là `None`, lấy giá trị `Some` đầu tiên gặp từ trái sang phải |
+
+Bên cạnh Vị nhóm, một bài học kinh điển chứng minh **luật toán học có mặt thật bên trong trình biên dịch Rust** nằm ở cặp trait `PartialEq` / `Eq` (chính là cấu trúc **Setoid** trong [Phụ lục A](./PHU_LUC_A_FANTASY_LAND.md)) và `PartialOrd` / `Ord`:
+
+- **`PartialEq`** chỉ yêu cầu phép `==` thỏa hai tính chất: *Đối xứng* (`a == b => b == a`) và *Bắc cầu* (`a == b && b == c => a == c`).
+- **`Eq`** (là một *marker trait* không thêm phương thức nào!) là lời cam kết danh dự với trình biên dịch rằng kiểu dữ liệu còn thỏa mãn thêm **Luật Phản xạ (*Reflexivity*)**: `a == a` luôn luôn đúng với mọi giá trị `a` có thể tạo ra.
+
+Chuẩn số thực IEEE 754 quy định `f64::NAN != f64::NAN` là `true` (tức `nan == nan` trả về `false`). Chỉ vì một giá trị `NaN` đó phá vỡ luật phản xạ, Rust **từ chối cài `Eq` và `Ord` cho `f64`**. Hệ quả thực tế rất khốc liệt và hoàn toàn hợp lý:
+1. Bạn không thể đưa `f64` làm khóa cho `HashMap` hay phần tử của `HashSet` (đòi hỏi `Eq + Hash`), vì nếu chèn `NaN` vào bảng băm thì khi tra cứu lại `map.get(&NaN)`, phép so sánh `NaN == NaN` trả `false` khiến phần tử đó trở thành "bóng ma" chiếm RAM vĩnh viễn không bao giờ tìm thấy hay xóa được!
+2. Ngay cả với `+0.0` và `-0.0` (khi chưa có `NaN`), chuẩn IEEE 754 lại quy định `+0.0 == -0.0` là `true`, trong khi biểu diễn bit của chúng khác nhau (`0x0000...` vs `0x8000...`). Nếu chỉ ép băm bit thô `.to_bits()`, bạn sẽ vi phạm luật đồng bộ `Eq`–`Hash`: `a == b` nhưng `hash(a) != hash(b)`.
+
+Cách giải quyết sạch sẽ theo đúng tinh thần Rust 2024 là kiểu bọc **`OrderedF64`** (một *Smart Constructor* kiểm chứng ngay ở cổng khởi tạo): hàm `OrderedF64::new(val)` trả về `None` nếu `val.is_nan()`, chuẩn hóa mọi `-0.0` về `+0.0`, rồi dựa vào `f64::total_cmp` và `.to_bits()` chuẩn hóa để khôi phục trọn vẹn `Eq + Ord + Hash` an toàn `100%`!
+
+---
+
+### 6. Đồng cấu (`Homomorphism`) & Kiểm chứng Luật Tự động kèm Thu nhỏ Phản ví dụ (`Shrinking`)
+
+Làm sao nối cây cầu từ dữ liệu thô (`AccessRecord`, `String`) sang thế giới Vị nhóm mà không đánh mất tính đúng đắn khi chạy song song? Câu trả lời nằm ở khái niệm **Đồng cấu Vị nhóm (*Monoid Homomorphism*)**.
+
+Một hàm ánh xạ $h: A \to B$ giữa hai Vị nhóm $(A, \oplus, e_A)$ và $(B, \otimes, e_B)$ được gọi là một đồng cấu nếu nó **bảo toàn cả phép gộp lẫn phần tử đơn vị**:
+- $h(e_A) = e_B$ (ánh xạ rỗng ra rỗng)
+- $h(a \oplus b) = h(a) \otimes h(b)$ (gộp trước rồi ánh xạ bằng với ánh xạ từng mảnh rồi gộp!)
+
+Đó chính xác là phương trình toán học đứng sau mô hình **MapReduce** (`fold_map`):
+- Hàm `String::len` ánh xạ từ `(String, +)` sang `(Sum, +)` là một đồng cấu chuẩn mực, vì `"".len() == 0` và `(a + b).len() == a.len() + b.len()`.
+- Hàm `fold_map(&records, to_stats)` là một đồng cấu từ `(Vec<AccessRecord>, append)` sang `(Stats, compose)`: bạn có thể gộp toàn bộ danh sách nhật ký trước rồi mới tính `Stats`, hoặc tính `Stats` trên từng mảnh nhật ký rời rồi ghép các `Stats` lại — hai kết quả luôn trùng khít!
+- Ngược lại, hàm `|s: String| Sum(s.trim().len() as i64)` **không** phải đồng cấu vì `("a " + " b").trim().len() == 4`, trong khi `"a ".trim().len() + " b".trim().len() == 1 + 1 == 2`!
+
+Bởi vì trình biên dịch Rust kiểm tra chặt chữ ký kiểu (`trait bounds`) nhưng **không thể kiểm tra đẳng thức đại số** của thân hàm người dùng tự viết, mọi cài đặt `Semigroup`, `Monoid`, `Group` và đồng cấu đều phải được bảo chứng bằng **Kiểm thử theo Tính chất (*Property-Based Testing*)**:
+1. Thay vì viết vài test ví dụ tĩnh (`2 + 3 == 5`), ta dùng bộ sinh số giả ngẫu nhiên tất định (*Deterministic LCG PRNG* theo hằng số Knuth MMIX trong `Generator`) để sinh hàng trăm bộ ba `(a, b, c)` kiểm tra đẳng thức tổng quát với mọi trường hợp biên.
+2. Khi phát hiện một bộ giá trị làm sai luật — chẳng hạn `(-166, -474, 38)` cho `BrokenSub` hoặc `NaiveMean` — bộ **Thu nhỏ Phản ví dụ (*Counterexample Shrinker*)** sẽ liên tục rút các số hạng tiến về `0` (`shrink_i64_toward_zero`) chừng nào phép kiểm tra vẫn còn sai. Kết quả thu được không còn là con số ngẫu nhiên khó đọc, mà là bằng chứng tối giản nhất có thể: `(0, 0, 1)` chứng minh phép trừ không kết hợp (`(0 - 0) - 1 = -1 != 0 - (0 - 1) = 1`), và `(0, 0, 2)` chứng minh phép trung bình từng cặp gãy luật (`((0+0)/2 + 2)/2 = 1 != (0 + (0+2)/2)/2 = 0`)! Trong các dự án lớn, hai crate `proptest` và `quickcheck` tự động hóa cơ chế thu nhỏ tương tự cho mọi kiểu dữ liệu phức tạp.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Quan sát hai phép biến đổi sau trên kiểu `(String, +)` sang `(Sum, +)` và một phép thu nhỏ phản ví dụ:
+
+1. Cho `h1(s: String) -> Sum { Sum(s.len() as i64 + 1) }`. Hàm `h1` có phải là đồng cấu vị nhóm hay không? Nếu không, nó vi phạm đẳng thức nào ngay từ đầu?
+2. Cho `h2(s: String) -> Sum { Sum(s.bytes().filter(|&b| b == b'\n').count() as i64) }` (đếm số dòng xuống dòng). Hàm `h2` có phải đồng cấu vị nhóm để chia mảnh đếm số dòng log song song hay không?
+3. Với `BrokenSub` (phép trừ), bộ sinh ngẫu nhiên tìm được bộ ba ban đầu `(100, -40, 25)`. Nếu thuật toán thu nhỏ thử gán từng thành phần về `0`, thứ tự thu nhỏ `(0, -40, 25)` -> `(0, 0, 25)` -> `(0, 0, 1)` dừng lại ở đâu và tại sao không thu nhỏ được về `(0, 0, 0)`?
+
+- **Phân tích**:
+  1. **`h1` KHÔNG phải đồng cấu vị nhóm**: Nó vi phạm ngay điều kiện phần tử đơn vị `h1("") == Sum(1) != Sum::empty() == Sum(0)`, đồng thời cũng vi phạm phép gộp vì `h1("a" + "b") = 3 != h1("a") + h1("b") = 2 + 2 = 4`.
+  2. **`h2` LÀ đồng cấu vị nhóm hoàn hảo**: `h2("") == Sum(0)` và vì ký tự xuống dòng `b'\n'` là đơn byte ASCII (`0x0A`) không bao giờ nằm tách đôi giữa biên nối hai chuỗi UTF-8 hợp lệ, số lượng byte `b'\n'` trong `a + b` luôn bằng tổng số lượng trong `a` cộng với trong `b`. Nhờ vậy ta hoàn toàn đếm số dòng trong tệp `10 GB` bằng cách cắt tùy ý giữa ranh giới chuỗi hợp lệ và chạy song song trên mọi nhân CPU!
+  3. **Dừng lại tại `(0, 0, 1)` (hoặc tương đương tối giản có `c != 0`)**: Kiểm tra tại `(0, -40, 25)`: `(0 - (-40)) - 25 = 15 != 0 - (-40 - 25) = 65` (còn sai -> chấp nhận thu `a -> 0`). Thử `b -> 0`: `(0 - 0) - 25 = -25 != 0 - (0 - 25) = 25` (vẫn sai -> chấp nhận thu `b -> 0`). Thử `c -> 0`: `(0 - 0) - 0 = 0 == 0` (hết sai -> từ chối `0`, chia đôi dần `25 -> 12 -> 6 -> 3 -> 1` và giữ `1` vì `-1 != 1`!). Tại `(0, 0, 1)`, bất kỳ nỗ lực thu nhỏ tiếp thành phần nào về `0` đều làm đẳng thức đúng trở lại, nên `(0, 0, 1)` là phản ví dụ tối giản (*minimal counterexample*).
+</details>
+
+---
+
+### 7. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Bảng dưới đây đối chiếu cách **Rust 2024** thiết kế và thực thi các cấu trúc đại số kèm kiểm chứng luật so với **C/C++** và nhóm **Python / JavaScript / Go**:
+
+| Khía cạnh thiết kế | `C / C++` | `Python / JavaScript / Go` | `Rust 2024` |
+|---|---|---|---|
+| **Biểu diễn đại số & Đa nghĩa** | C++ dùng `concepts` / nạp chồng toán tử (`operator+`), dễ xung đột ẩn nếu dùng chung trên `int64_t` | Python/JS dựa vào duck-typing động; Go thiếu toán tử nạp chồng, phải truyền closure hàm riêng lẻ | **Trait + Newtype `#[repr(transparent)]`**: phân tách rõ `Sum`/`Product`/`Max`, `0` byte chi phí ABI |
+| **Quyền sở hữu khi gộp** | Dễ copy toàn bộ `std::string` nếu viết `operator+` không cẩn thận chuyển move rvalue | Tạo chuỗi/mảng mới trên Heap do chuỗi bất biến và gom rác GC, áp lực GC lớn khi gộp nhiều mảnh | **`compose(self, other)` tái sử dụng Heap**: `push_str` / `append` gộp tại chỗ, ngăn dùng lại biến đã move (`E0382`) |
+| **Gộp nhiều chỉ số & Song song** | OpenMP / `std::reduce` không kiểm tra *data race* hoặc bất biến chia sẻ lúc biên dịch | Python vướng GIL; JS đơn luồng; Go chia goroutine dễ quên khóa hoặc nhầm lẫn biến chia sẻ | **Product Monoid + `fold_map` + `combine_tree`**: 1 lượt duyệt thân thiện L1 cache, song song an toàn |
+| **Luật tương đương & `NaN`** | `std::unordered_map<double, ...>` biên dịch bình thường nhưng **UB/hỏng tra cứu** khi lọt `NaN` | JS `NaN !== NaN` và Python `float('nan')` tạo khóa rác kẹt cứng trong `Set`/`dict` | **Tách đôi `PartialEq` và `Eq`**: chặn `f64` khỏi `HashMap`/`HashSet` từ lúc biên dịch, dùng `OrderedF64` khôi phục |
+| **Kiểm chứng luật** | Dựa vào kỷ luật bình duyệt mã hoặc tự viết test đơn vị rời rạc | Dùng thư viện `hypothesis` (Python) / `fast-check` (JS), kiểm tra lúc chạy | **Property-Based Testing + Shrinking** (`proptest` / bộ LCG thuần `std`) gắn chặt vào `cargo test` |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Thiết kế `Semigroup::compose(&self, &Self)` gây cấp phát Heap lặp lại thay vì nhận `self`**:
+   - ❌ **Đối mẫu**: Định nghĩa `fn compose(&self, other: &Self) -> Self` và gọi `format!("{}{}", self, other)` hoặc `self.clone()` bên trong vòng gấp, khiến việc nối `N` chuỗi hay mảng tăng dần cấp phát và sao chép lại $O(N^2)$ byte trên Heap.
+   - ✅ **Chuẩn mực**: Dùng **`fn compose(mut self, other: Self) -> Self`** cho phép `String::push_str` và `Vec::append` tái sử dụng dung lượng Heap sẵn có của `self` với độ phức tạp khấu hao $O(N)$, và chỉ gọi `.clone()` có chủ đích bên trong các bài kiểm thử luật.
+2. **Duyệt nhiều lượt hoặc gộp trực tiếp tỷ lệ/trung bình làm gãy Luật Kết hợp**:
+   - ❌ **Đối mẫu**: Chạy 4 vòng lặp riêng lẻ qua `Vec<AccessRecord>` để tính tổng, min, max, lỗi; hoặc chia trung bình sớm `(a + b) / 2` hay dùng `saturating_add` / `f64` rồi đẩy sang MapReduce phân mảnh.
+   - ✅ **Chuẩn mực**: Ghép các chỉ số thành **Vị nhóm Tích** `(Sum, Max, Min, Any)` hoặc `EndpointMetrics` (dùng `MeanSketch { sum: i128, count: u64 }` giữ tổng nguyên đến bước xuất cuối) để hoàn thành toàn bộ thống kê trong **1 lượt duyệt** `fold_map`, bảo đảm bất biến với mọi kích thước phân mảnh.
+3. **Cố cài trait hai lần lên cùng một kiểu gốc hoặc vi phạm Quy tắc Mồ côi**:
+   - ❌ **Đối mẫu**: Viết nhiều `impl Monoid for i64` (`E0119`), hoặc cài đặt `Display`/`Hash`/`Eq` trực tiếp lên `Vec<T>` hay `f64` (`E0117`).
+   - ✅ **Chuẩn mực**: Tạo **Kiểu bọc `#[repr(transparent)]`** riêng cho từng ngữ nghĩa (`Sum`, `Product`, `Dual`, `OrderedF64`), vừa loại bỏ hoàn toàn lỗi biên dịch `E0119`/`E0117`, vừa bảo toàn kích thước bộ nhớ giống hệt kiểu gốc.
+4. **Dùng `float` thô làm khóa hoặc tin vào trực giác thay vì chạy kiểm thử luật**:
+   - ❌ **Đối mẫu**: Ép kiểu so sánh `f64` bằng `partial_cmp(...).unwrap()`, hoặc tự viết phép gộp tùy chỉnh mà không viết test kiểm chứng `(a ⊕ b) ⊕ c == a ⊕ (b ⊕ c)` và `e ⊕ a == a == a ⊕ e`.
+   - ✅ **Chuẩn mực**: Dùng **Smart Constructor** như `OrderedF64::new` chặn `NaN` và chuẩn hóa `-0.0` ngay cổng vào; đồng thời biến mọi luật Semigroup/Monoid/Group/Homomorphism thành unit test tự động chạy bằng `cargo test`.
+
+---
+
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
+
+Hãy chạy tuần tự 5 thí nghiệm độc lập dưới đây để quan sát tận mắt từng cơ chế đại số từ trait cơ bản, kiểu bọc `0` chi phí, MapReduce phân mảnh, vị nhóm ẩn của `std` cho tới bộ thu nhỏ phản ví dụ:
+
+### Thí nghiệm 1: Nền tảng `Semigroup`, `Monoid`, `NonEmptyVec` (không đơn vị) và `Dual`
+
+```rust
+pub trait Semigroup {
+    fn compose(self, other: Self) -> Self;
 }
 
-// ============================================================================
-// PHẦN 2: CÁC KIỂU CÓ SẴN CŨNG LÀ VỊ NHÓM
-// ============================================================================
+pub trait Monoid: Semigroup + Sized {
+    fn empty() -> Self;
+}
+
+pub fn combine_all<M: Monoid>(items: impl IntoIterator<Item = M>) -> M {
+    items.into_iter().fold(M::empty(), |acc, x| acc.compose(x))
+}
 
 impl Semigroup for String {
-    fn compose(self, other: Self) -> Self {
-        self + &other // tái sử dụng bộ đệm của chuỗi thứ nhất
+    fn compose(mut self, other: Self) -> Self {
+        self.push_str(&other);
+        self
     }
 }
 impl Monoid for String {
@@ -283,27 +373,69 @@ impl Monoid for String {
     }
 }
 
-impl<T> Semigroup for Vec<T> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NonEmptyVec<T>(T, Vec<T>);
+
+impl<T> Semigroup for NonEmptyVec<T> {
     fn compose(mut self, mut other: Self) -> Self {
-        self.append(&mut other);
+        self.1.push(other.0);
+        self.1.append(&mut other.1);
         self
     }
 }
-impl<T> Monoid for Vec<T> {
+
+#[derive(Debug, PartialEq, Eq)]
+struct Dual<T>(T);
+
+impl<T: Semigroup> Semigroup for Dual<T> {
+    fn compose(self, other: Self) -> Self {
+        Dual(other.0.compose(self.0))
+    }
+}
+impl<T: Monoid> Monoid for Dual<T> {
     fn empty() -> Self {
-        Vec::new()
+        Dual(T::empty())
     }
 }
 
-// ============================================================================
-// PHẦN 3: KIỂU BỌC (NEWTYPE) — VÌ SỐ NGUYÊN CÓ NHIỀU VỊ NHÓM
-// ============================================================================
+fn main() {
+    let joined = combine_all(["Rust ", "2024"].map(String::from));
+    let reversed = combine_all(["A", "B", "C"].map(|s| Dual(s.to_string())));
+    let empty_str: Vec<String> = Vec::new();
+    assert_eq!(joined, "Rust 2024");
+    assert_eq!(reversed.0, "CBA");
+    assert_eq!(combine_all(empty_str), "");
 
+    let ne = [NonEmptyVec(1, vec![2]), NonEmptyVec(3, vec![])]
+        .into_iter()
+        .reduce(|a, b| a.compose(b));
+    assert_eq!(ne, Some(NonEmptyVec(1, vec![2, 3])));
+    println!("Thí nghiệm 1: joined={joined}, dual={}, ne={ne:?}", reversed.0);
+}
+```
+
+### Thí nghiệm 2: Kiểu bọc `#[repr(transparent)]` (`Sum`, `Product`, `Group`) và Zero-Cost ABI
+
+```rust
+use std::mem::{align_of, size_of};
+
+pub trait Semigroup {
+    fn compose(self, other: Self) -> Self;
+}
+pub trait Monoid: Semigroup + Sized {
+    fn empty() -> Self;
+}
+pub trait Group: Monoid {
+    fn invert(self) -> Self;
+}
+
+#[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Sum(pub i64);
+struct Sum(i64);
+
 impl Semigroup for Sum {
     fn compose(self, other: Self) -> Self {
-        Sum(self.0 + other.0)
+        Sum(self.0.wrapping_add(other.0))
     }
 }
 impl Monoid for Sum {
@@ -311,9 +443,16 @@ impl Monoid for Sum {
         Sum(0)
     }
 }
+impl Group for Sum {
+    fn invert(self) -> Self {
+        Sum(self.0.wrapping_neg())
+    }
+}
 
+#[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Product(pub i64);
+struct Product(i64);
+
 impl Semigroup for Product {
     fn compose(self, other: Self) -> Self {
         Product(self.0.wrapping_mul(other.0))
@@ -321,81 +460,37 @@ impl Semigroup for Product {
 }
 impl Monoid for Product {
     fn empty() -> Self {
-        Product(1) // Chú ý: đơn vị của phép nhân là 1, KHÔNG phải 0!
+        Product(1)
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Max(pub i64);
-impl Semigroup for Max {
-    fn compose(self, other: Self) -> Self {
-        Max(self.0.max(other.0))
-    }
-}
-impl Monoid for Max {
-    fn empty() -> Self {
-        Max(i64::MIN) // "âm vô cực": gộp với gì cũng thua
-    }
-}
+fn main() {
+    assert_eq!(size_of::<Sum>(), size_of::<i64>());
+    assert_eq!(align_of::<Product>(), align_of::<i64>());
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Min(pub i64);
-impl Semigroup for Min {
-    fn compose(self, other: Self) -> Self {
-        Min(self.0.min(other.0))
-    }
-}
-impl Monoid for Min {
-    fn empty() -> Self {
-        Min(i64::MAX)
-    }
-}
+    let s = Sum(42);
+    assert_eq!(s.compose(s.invert()), Sum::empty());
+    let edge = Sum(i64::MIN);
+    assert_eq!(edge.compose(edge.invert()), Sum::empty());
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct All(pub bool); // "tất cả đều đúng" — tương ứng .all()
-impl Semigroup for All {
-    fn compose(self, other: Self) -> Self {
-        All(self.0 && other.0)
-    }
+    let empty_prod = Vec::<Product>::new().into_iter().fold(Product::empty(), Semigroup::compose);
+    assert_eq!(empty_prod, Product(1));
+    println!("Thí nghiệm 2: size(Sum)={}B, edge⊕inv={:?}, empty_prod={:?}",
+        size_of::<Sum>(), edge.compose(edge.invert()), empty_prod);
 }
-impl Monoid for All {
-    fn empty() -> Self {
-        All(true)
-    }
-}
+```
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Any(pub bool); // "có ít nhất một cái đúng" — tương ứng .any()
-impl Semigroup for Any {
-    fn compose(self, other: Self) -> Self {
-        Any(self.0 || other.0)
-    }
-}
-impl Monoid for Any {
-    fn empty() -> Self {
-        Any(false)
-    }
-}
+### Thí nghiệm 3: Vị nhóm Tích `(A, B, C, D)`, `BTreeMap` Lồng & `combine_tree` Phân mảnh
 
-/// Vị nhóm "lấy cái đầu tiên có giá trị" — chính là ý tưởng của `Option::or`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct First<T>(pub Option<T>);
-impl<T> Semigroup for First<T> {
-    fn compose(self, other: Self) -> Self {
-        if self.0.is_some() { self } else { other }
-    }
-}
-impl<T> Monoid for First<T> {
-    fn empty() -> Self {
-        First(None)
-    }
-}
+```rust
+use std::collections::BTreeMap;
 
-// ============================================================================
-// PHẦN 4: VỊ NHÓM TÍCH — GHÉP NHIỀU VỊ NHÓM THÀNH MỘT
-// ============================================================================
-// Mấu chốt: nếu A và B đều là vị nhóm thì cặp (A, B) cũng là vị nhóm.
-// Nhờ vậy ta tính được NHIỀU chỉ số chỉ trong MỘT lượt duyệt dữ liệu.
+pub trait Semigroup {
+    fn compose(self, other: Self) -> Self;
+}
+pub trait Monoid: Semigroup + Sized {
+    fn empty() -> Self;
+}
 
 impl<A: Semigroup, B: Semigroup> Semigroup for (A, B) {
     fn compose(self, other: Self) -> Self {
@@ -407,438 +502,342 @@ impl<A: Monoid, B: Monoid> Monoid for (A, B) {
         (A::empty(), B::empty())
     }
 }
-
-impl<A: Semigroup, B: Semigroup, C: Semigroup, D: Semigroup> Semigroup for (A, B, C, D) {
-    fn compose(self, other: Self) -> Self {
-        (
-            self.0.compose(other.0),
-            self.1.compose(other.1),
-            self.2.compose(other.2),
-            self.3.compose(other.3),
-        )
+impl<K: Ord, V: Semigroup> Semigroup for BTreeMap<K, V> {
+    fn compose(mut self, other: Self) -> Self {
+        for (k, v) in other {
+            if let Some(prev) = self.remove(&k) {
+                self.insert(k, prev.compose(v));
+            } else {
+                self.insert(k, v);
+            }
+        }
+        self
     }
 }
-impl<A: Monoid, B: Monoid, C: Monoid, D: Monoid> Monoid for (A, B, C, D) {
+impl<K: Ord, V: Semigroup> Monoid for BTreeMap<K, V> {
     fn empty() -> Self {
-        (A::empty(), B::empty(), C::empty(), D::empty())
+        BTreeMap::new()
     }
 }
 
-// ============================================================================
-// PHẦN 5: ỨNG DỤNG THẬT — THỐNG KÊ NHẬT KÝ MÁY CHỦ
-// ============================================================================
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct AccessRecord {
-    pub path: String,
-    pub status_code: u16,
-    pub time_ms: i64,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Sum(i64);
+impl Semigroup for Sum {
+    fn compose(self, other: Self) -> Self { Sum(self.0 + other.0) }
+}
+impl Monoid for Sum {
+    fn empty() -> Self { Sum(0) }
 }
 
-/// Bốn chỉ số cần tính, gói trong một vị nhóm tích 4 thành phần.
-pub type Stats = (Sum, Max, Min, Any);
-
-/// Biến một bản ghi thành "đóng góp" của nó vào thống kê tổng.
-pub fn to_stats(record: &AccessRecord) -> Stats {
-    (
-        Sum(record.time_ms),
-        Max(record.time_ms),
-        Min(record.time_ms),
-        Any(record.status_code >= 500),
-    )
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Max(i64);
+impl Semigroup for Max {
+    fn compose(self, other: Self) -> Self { Max(self.0.max(other.0)) }
+}
+impl Monoid for Max {
+    fn empty() -> Self { Max(i64::MIN) }
 }
 
-// ============================================================================
-// PHẦN 6: BỘ SINH SỐ GIẢ NGẪU NHIÊN CHO KIỂM THỬ THEO TÍNH CHẤT
-// ============================================================================
-
-/// Bộ rng đồng dư tuyến tính (LCG) — tất định nên kiểm thử luôn lặp lại được.
-pub struct Generator(u64);
-impl Generator {
-    pub fn new(seed: u64) -> Self {
-        Generator(seed)
-    }
-    pub fn next_number(&mut self) -> i64 {
-        // Hằng số nhân/cộng 64-bit của Knuth (MMIX)
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.0 >> 33) as i64) % 1000 - 500 // dải [-500, 499]
-    }
-}
-
-/// Kiểm chứng LUẬT KẾT HỢP trên nhiều mẫu giả ngẫu nhiên.
-pub fn verify_associativity<M, F>(name: &str, make: F, samples: usize) -> bool
-where
-    M: Semigroup + Clone + PartialEq + Debug,
-    F: Fn(i64) -> M,
-{
-    let mut rng = Generator::new(2026);
-    for _ in 0..samples {
-        let a = make(rng.next_number());
-        let b = make(rng.next_number());
-        let c = make(rng.next_number());
-        let left = a.clone().compose(b.clone()).compose(c.clone());
-        let right = a.clone().compose(b.clone().compose(c.clone()));
-        if left != right {
-            println!(
-                "  ✗ {} VI PHẠM luật kết hợp: {:?} vs {:?}",
-                name, left, right
-            );
-            return false;
+fn combine_tree<M: Monoid + Clone>(slice: &[M]) -> M {
+    match slice {
+        [] => M::empty(),
+        [x] => x.clone(),
+        _ => {
+            let mid = slice.len() / 2;
+            combine_tree(&slice[..mid]).compose(combine_tree(&slice[mid..]))
         }
     }
-    println!("  ✓ {}: luật kết hợp đúng trên {} bộ mẫu", name, samples);
-    true
 }
-
-/// Kiểm chứng LUẬT ĐƠN VỊ trên nhiều mẫu giả ngẫu nhiên.
-pub fn verify_identity<M, F>(name: &str, make: F, samples: usize) -> bool
-where
-    M: Monoid + Clone + PartialEq + Debug,
-    F: Fn(i64) -> M,
-{
-    let mut rng = Generator::new(777);
-    for _ in 0..samples {
-        let a = make(rng.next_number());
-        if M::empty().compose(a.clone()) != a || a.clone().compose(M::empty()) != a {
-            println!("  ✗ {} VI PHẠM luật đơn vị với {:?}", name, a);
-            return false;
-        }
-    }
-    println!("  ✓ {}: luật đơn vị đúng trên {} bộ mẫu", name, samples);
-    true
-}
-
-// ============================================================================
-// CHƯƠNG TRÌNH ĐIỀU HÀNH CHÍNH
-// ============================================================================
 
 fn main() {
-    println!("============================================================");
-    println!("    CẤU TRÚC ĐẠI SỐ: NỬA NHÓM, VỊ NHÓM VÀ LUẬT             ");
-    println!("============================================================");
+    let events = [("GET /a", 12), ("POST /b", 90), ("GET /a", 45), ("GET /a", 20)];
+    let maps: Vec<BTreeMap<&str, (Sum, Max)>> = events
+        .iter()
+        .map(|&(k, ms)| BTreeMap::from([(k, (Sum(ms), Max(ms)))]))
+        .collect();
 
-    // ------------------------------------------------------------------
-    // 1. MỘT HÀM GỘP DUY NHẤT DÙNG CHO MỌI KIỂU
-    // ------------------------------------------------------------------
-    println!("\n1. HÀM `combine_all` VẠN NĂNG");
-    let numbers = vec![Sum(3), Sum(8), Sum(-2), Sum(11)];
-    println!("   Tổng các số       : {:?}", combine_all(numbers));
-
-    let products = vec![Product(2), Product(3), Product(7)];
-    println!("   Tích các số       : {:?}", combine_all(products));
-
-    let strings = vec![
-        String::from("Rust "),
-        String::from("thật "),
-        String::from("tuyệt!"),
-    ];
-    println!("   Nối chuỗi         : {:?}", combine_all(strings));
-
-    let lists = vec![vec![1, 2], vec![3], vec![4, 5, 6]];
-    println!("   Gộp danh sách     : {:?}", combine_all(lists));
-
-    let set = vec![All(true), All(true), All(false)];
-    println!("   Tất cả đều đạt?   : {:?}", combine_all(set));
-
-    let config_sources: Vec<First<&str>> = vec![
-        First(None),                // biến môi trường: không có
-        First(Some("config.toml")), // tệp cấu hình: có!
-        First(Some("default")),     // giá trị mặc định (không dùng tới)
-    ];
-    println!("   Nguồn cấu hình đầu: {:?}", combine_all(config_sources));
-
-    // ------------------------------------------------------------------
-    // 2. DANH SÁCH RỖNG — GIÁ TRỊ CỦA "HỘP RỖNG"
-    // ------------------------------------------------------------------
-    println!("\n2. VÌ SAO CẦN PHẦN TỬ ĐƠN VỊ?");
-    let empty_sum: Vec<Sum> = Vec::new();
-    let empty_product: Vec<Product> = Vec::new();
-    println!(
-        "   Tổng của danh sách RỖNG: {:?}  (đúng: 0)",
-        combine_all(empty_sum)
-    );
-    println!(
-        "   Tích của danh sách RỖNG: {:?}  (đúng: 1, KHÔNG phải 0!)",
-        combine_all(empty_product)
-    );
-
-    // ------------------------------------------------------------------
-    // 3. VỊ NHÓM TÍCH: 4 CHỈ SỐ TRONG 1 LƯỢT DUYỆT
-    // ------------------------------------------------------------------
-    println!("\n3. VỊ NHÓM TÍCH — 4 CHỈ SỐ, 1 LƯỢT DUYỆT");
-    let log = [
-        AccessRecord {
-            path: "/api/don-hang".into(),
-            status_code: 200,
-            time_ms: 42,
-        },
-        AccessRecord {
-            path: "/api/thanh-toan".into(),
-            status_code: 500,
-            time_ms: 1350,
-        },
-        AccessRecord {
-            path: "/api/san-pham".into(),
-            status_code: 200,
-            time_ms: 17,
-        },
-        AccessRecord {
-            path: "/api/kho".into(),
-            status_code: 404,
-            time_ms: 8,
-        },
-        AccessRecord {
-            path: "/api/don-hang".into(),
-            status_code: 200,
-            time_ms: 63,
-        },
-    ];
-
-    let (total, slowest, fastest, has_server_error): Stats = combine_all(log.iter().map(to_stats));
-
-    println!("   Số bản ghi          : {}", log.len());
-    println!("   Tổng thời gian      : {} ms", total.0);
-    println!("   Trung bình          : {} ms", total.0 / log.len() as i64);
-    println!("   Chậm nhất           : {} ms", slowest.0);
-    println!("   Nhanh nhất          : {} ms", fastest.0);
-    println!("   Có lỗi máy chủ 5xx? : {}", has_server_error.0);
-
-    // ------------------------------------------------------------------
-    // 4. LUẬT KẾT HỢP CHO PHÉP CHIA NHỎ & SONG SONG HÓA
-    // ------------------------------------------------------------------
-    println!("\n4. CHIA NHỎ RỒI GHÉP LẠI CHO CÙNG KẾT QUẢ");
-    let all: Stats = combine_all(log.iter().map(to_stats));
-    let (first_half, second_half) = log.split_at(2);
-    let part_1: Stats = combine_all(first_half.iter().map(to_stats));
-    let part_2: Stats = combine_all(second_half.iter().map(to_stats));
-    let merged = part_1.compose(part_2);
-    assert_eq!(all, merged);
-    println!("   Gộp 1 lượt     : {:?}", all);
-    println!("   Chia 2 rồi ghép: {:?}", merged);
-    println!("   → GIỐNG NHAU ✓ Đây chính là cơ sở để chạy song song trên nhiều nhân CPU.");
-
-    // ------------------------------------------------------------------
-    // 5. KIỂM CHỨNG LUẬT BẰNG KIỂM THỬ THEO TÍNH CHẤT
-    // ------------------------------------------------------------------
-    println!("\n5. KIỂM THỬ THEO TÍNH CHẤT (1.000 bộ mẫu mỗi luật)");
-    verify_associativity("Sum    ", Sum, 1000);
-    verify_associativity("Product", Product, 1000);
-    verify_associativity("Max    ", Max, 1000);
-    verify_associativity("String ", |n: i64| n.to_string(), 1000);
-    verify_identity("Sum    ", Sum, 1000);
-    verify_identity("Product", Product, 1000);
-    verify_identity("Max    ", Max, 1000);
-
-    // ------------------------------------------------------------------
-    // 6. PHẢN VÍ DỤ: PHÉP TRỪ KHÔNG PHẢI NỬA NHÓM
-    // ------------------------------------------------------------------
-    println!("\n6. PHẢN VÍ DỤ — PHÉP TRỪ VI PHẠM LUẬT KẾT HỢP");
-    let (a, b, c) = (10i64, 3i64, 2i64);
-    println!("   (10 - 3) - 2 = {}", (a - b) - c);
-    println!("   10 - (3 - 2) = {}", a - (b - c));
-    println!("   → KHÁC NHAU! Nên KHÔNG BAO GIỜ được chia nhỏ phép trừ ra nhiều luồng.");
-
-    // ------------------------------------------------------------------
-    // 7. VỊ NHÓM CÓ SẴN TRONG THƯ VIỆN CHUẨN: Ordering::then
-    // ------------------------------------------------------------------
-    println!("\n7. VỊ NHÓM `Ordering` — SẮP XẾP THEO NHIỀU TIÊU CHÍ");
-    let mut employees = vec![
-        ("Kỹ thuật", 3u32, "An"),
-        ("Kinh doanh", 5, "Bình"),
-        ("Kỹ thuật", 5, "Cường"),
-        ("Kỹ thuật", 5, "Anh"),
-    ];
-    employees.sort_by(|x, y| {
-        x.0.cmp(y.0) // 1. phòng ban tăng dần
-            .then(y.1.cmp(&x.1)) // ⊕ 2. thâm niên giảm dần
-            .then(x.2.cmp(y.2)) // ⊕ 3. họ tên tăng dần
-    });
-    for emp in &employees {
-        println!("   {:<12} {} năm  {}", emp.0, emp.1, emp.2);
-    }
-    println!("   (Ordering::Equal chính là \"hộp rỗng\": bằng nhau thì xét tiêu chí sau)");
-
-    // ------------------------------------------------------------------
-    // 8. LUẬT PHẢN XẠ VÀ CÂU CHUYỆN f64 / NaN
-    // ------------------------------------------------------------------
-    println!("\n8. LUẬT CÓ THẬT: f64 KHÔNG CÓ TRAIT `Eq`");
-    let nan = f64::NAN;
-    // Cố ý so sánh một giá trị với chính nó để minh hoạ luật phản xạ bị phá vỡ;
-    // clippy (eq_op) sẽ cảnh báo vì thông thường đây là lỗi gõ nhầm.
-    #[allow(clippy::eq_op)]
-    let nan_eq_nan = nan == nan;
-    println!("   f64::NAN == f64::NAN  ->  {}", nan_eq_nan);
-    println!("   → Luật phản xạ (a == a) bị phá vỡ, nên Rust TỪ CHỐI cài `Eq` cho f64.");
-    println!("   → Hệ quả: không thể dùng f64 làm khóa HashMap / phần tử HashSet.");
-    let ordering: Ordering = 3i64.cmp(&5i64);
-    println!(
-        "   (Còn i64 thì có đủ Eq + Ord: 3.cmp(&5) = {:?})",
-        ordering
-    );
-
-    println!("\n============================================================");
-    println!("   MỘT TRỪU TƯỢNG = MỘT CÁI TÊN + NHỮNG LUẬT LUÔN ĐÚNG      ");
-    println!("============================================================");
-}
-
-// ============================================================================
-// KIỂM THỬ TỰ ĐỘNG: LUẬT TRỞ THÀNH TEST CHẠY ĐƯỢC BẰNG `cargo test`
-// ============================================================================
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sum_is_associative() {
-        assert!(verify_associativity("Sum", Sum, 500));
-    }
-
-    #[test]
-    fn sum_has_identity() {
-        assert!(verify_identity("Sum", Sum, 500));
-    }
-
-    #[test]
-    fn product_obeys_both_laws() {
-        assert!(verify_associativity("Product", Product, 500));
-        assert!(verify_identity("Product", Product, 500));
-    }
-
-    #[test]
-    fn string_concat_is_associative() {
-        assert!(verify_associativity("String", |n: i64| n.to_string(), 500));
-    }
-
-    #[test]
-    fn empty_list_folds_to_identity() {
-        let empty_sum: Vec<Sum> = Vec::new();
-        let empty_product: Vec<Product> = Vec::new();
-        let empty_max: Vec<Max> = Vec::new();
-        assert_eq!(combine_all(empty_sum), Sum(0));
-        assert_eq!(combine_all(empty_product), Product(1));
-        assert_eq!(combine_all(empty_max), Max(i64::MIN));
-    }
-
-    #[test]
-    fn product_monoid_aggregates_four_metrics() {
-        let log = [
-            AccessRecord {
-                path: "/a".into(),
-                status_code: 200,
-                time_ms: 10,
-            },
-            AccessRecord {
-                path: "/b".into(),
-                status_code: 503,
-                time_ms: 40,
-            },
-            AccessRecord {
-                path: "/c".into(),
-                status_code: 200,
-                time_ms: 25,
-            },
-        ];
-        let (total, max, min, error): Stats = combine_all(log.iter().map(to_stats));
-        assert_eq!(total, Sum(75));
-        assert_eq!(max, Max(40));
-        assert_eq!(min, Min(10));
-        assert_eq!(error, Any(true));
-    }
-
-    /// Đây là bài test QUAN TRỌNG NHẤT chương: nó chứng minh rằng
-    /// chia nhỏ dữ liệu rồi ghép lại luôn cho cùng kết quả —
-    /// tức là thuật toán này SONG SONG HÓA ĐƯỢC một cách an toàn.
-    #[test]
-    fn split_then_merge_gives_same_result() {
-        let mut rng = Generator::new(12345);
-        let data: Vec<Sum> = (0..100).map(|_| Sum(rng.next_number())).collect();
-
-        let one_pass = combine_all(data.clone());
-        for cut in [0usize, 1, 37, 50, 99, 100] {
-            let (left, right) = data.split_at(cut);
-            let compose = combine_all(left.to_vec()).compose(combine_all(right.to_vec()));
-            assert_eq!(one_pass, compose, "Sai khi cắt tại vị trí {}", cut);
-        }
-    }
-
-    #[test]
-    fn subtraction_is_not_a_semigroup() {
-        // Phản ví dụ: chứng minh phép trừ VI PHẠM luật kết hợp.
-        assert_ne!((10i64 - 3) - 2, 10i64 - (3 - 2));
-    }
-
-    #[test]
-    // Cố ý so sánh giá trị với chính nó (eq_op) — đó chính là luật phản xạ cần kiểm.
-    #[allow(clippy::eq_op)]
-    fn nan_breaks_reflexivity() {
-        let nan = f64::NAN;
-        assert!(!(nan == nan), "NaN phải KHÔNG bằng chính nó theo IEEE 754");
-        // Còn số nguyên thì luôn thỏa luật phản xạ:
-        for i in -5i64..5 {
-            assert!(i == i);
-        }
-    }
+    let tree_res = combine_tree(&maps);
+    assert_eq!(tree_res["GET /a"], (Sum(77), Max(45)));
+    assert_eq!(tree_res["POST /b"], (Sum(90), Max(90)));
+    println!("Thí nghiệm 3: {:?}", tree_res);
 }
 ```
+
+### Thí nghiệm 4: Vị nhóm `std` (`Ordering::then`) & Setoid `f64::NAN` vs `OrderedF64`
+
+```rust
+use std::cmp::Ordering;
+use std::collections::HashSet;
+use std::hash::{Hash, Hasher};
+
+#[repr(transparent)]
+#[derive(Debug, Clone, Copy)]
+struct OrderedF64(f64);
+
+impl OrderedF64 {
+    fn new(v: f64) -> Option<Self> {
+        if v.is_nan() { None } else if v == 0.0 { Some(Self(0.0)) } else { Some(Self(v)) }
+    }
+}
+impl PartialEq for OrderedF64 {
+    fn eq(&self, other: &Self) -> bool { self.0.to_bits() == other.0.to_bits() }
+}
+impl Eq for OrderedF64 {}
+impl PartialOrd for OrderedF64 {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
+}
+impl Ord for OrderedF64 {
+    fn cmp(&self, other: &Self) -> Ordering { self.0.total_cmp(&other.0) }
+}
+impl Hash for OrderedF64 {
+    fn hash<H: Hasher>(&self, state: &mut H) { self.0.to_bits().hash(state); }
+}
+
+fn main() {
+    // 1. Ordering::then với Ordering::Equal là phần tử đơn vị
+    let mut rows = [("B", 2u8), ("A", 5), ("A", 1)];
+    rows.sort_by(|x, y| Ordering::Equal.then(x.0.cmp(y.0)).then(y.1.cmp(&x.1)));
+    assert_eq!(rows, [("A", 5), ("A", 1), ("B", 2)]);
+
+    // 2. Luật phản xạ bị phá vỡ ở f64::NAN nhưng khôi phục trong OrderedF64
+    let nan = f64::NAN;
+    #[allow(clippy::eq_op)]
+    let same = nan == nan;
+    assert!(!same);
+    assert!(OrderedF64::new(nan).is_none());
+
+    let mut set = HashSet::new();
+    set.insert(OrderedF64::new(-0.0).unwrap());
+    assert!(set.contains(&OrderedF64::new(0.0).unwrap()));
+    println!("Thí nghiệm 4: sorted={rows:?}, NaN==NaN is {same}, OrderedF64 set len={}", set.len());
+}
+```
+
+### Thí nghiệm 5: Kiểm chứng Đồng cấu & Bộ Thu nhỏ Phản ví dụ (*Counterexample Shrinking*)
+
+```rust
+pub trait Semigroup {
+    fn compose(self, other: Self) -> Self;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct BrokenSub(i64);
+impl Semigroup for BrokenSub {
+    fn compose(self, other: Self) -> Self {
+        Self(self.0.wrapping_sub(other.0))
+    }
+}
+
+fn shrink_toward_zero(x: i64) -> Vec<i64> {
+    if x == 0 { return Vec::new(); }
+    let mut out = vec![0];
+    if x / 2 != 0 && x / 2 != x { out.push(x / 2); }
+    if x - x.signum() != 0 && x - x.signum() != x / 2 { out.push(x - x.signum()); }
+    out
+}
+
+fn main() {
+    let fails = |a: i64, b: i64, c: i64| {
+        BrokenSub(a).compose(BrokenSub(b)).compose(BrokenSub(c))
+            != BrokenSub(a).compose(BrokenSub(b).compose(BrokenSub(c)))
+    };
+
+    let (mut a, mut b, mut c) = (-166, -474, 38);
+    assert!(fails(a, b, c));
+    loop {
+        let mut shrunk = false;
+        for cand in shrink_toward_zero(a) {
+            if fails(cand, b, c) { a = cand; shrunk = true; break; }
+        }
+        if shrunk { continue; }
+        for cand in shrink_toward_zero(b) {
+            if fails(a, cand, c) { b = cand; shrunk = true; break; }
+        }
+        if shrunk { continue; }
+        for cand in shrink_toward_zero(c) {
+            if fails(a, b, cand) { c = cand; shrunk = true; break; }
+        }
+        if !shrunk { break; }
+    }
+    assert_eq!((a, b, c), (0, 0, 1));
+    println!("Thí nghiệm 5: Phản ví dụ tối giản cho phép trừ = ({a}, {b}, {c})");
+}
+```
+
+> **Mã nguồn chuẩn thực hành đầy đủ (`code/ch18/src/main.rs`)**: Thuần `std` Rust 2024, khóa chặt an toàn bộ nhớ (`#![forbid(unsafe_code)]`), `0` `#[allow(dead_code)]`, chạy tất định ngoại tuyến và đi kèm **24 unit tests** kiểm chứng toàn bộ luật đại số, thu nhỏ phản ví dụ và đường ống MapReduce phân mảnh. Chạy `cd code && cargo run -p ch18` và `cd code && cargo test -p ch18` để thực thi.
+
+### Giải phẫu Kiến trúc Crate `ch18` & Bất biến Cần Kiểm chứng
+
+Crate `code/ch18/src/main.rs` tổ chức toàn bộ lý thuyết đại số và kiểm chứng tính chất thành ba mô-đun công khai (tái xuất qua facade `pub use` ở gốc crate):
+
+1. **Mô-đun `algebra` (Phân cấp Trait, Newtype `#[repr(transparent)]` & Bộ gộp Cây)**:
+   - Ba trait `Semigroup`, `Monoid: Semigroup + Sized` và `Group: Monoid`, kết hợp ba hàm tổng quát: `combine_all`, `fold_map`, `combine_tree` (chia cây cân bằng $O(\log N)$ — `test_13`), và `combine_non_empty` (dành cho Nửa nhóm không có đơn vị).
+   - Cài đặt vị nhóm cho các kiểu chuẩn (`String`, `Vec<T>`, `Ordering`, `BTreeMap<K, V: Semigroup>` — `test_05`, `test_09`, `test_10`) và bộ vị nhóm tích `(A, B)`, `(A, B, C)`, `(A, B, C, D)` (`test_11`).
+   - Đầy đủ kiểu bọc `#[repr(transparent)]`: `Sum` (đạt tới `Group` trên vành $\mathbb{Z}/2^{64}\mathbb{Z}$ xử lý an toàn cả `i64::MIN` — `test_01`, `test_02`), `Product` (`test_03`), `Max`, `Min`, `All`, `Any` (`test_04`), `First<T>`, `Last<T>`, `Dual<T>` (`test_06`, `test_07`), cùng `NonEmptyVec<T>` (`Semigroup` không có `Monoid` — `test_08`), `MeanSketch` (`test_12`), và `OrderedF64` (`test_24`). Kiểm chứng `size_of` và `align_of` bằng `0` chi phí phụ trội tại `test_14`.
+2. **Mô-đun `telemetry` (Hệ thống Tổng hợp Nhật ký Phân mảnh MapReduce)**:
+   - `AccessRecord::new` kiểm chứng bất biến ở ranh giới khởi tạo: chặn đường dẫn rỗng (`EmptyPath`), mã HTTP ngoài `100..=599` (`InvalidStatus`), độ trễ âm (`NegativeLatency`) (`test_15`).
+   - Hai mức tổng hợp: `Stats = (Sum, Max, Min, Any)` qua `to_stats` và `EndpointMetrics` (gồm `MeanSketch`, `Max`, `Min`, `Sum`, `Any`) bọc trong `ClusterReport = BTreeMap<String, EndpointMetrics>`.
+   - `aggregate_sharded` và `aggregate_routes_sharded` cắt dữ liệu theo bất kỳ kích thước mảnh `shard_size > 0` nào (trả `Err(LogError::ZeroShardSize)` nếu bằng `0`), tính `fold_map` từng mảnh rồi ghép bằng `combine_tree` — chứng minh khớp bit-với-bit so với duyệt tuần tự một lượt (`test_16`, `test_17`).
+3. **Mô-đun `laws` (Kiểm chứng Tính chất, Đồng cấu, Thu nhỏ Phản ví dụ & Setoid)**:
+   - `Generator` dùng bộ sinh Knuth MMIX 64-bit tất định theo `seed`.
+   - Bộ hàm `verify_associativity`, `verify_identity`, `verify_group_inverse`, `verify_commutativity`, `verify_homomorphism` (`test_18`, `test_19`) và `check_reflexivity` trả về `LawResult<...>` (`Result<(), Box<LawViolation<...>>>`) giàu ngữ cảnh (giữ nhánh `Ok(())` gọn đúng `8` byte nhờ tối ưu con trỏ rỗng NPO) thay vì chỉ in chuỗi.
+   - `find_and_shrink_associativity_failure` tự động phát hiện và rút gọn phản ví dụ qua `shrink_i64_toward_zero`, bắt gọn ba cái bẫy thực chiến: `BrokenSub` (`test_20`), `NaiveMean` (giao hoán nhưng không kết hợp — `test_21`), `SaturatingSum` (gãy ở biên `i64::MAX` — `test_22`), bên cạnh chứng minh cộng `f64` không kết hợp chặt (`test_23`) và `f64::NAN` phá luật phản xạ (`test_24`).
 
 ---
 
 ## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
 
-| Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
 |---|---|---|---|
-| **E0119** | `conflicting implementations of trait 'Monoid' for type 'i64'` | Bạn cố cài đặt cùng một trait hai lần cho một kiểu (ví dụ `i64` vừa là vị nhóm cộng vừa là vị nhóm nhân). | Dùng **kiểu bọc (newtype)**: `struct Sum(i64)` và `struct Product(i64)` — mỗi kiểu bọc mang đúng một ý nghĩa. |
-| **E0117** | `only traits defined in the current crate can be implemented for types defined outside of the crate` | **Quy tắc mồ côi (orphan rule)**: bạn không được cài trait của người khác cho kiểu của người khác. | Hoặc trait phải là của bạn (như `Semigroup` trong chương này), hoặc kiểu phải là của bạn — lại là kiểu bọc! |
-| **E0277** | `the trait bound 'X: Monoid' is not satisfied` | Bạn gọi `combine_all` với một kiểu chưa cài `Monoid`, hoặc quên cài `Semigroup` (siêu trait bắt buộc). | Cài đủ **cả hai** trait. Nhớ rằng `Monoid: Semigroup` nghĩa là muốn có vị nhóm thì phải có nửa nhóm trước. |
-| **E0507** | `cannot move out of '*m' which is behind a shared reference` | `fn compose(self, ...)` nhận `self` theo giá trị, nhưng bạn đang cầm `&M`. | Gọi `.clone()` trước khi gộp, hoặc dùng `.iter().map(...)` để tạo giá trị mới thay vì mượn. |
-| **E0382** | `use of moved value` | Trong vòng lặp kiểm chứng luật, bạn dùng lại `a` sau khi nó đã bị `compose` tiêu thụ (nếu lần dùng lại là một phép mượn như `==`, thông báo sẽ là `borrow of moved value`). | Thêm ràng buộc `M: Clone` và gọi `a.clone()` như trong hàm `verify_associativity` ở trên. |
+| **E0119** | `conflicting implementations of trait 'Semigroup' for type 'i64'` | Cài đặt cùng một trait hai lần lên cùng một kiểu gốc (ví dụ `i64` vừa làm phép cộng vừa làm phép nhân). | Tách mỗi ngữ nghĩa thành một kiểu bọc `#[repr(transparent)]` riêng (`Sum(i64)`, `Product(i64)`). |
+| **E0117** | `only traits defined in the current crate can be implemented for types defined outside of the crate` | Vi phạm **Quy tắc Mồ côi**: cố cài trait của thư viện ngoài (`Display`, `Default`) cho kiểu của thư viện ngoài (`Vec<i64>`). | Bọc kiểu ngoài bằng một kiểu bọc cục bộ trong crate của bạn, rồi cài trait cho kiểu bọc đó. |
+| **E0277** | `the trait bound 'NonEmptyOnly: Monoid' is not satisfied` | Gọi hàm đòi `Monoid` (như `combine_all`) trên kiểu mới cài `Semigroup`, hoặc quên cài siêu trait `Semigroup` khi viết `impl Monoid`. | Bổ sung `impl Monoid` nếu có đơn vị hợp lệ; nếu không (như `NonEmptyVec`), chuyển sang `combine_non_empty`. |
+| **E0382** | `use of moved value: 'a'` | Dùng lại biến `a` sau khi `a.compose(b)` đã tiêu thụ quyền sở hữu `self` (rất hay gặp khi viết biểu thức kiểm tra hai vế luật). | Thêm ràng buộc `M: Clone` vào hàm kiểm chứng luật và gọi `a.clone()` trước khi đưa vào `compose`. |
+| **E0507** | `cannot move out of a shared reference` | Gọi `.compose(...)` nhận `self` trực tiếp trên giá trị giải tham chiếu `*item` phía sau tham chiếu chia sẻ `&T` (ví dụ khi duyệt `.iter()`). | Đổi sang `.into_iter()` nếu sở hữu cả tập hợp, hoặc gọi `.clone()` / chiếu sang Newtype `Copy` (`to_stats`). |
 
-### Phân tích lỗi thực tế `E0119` (vì sao bắt buộc phải dùng newtype):
+### Chẩn đoán Thực tế cho `E0119`, `E0117`, `E0277`, `E0382` và `E0507`
 
-```rust
-// ❌ Đoạn mã lỗi minh họa (đã đóng chú thích để tệp vẫn biên dịch được):
-// impl Semigroup for i64 { fn compose(self, other: Self) -> Self { self + other } }
-// impl Semigroup for i64 { fn compose(self, other: Self) -> Self { self * other } }
-// LỖI E0119: conflicting implementations of trait `Semigroup` for type `i64`
-//
-// Trình biên dịch hỏi rất hợp lý: "Khi ai đó viết a.compose(b) trên hai số i64,
-// tôi phải cộng hay phải nhân?" — Không có câu trả lời, nên nó từ chối.
+Đoạn mã minh họa dưới đây cố ý kích hoạt các lỗi xung đột trait, quy tắc mồ côi và thiếu siêu trait (đánh dấu `rust,ignore` để tách khỏi khối biên dịch chuẩn):
 
-// ✅ Cách sửa: mỗi ý nghĩa một kiểu bọc riêng
-pub struct Sum(pub i64);
-pub struct Product(pub i64);
-// Giờ `Sum(2).compose(Sum(3))` và `Product(2).compose(Product(3))` là hai chuyện khác nhau.
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI E0119, E0117 VÀ E0277:
+impl Semigroup for i64 {
+    fn compose(self, other: Self) -> Self { self + other }
+}
+impl Semigroup for i64 {
+    fn compose(self, other: Self) -> Self { self * other }
+}
+
+impl std::fmt::Display for Vec<i64> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self)
+    }
+}
+
+struct NonEmptyOnly(i64);
+impl Semigroup for NonEmptyOnly {
+    fn compose(self, other: Self) -> Self { NonEmptyOnly(self.0 + other.0) }
+}
+```
+
+Đầu ra chẩn đoán nguyên văn từ `rustc --edition 2024`:
+
+```text
+error[E0119]: conflicting implementations of trait `Semigroup` for type `i64`
+  --> src/main.rs:16:1
+   |
+13 | impl Semigroup for i64 {
+   | ---------------------- first implementation here
+...
+16 | impl Semigroup for i64 {
+   | ^^^^^^^^^^^^^^^^^^^^^^ conflicting implementation for `i64`
+
+error[E0117]: only traits defined in the current crate can be implemented for types defined outside of the crate
+  --> src/main.rs:20:1
+   |
+20 | impl fmt::Display for Vec<i64> {
+   | ^^^^^^^^^^^^^^^^^^^^^^--------
+   |                       |
+   |                       `Vec` is not defined in the current crate
+   |
+   = note: impl doesn't have any local type before any uncovered type parameters
+   = note: for more information see https://doc.rust-lang.org/reference/items/implementations.html#orphan-rules
+   = note: define and implement a trait or new type instead
+
+error[E0277]: the trait bound `NonEmptyOnly: Monoid` is not satisfied
+  --> src/main.rs:38:6
+   |
+38 |     (combine_all([NonEmptyOnly(1)]), items[0])
+   |      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Monoid` is not implemented for `NonEmptyOnly`
+  --> src/main.rs:26:1
+   |
+26 | struct NonEmptyOnly(i64);
+   | ^^^^^^^^^^^^^^^^^^^
+```
+
+Và khi dùng lại biến đã bị `compose(self, other)` di chuyển (`E0382`) hoặc cố di chuyển từ tham chiếu `&String` (`E0507`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI E0382 VÀ E0507:
+fn broken_laws(items: &[String]) -> String {
+    let a = String::from("x");
+    let b = String::from("y");
+    let c = String::from("z");
+    let left = a.compose(b).compose(c);
+    let _again = a;
+    let _first = (*items.first().unwrap()).compose(left);
+    _first
+}
+```
+
+```text
+error[E0382]: use of moved value: `a`
+  --> src/main.rs:16:18
+   |
+12 |     let a = String::from("x");
+   |         - move occurs because `a` has type `String`, which does not implement the `Copy` trait
+...
+15 |     let left = a.compose(b).compose(c);
+   |                  ---------- `a` moved due to this method call
+16 |     let _again = a;
+   |                  ^ value used here after move
+   |
+note: `Semigroup::compose` takes ownership of the receiver `self`, which moves `a`
+  --> src/main.rs:2:16
+   |
+ 2 |     fn compose(self, other: Self) -> Self;
+   |                ^^^^
+help: you can `clone` the value and consume it, but this might not be your desired behavior
+   |
+15 |     let left = a.clone().compose(b).compose(c);
+   |                 ++++++++
+
+error[E0507]: cannot move out of a shared reference
+  --> src/main.rs:17:18
+   |
+17 |     let _first = (*items.first().unwrap()).compose(left);
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^ ------------- value moved due to this method call
+   |                  |
+   |                  move occurs because value has type `String`, which does not implement the `Copy` trait
 ```
 
 ---
 
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ:
-1. **Vị nhóm = phép gộp + phần tử rỗng + luật**. Nhận ra khuôn mẫu này cho phép bạn viết **một** hàm `combine_all` thay cho hàng chục hàm gộp chuyên biệt.
-2. **Luật kết hợp là giấy phép song song hóa**. Vì `(a⊕b)⊕c = a⊕(b⊕c)`, bạn có thể chia dữ liệu ra nhiều nhân CPU rồi ghép lại mà chắc chắn không sai. Phép trừ vi phạm luật này, nên không bao giờ được chia nhỏ.
-3. **Kiểu bọc (newtype) giải quyết bài toán "một kiểu, nhiều ý nghĩa"** và cũng là lối thoát khỏi quy tắc mồ côi. Đây là mẫu thiết kế sẽ trở thành trung tâm ở Chương 20.
-4. **Luật phải được kiểm chứng bằng test, không phải bằng niềm tin.** Câu chuyện `f64::NAN != f64::NAN` cho thấy thư viện chuẩn Rust mã hóa luật ngay vào hệ thống trait: phá luật thì mất trait, mất trait thì mất luôn `HashMap`.
+### 5 Điểm cốt lõi cần ghi nhớ
+1. **Một trừu tượng = chữ ký + luật luôn đúng**: Mỗi nấc của thang đại số (**Magma → Nửa nhóm → Vị nhóm → Nhóm → Nhóm Giao hoán**) bổ sung đúng một đẳng thức và mở khóa một năng lực hệ thống cụ thể, từ hàm gộp vạn năng `combine_all`, chạy song song cây nhị phân `combine_tree` cho đến hoàn tác cửa sổ trượt $O(1)$.
+2. **Luật Kết hợp khác với Luật Giao hoán**: Kết hợp cho phép chia nhỏ song song (kể cả phép không giao hoán như nối `String`); ngược lại, `NaiveMean` tuy giao hoán nhưng không kết hợp, còn `SaturatingSum` và cộng `f64` cũng gãy luật kết hợp ở biên làm tròn.
+3. **Thiết kế nhận `self` và Kiểu bọc `#[repr(transparent)]`**: Nhận `self` theo giá trị giúp `String`/`Vec` tái sử dụng bộ đệm Heap khi gộp, còn Newtype giải quyết triệt để lỗi xung đột đa nghĩa `E0119` và quy tắc mồ côi `E0117` với chi phí ABI bằng `0` byte.
+4. **Vị nhóm Tích & Đồng cấu `fold_map`**: Ghép nhiều chỉ số thành `(A, B, C, D)` hoặc `BTreeMap<K, EndpointMetrics>` biến nhiều lượt quét RAM thành một lượt duyệt duy nhất thân thiện bộ nhớ đệm, bất biến với mọi kích thước phân mảnh.
+5. **Luật phải được kiểm chứng bằng mã chạy được**: `f64` bị từ chối `Eq`/`Ord` vì `NaN` phá vỡ luật phản xạ Setoid (khôi phục bằng `OrderedF64`); mọi `Semigroup`, `Monoid`, `Group` và đồng cấu đều phải đi kèm kiểm thử theo tính chất và bộ thu nhỏ phản ví dụ trong `cargo test`.
 
-> **Muốn xem bức tranh đầy đủ?** Chương này mới dạy 4 bậc đầu của thang đại số (Magma → Nửa nhóm → Vị nhóm → Nhóm). Toàn bộ **24 cấu trúc** trong đặc tả Fantasy Land — kể cả Setoid, Ord, Semigroupoid, Category, Filterable, Contravariant, Alt, Plus, Alternative, Foldable, ChainRec, Extend, Comonad, Profunctor — được liệt kê đầy đủ kèm luật và mã Rust chạy được tại **[Phụ lục A](./PHU_LUC_A_FANTASY_LAND.md)**.
+> **Khám phá toàn bộ 24 cấu trúc**: Chương này trình bày nhánh đầu tiên của đại số dữ liệu. Bạn có thể tra cứu đầy đủ 24 cấu trúc của đặc tả *Fantasy Land* kèm bản đồ ánh xạ sang Rust chuẩn tại **[Phụ lục A](./PHU_LUC_A_FANTASY_LAND.md)** trước khi bước sang `Functor`, `Applicative` và `Monad` ở [Chương 19](./chuong_19.md).
 
-### Bài tập rèn luyện tự giải:
+### Bài tập rèn luyện tự giải
 
-**Bài tập 1 (Vị nhóm `LastWins`)**
-Trong chương ta đã có `First` (giữ giá trị đầu tiên khác `None`). Hãy viết vị nhóm đối ngẫu `LastWins<T>` giữ **giá trị cuối cùng** khác `None`, rồi giải thích vì sao nó hữu ích khi đọc cấu hình theo thứ tự "mặc định → tệp cấu hình → biến môi trường → tham số dòng lệnh".
+1. **Bài tập 1 (Cơ bản — Vị nhóm cấu hình `LastWins<T>`)**:
+   Xây dựng kiểu bọc `LastWins<T>(pub Option<T>)` cài đặt `Semigroup` và `Monoid` sao cho giá trị `Some` đứng sau luôn thắng giá trị đứng trước (`default -> config.toml -> biến môi trường -> tham số CLI`), rồi kiểm chứng bằng cả `combine_all`, `verify_associativity` và `verify_identity` của `ch18`.
+2. **Bài tập 2 (Trung bình — Vị nhóm đếm tần suất `CountTable` & Kiểm tra trung bình đúng `RunningMean`)**:
+   - Tạo `CountTable(pub std::collections::BTreeMap<String, u64>)` cài đặt `Semigroup` + `Monoid` để cộng dồn số lần xuất hiện từng đường dẫn API khi gộp qua `combine_all` và `combine_tree`.
+   - Tạo `RunningMean { pub sum: i128, pub count: u64 }` tính trung bình cộng theo kiểu kết hợp và trả về `Option<f64>` an toàn khi rỗng, chứng minh cả `CountTable` lẫn `RunningMean` đạt luật kết hợp và luật đơn vị.
+3. **Bài tập 3 (Nâng cao — Tích hợp API `ch18`: Mô-đun `cluster_audit` & Kiểm chứng Đồng cấu MapReduce)**:
+   Viết một mô-đun `mod cluster_audit` sử dụng trực tiếp các kiểu công khai `AccessRecord`, `ClusterReport`, `EndpointMetrics`, `LogError`, `Sum`, `aggregate_routes_sharded`, `aggregate_sharded`, `combine_all`, `fold_map`, `verify_associativity`, `verify_homomorphism` và `Generator` từ `code/ch18/src/main.rs`:
+   - Viết hàm `audit_shards(records: &[AccessRecord], shard_size: usize) -> Result<(ClusterReport, Sum), LogError>` tổng hợp `ClusterReport` qua `aggregate_routes_sharded` và trích xuất tổng số lỗi `5xx` toàn cụm bằng phép chiếu `total_5xx(report: &ClusterReport) -> Sum`.
+   - Kiểm chứng rằng `total_5xx` là một **đồng cấu Vị nhóm** từ `(ClusterReport, compose)` sang `(Sum, compose)` trên dữ liệu tách mảnh `left ++ right` và qua `verify_homomorphism`, đồng thời chạy `verify_associativity` cho `EndpointMetrics`.
 
-<details>
-<summary><b>Gợi ý</b></summary>
+---
 
-`First` giữ `self` nếu `self` có giá trị. `LastWins` thì làm ngược lại: giữ `other` nếu `other` có giá trị. Phần tử đơn vị (Identity element) vẫn là `None`.
+### Gợi ý & Lời giải
+
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Trong `Semigroup::compose(self, other: Self) -> Self` cho `LastWins<T>`, kiểm tra `if other.0.is_some() { other } else { self }`. Phần tử đơn vị là `LastWins(None)`. Dùng `verify_associativity` và `verify_identity` với một hàm sinh `Option<i64>` từ `Generator`.
 </details>
 
-<details>
-<summary><b>Lời giải</b></summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -849,110 +848,214 @@ impl<T> Semigroup for LastWins<T> {
         if other.0.is_some() { other } else { self }
     }
 }
+
 impl<T> Monoid for LastWins<T> {
-    fn empty() -> Self { LastWins(None) }
+    fn empty() -> Self {
+        LastWins(None)
+    }
 }
 
 fn main() {
-    let sources = vec![
+    let layers = vec![
         LastWins(Some("default")),
         LastWins(Some("config.toml")),
-        LastWins(None),                // biến môi trường không đặt
-        LastWins(Some("--port=8080")), // tham số dòng lệnh thắng
+        LastWins(None),
+        LastWins(Some("--port=8080")),
     ];
-    assert_eq!(combine_all(sources), LastWins(Some("--port=8080")));
+    assert_eq!(combine_all(layers), LastWins(Some("--port=8080")));
+    assert_eq!(combine_all(Vec::<LastWins<&str>>::new()), LastWins(None));
+
+    let gen_opt = |r: &mut Generator| {
+        if r.next_bool() {
+            LastWins(Some(r.next_number()))
+        } else {
+            LastWins(None)
+        }
+    };
+    assert!(verify_associativity("LastWins", 10, 300, gen_opt).is_ok());
+    assert!(verify_identity("LastWins", 20, 300, gen_opt).is_ok());
+    println!("Kiểm chứng LastWins thành công!");
 }
 ```
-
-**Vì sao hữu ích**: quy tắc "nguồn cấu hình sau ghi đè nguồn trước" chính xác là phép gộp của vị nhóm `LastWins`. Bạn chỉ cần xếp các nguồn theo đúng thứ tự ưu tiên rồi `combine_all` — không cần một dãy `if let Some(...) else if ...` dài dằng dặc.
 </details>
 
-**Bài tập 2 (Vị nhóm đếm tần suất)**
-Viết kiểu bọc `CountTable(pub std::collections::HashMap<String, u32>)` là một vị nhóm: phép gộp cộng dồn số đếm của các khóa trùng nhau, phần tử đơn vị là bảng rỗng. Dùng nó cùng `combine_all` để đếm số lượt truy cập theo từng đường dẫn trong danh sách `AccessRecord`.
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-<details>
-<summary><b>Gợi ý</b></summary>
-
-Trong hàm `compose`, duyệt bảng thứ hai và với mỗi cặp `(key, count)` hãy dùng `*self.0.entry(key).or_insert(0) += count;`. Bạn đã gặp `entry` API ở chương trình mở rộng của Chương 16 (mục 11); Chương 30 (Bảng băm) sẽ mổ xẻ nó kỹ hơn.
+Với `CountTable`, dùng `for (k, v) in other.0 { *self.0.entry(k).or_insert(0) += v; }`. Với `RunningMean`, cộng dồn `sum: i128` và `count: u64`, chỉ chia `self.sum as f64 / self.count as f64` trong phương thức `.mean()` khi `count > 0`.
 </details>
 
-<details>
-<summary><b>Lời giải</b></summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct CountTable(pub HashMap<String, u32>);
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CountTable(pub BTreeMap<String, u64>);
 
 impl Semigroup for CountTable {
     fn compose(mut self, other: Self) -> Self {
-        for (key, count) in other.0 {
-            *self.0.entry(key).or_insert(0) += count;
+        for (k, v) in other.0 {
+            *self.0.entry(k).or_insert(0) += v;
         }
         self
     }
 }
+
 impl Monoid for CountTable {
-    fn empty() -> Self { CountTable(HashMap::new()) }
+    fn empty() -> Self {
+        CountTable(BTreeMap::new())
+    }
 }
 
-fn count_one(path: &str) -> CountTable {
-    let mut table = HashMap::new();
-    table.insert(path.to_string(), 1);
-    CountTable(table)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunningMean {
+    pub sum: i128,
+    pub count: u64,
 }
-
-fn main() {
-    let paths = ["/api/a", "/api/b", "/api/a", "/api/a"];
-    let counts = combine_all(paths.iter().map(|p| count_one(p)));
-    assert_eq!(counts.0.get("/api/a"), Some(&3));
-    assert_eq!(counts.0.get("/api/b"), Some(&1));
-    println!("{:?}", counts);
-}
-```
-
-Lưu ý: thứ tự chèn khóa vào `HashMap` có thể khác nhau, nhưng **giá trị** của bảng kết quả thì luôn giống nhau — và luật kết hợp nói về giá trị, nên `CountTable` là một vị nhóm hợp lệ.
-</details>
-
-**Bài tập 3 (Tư duy: tìm phản ví dụ)**
-Xét kiểu bọc `NaiveMean(pub f64)` với phép gộp `(a + b) / 2.0` và ý định dùng nó để tính giá trị trung bình. Hãy chứng minh bằng một phản ví dụ cụ thể rằng đây **không** phải nửa nhóm, rồi đề xuất cách thiết kế đúng.
-
-<details>
-<summary><b>Gợi ý</b></summary>
-
-Thử ba số `0, 0, 12`. Tính `(a⊕b)⊕c` rồi `a⊕(b⊕c)` và so sánh. Sau đó nghĩ xem: muốn tính trung bình một cách kết hợp được thì cần mang theo *thêm thông tin gì* trong lúc gộp?
-</details>
-
-<details>
-<summary><b>Lời giải</b></summary>
-
-**Phản ví dụ**: với `a=0, b=0, c=12`:
-- `(a ⊕ b) ⊕ c = ((0+0)/2 + 12)/2 = (0 + 12)/2 = 6`
-- `a ⊕ (b ⊕ c) = (0 + (0+12)/2)/2 = (0 + 6)/2 = 3`
-
-`6 ≠ 3` → luật kết hợp bị phá vỡ, nên `NaiveMean` **không** phải nửa nhóm. Nếu bạn đem nó chạy song song, kết quả sẽ thay đổi tùy vào cách chia dữ liệu — một lỗi cực kỳ khó truy vết.
-
-**Thiết kế đúng**: đừng gộp trực tiếp giá trị trung bình. Hãy gộp cặp *(tổng, số lượng)* — một vị nhóm tích (chính xác tuyệt đối với tổng số nguyên; với `f64` phép cộng chỉ kết hợp *xấp xỉ* do sai số làm tròn, nên kết quả song song có thể lệch ở vài chữ số cuối) — rồi mới chia ở **bước cuối cùng**:
-
-```rust
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct RunningMean { pub sum: f64, pub count: u64 }
 
 impl Semigroup for RunningMean {
     fn compose(self, other: Self) -> Self {
-        RunningMean { sum: self.sum + other.sum, count: self.count + other.count }
+        Self {
+            sum: self.sum + other.sum,
+            count: self.count + other.count,
+        }
     }
 }
+
 impl Monoid for RunningMean {
-    fn empty() -> Self { RunningMean { sum: 0.0, count: 0 } }
-}
-impl RunningMean {
-    pub fn mean(&self) -> Option<f64> {
-        if self.count == 0 { None } else { Some(self.sum / self.count as f64) }
+    fn empty() -> Self {
+        Self { sum: 0, count: 0 }
     }
+}
+
+impl RunningMean {
+    pub fn from_value(v: i64) -> Self {
+        Self {
+            sum: i128::from(v),
+            count: 1,
+        }
+    }
+
+    pub fn mean(&self) -> Option<f64> {
+        if self.count == 0 {
+            None
+        } else {
+            Some(self.sum as f64 / self.count as f64)
+        }
+    }
+}
+
+fn main() {
+    let tables = ["/a", "/b", "/a", "/a", "/c"].map(|p| {
+        CountTable(BTreeMap::from([(p.to_string(), 1u64)]))
+    });
+    let total_counts = combine_tree(&tables);
+    assert_eq!(total_counts.0.get("/a"), Some(&3));
+    assert_eq!(total_counts.0.get("/b"), Some(&1));
+
+    let samples = [0i64, 0, 12].map(RunningMean::from_value);
+    let mean_res = combine_tree(&samples);
+    assert_eq!(mean_res.mean(), Some(4.0));
+    assert_eq!(RunningMean::empty().mean(), None);
+
+    assert!(verify_associativity("RunningMean", 7, 200, |r| {
+        RunningMean::from_value(r.next_number())
+    }).is_ok());
+    assert!(verify_identity("RunningMean", 8, 200, |r| {
+        RunningMean::from_value(r.next_number())
+    }).is_ok());
+    println!("CountTable và RunningMean đạt toàn bộ kiểm chứng!");
 }
 ```
+</details>
 
-Đây là một bài học thiết kế tổng quát: **khi một phép gộp không kết hợp được, hãy tìm xem cần mang thêm thông tin gì để nó kết hợp được, rồi chỉ "kết sổ" ở bước cuối.** Trả về `Option<f64>` cũng giải quyết luôn câu hỏi hóc búa "trung bình của danh sách rỗng là gì?" — nó là `None`, chứ không phải `0`.
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Trong `mod cluster_audit`, nhập `use super::{AccessRecord, ClusterReport, EndpointMetrics, Generator, LogError, Monoid, Semigroup, Sum, aggregate_routes_sharded, aggregate_sharded, combine_all, to_cluster_entry, fold_map, verify_associativity, verify_homomorphism};`. Hàm `total_5xx(report: &ClusterReport) -> Sum` chỉ cần gọi `combine_all(report.values().map(|m| m.server_errors))`.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
+
+```rust
+mod cluster_audit {
+    use super::{
+        AccessRecord, ClusterReport, EndpointMetrics, Generator, LogError, Semigroup, Sum,
+        aggregate_routes_sharded, aggregate_sharded, combine_all, fold_map, to_cluster_entry,
+        verify_associativity, verify_homomorphism,
+    };
+
+    pub fn total_5xx(report: &ClusterReport) -> Sum {
+        combine_all(report.values().map(|m| m.server_errors))
+    }
+
+    pub fn audit_shards(
+        records: &[AccessRecord],
+        shard_size: usize,
+    ) -> Result<(ClusterReport, Sum), LogError> {
+        let report = aggregate_routes_sharded(records, shard_size)?;
+        let errors = total_5xx(&report);
+        Ok((report, errors))
+    }
+
+    pub fn verify_cluster_laws() {
+        let gen_metrics = |r: &mut Generator| {
+            let status = if r.next_bool() { 500 } else { 200 };
+            let latency = r.next_number().abs();
+            let rec = AccessRecord::new(1, "/health", status, latency).unwrap();
+            EndpointMetrics::from_record(&rec)
+        };
+        assert!(verify_associativity("EndpointMetrics", 91, 250, gen_metrics).is_ok());
+
+        let gen_report = |r: &mut Generator| {
+            let route = match r.next_u64() % 3 {
+                0 => "/api/a",
+                1 => "/api/b",
+                _ => "/api/c",
+            };
+            let status = if r.next_bool() { 502 } else { 200 };
+            let rec = AccessRecord::new(1, route, status, r.next_number().abs()).unwrap();
+            to_cluster_entry(&rec)
+        };
+        assert!(
+            verify_homomorphism("ClusterReport -> Sum(5xx)", 92, 200, gen_report, |rep| {
+                total_5xx(&rep)
+            })
+            .is_ok()
+        );
+    }
+}
+
+fn main() {
+    let records = vec![
+        AccessRecord::new(1, "/api/orders", 200, 30).unwrap(),
+        AccessRecord::new(1, "/api/pay", 500, 900).unwrap(),
+        AccessRecord::new(2, "/api/orders", 503, 120).unwrap(),
+        AccessRecord::new(2, "/api/items", 200, 15).unwrap(),
+        AccessRecord::new(3, "/api/pay", 200, 400).unwrap(),
+    ];
+
+    let baseline = fold_map(&records, to_cluster_entry);
+    for shard_size in 1..=5 {
+        let (report, errs) = cluster_audit::audit_shards(&records, shard_size).unwrap();
+        assert_eq!(report, baseline);
+        assert_eq!(errs, Sum(2));
+    }
+    assert_eq!(
+        cluster_audit::audit_shards(&records, 0),
+        Err(LogError::ZeroShardSize)
+    );
+    assert!(aggregate_sharded(&records, 2).unwrap().3.0);
+
+    let (left, right) = records.split_at(2);
+    let rep_left = fold_map(left, to_cluster_entry);
+    let rep_right = fold_map(right, to_cluster_entry);
+    assert_eq!(
+        cluster_audit::total_5xx(&rep_left.compose(rep_right)),
+        Sum(2)
+    );
+
+    cluster_audit::verify_cluster_laws();
+    println!("Kiểm toán cluster_audit và đồng cấu ClusterReport -> Sum(5xx) thành công!");
+}
+```
 </details>
