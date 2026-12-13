@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 82 — Phân tích kỹ thuật bằng Rust: nến OHLCV, mẫu hình nến, và bộ
 //! chỉ báo đầy đủ (SMA, EMA, WMA, RSI, MACD, Bollinger, ATR) viết dưới dạng
 //! HÀM THUẦN TÚY.

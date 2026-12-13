@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 80 — Kỹ nghệ hiệu năng CPU: phân cấp bộ nhớ, cục bộ cache, dự đoán
 //! nhánh, song song mức lệnh, và mã không nhánh.
 //!

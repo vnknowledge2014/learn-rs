@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 81 — Lập trình GPU: mô hình thực thi SIMT, phân kỳ warp, gộp truy
 //! cập bộ nhớ, bộ nhớ chia sẻ và xung đột ngân hàng, rút gọn song song, và
 //! nhân ma trận theo lát.

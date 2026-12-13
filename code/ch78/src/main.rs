@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![forbid(unsafe_code)]
 //! Chương 78 — Thị trường blockchain: bể thanh khoản tích không đổi, trượt giá,
 //! tổn thất tạm thời, tấn công kẹp (sandwich), và arbitrage giữa sàn tập trung
 //! với sàn phi tập trung.
@@ -412,13 +412,13 @@ fn main() {
     }
 
     println!("\n6. TẤN CÔNG KẸP — và cách sàn nhận tối thiểu cứu bạn");
-    let amount_in = pool.try_swap_x_for_y(50_000).unwrap();
+    let expected_out = pool.try_swap_x_for_y(50_000).unwrap();
     println!(
         "   Nạn nhân định đổi 50 000 X, dự kiến nhận {} Y",
-        amount_in
+        expected_out
     );
     for slippage_bps in [5_000u32, 1_000, 100, 50] {
-        let min_out = min_amount_out(amount_in, slippage_bps);
+        let min_out = min_amount_out(expected_out, slippage_bps);
         let victim = PendingTx {
             sender: "nạn nhân".into(),
             x_in: 50_000,
@@ -441,6 +441,16 @@ fn main() {
             );
         }
     }
+    let mut attacked_pool = pool;
+    let _ = attacked_pool.swap_x_for_y(200_000, 0);
+    if let Err(SwapError::SlippageTooHigh { received, min }) =
+        attacked_pool.swap_x_for_y(50_000, min_amount_out(expected_out, 50))
+    {
+        println!(
+            "   → Chốt bảo vệ trực tiếp trên bể: chỉ nhận {} Y < sàn tối thiểu {} Y → hoàn tác!",
+            received, min
+        );
+    }
     println!("   → Đặt 5% \"cho chắc ăn\" chính là công khai mời người khác lấy 5% đó.");
 
     println!("\n7. ARBITRAGE CEX ↔ DEX");
@@ -459,8 +469,8 @@ fn main() {
             opp.optimal_quantity, opp.estimated_return
         );
         println!(
-            "   Giá DEX sau giao dịch: {:.2} (đã kéo về gần CEX)",
-            opp.dex_price_after
+            "   Giá DEX trước → sau giao dịch: {:.2} → {:.2} (đã kéo về gần CEX)",
+            opp.dex_price_before, opp.dex_price_after
         );
     }
     println!("   → Chính đội arbitrage giữ cho giá DEX bám sát thị trường.");

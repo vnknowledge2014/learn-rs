@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 79 — FPGA cho giao dịch: bộ xử lý luồng dữ liệu bằng phần cứng, sổ
 //! lệnh trên thanh ghi, đường ống kiểm tra rủi ro, và ngân sách tick-to-trade
 //! tính bằng CHU KỲ thay vì micro-giây.
