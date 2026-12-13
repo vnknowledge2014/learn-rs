@@ -20,7 +20,6 @@
 //!
 //! Toàn bộ socket mạng đều được bind trên `127.0.0.1` với cổng ngẫu nhiên (`port 0`),
 //! nên chương có thể chạy song song an toàn trên cùng một máy mà không đụng cổng cố định.
-#![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -827,7 +826,7 @@ pub fn extract_version(service: &str, response: &[u8]) -> String {
             find_version_token(&line).unwrap_or(line)
         }
         "redis" => match find_bytes(response, b"redis_version:") {
-            Some(pos) => take_token(response, pos + 13),
+            Some(pos) => take_token(response, pos + 14),
             None => String::new(),
         },
         "smb" => match response.first() {
@@ -2706,6 +2705,10 @@ mod tests {
             .expect("Phải nhận dạng được Redis");
         assert_eq!(found.service, "redis");
         assert!(found.confidence > 0.5);
+        assert_eq!(
+            extract_version("redis", b"# Server\r\nredis_version:7.2.4\r\n"),
+            "7.2.4"
+        );
 
         assert!(fp.fingerprint(9999, b"\x01\x02\x03\x04\x05").is_none());
     }

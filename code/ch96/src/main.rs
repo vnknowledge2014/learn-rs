@@ -34,6 +34,8 @@
 //!    - Chỉ kích hoạt khi nhóm có tối thiểu $\ge 2$ quỹ đạo thành công (`wins.len() >= 2`).
 //!    - Chặn đứng hành vi gian lận mô hình xóa sạch câu trả lời ngắn để trục lợi điểm hiệu suất khi giải sai.
 
+#![forbid(unsafe_code)]
+
 use std::fmt;
 
 // ============================================================================
@@ -220,30 +222,27 @@ impl ActorCritic {
         tanh_activation(&pre_act)
     }
 
-    /// Lan truyền xuôi đầu Actor: trả về phân phối xác suất hành động qua hàm Softmax.
-    pub fn forward_policy(&self, state: &[f64]) -> Vec<f64> {
-        let hidden = self.forward_hidden(state);
-        let logits = linear_forward(
+    /// Tính logits đầu Actor từ biểu diễn ẩn (nội bộ dùng chung cho `forward_*`).
+    fn forward_actor_logits(&self, hidden: &[f64]) -> Vec<f64> {
+        linear_forward(
             &self.w_actor,
-            &hidden,
+            hidden,
             &self.b_actor,
             self.action_dim,
             self.hidden_dim,
-        );
-        softmax(&logits)
+        )
+    }
+
+    /// Lan truyền xuôi đầu Actor: trả về phân phối xác suất hành động qua hàm Softmax.
+    pub fn forward_policy(&self, state: &[f64]) -> Vec<f64> {
+        let hidden = self.forward_hidden(state);
+        softmax(&self.forward_actor_logits(&hidden))
     }
 
     /// Lan truyền xuôi đầu Actor: trả về log xác suất hành động qua hàm Log-Softmax.
     pub fn forward_log_policy(&self, state: &[f64]) -> Vec<f64> {
         let hidden = self.forward_hidden(state);
-        let logits = linear_forward(
-            &self.w_actor,
-            &hidden,
-            &self.b_actor,
-            self.action_dim,
-            self.hidden_dim,
-        );
-        log_softmax(&logits)
+        log_softmax(&self.forward_actor_logits(&hidden))
     }
 
     /// Lan truyền xuôi đầu Critic: trả về giá trị trạng thái vô hướng $V(s)$.
@@ -255,14 +254,7 @@ impl ActorCritic {
     /// Thực hiện cả hai đầu tính toán đồng thời: trả về `(xác suất chính sách, giá trị trạng thái)`.
     pub fn forward(&self, state: &[f64]) -> (Vec<f64>, f64) {
         let hidden = self.forward_hidden(state);
-        let logits = linear_forward(
-            &self.w_actor,
-            &hidden,
-            &self.b_actor,
-            self.action_dim,
-            self.hidden_dim,
-        );
-        let probs = softmax(&logits);
+        let probs = softmax(&self.forward_actor_logits(&hidden));
         let value = dot_product(&self.w_critic, &hidden) + self.b_critic;
         (probs, value)
     }
@@ -616,11 +608,9 @@ impl MathAnswerVerifier {
             } else if let Some(val) = Self::extract_last_number(ans_str) {
                 is_correct = self.is_numeric_match(val, expected_answer);
             }
-        } else {
+        } else if let Some(val) = Self::extract_last_number(generated_text) {
             // Dự phòng: nếu không có thẻ hoặc thẻ hỏng, thử tìm số cuối cùng trong toàn bộ văn bản
-            if let Some(val) = Self::extract_last_number(generated_text) {
-                is_correct = self.is_numeric_match(val, expected_answer);
-            }
+            is_correct = self.is_numeric_match(val, expected_answer);
         }
 
         let math_reward = if is_correct { 1.0 } else { 0.0 };
@@ -919,6 +909,16 @@ pub fn gspo_sequence_loss_and_grad(
     eps_clip: f64,
     beta: f64,
 ) -> (f64, Vec<f64>) {
+    assert_eq!(
+        log_probs.len(),
+        old_log_probs.len(),
+        "Độ dài log_probs và old_log_probs phải khớp nhau"
+    );
+    assert_eq!(
+        log_probs.len(),
+        ref_log_probs.len(),
+        "Độ dài log_probs và ref_log_probs phải khớp nhau"
+    );
     let t = log_probs.len();
     if t == 0 {
         return (0.0, Vec::new());
@@ -948,17 +948,17 @@ pub fn gspo_sequence_loss_and_grad(
 
     // Đạo hàm theo từng token log_pi[i]
     let t_f64 = t as f64;
-    let mut grads = Vec::with_capacity(t);
-    for i in 0..t {
-        let d_surr = if is_unclipped {
-            // d/d(log_pi_i) [seq_ratio * adv] = (seq_ratio / T) * adv
-            (seq_ratio / t_f64) * advantage
-        } else {
-            0.0
-        };
-        let d_kl = k3_kl_grad(log_probs[i], ref_log_probs[i], beta) / t_f64;
-        grads.push(-d_surr + d_kl);
-    }
+    let d_surr = if is_unclipped {
+        // d/d(log_pi_i) [seq_ratio * adv] = (seq_ratio / T) * adv
+        (seq_ratio / t_f64) * advantage
+    } else {
+        0.0
+    };
+    let grads: Vec<f64> = log_probs
+        .iter()
+        .zip(ref_log_probs.iter())
+        .map(|(&lp, &lr)| -d_surr + k3_kl_grad(lp, lr, beta) / t_f64)
+        .collect();
 
     (loss, grads)
 }
@@ -1879,5 +1879,138 @@ mod tests {
         let invalid_str = format_model_response("buoc 1: 2+2=4", 4.0, false);
         assert!(!invalid_str.contains("<think>"));
         assert!(!invalid_str.contains("<answer>"));
+    }
+
+    #[test]
+    fn test_linear_forward_and_central_difference_polynomial() {
+        // Ma trận 2x3: [[1, -2, 0.5], [0, 3, -1]], x = [2, 1, 4], bias = [0.5, -1.0]
+        let a = [1.0, -2.0, 0.5, 0.0, 3.0, -1.0];
+        let x = [2.0, 1.0, 4.0];
+        let bias = [0.5, -1.0];
+        let out = linear_forward(&a, &x, &bias, 2, 3);
+        assert!((out[0] - 2.5).abs() < 1e-12);
+        assert!((out[1] - (-2.0)).abs() < 1e-12);
+
+        // Kiểm chứng sai phân hữu hạn cho f(x0, x1) = x0^2 * x1 + 3 * x1^2 tại (2.0, -1.5)
+        let pt = [2.0, -1.5];
+        let gx0 = central_difference(&pt, 0, 1e-6, |v| v[0] * v[0] * v[1] + 3.0 * v[1] * v[1]);
+        let gx1 = central_difference(&pt, 1, 1e-6, |v| v[0] * v[0] * v[1] + 3.0 * v[1] * v[1]);
+        assert!((gx0 - (2.0 * pt[0] * pt[1])).abs() < 1e-8);
+        assert!((gx1 - (pt[0] * pt[0] + 6.0 * pt[1])).abs() < 1e-8);
+    }
+
+    #[test]
+    fn test_actor_critic_zero_critic_initialization() {
+        let ac = ActorCritic::new(8, 16, 4, 42);
+        let s1 = [0.1, -0.2, 0.5, 0.8, -0.4, 0.3, 0.9, -0.1];
+        let s2 = [-3.0, 2.5, 1.1, -0.7, 4.2, -1.8, 0.0, 2.0];
+        assert_eq!(ac.forward_value(&s1), 0.0);
+        assert_eq!(ac.forward_value(&s2), 0.0);
+
+        let (probs, val) = ac.forward(&s1);
+        assert_eq!(val, 0.0);
+        assert_eq!(format_vec(&probs, 4), "[0.2266, 0.2485, 0.2398, 0.2850]");
+    }
+
+    #[test]
+    fn test_ppo_config_default_and_total_loss_balance() {
+        let cfg = PpoConfig::default();
+        assert_eq!(cfg.eps_clip, 0.2);
+        assert_eq!(cfg.vf_coef, 0.5);
+        assert_eq!(cfg.entropy_coef, 0.01);
+
+        let probs = [0.6, 0.4];
+        let res = compute_ppo_clipped_loss(-0.5, -0.4, 1.2, 0.7, 1.5, &probs, &cfg);
+        let expected_total =
+            res.policy_loss + cfg.vf_coef * res.value_loss - cfg.entropy_coef * res.entropy;
+        assert!((res.total_loss - expected_total).abs() < 1e-12);
+        assert!((res.approx_kl - 0.1).abs() < 1e-12);
+        assert_eq!(res.clip_fraction, 0.0);
+    }
+
+    #[test]
+    fn test_gspo_sequence_loss_empty_and_clipped_gradient_zero() {
+        let (empty_loss, empty_grads) = gspo_sequence_loss_and_grad(&[], &[], &[], 1.0, 0.2, 0.05);
+        assert_eq!(empty_loss, 0.0);
+        assert!(empty_grads.is_empty());
+
+        // Khi seq_ratio > 1 + eps và advantage > 0, surrogate bị kẹp -> chỉ còn KL grad
+        let lp = [0.5, 0.5];
+        let lo = [0.0, 0.0];
+        let lr = [0.0, 0.0];
+        let beta = 0.05;
+        let (loss, grads) = gspo_sequence_loss_and_grad(&lp, &lo, &lr, 1.0, 0.2, beta);
+        let expected_kl_avg = k3_kl(0.5, 0.0);
+        assert!((loss - (-1.2 + beta * expected_kl_avg)).abs() < 1e-12);
+        let expected_grad = k3_kl_grad(0.5, 0.0, beta) / 2.0;
+        for g in grads {
+            assert!((g - expected_grad).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn test_end_to_end_rlvr_dataset_verify_advantage_and_weights() {
+        let verifier = MathAnswerVerifier::new();
+        let problems = generate_micro_math_dataset();
+        let p0 = &problems[0]; // "3 * 4 + 5 = ?", answer = 17.0
+
+        // Mô phỏng 4 quỹ đạo trên cùng một bài toán: 2 thắng (ngắn/dài), 1 sai đúng khuôn, 1 sai hỏng khuôn
+        let texts = [
+            format_model_response("3 * 4 = 12; 12 + 5 = 17", 17.0, true),
+            format_model_response(
+                "Bước 1: 3 * 4 = 12. Bước 2: cộng thêm 5 thành 17. Kiểm tra lại đúng.",
+                17.0,
+                true,
+            ),
+            format_model_response("Tính nhẩm 3 * 4 = 15, cộng 5 = 20", 20.0, true),
+            format_model_response("Đoán bừa không dùng thẻ", 99.0, false),
+        ];
+        let lengths = [45, 85, 60, 20];
+        let rollouts: Vec<GrpoRollout> = texts
+            .iter()
+            .zip(lengths)
+            .map(|(txt, token_len)| {
+                let v = verifier.verify(txt, p0.answer);
+                GrpoRollout {
+                    reward: v.total_reward,
+                    is_success: v.is_correct,
+                    token_len,
+                    context_pruned_mask: vec![false, true],
+                }
+            })
+            .collect();
+
+        let cfg = RlvrConfig::default();
+        let grpo = compute_rlvr_group_advantages(&rollouts, RlvrVariant::Grpo, &cfg);
+        let dr_grpo = compute_rlvr_group_advantages(&rollouts, RlvrVariant::DrGrpo, &cfg);
+        assert!(grpo.is_active_group && grpo.efficiency_credit_activated);
+        assert_eq!(
+            format_vec(&dr_grpo.sequence_advantages, 4),
+            "[0.5500, 0.5500, -0.4500, -0.6500]"
+        );
+        // Người thắng ngắn hơn (index 0, len 45) được cộng thưởng hiệu suất ở token pruned (idx 1)
+        assert!(grpo.token_advantages[0][1] > grpo.token_advantages[0][0]);
+        assert!(grpo.token_advantages[1][1] < grpo.token_advantages[1][0]);
+
+        let w_grpo = rlvr_loss_weights(&rollouts, RlvrVariant::Grpo, &cfg);
+        let w_dr = rlvr_loss_weights(&rollouts, RlvrVariant::DrGrpo, &cfg);
+        let w_dapo = rlvr_loss_weights(&rollouts, RlvrVariant::Dapo, &cfg);
+        let w_gspo = rlvr_loss_weights(&rollouts, RlvrVariant::Gspo, &cfg);
+        assert_eq!(
+            format_vec(&w_grpo, 6),
+            "[0.005556, 0.002941, 0.004167, 0.012500]"
+        );
+        assert_eq!(
+            format_vec(&w_dr, 6),
+            "[0.000977, 0.000977, 0.000977, 0.000977]"
+        );
+        assert_eq!(
+            format_vec(&w_dapo, 6),
+            "[0.004762, 0.004762, 0.004762, 0.004762]"
+        );
+        assert_eq!(
+            format_vec(&w_gspo, 6),
+            "[0.250000, 0.250000, 0.250000, 0.250000]"
+        );
     }
 }

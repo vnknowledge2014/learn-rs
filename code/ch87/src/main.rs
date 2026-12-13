@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 87 — Hệ thống Công cụ Định kiểu, Chuẩn Kỹ năng SKILL.md,
 //! Đường nối Năng lực, Vá Tệp Nguyên tử & Hộp cát
 //! (Typed Tool System, SKILL.md Standard, Capability Seam & Atomic Patching).
@@ -866,6 +865,132 @@ impl HookChain {
     }
 }
 
+/// Nhà cung cấp hệ thống tệp thật trên đĩa, giam giữ mọi thao tác trong `PathGuard`.
+#[derive(Debug, Clone)]
+pub struct LocalFsProvider {
+    pub guard: PathGuard,
+}
+
+impl LocalFsProvider {
+    pub fn new<P: Into<PathBuf>>(root: P) -> Self {
+        Self {
+            guard: PathGuard::new(root),
+        }
+    }
+
+    fn resolve_existing_path(&self, rel: &str) -> Result<PathBuf, CapabilityError> {
+        let virtual_path =
+            self.guard
+                .sanitize_virtual_path(rel)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                })?;
+        if fs::symlink_metadata(&virtual_path).is_err() {
+            return Err(CapabilityError::NotFound {
+                path: rel.to_string(),
+            });
+        }
+        self.guard
+            .verify_disk_path(&virtual_path)
+            .map_err(|e| CapabilityError::AccessDenied {
+                path: rel.to_string(),
+                reason: e.to_string(),
+            })
+    }
+
+    fn resolve_writable_path(&self, rel: &str) -> Result<PathBuf, CapabilityError> {
+        let virtual_path =
+            self.guard
+                .sanitize_virtual_path(rel)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                })?;
+        if let Ok(meta) = fs::symlink_metadata(&virtual_path) {
+            if meta.file_type().is_symlink() {
+                return Err(CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: PathGuardError::SymlinkEscapeForbidden { path: virtual_path }
+                        .to_string(),
+                });
+            }
+            return self.guard.verify_disk_path(&virtual_path).map_err(|e| {
+                CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                }
+            });
+        }
+
+        let mut suffix_parts = Vec::new();
+        let mut cursor = virtual_path.as_path();
+        while fs::symlink_metadata(cursor).is_err() {
+            let Some(name) = cursor.file_name() else {
+                break;
+            };
+            suffix_parts.push(name.to_os_string());
+            match cursor.parent() {
+                Some(parent) => cursor = parent,
+                None => break,
+            }
+        }
+
+        let verified_ancestor =
+            self.guard
+                .verify_disk_path(cursor)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                })?;
+        let mut resolved = verified_ancestor;
+        for part in suffix_parts.into_iter().rev() {
+            resolved.push(part);
+        }
+        Ok(resolved)
+    }
+}
+
+impl CapabilityService for LocalFsProvider {
+    fn read_file(&self, path: &str) -> Result<String, CapabilityError> {
+        let target = self.resolve_existing_path(path)?;
+        fs::read_to_string(&target).map_err(|e| CapabilityError::IoFailure {
+            details: e.to_string(),
+        })
+    }
+
+    fn write_file(&mut self, path: &str, content: &str) -> Result<(), CapabilityError> {
+        let target = self.resolve_writable_path(path)?;
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| CapabilityError::IoFailure {
+                details: e.to_string(),
+            })?;
+        }
+        fs::write(&target, content).map_err(|e| CapabilityError::IoFailure {
+            details: e.to_string(),
+        })
+    }
+
+    fn list_dir(&self, path: &str) -> Result<Vec<String>, CapabilityError> {
+        let target = self.resolve_existing_path(path)?;
+        let entries = fs::read_dir(&target).map_err(|e| CapabilityError::IoFailure {
+            details: e.to_string(),
+        })?;
+        let mut names = BTreeSet::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| CapabilityError::IoFailure {
+                details: e.to_string(),
+            })?;
+            names.insert(entry.file_name().to_string_lossy().into_owned());
+        }
+        Ok(names.into_iter().collect())
+    }
+
+    fn provider_name(&self) -> &'static str {
+        "LocalFsProvider"
+    }
+}
+
 // ============================================================================
 // 7. SPOTLIGHTING & CHẶN TAM GIÁC ĐỘC HẠI (LETHAL TRIFECTA TAINT BLOCKER)
 // ============================================================================
@@ -1319,19 +1444,20 @@ impl OutputScrubber {
         let mut search_idx = 0;
         while let Some(pos) = input[search_idx..].find("Bearer ") {
             let token_start = search_idx + pos + 7;
-            let token_len = input[token_start..]
+            let token_byte_len: usize = input[token_start..]
                 .chars()
                 .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '-' || *c == '.')
-                .count();
+                .map(char::len_utf8)
+                .sum();
 
-            if token_len > 0 {
+            if token_byte_len > 0 {
                 spans.push(ScrubSpan {
                     start: token_start,
-                    end: token_start + token_len,
+                    end: token_start + token_byte_len,
                     label: "[REDACTED_BEARER]",
                 });
             }
-            search_idx = token_start + token_len;
+            search_idx = token_start + token_byte_len;
         }
 
         if spans.is_empty() {
@@ -1550,7 +1676,10 @@ impl ActionVm {
                                 details: e.to_string(),
                             })?;
 
-                    let read_len = content.len().min(max_bytes);
+                    let mut read_len = content.len().min(max_bytes);
+                    while read_len > 0 && !content.is_char_boundary(read_len) {
+                        read_len -= 1;
+                    }
                     if self.total_bytes_read + read_len > self.limits.max_bytes_read {
                         return Err(VmError::ReadLimitExceeded {
                             limit: self.limits.max_bytes_read,
@@ -1629,17 +1758,6 @@ impl ResultTruncator {
             head_chars,
             tail_chars,
         }
-    }
-
-    /// Tìm vị trí chỉ số byte an toàn gần nhất không cắt đôi ký tự UTF-8 đa byte.
-    fn floor_char_boundary(text: &str, mut byte_offset: usize) -> usize {
-        if byte_offset >= text.len() {
-            return text.len();
-        }
-        while !text.is_char_boundary(byte_offset) {
-            byte_offset = byte_offset.saturating_sub(1);
-        }
-        byte_offset
     }
 
     /// Cắt tỉa văn bản theo chuẩn an toàn biên ký tự.
@@ -2299,6 +2417,57 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn test_local_fs_provider_writes_reads_and_blocks_traversal() {
+        let root = std::env::temp_dir().join(format!("ch87_localfs_{}", std::process::id()));
+        let guard = SandboxGuard::new("localfs_test", root);
+        let mut local = LocalFsProvider::new(&guard.temporary_directory);
+        assert_eq!(local.provider_name(), "LocalFsProvider");
+
+        local
+            .write_file("nested/note.txt", "an toàn UTF-8")
+            .unwrap();
+        assert_eq!(local.read_file("nested/note.txt").unwrap(), "an toàn UTF-8");
+        assert_eq!(
+            local.list_dir("nested").unwrap(),
+            vec!["note.txt".to_string()]
+        );
+
+        let traversal = local.read_file("../../etc/passwd");
+        assert!(matches!(
+            traversal,
+            Err(CapabilityError::AccessDenied { .. })
+        ));
+
+        let missing = local.read_file("nested/absent.txt");
+        assert!(matches!(missing, Err(CapabilityError::NotFound { .. })));
+    }
+
+    #[cfg(all(test, unix))]
+    #[test]
+    fn test_local_fs_provider_blocks_symlink_escape() {
+        let base = std::env::temp_dir().join(format!("ch87_symlink_{}", std::process::id()));
+        let jail = base.join("jail");
+        let outside = base.join("outside.txt");
+        let _sb = SandboxGuard::new("symlink_test", base.clone());
+        fs::create_dir_all(&jail).unwrap();
+        fs::write(&outside, "secret_outside").unwrap();
+        std::os::unix::fs::symlink(&outside, jail.join("escape_link")).unwrap();
+
+        let mut local = LocalFsProvider::new(&jail);
+        let read_res = local.read_file("escape_link");
+        assert!(matches!(
+            read_res,
+            Err(CapabilityError::AccessDenied { .. })
+        ));
+
+        let write_res = local.write_file("escape_link", "overwrite");
+        assert!(matches!(
+            write_res,
+            Err(CapabilityError::AccessDenied { .. })
+        ));
+    }
+
     // --- NHÓM 7: SPOTLIGHTING & LETHAL TRIFECTA ---
     #[test]
     fn test_spotlighting_marker_separates_trusted_from_tainted() {
@@ -2498,6 +2667,15 @@ mod tests {
         assert!(clean_b.contains("[REDACTED_SECRET]"));
     }
 
+    #[test]
+    fn test_output_scrubber_handles_multibyte_bearer_token_safely() {
+        let scrubber = OutputScrubber::new(vec![]);
+        let input = "Header: Bearer khóa_bí_mật_123 và phần đuôi tiếng Việt";
+        let cleaned = scrubber.scrub_text(input);
+        assert!(cleaned.contains("[REDACTED_BEARER]"));
+        assert!(cleaned.ends_with(" và phần đuôi tiếng Việt"));
+    }
+
     // --- NHÓM 12: SANDBOX GUARD RAII ---
     #[test]
     fn test_sandbox_guard_cleans_directory_on_drop() {
@@ -2557,6 +2735,29 @@ mod tests {
 
         let res = vm.execute_program(&mut mock, prog);
         assert!(matches!(res, Err(VmError::OperationLimitExceeded { .. })));
+    }
+
+    #[test]
+    fn test_action_vm_read_file_respects_utf8_boundary() {
+        let mut mock = MockSandboxProvider::new();
+        mock.write_file("vn.txt", "Việt Nam").unwrap();
+        let limits = VmLimits {
+            max_operations: 5,
+            max_bytes_read: 64,
+            max_bytes_written: 64,
+        };
+        let mut vm = ActionVm::new(limits);
+        // "Việt" là 6 byte ('V'=1, 'i'=1, 'ệ'=3, 't'=1); cắt max_bytes=4 phải lùi về 2 ("Vi")
+        let out = vm
+            .execute_program(
+                &mut mock,
+                vec![ActionOp::ReadFile {
+                    path: "vn.txt".to_string(),
+                    max_bytes: 4,
+                }],
+            )
+            .unwrap();
+        assert_eq!(out[0], "Vi");
     }
 
     // --- NHÓM 14: RESULT TRUNCATOR ---

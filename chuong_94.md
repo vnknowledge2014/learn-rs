@@ -2,11 +2,11 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **Chương 94** của giáo trình `learn-rs` — một trong những điểm nút hạ tầng công nghệ quan trọng nhất thuộc **Chủ đề 27: Kiến trúc, Suy luận & Huấn luyện Hậu kỳ LLM Từ Số Không Bằng Rust Thuần `std`**.
 
-Sau khi đã nắm vững nền tảng biểu diễn từ vựng, đại số tuyến tính có bước nhảy (`Strided Tensor`) và động cơ vi phân ngược (`AutogradTape`) ở Chương 92, cũng như kiến trúc khối giải mã biến áp hiện đại (`RMSNorm`, `RoPE`, `SwiGLU`, `GQA`, `DeepSeek MLA`, `GatedDeltaNet` và `SparseMoE`) ở Chương 93, chúng ta đứng trước hai bài toán sống còn quyết định toàn bộ tính khả thi của một hệ thống trí tuệ nhân tạo quy mô lớn:
+Sau khi đã nắm vững nền tảng biểu diễn từ vựng, đại số tuyến tính có bước nhảy (`Strided Tensor`) và động cơ vi phân ngược (`AutogradTape`) ở [Chương 92](./chuong_92.md), cũng như kiến trúc khối giải mã biến áp hiện đại (`RMSNorm`, `RoPE`, `SwiGLU`, `GQA`, `DeepSeek MLA`, `GatedDeltaNet` và `SparseMoE`) ở [Chương 93](./chuong_93.md), chúng ta đứng trước hai bài toán sống còn quyết định toàn bộ tính khả thi của một hệ thống trí tuệ nhân tạo quy mô lớn (làm tiền đề trực tiếp cho huấn luyện hậu kỳ SFT/LoRA/DPO ở [Chương 95](./chuong_95.md), các thuật ngữ đối chiếu tại [GLOSSARY.md](./GLOSSARY.md)):
 
 1. **Làm thế nào để huấn luyện mạng nơ-ron hội tụ nhanh, ổn định và không bùng nổ gradient?**
    - Sự trỗi dậy của các mô hình ngôn ngữ biên giới (Frontier LLMs 2024–2026) cho thấy bộ tối ưu hóa kinh điển `AdamW` dù rất mạnh mẽ nhưng đang bộc lộ điểm nghẽn nghiêm trọng khi cập nhật các ma trận trọng số 2D ẩn: hiện tượng các giá trị kỳ dị (singular values) bị lệch pha, dẫn đến tốc độ học không đồng đều giữa các hướng không gian.
@@ -17,10 +17,10 @@ Sau khi đã nắm vững nền tảng biểu diễn từ vựng, đại số tu
    - Trong giai đoạn sinh tự hồi quy (autoregressive generation), việc tính toán lại toàn bộ ngữ cảnh quá khứ tại mỗi bước sinh token mới là một thảm họa tính toán $O(N^2)$. Giải pháp lưu đệm Khóa–Giá trị (**KV-cache**) giải quyết bài toán tính toán nhưng lại tạo ra **cuộc khủng hoảng bộ nhớ vật lý**.
    - Bộ nhớ KV-cache tăng tuyến tính theo độ dài chuỗi và số lượng phiên đồng thời. Nếu cấp phát các mảng liên tục tĩnh trong RAM/VRAM, hệ thống sẽ gánh chịu tới **60%–80% lãng phí bộ nhớ do phân mảnh ngoài (external fragmentation)** và dự phòng quá mức (over-reservation).
    - Kiến trúc **`PagedAttention`** (được tiên phong bởi vLLM) giải quyết triệt để vấn đề này bằng cách mượn tư tưởng phân trang bộ nhớ ảo của hệ điều hành: chia KV-cache thành các khối vật lý cố định (`PhysicalBlock`), quản lý qua bảng khối logic (`PagedKvBlockTable`), và hỗ trợ **Copy-on-Write (CoW)** không tốn chi phí khi rẽ nhánh hội thoại.
-   - Để tối ưu hóa sâu hơn nữa chi phí tác tử đa lượt (như đã phân tích tại Chương 86 và Chương 91), cấu trúc **`RadixPrefixTree`** (kiểu SGLang) lưu vết cây tiền tố các khối KV đã sinh, cho phép tái sử dụng ngay lập tức các đoạn prompt hệ thống dùng chung (`cache hit 100%`) mà không phải tính lại dù chỉ một phép nhân ma trận.
-   - Cuối cùng, để tăng tốc độ sinh token lên gấp 2–3 lần mà không làm thay đổi phân phối xác suất đầu ra, kỹ thuật **Giải mã suy đoán chính xác (`speculative_generate`)** sử dụng một mô hình nháp nhỏ gọn để đề xuất $K$ token trước khi mô hình lớn thẩm định trong một lần quét duy nhất. Toàn bộ trọng số của mô hình phục vụ được nén bằng **`Int8Linear`** lượng tử hóa đối xứng theo kênh, giảm một nửa dung lượng bộ nhớ mà vẫn bảo toàn độ tương đồng cosine $> 0,999$.
+   - Để tối ưu hóa sâu hơn nữa chi phí tác tử đa lượt (như đã phân tích tại [Chương 86](./chuong_86.md) và [Chương 91](./chuong_91.md)), cấu trúc **`RadixPrefixTree`** (kiểu SGLang) lưu vết cây tiền tố các khối KV đã sinh, cho phép tái sử dụng ngay lập tức các đoạn prompt hệ thống dùng chung (`cache hit 100%`) mà không phải tính lại dù chỉ một phép nhân ma trận.
+   - Cuối cùng, để tăng tốc độ sinh token lên gấp 2–3 lần mà không làm thay đổi phân phối xác suất đầu ra, kỹ thuật **Giải mã suy đoán chính xác (`speculative_decode_step`)** sử dụng một mô hình nháp nhỏ gọn để đề xuất $K$ token trước khi mô hình lớn thẩm định trong một lần quét duy nhất. Toàn bộ trọng số của mô hình phục vụ được nén bằng **`Int8Linear`** lượng tử hóa đối xứng theo kênh, giảm một nửa dung lượng bộ nhớ mà vẫn bảo toàn độ tương đồng cosine $> 0,999$.
 
-Tất cả các cơ chế trên sẽ được chúng ta kiến tạo hoàn toàn bằng **Rust 2024 thuần `std`**, không sử dụng bất kỳ thư viện bên ngoài nào, tuân thủ nghiêm ngặt nguyên tắc named fields, không cảnh báo biên dịch (`-D warnings`) và cấm tuyệt đối định danh phi ASCII (`-F non-ascii-idents`).
+Tất cả các cơ chế trên sẽ được chúng ta kiến tạo hoàn toàn bằng **Rust 2024 thuần `std`** trong [`code/ch94/src/main.rs`](./code/ch94/src/main.rs) với `#![forbid(unsafe_code)]`, không sử dụng bất kỳ thư viện bên ngoài nào, tuân thủ nghiêm ngặt nguyên tắc named fields, không cảnh báo biên dịch (`-D warnings`) và cấm tuyệt đối định danh phi ASCII (`-F non-ascii-idents`).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
@@ -54,6 +54,14 @@ Tất cả các cơ chế trên sẽ được chúng ta kiến tạo hoàn toàn
 | **`speculative_generate`** | Tăng tốc độ giải mã suy đoán: mô hình nhỏ sinh nhanh $K$ token, mô hình lớn thẩm định trong một lượt xuôi duy nhất | Phân phối thực nghiệm khớp 100% phân phối mô hình đích qua $2.000$ mẫu; tốc độ sinh đạt $> 1.0$ token trên mỗi bước thẩm định |
 | **`Int8Linear`** | Nén trọng số ma trận xuống số nguyên 8-bit đối xứng theo từng hàng/kênh, tiết kiệm 50% bộ nhớ lưu trữ | Độ tương đồng Cosine giữa trọng số giải lượng tử hóa và trọng số thực gốc đạt $> 0,999$ |
 | **Mô hình vi mô `MicroCausalModel`** | Kiểm chứng tính đúng đắn của toàn bộ đường ống huấn luyện từ đầu tới cuối | Đạo hàm giải tích khớp sai phân hữu hạn trung tâm sai số $< 10^{-6}$; tiền huấn luyện làm giảm tổn thất $\mathcal{L}_{\text{final}} < 0,35 \times \mathcal{L}_{\text{init}}$ |
+
+### Mục tiêu học tập của chương:
+- Đóng gói chuỗi nhân quả bằng `CausalDataLoader` và kẹp chuẩn L2 gradient an toàn.
+- Cài đặt bộ tối ưu `AdamW` tách rời suy giảm trọng số kèm hiệu chỉnh chệch.
+- Trực giao hóa ma trận 2D qua chuỗi lặp Newton–Schulz năm bước trong `Muon`.
+- Điều tiết tốc độ học ba pha `Warmup`, `Stable` và `Decay` bằng `WsdSchedule`.
+- Quản lý KV-cache phân trang Copy-on-Write với `PagedKvBlockTable` và cây tiền tố `RadixPrefixTree`.
+- Tăng tốc suy luận bằng lấy mẫu `min-p`, giải mã suy đoán và lượng tử `Int8Linear`.
 
 ---
 
@@ -322,6 +330,20 @@ Lịch WSD chia quá trình học thành 3 pha rõ rệt:
 2. **Pha Ổn định (`Stable`, $T_w \le t < T_w + T_s$)**: Giữ nguyên tuyệt đối ở mức trần $\eta_{\text{base}}$. Mô hình duy trì khả năng khám phá và tích lũy tri thức tối đa. Mọi điểm kiểm tra (checkpoint) trong pha này đều có thể dùng làm mốc khởi đầu để tiếp tục huấn luyện trên dữ liệu mới mà không bị suy giảm tốc độ học.
 3. **Pha Phân rã (`Decay`, $T_w + T_s \le t \le T_{\text{total}}$)**: Giảm dần theo hàm cosin từ $\eta_{\text{base}}$ về $\eta_{\min}$ để tinh chỉnh hội tụ vào đáy cực tiểu địa phương.
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng các cơ chế cốt lõi của động cơ tiền huấn luyện (`AdamW`, `Muon` và `WsdSchedule`):
+
+1. Tại sao ở bước học $t = 1$, bộ tối ưu `AdamW` cần chia cho hệ số hiệu chỉnh chệch $(1 - \beta_1^t)$ và $(1 - \beta_2^t)$, đồng thời việc tách rời suy giảm trọng số $\eta_t \lambda \theta_{t-1}$ khác gì với $L_2$ regularization trong Adam cổ điển?
+2. Trong `muon_orthogonalize`, vì sao ta phải chuẩn hóa theo $\lVert M \rVert_F + 10^{-7}$ trước khi lặp đa thức bậc 5 với $(3.4445, -4.7750, 2.0315)$, vì sao phải chuyển vị nếu `rows > cols`, và vì sao các tham số `Vector1D` (`embed`, `lm_head`) không được định tuyến vào Muon?
+3. Khi cần kéo dài chuỗi huấn luyện thêm $200$ tỷ token từ một điểm kiểm tra giữa chu kỳ, tại sao `WsdSchedule` vượt trội hơn `CosineSchedule`?
+
+- **Phân tích**:
+  1. Vì $m_0 = 0$ và $v_0 = 0$, ở bước $t = 1$ mô-men thô bị kéo sát về $0$: $m_1 = (1 - \beta_1) g_1 = 0.1 g_1$. Chia cho $(1 - \beta_1^1) = 0.1$ khôi phục đúng quy mô $\hat{m}_1 = g_1$. Khi tách rời *weight decay*, mỗi trọng số suy giảm trực tiếp theo tỷ lệ cố định $\eta_t \lambda \theta_{t-1}$ thay vì bị cộng vào gradient rồi chia cho $\sqrt{\hat{v}_t}$ — nhờ vậy các trọng số có gradient lớn không bị giảm tốc độ suy giảm oan uổng.
+  2. Phép chia $\lVert M \rVert_F$ ép $\sum \sigma_i^2 = 1.0 \implies \sigma_{\max} \le 1.0$, đảm bảo mọi giá trị kỳ dị nằm trọn trong miền hút $(0, 1.15)$ của đa thức $f(\sigma) = 3.4445\sigma - 4.7750\sigma^3 + 2.0315\sigma^5$ để hội tụ về $1.0$. Chuyển vị khi `rows > cols` giúp ma trận Gram $X X^\top$ luôn mang kích thước nhỏ $\min(R, C) \times \min(R, C)$ và đảm bảo đối xứng chuyển vị `< 1e-12`. Vector `1D` như `embed` hay `lm_head` không biểu diễn biến đổi tuyến tính giữa các chiều ẩn nên khái niệm mặt cầu trực giao không có ý nghĩa; chúng cần tốc độ thích nghi riêng cho từng từ vựng qua `AdamW`.
+  3. Ở `CosineSchedule`, đường cong tốc độ học giảm đơn điệu gắn chặt với `total_steps` cố định trước: muốn học thêm dữ liệu sẽ phải tăng lại `lr` gây sốc phân phối. Với `WsdSchedule`, mọi checkpoint trong pha `Stable` đều giữ nguyên tốc độ học đỉnh $\eta_{\text{base}}$, cho phép tiếp tục huấn luyện liền mạch và chỉ kích hoạt pha `Decay` khi sẵn sàng phát hành.
+</details>
+
 ---
 
 ### 3.5 Bộ nhớ đệm KV và Chú ý nhóm truy vấn (GQA)
@@ -452,6 +474,20 @@ Bây giờ, khi đứng ở tầng hạ tầng phục vụ suy luận của Chư
 - **Quy tắc vàng của tác tử tự hành**:
   Mọi tác tử (Coding Agent) phải giữ cho phần đầu của ngữ cảnh **bất biến tuyệt đối**. Mọi thông tin mới (kết quả chạy lệnh, nội dung tệp vừa đọc) phải được nối thêm vào đuôi (`append-only`). Bất kỳ thao tác xáo trộn nào (như đảo vị trí tài liệu RAG giữa các lượt) sẽ biến cây Radix thành vô dụng, làm sụp đổ hoàn toàn thông lượng của hệ thống serving.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng cơ chế phân trang `PagedKvBlockTable` và cây tiền tố `RadixPrefixTree`:
+
+1. Khi gọi `fork_sequence` trên một chuỗi đang giữ `8` khối vật lý có `block_size = 16`, chi phí sao chép bộ nhớ tức thời bằng bao nhiêu, và điều gì xảy ra bên trong `append_kv` khi nhánh con ghi token đầu tiên tiếp theo nếu khối cuối mới chứa `10/16` token?
+2. Trong `RadixPrefixTree::insert`, khi chèn chuỗi `[10, 20, 50, 60]` vào cây đã chứa `[10, 20, 30, 40]`, phép tách cạnh (*edge splitting*) sắp xếp lại các nút như thế nào, và vì sao `evict_lru` chỉ chọn nút lá có `children.is_empty() && !pinned`?
+3. Nếu một tác tử lập trình chèn dấu thời gian thay đổi liên tục vào đầu System Prompt ở mỗi lượt gọi LLM, điều gì xảy ra với tỷ lệ cache hit của `RadixPrefixTree`?
+
+- **Phân tích**:
+  1. `fork_sequence` không sao chép một byte nào của mảng `keys`/`values`: nó chỉ nhân bản vector `block_ids` và tăng `ref_counts` của `8` khối lên `+1` (độ phức tạp $O(B)$ khối). Khi nhánh con ghi token thứ `11` vào khối cuối đang có `ref_counts[last_id] > 1`, `append_kv` kích hoạt *Copy-on-Write*: xin cấp một `fresh_id` mới, sao chép `10` token cũ sang khối mới, giảm `ref_counts[last_id]` đi `1` rồi mới ghi token mới vào `fresh_id` — giữ nguyên vẹn lịch sử của nhánh cha.
+  2. Nút cạnh `[10, 20, 30, 40]` được tách đôi thành nút trung gian chứa tiền tố chung `[10, 20]` làm cha của hai nút con: nút cũ rút gọn thành `[30, 40]` (giữ nguyên các khối cũ) và nút lá mới `[50, 60]`. Việc `evict_lru` chỉ thu hồi nút lá không bị ghim đảm bảo không bao giờ xóa nhầm một tiền tố trung gian đang được các nhánh con phía dưới dùng chung hoặc tiền tố hệ thống được bảo vệ bởi `pin_node`.
+  3. Cây tiền tố Radix so khớp tuần tự từ vị trí token `0`. Chỉ cần một token động thay đổi ở đầu prompt, `match_prefix` trượt ngay tại cạnh gốc (`cache hit = 0`), buộc động cơ suy luận phải tính lại *prefill* cho toàn bộ hàng nghìn token phía sau — phá vỡ bất biến `PrefixStablePrompt` đã thiết lập ở Chương 86.
+</details>
+
 ---
 
 ### 3.8 Bộ lấy mẫu Token (`TokenSampler` & Kỹ thuật `min-p`)
@@ -513,8 +549,7 @@ Vì với hai số thực bất kỳ $a, b$, ta luôn có đẳng thức $\min(a
 - Nếu $p(x) < q(x)$: $\min(q(x), p(x)) = p(x)$ và $\max(0, p(x) - q(x)) = 0 \implies p(x) + 0 = p(x)$.
 
 Như vậy:
-$$\mathbb{P}(\text{xuất } x) = p(x), \quad \forall x \in \mathcal{V}$$
-$$\tag*{$\blacksquare$}$$
+$$\mathbb{P}(\text{xuất } x) = p(x), \quad \forall x \in \mathcal{V} \qquad \blacksquare$$
 
 *Hệ quả*: Tỷ lệ chấp nhận $\alpha = \sum \min(p(x), q(x))$ càng cao thì tốc độ sinh càng lớn, nhưng phân phối của chuỗi đầu ra luôn luôn là phân phối thuần khiết của mô hình lớn $M_p$.
 
@@ -536,11 +571,74 @@ Ta áp dụng lượng tử hóa đối xứng theo từng hàng (Per-Channel Sy
 
 Phép nhân tích vô hướng có thể được tính toán bằng các tập lệnh số nguyên siêu tốc (SIMD INT8), tiết kiệm 50% băng thông bộ nhớ trong khi độ tương đồng cosine giữa trọng số xấp xỉ và trọng số thực gốc luôn vượt ngưỡng $0,999$.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng toán học đằng sau bộ lấy mẫu `TokenSampler`, giải mã suy đoán `speculative_decode_step` và lượng tử `Int8Linear`:
+
+1. So với ngưỡng cố định `top_p = 0.9`, bộ lọc `min_p = 0.1` xử lý khác biệt ra sao trong hai thái cực: (a) mô hình cực kỳ tự tin với $p_{\max} = 0.92$, và (b) mô hình phân vân giữa `20` từ hợp lý với $p_{\max} = 0.08$?
+2. Trong `speculative_decode_step`, giả sử mô hình nháp có chất lượng kém với $q(x) > p(x)$ tại token $\tilde{x}$. Cơ chế kiểm tra $u < \min(1, p(\tilde{x})/q(\tilde{x}))$ và lấy mẫu từ phần dư $\max(0, p - q)$ đảm bảo bất biến gì, và vì sao cần nhánh dự phòng khi `res_sum <= 1e-12`?
+3. Trong `Int8Linear::quantize`, vì sao ta chọn biên đối xứng `[-127, 127]` (`scale = max_abs / 127.0`) cho từng hàng thay vì chọn một `scale` chung cho toàn ma trận hoặc dùng cả giá trị `-128`?
+
+- **Phân tích**:
+  1. Ở thái cực (a) ($p_{\max} = 0.92$), `min_p * p_max = 0.092` lập tức quét sạch mọi token nhiễu có xác suất `< 9.2%`, trong khi `top_p = 0.95` dễ kéo theo nhiều token đuôi có xác suất rác. Ở thái cực (b) ($p_{\max} = 0.08$), `min_p * p_max = 0.008` tự động nới lỏng ngưỡng lọc xuống `0.8%`, giữ lại đa dạng ứng viên sáng tạo hợp ngữ cảnh.
+  2. Ở mọi từ vựng $x$, tổng xác suất được chấp nhận trực tiếp $\min(q(x), p(x))$ cộng với xác suất được cứu vớt qua phần dư $\max(0, p(x) - q(x))$ luôn bằng chính xác $p(x)$: mô hình đích không bao giờ bị bóp méo phân phối. Nhánh `if res_sum > 1e-12` chặn chia cho `0` (`NaN`) trong trường hợp hiếm hoi $q$ trùng khít hoặc bao phủ $p$ theo sai số làm tròn dấu phẩy động.
+  3. Chuẩn hóa theo từng hàng (*per-channel*) giúp một hàng có biên độ trọng số lớn (outlier) không làm mất độ phân giải lượng tử của các hàng có biên độ nhỏ trong cùng ma trận. Giữ miền đối xứng `[-127, 127]` đảm bảo điểm `0.0` ánh xạ chính xác vào số nguyên `0` không cần `zero_point`, đơn giản hóa phép tích vô hướng INT8 trên phần cứng.
+</details>
+
+---
+
+### 3.11. Bảng Đối chiếu Liên Ngôn ngữ/Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Việc hiện thực hóa trọn vẹn cả đường ống tiền huấn luyện (`AdamW`, `Muon`, `WsdSchedule`) lẫn động cơ phục vụ suy luận (`PagedKvBlockTable`, `RadixPrefixTree`, `speculative_decode_step`, `Int8Linear`) cho thấy lý do Rust 2024 ngày càng được lựa chọn cho tầng hạ tầng hệ thống AI:
+
+| Trục kỹ thuật | `Python / PyTorch` | `C++20 / CUDA` (`vLLM` / `SGLang` / `llama.cpp`) | `Rust 2024` (`ch94` thuần `std`) |
+|---|---|---|---|
+| **Định tuyến `Muon` + `AdamW`** | Tự viết vòng lặp phân loại tensor qua `param.ndim == 2`, dễ sót tham số hoặc trộn nhầm `embed` vào `Muon` tại runtime. | Cần quản lý con trỏ trạng thái động lượng thủ công cho từng nhóm tensor; dễ rò rỉ hoặc sai lệch stride khi chuyển vị. | Kiểu `enum ParamKind` (`Matrix2D`, `Vector1D`) ép kiểm tra vét cạn lúc biên dịch; `muon_orthogonalize` đối xứng chuyển vị `< 1e-12`. |
+| **Phân trang KV & Copy-on-Write** | Khó giữ hiệu năng thấp tầng trong Python thuần; thường phải bọc lớp C++ quản lý con trỏ block. | Dễ gặp lỗi *Use-After-Free* hoặc *Double Free* trên `ref_counts` và con trỏ block khi nhiều luồng fork giải phóng chéo. | `PhysicalBlockPool::dec_ref` khẳng định `ref_counts > 0`; Borrow Checker ngăn ghi đè trực tiếp giữa hai khối cùng `Vec` (`E0502`). |
+| **Cây tiền tố `RadixPrefixTree`** | Quản lý nút cây bằng đối tượng Python tạo áp lực lớn lên Garbage Collector và phân mảnh bộ nhớ. | Cây nút dùng con trỏ thô hoặc `shared_ptr` dễ tạo chu trình tham chiếu hoặc sai vòng đời khi tách cạnh (*edge splitting*). | Lưu trữ phẳng trong `Vec<RadixNode>` kèm chỉ số nguyên và `BTreeMap<u32, usize>`, duyệt và thu hồi LRU tất định 100%. |
+| **Giải mã suy đoán & `TokenSampler`** | Thao tác sort/lọc phân phối tốn chi phí cấp phát tensor trung gian mỗi bước token đơn lẻ. | `std::sort` trên `float` có `NaN` vi phạm *strict weak ordering*, gây **Undefined Behavior**; dễ chia `0` ở nhánh phần dư. | `b.0.total_cmp(&a.0)` kèm `then_with` phá hòa tất định an toàn tuyệt đối với `NaN`; tách riêng `draft_rng` và `verifier_rng`. |
+| **Lượng tử hóa `Int8Linear` & Độc lập** | Cần PyTorch/bitsandbytes + driver CUDA hàng gigabyte để chạy và kiểm chứng định lượng. | Phụ thuộc hệ sinh thái build CMake/CUDA theo từng kiến trúc phần cứng. | `#![forbid(unsafe_code)]`, `0` crate ngoài, `36` test kiểm chứng từ sai phân `< 1e-6` đến cosine `> 0.999` chạy trong `< 0.2 s`. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Mượn kép nguồn và đích trên cùng `Vec<PhysicalBlock>` khi Copy-on-Write (`E0502`)**:
+   - ❌ **Đối mẫu**: Viết `pool.blocks[fresh_id].keys.copy_from_slice(&pool.blocks[last_id].keys)` khiến trình biên dịch từ chối với `E0502` vì không chứng minh được `fresh_id != last_id`.
+   - ✅ **Chuẩn mực Rust 2024**: Đóng gói thao tác đọc khối nguồn vào khối scope cục bộ `{ let src = &pool.blocks[last_id]; ... }` để kết thúc lượt mượn bất biến trước khi ghi vào `pool.blocks[fresh_id]`.
+2. **Xung đột mẫu tham chiếu ngầm định trong Rust 2024 khi so khớp cạnh Radix**:
+   - ❌ **Đối mẫu**: Dùng `.take_while(|(&a, &b)| a == b)` trên bộ lặp của cặp `(&u32, &u32)`, gây lỗi `cannot explicitly dereference within an implicitly-borrowing pattern` ở Edition 2024.
+   - ✅ **Chuẩn mực Rust 2024**: Khớp mẫu tường minh tầng tham chiếu ngoài cùng `.take_while(|&(a, b)| *a == *b)` để biên dịch sạch và rõ ràng ý nghĩa con trỏ.
+3. **Sắp xếp phân phối xác suất chứa `NaN` hoặc phá hòa không xác định trong `TokenSampler`**:
+   - ❌ **Đối mẫu**: Gọi `b.0.partial_cmp(&a.0).unwrap()` — chỉ một logit tràn `NaN` sẽ làm sập cả máy chủ phục vụ suy luận bằng `panic!`.
+   - ✅ **Chuẩn mực Rust 2024**: Dùng `b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1))` để áp đặt thứ tự toàn phần IEEE 754 và phá hòa tất định theo ID token nhỏ hơn.
+4. **Dùng chung một `&mut rng` trong `speculative_decode_step` (`E0499`) và chia cho `0` ở phần dư**:
+   - ❌ **Đối mẫu**: Bắt giữ `&mut rng` trong closure `draft_fn` đồng thời truyền `&mut rng` cho verifier (`E0499`), hoặc chia thẳng `residual / res_sum` sinh `NaN` khi `res_sum == 0.0`.
+   - ✅ **Chuẩn mực Rust 2024**: Tách hai bộ sinh `draft_rng` và `verifier_rng` độc lập theo đúng kiến trúc hai mô hình, đồng thời chèn nhánh dự phòng `if res_sum > 1e-12`.
+5. **Trả về tuple lồng nhau hoặc thiếu kiểm tra biên dịch chuyển nhân quả trong `CausalDataLoader`**:
+   - ❌ **Đối mẫu**: Trả về `Option<(Vec<Vec<u32>>, Vec<Vec<u32>>)>` gây `clippy::type_complexity` hoặc quên `saturating_sub(1)` khi cắt lát mục tiêu `tokens[start + 1..start + seq_len + 1]`.
+   - ✅ **Chuẩn mực Rust 2024**: Đóng gói thành struct có tên trường `CausalBatch { inputs, targets }` và kiểm tra `total_usable = self.tokens.len().saturating_sub(1)`.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn thực chiến đã được cài đặt và kiểm chứng hoàn chỉnh tại `code/ch94/src/main.rs`. Dưới đây là phân tích chi tiết các khối mã đại diện cốt lõi cùng các quyết định thiết kế tinh vi theo chuẩn Rust 2024.
+Toàn bộ mã nguồn thực chiến đã được cài đặt và kiểm chứng hoàn chỉnh tại [`code/ch94/src/main.rs`](./code/ch94/src/main.rs) (`100%` Rust 2024 thuần `std`, `#![forbid(unsafe_code)]`, `0` `#[allow(dead_code)]`). Dưới đây là bảng dẫn hướng toàn bộ `13` phân khu của crate cùng phân tích chi tiết các khối mã đại diện cốt lõi.
+
+### Bảng dẫn hướng 13 phân khu trong `code/ch94/src/main.rs`
+
+| Phân khu trong `main.rs` | Kiểu & hàm cốt lõi | Mục phân tích tương ứng & vai trò |
+|---|---|---|
+| **1. PRNG & Đại số tuyến tính** | `SplitMix64`, `transpose`, `matmul`, `dot_product`, `cosine_similarity` | Nền tảng số học tất định và kiểm chứng sai lệch `< 1e-12` |
+| **2. Dữ liệu nhân quả & Kẹp L2** | `CausalBatch`, `CausalDataLoader`, `clip_grad_norm_l2` | Mục 4.1: Dịch chuyển mục tiêu $y_t = x_{t+1}$, chặn nổ gradient |
+| **3. Lịch học Cosine & WSD** | `CosineSchedule`, `WsdSchedule` | Điều tiết $\eta_t$ liên tục qua pha Warmup, Stable và Decay |
+| **4. Bộ tối ưu AdamW & Muon** | `AdamW`, `muon_orthogonalize`, `ParamKind`, `MuonOptimizer` | Mục 4.2–4.3: Newton–Schulz 5 bước cho 2D, AdamW cho 1D |
+| **5. KV-Cache & RoPE** | `rope_rotate`, `GqaConfig`, `KvCache::step_decode` | Giải mã từng bước GQA khớp hoàn toàn với prefill nhân quả |
+| **6. PagedAttention (CoW)** | `PhysicalBlock`, `PhysicalBlockPool`, `PagedKvBlockTable` | Mục 4.4: Bể khối cố định, đếm tham chiếu và Copy-on-Write |
+| **7. RadixPrefixTree (SGLang)** | `RadixNode`, `RadixPrefixTree` (`match_prefix`, `insert`, `evict_lru`) | Mục 4.5: Khớp tiền tố, tách cạnh động và dọn dẹp LRU có ghim |
+| **8. Bộ lấy mẫu Token** | `TokenSampler` (`min-p`, `top-k`, `top-p`, `total_cmp`) | Lọc phân phối theo ngưỡng động `min_p * p_max` tất định |
+| **9. Giải mã suy đoán** | `SpeculativeStepResult`, `speculative_decode_step` | Mục 4.6: Thẩm định song song và lấy mẫu phần dư không chệch |
+| **10. Lượng tử hóa Int8** | `Int8Linear` (`quantize`, `forward`, `dequantize`) | Mục 4.7: Nén đối xứng theo kênh với cosine `> 0.999` |
+| **11. Mô hình Micro-LLM** | `MicroCausalModel`, `MicroCausalGradients` | Mục 4.8: Forward/backward giải tích đối chiếu sai phân `< 1e-6` |
+| **12–13. Pipeline & Kiểm thử** | `fn main()`, `#[cfg(test)] mod tests` (`36` unit test) | Mục 4.9: Chạy thử toàn đường ống và khóa chặt mọi bất biến |
 
 ---
 
@@ -1135,7 +1233,47 @@ Kiểm thử `test_micro_llm_analytical_grad_vs_finite_difference` đã chứng 
 
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+### 4.9. Giải phẫu luồng chạy `fn main()` & Bộ 36 kiểm thử tất định
+
+Khi biên dịch và chạy trực tiếp [`code/ch94/src/main.rs`](./code/ch94/src/main.rs) với `rustc --edition 2024 -D warnings`, `fn main()` thực thi tuần tự 5 kịch bản kiểm chứng thực tế trên cùng một seed `SplitMix64::new(42)` và in ra kết quả tất định:
+
+```text
+=== CHƯƠNG 94: TIỀN HUẤN LUYỆN (ADAMW, MUON, WSD) & ĐỘNG CƠ PHỤC VỤ SUY LUẬN ===
+Cài đặt 100% Rust thuần 2024 không phụ thuộc thư viện ngoài.
+
+1. Khảo sát trực giao hóa Newton-Schulz 5 bước của Muon:
+   Độ lệch chuyển vị đối xứng cao/rộng: < 1e-12
+   Đường chéo Gram ma trận trực giao: [1.1437 1.1425 1.1895 1.1833 ]
+
+2. Tiến trình tốc độ học theo lịch WSD (10 warmup, 20 stable, 20 decay):
+   Bước  0: lr = 0.000100
+   Bước  5: lr = 0.005050
+   Bước 10: lr = 0.010000
+   Bước 20: lr = 0.010000
+   Bước 30: lr = 0.010000
+   Bước 40: lr = 0.005050
+   Bước 50: lr = 0.000100
+
+3. Phân trang bộ nhớ đệm KV Copy-on-Write kiểu vLLM:
+   Chuỗi 1: 6 token, sử dụng 2 khối vật lý (Khối trống còn lại: 14)
+   Sau khi rẽ nhánh Chuỗi 2 (CoW): Khối trống còn lại không đổi: 14
+   Sau khi ghi vào Chuỗi 2 (kích hoạt CoW): Khối trống còn lại: 13
+
+4. Cây tiền tố RadixPrefixTree & Giải mã suy đoán:
+   Radix prefix hit: 4 tokens, tái sử dụng blocks [10, 11]
+   Speculative decoding (K=3): chấp nhận 3/3 nháp, tổng phát 4 token (bonus: true)
+
+5. Lượng tử hóa đối xứng Int8Linear (Per-Channel):
+   Độ tương đồng Cosine sau lượng tử hóa: 0.999995 (> 0.999)
+```
+
+- Đường chéo ma trận Gram sau `5` bước Newton–Schulz nằm gọn trong `[1.14, 1.19]` (nằm trong dải hội tụ `[0.45, 1.35]`).
+- `fork_sequence` giữ nguyên `14` khối trống cho đến khi `append_kv` kích hoạt sao chép khối cuối mới tiêu tốn thêm `1` khối thành `13`.
+- Toàn bộ `36` unit test trong `#[cfg(test)] mod tests` kiểm chứng từ khớp `KvCache::step_decode` với GQA prefill (`< 1e-12`), phân phối chuẩn `speculative_decode_step` qua `2.000` mẫu, đến hội tụ giảm tổn thất `< 0.35 * loss_init` của `MicroCausalModel` dưới `MuonOptimizer`.
+
+---
+
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
 
 Khi xây dựng các hệ thống tối ưu hóa và phục vụ suy luận bằng Rust thuần, bạn sẽ thường xuyên đối mặt với các lỗi biên dịch đặc thù của hệ thống sở hữu bộ nhớ tĩnh và phiên bản Rust 2024. Bảng tra cứu dưới đây tổng hợp các lỗi kinh điển cùng giải pháp triệt để:
 
@@ -1147,7 +1285,7 @@ Khi xây dựng các hệ thống tối ưu hóa và phục vụ suy luận bằ
 | **`clippy::needless-range-loop: the loop variable is used to index x`** | Dùng chỉ số `for col in 0..in_features { ... x[col] ... }` khiến trình biên dịch phải chèn mã kiểm tra giới hạn biên tại mỗi vòng lặp runtime. | Chuyển sang sử dụng iterator: `for (col, &x_val) in x.iter().enumerate()`. |
 | **`E0499: cannot borrow rng as mutable more than once at a time`** | Khi kiểm thử giải mã suy đoán, closure mô phỏng mô hình nháp mượn khả biến `&mut rng` bên trong thân hàm, trong khi hàm giải mã chính cũng nhận `&mut rng` làm đối số thẩm định. | Tách rời trạng thái ngẫu nhiên: sử dụng hai bộ sinh số ngẫu nhiên độc lập `draft_rng` và `verifier_rng` (phản ánh đúng bản chất hai tiến trình phân tán độc lập trong thực tế). |
 | **`clippy::useless-vec: useless use of vec!`** | Khởi tạo mảng đếm tạm thời trong test bằng `let mut counts = vec![0usize; 3];` gây cấp phát vùng nhớ heap không cần thiết khi kích thước đã cố định. | Thay thế bằng mảng tĩnh trên stack: `let mut counts = [0usize; 3];`. |
-| **`Mất tính trực giao / Bùng nổ Gram Matrix trong Muon`** | Khởi tạo ma trận Newton–Schulz mà không chia chuẩn Frobenius $\|M\|_F$, hoặc hệ số lặp đa thức bậc 3 bị sai dấu làm các trị riêng văng ra ngoài bán kính hội tụ. | Bắt buộc chuẩn hóa $X_0 = M / (\|M\|_F + 10^{-7})$ và sử dụng chính xác bộ ba hệ số $(3.4445, -4.7750, 2.0315)$; kiểm tra đường chéo Gram nằm trong $[0.45, 1.35]$. |
+| **`Mất tính trực giao / Bùng nổ Gram Matrix trong Muon`** | Khởi tạo ma trận Newton–Schulz mà không chia chuẩn Frobenius $\lVert M \rVert_F$, hoặc hệ số lặp đa thức bậc 3 bị sai dấu làm các trị riêng văng ra ngoài bán kính hội tụ. | Bắt buộc chuẩn hóa $X_0 = M / (\lVert M \rVert_F + 10^{-7})$ và sử dụng chính xác bộ ba hệ số $(3.4445, -4.7750, 2.0315)$; kiểm tra đường chéo Gram nằm trong $[0.45, 1.35]$. |
 | **`Tràn số 0/0 (NaN) trong Speculative Residual Sampling`** | Khi phân phối của mô hình nháp $q$ bao phủ hoàn toàn phân phối đích $p$, hiệu số $\max(0, p - q)$ bằng 0 trên toàn bộ từ vựng, dẫn đến mẫu số $\sum \text{residual} = 0$. | Bổ sung chốt bảo vệ `if res_sum > 1e-12 { ... } else { sample_from_distribution(&p_dist, rng) }`. |
 
 ---
@@ -1155,7 +1293,7 @@ Khi xây dựng các hệ thống tối ưu hóa và phục vụ suy luận bằ
 ### Nghiên cứu tình huống 1: Lỗi mượn kép trong cơ chế Copy-on-Write (E0502)
 
 #### Mã nguồn gây lỗi:
-```rust
+```rust,ignore
 // CỐ TÌNH LỖI: Mượn vừa khả biến vừa bất biến trên cùng một Vec<PhysicalBlock>
 let fresh_id = pool.allocate_block().unwrap();
 let existing_tokens = pool.blocks[last_id].num_tokens;
@@ -1201,7 +1339,7 @@ pool.blocks[fresh_id].values[..existing_tokens * kv_dim].copy_from_slice(&src_va
 ### Nghiên cứu tình huống 2: Xung đột mẫu tham chiếu ngầm định trong Rust 2024 Edition
 
 #### Mã nguồn gây lỗi:
-```rust
+```rust,ignore
 // CỐ TÌNH LỖI trong Rust 2024:
 let common = edge_tokens
     .iter()
@@ -1236,7 +1374,7 @@ let common = edge_tokens
 ### Nghiên cứu tình huống 3: Mượn khả biến trùng lặp PRNG trong kiểm thử giải mã suy đoán (E0499)
 
 #### Mã nguồn gây lỗi:
-```rust
+```rust,ignore
 // CỐ TÌNH LỖI:
 let mut rng = SplitMix64::new(42);
 let res = speculative_decode_step(
@@ -1300,14 +1438,14 @@ let res = speculative_decode_step(
    - `PagedAttention` loại bỏ phân mảnh bộ nhớ ngoài của KV-cache, cung cấp cơ chế Copy-on-Write miễn phí cho các tác tử rẽ nhánh.
    - `RadixPrefixTree` biến việc xử lý các prompt hệ thống lặp lại thành con số 0 qua cấu trúc cây tiền tố LRU.
    - `TokenSampler` với kỹ thuật `min-p` tự động thanh lọc các token rác dựa trên độ tin cậy của token dẫn đầu.
-   - `speculative_generate` tăng tốc độ sinh từ 1.5 đến 3 lần mà không làm suy giảm dù chỉ một phần triệu chất lượng văn bản.
+   - `speculative_decode_step` tăng tốc độ sinh từ 1.5 đến 3 lần mà không làm suy giảm dù chỉ một phần triệu chất lượng văn bản.
    - `Int8Linear` nén một nửa dung lượng lưu trữ với độ tương đồng cosine $> 0,999$.
 
 ---
 
 ### Bài tập rèn luyện
 
-Dưới đây là 3 bài tập nâng cao giúp bạn làm chủ toàn diện các cơ chế này. Mỗi bài tập đều đi kèm lời giải bằng mã nguồn Rust 2024 hoàn chỉnh, biên dịch sạch không phụ thuộc thư viện ngoài.
+Dưới đây là 5 bài tập thực chiến giúp bạn làm chủ toàn diện các cơ chế này. Mỗi bài tập đều đi kèm gợi ý và lời giải bằng mã nguồn Rust 2024 hoàn chỉnh, tích hợp trực tiếp với API của crate [`code/ch94/src/main.rs`](./code/ch94/src/main.rs).
 
 ---
 
@@ -1315,38 +1453,29 @@ Dưới đây là 3 bài tập nâng cao giúp bạn làm chủ toàn diện cá
 
 **Đề bài**:
 Trong các tác tử suy luận phức tạp, việc cố định nhiệt độ `temperature` là không tối ưu. Khi mô hình có độ bất định cao (entropy của phân phối logit lớn), ta muốn nhiệt độ tự động hạ thấp để ép mô hình suy luận chặt chẽ; khi mô hình tự tin (entropy thấp), ta muốn giữ nguyên nhiệt độ để câu trả lời tự nhiên.
-Hãy cài đặt hàm `adaptive_entropy_sample(logits: &[f64], base_temp: f64, max_entropy: f64, rng: &mut SplitMix64) -> usize`.
+Hãy cài đặt hàm `adaptive_entropy_sample(logits: &[f64], base_temp: f64, max_entropy_ref: f64, rng: &mut SplitMix64) -> usize`.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 1</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Tính phân phối Softmax chuẩn ở $T = 1.0$ (nhớ trừ `max_l` trước `exp()`), đo entropy Shannon $H = -\sum_{p_i > 10^{-12}} p_i \ln p_i$, chuẩn hóa tỷ lệ `ratio = (entropy / max_entropy_ref.max(1e-6)).clamp(0.5, 2.0)` rồi tái tính Softmax theo `effective_temp = (base_temp / ratio).max(0.01)` và lấy mẫu bằng `sample_from_distribution(&final_probs, rng)`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-/// Bộ sinh số SplitMix64 tối giản phục vụ bài tập
-pub struct SimpleRng(u64);
-impl SimpleRng {
-    pub fn new(seed: u64) -> Self { Self(seed) }
-    pub fn next_f64(&mut self) -> f64 {
-        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        ((z ^ (z >> 31)) >> 11) as f64 / ((1u64 << 53) as f64)
-    }
-}
-
-/// Lấy mẫu thích nghi theo Entropy Shannon của phân phối
+/// Lấy mẫu thích nghi theo Entropy Shannon của phân phối, tái sử dụng `SplitMix64` và `sample_from_distribution` từ crate `ch94`.
 pub fn adaptive_entropy_sample(
     logits: &[f64],
     base_temp: f64,
     max_entropy_ref: f64,
-    rng: &mut SimpleRng,
+    rng: &mut SplitMix64,
 ) -> usize {
     assert!(!logits.is_empty());
     // 1. Tính Softmax chuẩn ở nhiệt độ 1.0 để đo Entropy
     let max_l = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let mut probs: Vec<f64> = logits.iter().map(|&l| (l - max_l).exp()).collect();
     let sum_p: f64 = probs.iter().sum();
-    for p in probs.iter_mut() {
+    for p in &mut probs {
         *p /= sum_p;
     }
 
@@ -1364,31 +1493,29 @@ pub fn adaptive_entropy_sample(
 
     // 4. Lấy mẫu với nhiệt độ hiệu dụng
     let scaled_logits: Vec<f64> = logits.iter().map(|&l| l / effective_temp).collect();
-    let max_scaled = scaled_logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let mut final_probs: Vec<f64> = scaled_logits.iter().map(|&l| (l - max_scaled).exp()).collect();
+    let max_scaled = scaled_logits
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mut final_probs: Vec<f64> = scaled_logits
+        .iter()
+        .map(|&l| (l - max_scaled).exp())
+        .collect();
     let final_sum: f64 = final_probs.iter().sum();
-    for p in final_probs.iter_mut() {
+    for p in &mut final_probs {
         *p /= final_sum;
     }
 
-    let r = rng.next_f64();
-    let mut accum = 0.0;
-    for (i, &p) in final_probs.iter().enumerate() {
-        accum += p;
-        if r <= accum {
-            return i;
-        }
-    }
-    final_probs.len() - 1
+    sample_from_distribution(&final_probs, rng)
 }
 
 #[cfg(test)]
-mod tests {
+mod ex1_tests {
     use super::*;
 
     #[test]
     fn test_entropy_adaptive_sampling() {
-        let mut rng = SimpleRng::new(42);
+        let mut rng = SplitMix64::new(42);
         // Phân phối tự tin cao: [10.0, 0.0, 0.0] -> entropy thấp
         let confident_logits = vec![10.0, 0.0, 0.0];
         let tok = adaptive_entropy_sample(&confident_logits, 0.8, 1.0, &mut rng);
@@ -1411,85 +1538,41 @@ mod tests {
 **Đề bài**:
 Trong các hệ thống phục vụ chịu tải cao, khi số khối trống trong bể `PhysicalBlockPool` giảm xuống dưới ngưỡng an toàn (ví dụ còn dưới 10%), hệ thống không thể nhận thêm yêu cầu mới. Hãy xây dựng cấu trúc `ServingMemoryManager` quản lý đồng thời cả `PhysicalBlockPool` và `RadixPrefixTree`, cung cấp phương thức `ensure_free_capacity(&mut self, required_blocks: usize) -> Result<usize, String>` tự động dọn dẹp các nút lá cũ nhất không bị ghim trong cây Radix cho đến khi đạt đủ số khối yêu cầu.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 2</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Bọc trực tiếp `pool: PhysicalBlockPool` và `tree: RadixPrefixTree` trong `ServingMemoryManager`. Trong vòng lặp `while self.pool.free_blocks_count() < required_blocks`, gọi `self.tree.evict_lru(&mut self.pool)` để thu hồi dần các lá cũ nhất chưa bị ghim và hoàn trả khối vật lý về `free_list`; nếu `evict_lru` trả `None`, báo lỗi thiếu bộ nhớ không thể thu hồi.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
-use std::collections::BTreeMap;
-
+/// Trình quản lý bộ nhớ phục vụ tích hợp `PhysicalBlockPool` và `RadixPrefixTree` của `ch94`.
 #[derive(Debug, Clone)]
-pub struct MiniBlockPool {
-    pub free_count: usize,
-    pub ref_counts: Vec<usize>,
-}
-
-impl MiniBlockPool {
-    pub fn new(capacity: usize) -> Self {
-        Self {
-            free_count: capacity,
-            ref_counts: vec![0; capacity],
-        }
-    }
-    pub fn release_block(&mut self, id: usize) {
-        if self.ref_counts[id] > 0 {
-            self.ref_counts[id] -= 1;
-            if self.ref_counts[id] == 0 {
-                self.free_count += 1;
-            }
-        }
-    }
-}
-
-pub struct MiniRadixNode {
-    pub id: usize,
-    pub cached_blocks: Vec<usize>,
-    pub children: BTreeMap<u32, usize>,
-    pub last_access: u64,
-    pub pinned: bool,
-}
-
 pub struct ServingMemoryManager {
-    pub pool: MiniBlockPool,
-    pub nodes: Vec<MiniRadixNode>,
+    pub pool: PhysicalBlockPool,
+    pub tree: RadixPrefixTree,
 }
 
 impl ServingMemoryManager {
-    pub fn new(pool_capacity: usize) -> Self {
+    pub fn new(pool_capacity: usize, block_size: usize, kv_dim: usize) -> Self {
         Self {
-            pool: MiniBlockPool::new(pool_capacity),
-            nodes: Vec::new(),
+            pool: PhysicalBlockPool::new(pool_capacity, block_size, kv_dim),
+            tree: RadixPrefixTree::new(),
         }
     }
 
-    /// Thu hồi các khối bộ nhớ từ cây Radix cho đến khi số khối trống >= required_blocks
+    /// Thu hồi các khối bộ nhớ từ cây Radix cho đến khi số khối trống >= required_blocks.
     pub fn ensure_free_capacity(&mut self, required_blocks: usize) -> Result<usize, String> {
         let mut total_freed = 0;
 
-        while self.pool.free_count < required_blocks {
-            // Tìm nút lá không bị ghim có last_access nhỏ nhất
-            let mut oldest_leaf: Option<(usize, u64)> = None;
-            for node in &self.nodes {
-                if node.children.is_empty() && !node.pinned && !node.cached_blocks.is_empty() {
-                    match oldest_leaf {
-                        None => oldest_leaf = Some((node.id, node.last_access)),
-                        Some((_, best_time)) if node.last_access < best_time => {
-                            oldest_leaf = Some((node.id, node.last_access));
-                        }
-                        _ => {}
-                    }
-                }
-            }
-
-            if let Some((target_id, _)) = oldest_leaf {
-                let blocks = std::mem::take(&mut self.nodes[target_id].cached_blocks);
-                let num_blocks = blocks.len();
-                for b in blocks {
-                    self.pool.release_block(b);
-                }
-                total_freed += num_blocks;
+        while self.pool.free_blocks_count() < required_blocks {
+            if let Some(freed_blocks) = self.tree.evict_lru(&mut self.pool) {
+                total_freed += freed_blocks.len();
             } else {
-                // Không còn nút lá nào có thể dọn dẹp
-                return Err("Không thể thu hồi đủ bộ nhớ: toàn bộ nút đều bị ghim hoặc rỗng".to_string());
+                return Err(
+                    "Không thể thu hồi đủ bộ nhớ: toàn bộ nút đều bị ghim hoặc cây rỗng"
+                        .to_string(),
+                );
             }
         }
 
@@ -1498,28 +1581,28 @@ impl ServingMemoryManager {
 }
 
 #[cfg(test)]
-mod tests {
+mod ex2_tests {
     use super::*;
 
     #[test]
     fn test_memory_compaction() {
-        let mut mgr = ServingMemoryManager::new(10);
-        mgr.pool.free_count = 1; // Khẩn cấp: chỉ còn 1 khối trống
-        mgr.pool.ref_counts[0] = 1;
-        mgr.pool.ref_counts[1] = 1;
+        let mut mgr = ServingMemoryManager::new(4, 2, 4);
+        let b0 = mgr.pool.allocate_block().unwrap();
+        let b1 = mgr.pool.allocate_block().unwrap();
+        let b2 = mgr.pool.allocate_block().unwrap();
+        assert_eq!(mgr.pool.free_blocks_count(), 1);
 
-        mgr.nodes.push(MiniRadixNode {
-            id: 0,
-            cached_blocks: vec![0, 1],
-            children: BTreeMap::new(),
-            last_access: 100,
-            pinned: false,
-        });
+        let pinned_id = mgr.tree.insert(&[10, 20], &[b0, b1]);
+        mgr.tree.pin_node(pinned_id, true);
+        let _unpinned_id = mgr.tree.insert(&[30, 40], &[b2]);
 
-        // Yêu cầu tối thiểu 3 khối trống
-        let freed = mgr.ensure_free_capacity(3).unwrap();
-        assert_eq!(freed, 2);
-        assert_eq!(mgr.pool.free_count, 3);
+        // Yêu cầu tối thiểu 2 khối trống -> chỉ được thu hồi nhánh không bị ghim [30, 40]
+        let freed = mgr.ensure_free_capacity(2).unwrap();
+        assert_eq!(freed, 1);
+        assert_eq!(mgr.pool.free_blocks_count(), 2);
+
+        // Đòi hỏi 3 khối trống sẽ thất bại vì nhánh còn lại đang được ghim bảo vệ
+        assert!(mgr.ensure_free_capacity(3).is_err());
     }
 }
 ```
@@ -1532,13 +1615,17 @@ mod tests {
 
 **Đề bài**:
 Trong giải mã suy đoán hiện đại (như Medusa hoặc SpecInfer), mô hình nháp không chỉ đề xuất một chuỗi tuyến tính duy nhất mà đề xuất một **cây phân nhánh các ứng viên** (ví dụ: top 2 token tại bước 1, mỗi nhánh rẽ tiếp 2 token tại bước 2).
-Hãy cài đặt hàm `verify_speculative_branch(candidates: &[Vec<usize>], target_fn: impl Fn(&[usize]) -> Vec<f64>) -> Vec<usize>` nhận vào danh sách các nhánh ứng viên và chọn ra nhánh dài nhất được chấp nhận theo tiêu chuẩn tham lam xác suất.
+Hãy cài đặt hàm `verify_speculative_branch(prefix: &[usize], candidates: &[Vec<usize>], target_fn: impl Fn(&[usize]) -> Vec<f64>) -> Vec<usize>` nhận vào tiền tố ngữ cảnh cùng danh sách các nhánh ứng viên và chọn ra nhánh dài nhất được chấp nhận theo tiêu chuẩn tham lam xác suất.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 3</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Với mỗi `branch` trong `candidates`, duyệt từng `token`: gọi `target_fn(&current)` để lấy phân phối đích và tìm `argmax_token` (dùng `total_cmp` hoặc so sánh tuần tự trên phân phối). Nếu khớp, nối tiếp `token` vào chuỗi kiểm chứng; nếu lệch tại một nút, thay bằng `argmax_token` của mô hình đích rồi ngắt nhánh đó và chọn nhánh có độ dài chấp nhận lớn nhất.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
-/// Thẩm định và chọn nhánh giải mã suy đoán tốt nhất
+/// Thẩm định và chọn nhánh giải mã suy đoán tốt nhất.
 pub fn verify_speculative_branch<F>(
     prefix: &[usize],
     candidates: &[Vec<usize>],
@@ -1585,7 +1672,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+mod ex3_tests {
     use super::*;
 
     #[test]
@@ -1631,54 +1718,18 @@ Kỹ thuật động lượng Nesterov (Nesterov Accelerated Gradient - NAG) th�
 3. Áp dụng trực giao hóa Newton–Schulz 5 bước lên ma trận $M_t$.
 4. Cập nhật tham số với hệ số RMS và suy giảm trọng số tách rời.
 
-Hãy cài đặt struct `NesterovMuon` và kiểm chứng việc cập nhật ma trận tham số.
+Hãy cài đặt struct `NesterovMuon` và kiểm chứng việc cập nhật ma trận tham số cho cả ma trận vuông lẫn ma trận cao (`rows > cols`).
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 4</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Cập nhật từng phần tử `self.velocity[i] = self.momentum * self.velocity[i] + grad[i]`, tính `nesterov_dir[i] = grad[i] + self.momentum * self.velocity[i]`, sau đó gọi trực tiếp `muon_orthogonalize(&nesterov_dir, rows, cols, 5)` từ crate `ch94` để tự động xử lý cả ma trận cao lẫn ma trận rộng.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
-/// Trực giao hóa Newton-Schulz 5 bước tối giản cho bài tập
-fn simple_ns5(mat: &[f64], rows: usize, cols: usize) -> Vec<f64> {
-    let frob = mat.iter().map(|&v| v * v).sum::<f64>().sqrt() + 1e-7;
-    let mut x: Vec<f64> = mat.iter().map(|&v| v / frob).collect();
-    
-    // Giả sử rows <= cols để minh họa trực quan
-    for _ in 0..5 {
-        // a = X * X^T (rows x rows)
-        let mut a = vec![0.0; rows * rows];
-        for i in 0..rows {
-            for j in 0..rows {
-                let dot: f64 = (0..cols).map(|c| x[i * cols + c] * x[j * cols + c]).sum();
-                a[i * rows + j] = dot;
-            }
-        }
-        // aa = a * a
-        let mut aa = vec![0.0; rows * rows];
-        for i in 0..rows {
-            for j in 0..rows {
-                let dot: f64 = (0..rows).map(|k| a[i * rows + k] * a[k * rows + j]).sum();
-                aa[i * rows + j] = dot;
-            }
-        }
-        // B = -4.7750 * a + 2.0315 * aa
-        let mut b = vec![0.0; rows * rows];
-        for k in 0..rows * rows {
-            b[k] = -4.7750 * a[k] + 2.0315 * aa[k];
-        }
-        // X = 3.4445 * X + B * X
-        let mut new_x = vec![0.0; rows * cols];
-        for i in 0..rows {
-            for c in 0..cols {
-                let bx: f64 = (0..rows).map(|k| b[i * rows + k] * x[k * cols + c]).sum();
-                new_x[i * cols + c] = 3.4445 * x[i * cols + c] + bx;
-            }
-        }
-        x = new_x;
-    }
-    x
-}
-
-/// Bộ tối ưu hóa Muon với động lượng Nesterov
+/// Bộ tối ưu hóa Muon với động lượng Nesterov, gọi trực tiếp `muon_orthogonalize` từ `ch94`.
+#[derive(Debug, Clone)]
 pub struct NesterovMuon {
     pub lr: f64,
     pub momentum: f64,
@@ -1708,26 +1759,26 @@ impl NesterovMuon {
             nesterov_dir[i] = grad[i] + self.momentum * self.velocity[i];
         }
 
-        let ortho = simple_ns5(&nesterov_dir, rows, cols);
+        let ortho = muon_orthogonalize(&nesterov_dir, rows, cols, 5);
         let rms_scale = 0.2 * self.lr * ((rows.max(cols)) as f64).sqrt();
 
-        for i in 0..param.len() {
-            param[i] = param[i] * (1.0 - self.lr * self.weight_decay) - rms_scale * ortho[i];
+        for (p, &o) in param.iter_mut().zip(&ortho) {
+            *p = *p * (1.0 - self.lr * self.weight_decay) - rms_scale * o;
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
+mod ex4_tests {
     use super::*;
 
     #[test]
     fn test_nesterov_muon_step() {
-        let mut opt = NesterovMuon::new(16, 0.05, 0.9, 0.01);
-        let mut param = vec![1.0; 16]; // 4 x 4
-        let grad = vec![0.25; 16];
+        let mut opt = NesterovMuon::new(18, 0.05, 0.9, 0.01);
+        let mut param = vec![1.0; 18]; // Ma trận cao 6 x 3
+        let grad = vec![0.25; 18];
 
-        opt.step(&mut param, &grad, 4, 4);
+        opt.step(&mut param, &grad, 6, 3);
         assert!(param.iter().all(|&v| v < 1.0));
         assert!(opt.velocity.iter().all(|&v| v > 0.0));
     }
@@ -1742,13 +1793,18 @@ mod tests {
 
 **Đề bài**:
 Để nén mô hình phục vụ trên các thiết bị nhúng và tăng gấp 4 lần băng thông bộ nhớ, người ta lượng tử hóa trọng số xuống số nguyên 4-bit có dấu $[-8, 7]$. Mỗi byte `u8` sẽ đóng gói hai giá trị 4-bit (nibble thấp và nibble cao). Mỗi nhóm `group_size = 32` phần tử liên tiếp được chuẩn hóa bởi một hệ số `scale` độc lập.
-Hãy cài đặt struct `GroupedInt4Linear` với các phương thức `quantize` và `forward`.
+Hãy cài đặt struct `GroupedInt4Linear` với các phương thức `quantize`, `dequantize` và `forward`, kiểm chứng độ tương đồng cosine đạt `> 0.98`.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 5</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
+
+Với mỗi nhóm `g`, chọn `scale = max_abs / 7.0`, lượng tử cặp `(q1, q2)` vào `[-8, 7]` rồi ghép `low = (q1 as u8) & 0x0F` và `high = ((q2 as u8) & 0x0F) << 4`. Khi giải nén `nibble`, nếu `raw_nibble >= 8` thì trừ `16` để khôi phục giá trị bù hai âm có dấu trước khi nhân `scale`.
+</details>
+
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
-/// Tầng tuyến tính lượng tử hóa Int4 theo nhóm với đóng gói 2 số/byte
+/// Tầng tuyến tính lượng tử hóa Int4 theo nhóm với đóng gói 2 số/byte.
+#[derive(Debug, Clone)]
 pub struct GroupedInt4Linear {
     pub in_features: usize,
     pub out_features: usize,
@@ -1804,6 +1860,30 @@ impl GroupedInt4Linear {
         }
     }
 
+    fn decode_weight(&self, flat_idx: usize) -> f64 {
+        let group_idx = flat_idx / self.group_size;
+        let scale = self.scales[group_idx];
+        let byte = self.packed_weights[flat_idx / 2];
+
+        let raw_nibble = if flat_idx % 2 == 0 {
+            byte & 0x0F
+        } else {
+            (byte >> 4) & 0x0F
+        };
+        let signed_val = if raw_nibble >= 8 {
+            (raw_nibble as i8) - 16
+        } else {
+            raw_nibble as i8
+        };
+        signed_val as f64 * scale
+    }
+
+    pub fn dequantize(&self) -> Vec<f64> {
+        (0..self.in_features * self.out_features)
+            .map(|idx| self.decode_weight(idx))
+            .collect()
+    }
+
     pub fn forward(&self, x: &[f64]) -> Vec<f64> {
         assert_eq!(x.len(), self.in_features);
         let mut out = vec![0.0; self.out_features];
@@ -1812,25 +1892,7 @@ impl GroupedInt4Linear {
             let mut dot = 0.0;
             for (col, &x_val) in x.iter().enumerate() {
                 let flat_idx = row * self.in_features + col;
-                let group_idx = flat_idx / self.group_size;
-                let scale = self.scales[group_idx];
-
-                let byte_idx = flat_idx / 2;
-                let byte = self.packed_weights[byte_idx];
-
-                // Giải nén 4-bit có dấu bù hai
-                let raw_nibble = if flat_idx % 2 == 0 {
-                    byte & 0x0F
-                } else {
-                    (byte >> 4) & 0x0F
-                };
-                let signed_val = if raw_nibble >= 8 {
-                    (raw_nibble as i8) - 16
-                } else {
-                    raw_nibble as i8
-                };
-
-                dot += (signed_val as f64 * scale) * x_val;
+                dot += self.decode_weight(flat_idx) * x_val;
             }
             out[row] = dot;
         }
@@ -1840,7 +1902,7 @@ impl GroupedInt4Linear {
 }
 
 #[cfg(test)]
-mod tests {
+mod ex5_tests {
     use super::*;
 
     #[test]
@@ -1851,6 +1913,7 @@ mod tests {
 
         assert_eq!(layer.packed_weights.len(), 4); // 8 phần tử đóng vào 4 byte
         assert_eq!(layer.scales.len(), 2);
+        assert!(cosine_similarity(&layer.dequantize(), &weights) > 0.98);
 
         let x = vec![1.0, 0.5, -1.0, 2.0];
         let y = layer.forward(&x);
@@ -1860,3 +1923,11 @@ mod tests {
 ```
 
 </details>
+
+---
+
+### Lời kết & Hướng tới Chương 95
+
+Chương 94 đã khép lại hoàn chỉnh hai trụ cột kỹ thuật giúp một mô hình ngôn ngữ lớn chuyển từ bản thiết kế kiến trúc sang hệ thống có thể huấn luyện ổn định và phục vụ hàng nghìn luồng đồng thời: bộ tối ưu kết hợp `AdamW`–`Muon` (trực giao hóa Newton–Schulz 5 bước) với lịch học `WsdSchedule`, cùng hạ tầng suy luận `PagedKvBlockTable` (Copy-on-Write), `RadixPrefixTree` (LRU có ghim), lấy mẫu `min-p`, giải mã suy đoán không chệch `speculative_decode_step` và lượng tử `Int8Linear`.
+
+Bước tiếp theo ở **[Chương 95: Huấn luyện Hậu kỳ I — Tinh chỉnh Có Mặt nạ SFT, LoRA Trộn Không Chi phí, Mô hình Phần thưởng & Năm Hàm Ưu tiên DPO/IPO/SimPO/ORPO/KTO](./chuong_95.md)** sẽ đưa mô hình đã tiền huấn luyện đi qua giai đoạn căn chỉnh hành vi và học theo sở thích con người.

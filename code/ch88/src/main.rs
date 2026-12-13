@@ -12,6 +12,8 @@
 //! 6. Bộ phân đoạn MarkdownHeadingChunker an toàn (bảo vệ max_w = 0, lọc rào mã code fence), Truy xuất lai HybridRetriever
 //!    (Okapi BM25 + Dense Cosine + RRF với kiểm tra khớp độ dài bắt buộc) và Bộ kiểm chứng trích dẫn SpanCitationVerifier.
 
+#![forbid(unsafe_code)]
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -825,6 +827,35 @@ pub enum ReducerKind {
     Sum,
 }
 
+impl ReducerKind {
+    /// Áp dụng phép gộp cho kênh giá trị số nguyên (`Overwrite` hoặc `Sum`).
+    pub fn reduce_scalar(&self, current: i64, update: i64) -> Result<i64, &'static str> {
+        match self {
+            Self::Overwrite => Ok(update),
+            Self::Sum => Ok(current.saturating_add(update)),
+            Self::Append => Err("ReducerKind::Append chỉ áp dụng cho kênh danh sách"),
+        }
+    }
+
+    /// Áp dụng phép gộp cho kênh danh sách (`Overwrite` hoặc `Append`).
+    pub fn reduce_vec<T: Clone>(
+        &self,
+        current: &[T],
+        incoming: &[T],
+    ) -> Result<Vec<T>, &'static str> {
+        match self {
+            Self::Overwrite => Ok(incoming.to_vec()),
+            Self::Append => {
+                let mut merged = Vec::with_capacity(current.len() + incoming.len());
+                merged.extend_from_slice(current);
+                merged.extend_from_slice(incoming);
+                Ok(merged)
+            }
+            Self::Sum => Err("ReducerKind::Sum chỉ áp dụng cho kênh số học"),
+        }
+    }
+}
+
 /// Điểm kiểm soát trạng thái tất định theo chuẩn Stripe Blueprints.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BlueprintCheckpoint<S> {
@@ -913,6 +944,15 @@ impl<S: Clone + Hash> StateGraph<S> {
         self.checkpoints.truncate(target_idx + 1);
 
         Ok(())
+    }
+
+    /// Xác thực toàn vẹn mọi điểm kiểm soát bằng cách băm lại từng `state_snapshot` và đối chiếu `checksum`.
+    pub fn verify_integrity(&self) -> bool {
+        self.checkpoints.iter().all(|cp| {
+            let mut hasher = DefaultHasher::new();
+            cp.state_snapshot.hash(&mut hasher);
+            hasher.finish() == cp.checksum
+        })
     }
 }
 
@@ -1736,6 +1776,71 @@ fn main() {
         println!(
             "   Truy xuất lai RRF đoạn thắng: chunk {} (điểm: {:.4})",
             best_id, score
+        );
+    }
+
+    // 4. Minh hoạ PlanDag Kahn waves & StateGraph Stripe Blueprints
+    let mut dag = PlanDag::new();
+    dag.add_node("parse", &[], 1);
+    dag.add_node("bm25", &["parse"], 1);
+    dag.add_node("dense", &["parse"], 1);
+    dag.add_node("fuse", &["bm25", "dense"], 1);
+    if let Ok(schedule) = AotSubgraphCompiler::compile(&dag) {
+        println!(
+            "4. PlanDag AoT: {} tác vụ, {} sóng, max_concurrency = {}",
+            schedule.total_tasks,
+            schedule.waves.len(),
+            schedule.max_concurrency
+        );
+    }
+
+    let mut sg = StateGraph::new(100u64);
+    let safe_cp = sg.checkpoints[0].checkpoint_id;
+    let _ = sg.transition("deduct", |bal| {
+        Ok((bal.saturating_sub(20), vec!["-20".into()]))
+    });
+    let intact = sg.verify_integrity();
+    let _ = sg.rollback_to(safe_cp);
+    println!(
+        "5. StateGraph integrity={}, sau rollback số dư = {}",
+        intact, sg.current_state
+    );
+
+    // 5. Minh hoạ HITL Edge Case #5 & SpanCitationVerifier
+    let mut proc_mem = ProceduralMemory::default();
+    let orig = BTreeMap::from([
+        ("table".to_string(), "orders".to_string()),
+        ("cascade_drop_all".to_string(), "true".to_string()),
+    ]);
+    let edited = BTreeMap::from([("table".to_string(), "orders".to_string())]);
+    let _ = resolve_hitl_interrupt(
+        "sql_tool",
+        &orig,
+        HitlInterrupt::Edit {
+            new_arguments: edited,
+        },
+        &mut proc_mem,
+    );
+    println!(
+        "6. HITL ProceduralMemory học được quy tắc: {:?}",
+        proc_mem.tool_override_rules
+    );
+
+    if let Some(first_chunk) = chunks.first() {
+        let span_end = first_chunk.content.len().min(6);
+        let safe_end = (0..=span_end)
+            .rev()
+            .find(|&idx| first_chunk.content.is_char_boundary(idx))
+            .unwrap_or(0);
+        let span = CitationSpan {
+            chunk_id: first_chunk.id,
+            start_offset: 0,
+            end_offset: safe_end,
+            claimed_text: first_chunk.content[..safe_end].to_string(),
+        };
+        println!(
+            "7. SpanCitationVerifier: {:?}",
+            SpanCitationVerifier::verify(&chunks, &span)
         );
     }
 
@@ -2633,5 +2738,127 @@ Nội dung cấp 3."#;
         assert_eq!(sens, 1.0, "Độ nhạy phải đạt 100%");
         assert_eq!(spec, 1.0, "Độ đặc hiệu phải đạt 100%");
         assert!(passed);
+    }
+
+    #[test]
+    fn test_reducer_kind_channel_semantics() {
+        assert_eq!(ReducerKind::Overwrite.reduce_scalar(10, 42), Ok(42));
+        assert_eq!(ReducerKind::Sum.reduce_scalar(10, 42), Ok(52));
+        assert!(ReducerKind::Append.reduce_scalar(10, 42).is_err());
+
+        let cur = vec!["a".to_string()];
+        let inc = vec!["b".to_string(), "c".to_string()];
+        assert_eq!(
+            ReducerKind::Append.reduce_vec(&cur, &inc),
+            Ok(vec!["a".into(), "b".into(), "c".into()])
+        );
+        assert_eq!(
+            ReducerKind::Overwrite.reduce_vec(&cur, &inc),
+            Ok(vec!["b".into(), "c".into()])
+        );
+        assert!(ReducerKind::Sum.reduce_vec(&cur, &inc).is_err());
+    }
+
+    #[test]
+    fn test_stategraph_verify_integrity_detects_tampering() {
+        let mut sg = StateGraph::new(vec!["init".to_string()]);
+        sg.transition("step_1", |s| {
+            let mut next = s.clone();
+            next.push("ok".into());
+            Ok((next, vec!["ghi nhận ok".into()]))
+        })
+        .unwrap();
+
+        assert!(sg.verify_integrity());
+
+        // Cố tình làm sai lệch snapshot mà không cập nhật checksum
+        sg.checkpoints[1].state_snapshot.push("tampered".into());
+        assert!(!sg.verify_integrity());
+    }
+
+    #[test]
+    fn test_hitl_edit_simultaneous_add_modify_delete() {
+        let mut mem = ProceduralMemory::default();
+        let orig = BTreeMap::from([
+            ("mode".into(), "fast".into()),
+            ("drop_all".into(), "true".into()),
+        ]);
+        let new_args = BTreeMap::from([
+            ("mode".into(), "safe".into()),
+            ("dry_run".into(), "true".into()),
+        ]);
+
+        let _ = resolve_hitl_interrupt(
+            "deploy_cli",
+            &orig,
+            HitlInterrupt::Edit {
+                new_arguments: new_args,
+            },
+            &mut mem,
+        );
+
+        assert!(
+            mem.tool_override_rules
+                .contains(&"tool=deploy_cli arg=mode->safe".to_string())
+        );
+        assert!(
+            mem.tool_override_rules
+                .contains(&"tool=deploy_cli arg=dry_run->true".to_string())
+        );
+        assert!(
+            mem.tool_override_rules
+                .contains(&"tool=deploy_cli arg=drop_all->[DELETED]".to_string())
+        );
+    }
+
+    #[test]
+    fn test_bitemporal_retract_unknown_returns_false() {
+        let mut bg = BiTemporalGraph::new();
+        bg.record_fact(
+            "f1",
+            "node_1",
+            "role",
+            "worker",
+            ValidTimeRange {
+                valid_from: 0,
+                valid_to: 100,
+            },
+            5,
+        );
+        assert!(!bg.retract_fact("missing_fact", 10));
+        assert_eq!(bg.facts[0].tx_to, u64::MAX);
+    }
+
+    #[test]
+    fn test_span_citation_verifier_utf8_mid_char_boundary_and_missing_chunk() {
+        let chunk = DocChunk {
+            id: 7,
+            heading_path: "UTF8".into(),
+            content: "Mô hình Rust".into(), // 'ô' chiếm byte 1..3
+        };
+        let mid_utf8 = CitationSpan {
+            chunk_id: 7,
+            start_offset: 0,
+            end_offset: 2, // cắt giữa ký tự 'ô'
+            claimed_text: "M".into(),
+        };
+        assert_eq!(
+            SpanCitationVerifier::verify(std::slice::from_ref(&chunk), &mid_utf8),
+            CitationVerificationResult::ContentMismatch {
+                expected: "M".into(),
+                found: "[Lỗi biên ký tự UTF-8]".into(),
+            }
+        );
+
+        let missing = CitationSpan {
+            chunk_id: 99,
+            start_offset: 0,
+            end_offset: 2,
+            claimed_text: "M".into(),
+        };
+        assert_eq!(
+            SpanCitationVerifier::verify(&[chunk], &missing),
+            CitationVerificationResult::ChunkNotFound { chunk_id: 99 }
+        );
     }
 }

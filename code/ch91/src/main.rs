@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! # Chương 91: Đại Dự Án Tích Hợp I — Bộ Khung Tác Tử Lập Trình Tự Hành An Toàn End-to-End
 //!
 //! Crate `code/ch91`: Hiện thực trọn vẹn kiến trúc `AutonomousCodingHarness` cấp sản xuất

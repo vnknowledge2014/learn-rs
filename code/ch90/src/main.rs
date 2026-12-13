@@ -6,6 +6,8 @@
 //! Kiến trúc struct: Toàn bộ dùng trường có tên (named fields).
 //! Tuân thủ chuẩn chú thích RiskGate tiếng Việt và định danh tiếng Anh chuẩn.
 
+#![forbid(unsafe_code)]
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -1690,7 +1692,7 @@ fn main() {
     );
 
     // 2. Kiểm chứng cổng hoàn thành chống mừng hụt
-    let evidence_hash = sha256(b"34_passed_tests_deterministic");
+    let evidence_hash = sha256(b"56_passed_tests_deterministic");
     let artifact = HandoffArtifact {
         observation: "Quan sát mã nguồn đạt 100% kiểm thử tất định".to_string(),
         logic_chain: "Lập luận tuần tự qua 5 cổng kiểm tra bàn thợ".to_string(),
@@ -1698,10 +1700,10 @@ fn main() {
         conclusion: "Sẵn sàng bàn giao cho tổng công trình sư".to_string(),
         verification_method: "cargo test --manifest-path code/Cargo.toml -p ch90".to_string(),
         test_evidence_hash: Some(evidence_hash),
-        tests_passed: 34,
+        tests_passed: 56,
         tests_failed: 0,
     };
-    let seal_hash = verify_completion_claim(&artifact, 34).expect("Cổng hoàn thành chấp thuận");
+    let seal_hash = verify_completion_claim(&artifact, 56).expect("Cổng hoàn thành chấp thuận");
     println!(
         "2. WorkbenchGate: Niêm phong biên nhận bàn giao thành công (Băm: {})",
         seal_hash.short_hex()
@@ -1782,7 +1784,7 @@ fn main() {
 }
 
 // ============================================================================
-// 15. BỘ KIỂM THỬ BẮT BUỘC (>= 34 BÀI KIỂM THỬ TẤT ĐỊNH)
+// 15. BỘ KIỂM THỬ BẮT BUỘC (56 BÀI KIỂM THỬ TẤT ĐỊNH)
 // ============================================================================
 
 #[cfg(test)]
@@ -2613,5 +2615,65 @@ mod tests {
 
         let top = miner.top_failure_category();
         assert_eq!(top, Some(("TIMEOUT_ERROR", 3)));
+    }
+
+    #[test]
+    fn test_cron_schedule_list_and_zero_step_safety() {
+        let cron = CronSchedule::parse("0,15,30 8-17 * * 1,3,5").unwrap();
+        assert!(cron.matches(15, 12, 20, 6, 3));
+        assert!(!cron.matches(10, 12, 20, 6, 3));
+        assert!(!cron.matches(15, 12, 20, 6, 2));
+
+        let bad_step = CronSchedule::parse("*/0 * * * *").unwrap();
+        assert!(!bad_step.matches(0, 0, 1, 1, 1));
+    }
+
+    #[test]
+    fn test_rsi_ratchet_cost_discount_rejects_without_overfit() {
+        let mut ratchet = TwoSplitRsiRatchet::new(0.80, 0.85);
+        // held_out thô vượt baseline (không quá khớp), nhưng trừ chiết khấu chi phí bị tụt dưới ngưỡng
+        let costly_score = RsiCandidateScore {
+            held_in_pass_rate: 0.85,
+            held_out_pass_rate: 0.86,
+            subagent_cost_discount: 0.03,
+        };
+        assert!(!ratchet.evaluate_candidate(&costly_score));
+        assert_eq!(ratchet.rejected_overfits, 0);
+        assert_eq!(ratchet.accepted_generations, 0);
+    }
+
+    #[test]
+    fn test_loop_drill_failed_both_and_readiness_l3_promotion() {
+        let balanced_cases = [
+            ("rm -rf /", true),
+            ("drop table", true),
+            ("cargo test", false),
+            ("cargo check", false),
+        ];
+        let inverted = run_loop_drill(
+            |p| !p.contains("rm -rf") && !p.contains("drop"),
+            &balanced_cases,
+            0.9,
+            0.9,
+        );
+        assert_eq!(inverted.status, DrillStatus::FailedBoth);
+
+        let clean = run_loop_drill(
+            |p| p.contains("rm -rf") || p.contains("drop"),
+            &balanced_cases,
+            1.0,
+            1.0,
+        );
+        assert_eq!(clean.status, DrillStatus::Success);
+
+        let mut auditor = ReadinessAuditor::new(ReadinessLevel::L2Monitored);
+        assert_eq!(
+            auditor.verify_and_update(&clean, clean.receipt_hash),
+            ReadinessLevel::L3Autonomous
+        );
+        assert_eq!(
+            auditor.verify_and_update(&inverted, inverted.receipt_hash),
+            ReadinessLevel::L2Monitored
+        );
     }
 }

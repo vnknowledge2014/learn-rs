@@ -22,8 +22,6 @@
 //! `LfiScanner`, `LogPoisoner`, `FileUploadBypasser`, `JwtCracker`, `CommandInjector`,
 //! `PromptInjectionGenerator`, `JailbreakProber`, `DataExtractionProber`, `ProbeScorer`.
 
-#![allow(dead_code)]
-
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::HashMap;

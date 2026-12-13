@@ -63,8 +63,8 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 | **T09** | `ch48`–`ch54` | `[CCCCCCC]` + crate net/thread chưa gate (`ch49, 50, 52, 54`) | `[x]` Hoàn thành SOTA v2 (`ch48`–`ch54` hạng A) |
 | **T10–T19** | `ch55`–`ch67` | Đa số `C`/`D`: `THIN_PROSE`, code dump, thiếu walkthrough & kiểm thử | `[x]` Hoàn thành SOTA v2 (`ch55`–`ch67` hạng A) |
 | **T20–T25** | `ch68`–`ch85` | Đa số `C`/`D`: `THIN_PROSE`, code dump tới `1.676` dòng, thiếu walkthrough từng bước | `[x]` Hoàn thành SOTA v2 (`ch68`–`ch85` hạng A) |
-| **T26** | `ch86`–`ch91` | `[BBABBA]` + `MD_KATEX` / `WEB_MATH` | `[ ]` Chờ |
-| **T27** | `ch92`–`ch97` | `[BAAAAB]` + `WEB_MATH` (`ch92`–`ch97`) | `[ ]` Chờ |
+| **T26** | `ch86`–`ch91` | `[BBABBA]` + `MD_KATEX` / `WEB_MATH` | `[x]` Hoàn thành SOTA v2 (`ch86`–`ch91` hạng A) |
+| **T27** | `ch92`–`ch97` | `[BAAAAB]` + `WEB_MATH` (`ch92`–`ch97`) | `[x]` Hoàn thành SOTA v2 (`ch92`–`ch97` hạng A) |
 | **T28** | `ch98`–`ch105` | `[BAAAAAAA]` + `MD_KATEX` (`ch100, 101, 104`), khối mã dài `1.346–2.230L` | `[ ]` Chờ |
 | **T29** | `ch106`–`ch112` | `[ABBBBBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
 | **T30** | `ch113`–`ch120` | `[AAABABBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
@@ -106,3 +106,6 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 - **Wave 7 — Chủ đề 31 (`T31`: `ch121`–`ch124`) & Phụ lục A (`PHU_LUC_A_FANTASY_LAND.md`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`5/5` tài liệu)**:
   - **`ch121`** (`6.367w`, `22` tests), **`ch122`** (`7.578w`, `21` tests), **`ch123`** (`8.072w`, `20` tests), **`ch124`** (`7.910w`, `20` tests), **`PHU_LUC_A_FANTASY_LAND.md`** (`9.074w`, `21` tests trong `phu_luc_a`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `22` khối mã, `12` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
   - **Workspace Cargo sau Wave 7**: **`3.975 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
+- **Wave 8A — Chủ đề 26–28a (`T26`: `ch86`–`ch91`, `T27`: `ch92`–`ch97`, `T28a`: `ch98`–`ch101`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`16/16` chương)**:
+  - **`ch86`** (`8.919w`, `36t`), **`ch87`** (`7.898w`, `42t`), **`ch88`** (`10.145w`, `43t`), **`ch89`** (`7.466w`, `39t`), **`ch90`** (`9.388w`, `56t`), **`ch91`** (`8.644w`, `46t`), **`ch92`** (`6.457w`, `40t`), **`ch93`** (`11.023w`, `45t`), **`ch94`** (`11.294w`, `36t`), **`ch95`** (`9.192w`, `40t`), **`ch96`** (`11.370w`, `47t`), **`ch97`** (`9.570w`, `44t`), **`ch98`** (`9.048w`, `40t`), **`ch99`** (`9.206w`, `42t`), **`ch100`** (`9.307w`, `52t`), **`ch101`** (`12.921w`, `50t`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `201` khối mã, `73` nhóm lời giải, `0` lỗi; `check-katex`: `0`).
+  - **Workspace Cargo sau Wave 8A**: **`4.011 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).

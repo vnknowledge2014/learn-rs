@@ -2,7 +2,7 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## Giới thiệu & Mục tiêu học tập
 
 Trong các hướng dẫn nhập môn hoặc các bản mẫu chứng minh khái niệm (PoC), vòng lặp của một tác tử trí tuệ nhân tạo (AI Agent Loop) thường được biểu diễn bằng một vài dòng mã ngây thơ:
 
@@ -41,40 +41,32 @@ while not done:
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Mục tiêu học tập cốt lõi
+Kế thừa nền tảng bộ nhớ Stack/Heap ở [Chương 05](./chuong_05.md), quy tắc sở hữu và vay mượn ở [Chương 06](./chuong_06.md)–[Chương 08](./chuong_08.md), xử lý lỗi bằng `Result` ở [Chương 11](./chuong_11.md), tính tất định của `BTreeMap` ở [Chương 29](./chuong_29.md)–[Chương 30](./chuong_30.md), kỹ nghệ ngữ cảnh ở [Chương 44](./chuong_44.md) và vòng lặp tác tử cơ bản ở [Chương 56](./chuong_56.md), chương này dựng trọn vẹn bộ khung tác tử cấp sản xuất trong [`code/ch86/src/main.rs`](./code/ch86/src/main.rs) (thuật ngữ chuẩn hóa tại [GLOSSARY.md](./GLOSSARY.md)). Đây cũng là nền tảng trực tiếp cho lớp chống ô nhiễm công cụ MCP ([Chương 87](./chuong_87.md)), độ bền giao thức ([Chương 89](./chuong_89.md)), `RadixAttention` ([Chương 94](./chuong_94.md)) và chuỗi bài tập harness ở [Chương 121](./chuong_121.md)–[Chương 124](./chuong_124.md).
 
-Sau khi hoàn thành chương này, bạn sẽ nắm vững và tự tay xây dựng được từ con số 0 bằng **100% Rust 2024 thuần `std`** (không dùng bất kỳ crate bên ngoài nào):
+### Bản đồ kiến trúc 8 phân khu của crate `ch86`
 
-1. **Bộ phân tích khung sự kiện SSE (`SseFrameParser`) & Bộ lắp ráp lượt (`SseTurnAssembler`)**:
-   - Vùng đệm byte thông minh, phục hồi an toàn khi ký tự tiếng Việt đa byte UTF-8 bị cắt đôi qua biên chunk mạng.
-   - Cơ chế kiểm tra cân bằng dấu ngoặc LIFO cho chuỗi JSON tham số.
-   - Bất biến an toàn: Phát hiện `stop_reason == "max_tokens"` và chặn đứng việc thực thi các `tool_use` cụt đuôi.
-2. **Kỹ thuật phẳng hóa đệ quy bằng Trampoline (`Bounce<S, T>`)**:
-   - Chuyển đổi mọi vòng lặp tác tử đệ quy thành cấu trúc lặp ngăn xếp $O(1)$, chứng minh chạy mượt mà qua 10.000 bước mà không làm tăng dung lượng stack.
-3. **Hàng đợi lái hướng giữa lượt (`TurnInboxQueue`)**:
-   - Hàng đợi ưu tiên hai khóa (Độ ưu tiên + Số thứ tự sequence) hỗ trợ 4 mức: `SystemCancel` (hủy khẩn cấp), `HumanSteer` (con người can thiệp), `PeerSignal` (tác tử đồng cấp), `BgNotify` (thông báo nền).
-4. **Phân giải phạm vi chỉ thị đa tầng (`InstructionScopeResolver`) & Delta môi trường (`DeltaEnvEmitter`)**:
-   - Phân tầng nghiêm ngặt: `Enterprise` (bất biến) $\to$ `User` $\to$ `Project` $\to$ `Directory`.
-   - Bộ phát tín hiệu biến động môi trường (`Set`/`Unset`) giúp tiết kiệm đến 80% token môi trường thừa thãi.
-5. **Đường ống chấm điểm ngữ cảnh GSSC ($C = \mathcal{A}(c_1 \dots c_6)$)**:
-   - Thuật toán chấm điểm ngữ cảnh dung hợp 6 thành phần: Độ tương đồng Jaccard với mục tiêu, độ suy giảm khoảng cách bước hàm mũ $\exp(-\lambda \cdot \Delta t)$, độ tin cậy trạng thái, hiệu ích công cụ, phạt chi phí token và độ mới mẻ của thông tin.
-6. **Kinh tế học KV-Cache & Tiền tố đóng băng (`PrefixStablePrompt`)**:
-   - Hiểu sâu sắc cơ chế PagedAttention/RadixAttention.
-   - Thiết kế tiền tố đóng băng bất biến ghim chặt ở đầu prompt, nối lười lược đồ công cụ MCP theo thứ tự từ điển xác định, duy trì mã băm FNV-1a đồng nhất 100% qua hàng chục lượt tương tác.
-7. **Sổ cái số nguyên vi mô `PicoDollars` & Đồng hồ đo lượt cuối `LastLegUsageMeter` (ADR-0018)**:
-   - Đơn vị đo chi phí tuyệt đối: $1\text{ USD} = 10^{12}\text{ PicoDollars}$.
-   - Biểu giá 2 tầng TTL: Bộ nhớ đệm 5 phút (1.25x ghi, 0.1x đọc), 1 giờ (2.0x ghi, 0.1x đọc).
-   - Tách biệt rạch ròi chi phí chặng hiện tại (`current_leg`) với tổng tích lũy toàn phiên (`accumulated_run`), giải quyết triệt để lỗi nhân đôi token.
-8. **Nén ngữ cảnh hai tầng (`TwoTierCompactor`) & Bộ đánh giá câu hỏi thăm dò (`CompressionProbeEvaluator`)**:
-   - Tầng 1: Vi nén RAM (`microcompact`) gọt bỏ kết quả công cụ cồng kềnh.
-   - Tầng 2: Tóm tắt điểm neo (`AnchoredSummary`) 6 thành phần bất biến, cấm xé lẻ cặp `(tool_use, tool_result)`.
-   - Đánh giá chất lượng nén bằng 4 loại câu hỏi thăm dò: Recall, Artifact, Continuation, Decision.
-9. **Gương ngữ cảnh tự quản `LiveContextMirror` (`CLM`) & Khắc phục lỗi Edge Case #4**:
-   - Thực thi trọn vẹn 6 bất biến CLM: Gập `role=system` giả mạo về `user`, bảo vệ lượt ghim, cưỡng chế cổng `Fit`/`Shrink`, tự động gộp tin nhắn đồng vai trò, biên nhận kiểm toán minh bạch.
-   - **Sửa triệt để lỗi Edge Case #4**: Bắt buộc cặp `Assistant(tool_use=id)` liền trước `User(tool_result=id)` phải tuần tự đối chiếu với tập ID gốc `orig`, chống tuyệt đối việc tạo ID công cụ ma hoặc đảo lộn thứ tự thực thi.
-10. **Bộ phát hiện thoái hóa ngữ cảnh (`ContextDegradationDetector`) & Nén KV tiềm ẩn (MAD)**:
-    - Phát hiện 5 chế độ suy thoái: Vòng lặp lặp lại, công cụ ảo tưởng, bùng nổ token, vi phạm ràng buộc cấm, lượt phản hồi rỗng.
-    - Lọc bỏ vector KV tiềm ẩn bằng ngưỡng Độ lệch Tuyệt đối Trung vị (MAD): $\text{Threshold} = \text{median}(X) + \tau \cdot \text{MAD}(X)$.
+Toàn bộ động cơ điều phối tác tử được xây dựng bằng **100% Rust 2024 thuần `std`** (không phụ thuộc crate ngoài) và tổ chức thành 8 phân khu độc lập:
+
+| Phân khu | Thành phần cốt lõi trong `code/ch86/src/main.rs` | Bất biến kỹ thuật được bảo vệ |
+|---|---|---|
+| **1. Luồng SSE & Lắp ráp lượt** | `SseFrameParser`, `SseTurnAssembler`, `check_balanced_brackets` | Giữ byte UTF-8 vỡ qua chunk; chặn `tool_use` cụt đuôi khi `max_tokens` |
+| **2. Trampoline & Hàng đợi** | `Bounce<S, T>`, `run_trampoline`, `TurnInboxQueue`, `Priority` | Phẳng hóa đệ quy về $O(1)$ stack; rút 4 cấp ưu tiên giữ FIFO |
+| **3. Chỉ thị & Delta Env** | `InstructionScopeResolver`, `ScopeLevel`, `DeltaEnvEmitter` | Phân tầng `Enterprise > User > Project > Directory`; chỉ phát biến động |
+| **4. GSSC & Tiền tố KV-Cache** | `GsscPipeline`, `jaccard_similarity`, `PrefixStablePrompt` | Chấm điểm 6 nhân tố; giữ mã băm FNV-1a tiền tố bất biến 100% |
+| **5. FinOps & ADR-0018** | `PicoDollars`, `CachePricingTier`, `CostLedger`, `LastLegUsageMeter` | Số nguyên $10^{12}$ picos/USD không trôi `f64`; tách chặng cuối chống đếm lặp |
+| **6. Nén hai tầng & Probes** | `TwoTierCompactor`, `AnchoredSummary`, `CompressionProbeEvaluator` | Vi nén RAM + tóm tắt neo 6 phần không xé lẻ `(tool_use, tool_result)` |
+| **7. Gương ngữ cảnh CLM** | `CtxMessage`, `MirrorPolicy`, `apply_context_mirror_edit` | 6 bất biến CLM + sửa Edge Case #4 chống giả ID và đảo thứ tự công cụ |
+| **8. Thoái hóa & Cắt tỉa MAD** | `ContextDegradationDetector`, `LatentKvCompactor`, `compute_median` | Phát hiện 5 chế độ suy thoái; lọc vector KV theo ngưỡng MAD |
+
+Mục tiêu học tập của chương:
+- Giải mã luồng byte SSE an toàn khi ký tự UTF-8 đa byte bị chia cắt qua gói mạng.
+- Chặn đứng lệnh gọi công cụ cụt đuôi do `max_tokens` bằng máy trạng thái lắp ráp và ngăn xếp LIFO.
+- Phẳng hóa vòng lặp tác tử thành Trampoline ngăn xếp $O(1)$ kết hợp hàng đợi ưu tiên bốn cấp độ.
+- Phân giải phạm vi chỉ thị bốn tầng và phát tín hiệu delta môi trường tiết kiệm token.
+- Chấm điểm ngữ cảnh bằng đường ống GSSC sáu nhân tố và cố định tiền tố KV-Cache bằng `BTreeMap`.
+- Hạch toán chi phí token bằng số nguyên `PicoDollars` và đồng hồ tách chặng `LastLegUsageMeter`.
+- Nén ngữ cảnh hai tầng theo điểm neo sáu phần và kiểm định bằng bộ câu hỏi thăm dò.
+- Bảo vệ gương ngữ cảnh CLM với sáu bất biến, phát hiện thoái hóa và cắt tỉa MAD.
 
 ---
 
@@ -254,6 +246,20 @@ Hàng đợi `TurnInboxQueue` sử dụng `BinaryHeap<InboxItem>`. Cấu trúc `
 1. So sánh `priority`: Mục có độ ưu tiên cao hơn sẽ luôn đứng trước.
 2. Nếu cùng mức độ ưu tiên: So sánh ngược số thứ tự `sequence` (`other.sequence.cmp(&self.sequence)`). Mục nào vào trước (sequence nhỏ hơn) sẽ được lấy ra trước, bảo toàn tính chất FIFO tuyệt đối cho các thông điệp cùng cấp.
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng luồng xử lý từ tầng vận chuyển byte lên vòng điều phối qua 3 tình huống sau:
+
+1. Một gói TCP thứ nhất gửi `"event: text_delta\ndata: Ti\xE1"` (cắt ngang byte đầu của chữ `'ế'` trong `"Tiếng"`), chưa có `\n\n`. Khi gọi `SseFrameParser::push_chunk`, hàm trả về gì và phần byte dở dang nằm ở đâu?
+2. Mô hình phát `tool_call_start` (`id=c1;name=bash`), gửi chuỗi tham số cụt đuôi `{"command": "rm -rf /tmp/x"`, rồi phát `message_stop` với `data: max_tokens`. `SseTurnAssembler::finalize()` sẽ trả về `Err(...)` hay `Ok(TurnOutcome::...)`? Vì sao thứ tự kiểm tra `is_truncated` lại quan trọng hơn `check_balanced_brackets`?
+3. Lần lượt đẩy vào `TurnInboxQueue`: `(BgNotify, "b1")`, `(HumanSteer, "h1")`, `(HumanSteer, "h2")`, `(SystemCancel, "s1")`. Thứ tự 4 phần tử khi gọi `pop()` liên tiếp là gì?
+
+- **Phân tích**:
+  1. Vì chưa gặp ranh giới khung `\n\n` hoặc `\r\n\r\n`, `push_chunk` **chưa gọi** `std::str::from_utf8`, trả về `Vec::new()` (rỗng) và giữ nguyên toàn bộ byte dở dang trong `self.buffer`. Chỉ khi chunk kế tiếp mang phần byte còn lại của `'ế'` cùng dấu `\n\n` tới thì khung mới được giải mã trọn vẹn, tránh hoàn toàn `panic!`.
+  2. `finalize()` trả về `Ok(TurnOutcome::TruncatedMaxTokens { partial_text, partial_calls })`. Điều cốt lõi là nhánh `if is_truncated` nằm **trước** vòng lặp kiểm tra `check_balanced_brackets`: nếu kiểm tra ngoặc trước, bộ khung chỉ nhận một lỗi cú pháp chung chung và khó phân biệt lỗi mạng/mô hình với trường hợp chạm trần token để kích hoạt luồng tiếp nối (*continuation*) an toàn mà tuyệt đối không thực thi lệnh cụt đuôi.
+  3. Thứ tự lấy ra là `"s1"` (`SystemCancel = 4`), `"h1"` (`HumanSteer = 3`, `sequence = 1`), `"h2"` (`HumanSteer = 3`, `sequence = 2`), rồi cuối cùng `"b1"` (`BgNotify = 1`). Phép đảo chiều `other.sequence.cmp(&self.sequence)` trong `InboxItem::cmp` bảo đảm tính FIFO cho hai mục `HumanSteer` cùng cấp ưu tiên.
+</details>
+
 ---
 
 ### 3.5. Phân giải phạm vi chỉ thị đa tầng & Phát hiện Delta môi trường
@@ -372,6 +378,20 @@ Nếu lập trình viên thiếu cẩn trọng và liên tục cộng dồn các
 - `accumulated_run`: Tổng dồn thực tế xuyên suốt phiên.
 - **Bất biến đơn điệu**: Nếu ảnh chụp API mới có bất kỳ chỉ số nào nhỏ hơn ảnh chụp trước đó, hệ thống sẽ từ chối và báo lỗi vi phạm đơn điệu tăng.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Kiểm tra khả năng tính toán kinh tế học KV-Cache và đo lường `ADR-0018` trên 3 kịch bản thực tế:
+
+1. Tiến trình A gọi `register_tool_schema("zeta", ...)` rồi `"alpha"`; tiến trình B đăng ký theo chiều ngược lại `"alpha"` rồi `"zeta"`. Giá trị `compute_prefix_hash()` của hai tiến trình có trùng nhau không? Điều gì xảy ra nếu ta ghép chuỗi `"Now: 12:00:01"` vào `static_prefix`?
+2. Với đơn giá cơ sở `3_000_000` picos/token (\$3,00 cho 1 triệu token), lượt 1 ghi `2_000` token vào bộ đệm `CacheWrite5m`, lượt 2 đọc lại chính `2_000` token đó qua `CacheHitRead`. Tổng chi phí là bao nhiêu `PicoDollars`? So sánh với kịch bản trượt cache (lượt 1 `UncachedInput`, lượt 2 `UncachedInput`).
+3. `LastLegUsageMeter` lần lượt nhận snapshot `(in=100, out=20, cache=50)`, `(in=250, out=70, cache=100)`, và `(in=240, out=80, cache=100)`. Kết quả `on_api_snapshot` ở lần thứ 2 và lần thứ 3 là gì?
+
+- **Phân tích**:
+  1. Hai giá trị mã băm FNV-1a **trùng nhau 100%**, vì `PrefixStablePrompt` lưu `mcp_tool_schemas` trong `BTreeMap<String, String>`, luôn duyệt khóa theo thứ tự từ điển tăng dần (`"alpha"` trước `"zeta"`). Ngược lại, chỉ cần chèn `"Now: 12:00:01"` vào `static_prefix`, byte đầu tiên của phần tiền tố đã khác đi ở mỗi giây, khiến tiền tố KV-Cache bị trượt hoàn toàn.
+  2. Lượt 1 ghi `CacheWrite5m` (`1.25x` = `3_750_000` picos/token): $2000 \times 3\,750\,000 = 7\,500\,000\,000$ picos. Lượt 2 đọc `CacheHitRead` (`0.10x` = `300_000` picos/token): $2000 \times 300\,000 = 600\,000\,000$ picos. Tổng cộng hết **8.100.000.000 `PicoDollars`** (\$0,0081), trong khi chạy `UncachedInput` cả hai lượt tốn $2 \times 2000 \times 3\,000\,000 = 12\,000\,000\,000$ picos (\$0,012 — đắt hơn gần 1,5 lần chỉ sau đúng 1 lần đọc lại, và càng đọc nhiều lượt thì mức tiết kiệm càng tiến sát 90%).
+  3. Lần 2 trả về `Ok(UsageReport { input_tokens: 150, output_tokens: 50, cache_read_tokens: 50 })` và `accumulated_run` khớp `(250, 70, 100)`. Lần 3 bị từ chối bằng `Err("Ảnh chụp token vi phạm bất biến đơn điệu tăng")` vì `240 < 250`, không làm nhiễm bẩn sổ cái `accumulated_run`.
+</details>
+
 ---
 
 ### 3.10. Nén hai tầng & Bộ câu hỏi thăm dò (`CompressionProbeEvaluator`)
@@ -474,22 +494,65 @@ $$\text{Threshold} = \text{median}(X) + \tau \cdot \text{MAD}(X)$$
 
 trong đó $\tau$ là hệ số điều chỉnh độ nhạy (thường chọn $\tau = 1.5$). Mọi vector hoặc token có điểm chú ý thấp hơn $\text{Threshold}$ sẽ bị cắt tỉa khỏi bộ nhớ đệm KV, giúp tiết kiệm bộ nhớ GPU mà vẫn bảo toàn độ chính xác suy luận.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy lần theo cơ chế kiểm toán CLM, phát hiện thoái hóa và công thức MAD trên 3 trường hợp biên:
+
+1. Lịch sử `orig` gồm `[System(pin=1), User, ToolCall("c1"), ToolReply("c1"), ToolCall("c2"), ToolReply("c2")]`. Tác tử gửi văn bản chỉnh sửa CLM trong đó gán `[[CTX_TURN 1 role=system]]` và đảo cặp `c2` lên trước `c1` (cả hai cặp đều giữ đủ cả `tool_use` lẫn `tool_result`). Kết quả của `apply_context_mirror_edit` là gì và kiểm tra nào bắt lỗi đó?
+2. Trong `ContextDegradationDetector::audit_history`, vì sao điều kiện bùng phát độ dài (Chế độ 3) viết là `turn_tokens * idx > 3 * seen_tokens` thay vì `turn_tokens > 3 * (seen_tokens / idx)`?
+3. Với vector điểm chú ý `scores = [1.0, 2.0, 2.2, 2.4, 10.0]` và độ nhạy $\tau = 1.5$, hãy tính $\text{median}(X)$, $\text{MAD}(X)$, $\text{Threshold}$ và danh sách chỉ số token được giữ lại bởi `LatentKvCompactor::prune_kv_tokens`.
+
+- **Phân tích**:
+  1. Thẻ `role=system` ở phần sửa đổi đầu tiên bị Bất biến CLM #1 gập xuống `CtxRole::User` ngay khi phân tích dòng tiêu đề. Sau đó, kiểm tra ID giả mạo và kiểm tra tập đối xứng `use_set.symmetric_difference(&res_set)` đều đi qua vì đủ `c1` và `c2`. Cuối cùng, Bất biến CLM #4b quét `rebuilt_tool_uses = ["c2", "c1"]` so với `orig_tool_seq = ["c1", "c2"]`: sau khi khớp `"c2"`, con trỏ `orig_idx` đã nhảy qua hết lát cắt nên không còn tìm thấy `"c1"` ở phía sau, trả về `EditReceipt::RejectedToolOrderOrFabrication`.
+  2. Phép chia nguyên `seen_tokens / idx` làm mất phần dư (ví dụ `5 / 2 = 2` thay vì `2.5`), khiến ngưỡng 300% bị hạ thấp sai lệch; nhân chéo `turn_tokens * idx > 3 * seen_tokens` giữ nguyên độ chính xác số học hoàn hảo trên số nguyên mà không cần ép kiểu `f64` hay chia cho `0`.
+  3. Trung vị dãy đã sắp xếp `[1.0, 2.0, 2.2, 2.4, 10.0]` là `2.2`. Các độ lệch tuyệt đối $|X_i - 2.2|$ là `[1.2, 0.2, 0.0, 0.2, 7.8]`, sắp xếp lại thành `[0.0, 0.2, 0.2, 1.2, 7.8]`, suy ra $\text{MAD} = 0.2$. Ngưỡng cắt $\text{Threshold} = 2.2 + 1.5 \times 0.2 = 2.5$. Chỉ có phần tử `10.0` (chỉ số `4`) thỏa mãn $\ge 2.5$ và được giữ lại.
+</details>
+
+---
+
+### 3.13. Đối chiếu liên ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Bảng dưới đây đối chiếu cách các ngôn ngữ xử lý năm nút thắt sống còn của một bộ khung tác tử cấp sản xuất so với cài đặt **100% Rust 2024 thuần `std`** trong `ch86`:
+
+| Khía cạnh thiết kế | `C / C++` | `Python` (Script / Framework) | `Go` | `Rust 2024` (`ch86`) |
+|---|---|---|---|---|
+| **Luồng SSE & Cắt biên UTF-8** | Bộ đệm `char*` thủ công; dễ rò rỉ hoặc tràn biên nếu quên dịch con trỏ | `bytes.decode("utf-8")` ném `UnicodeDecodeError` ở biên chunk nếu không dùng `codecs.getincrementaldecoder` | `[]byte` cho phép chứa byte lỗi; chuyển `string` âm thầm thay thế bằng ký tự `U+FFFD` | `Vec<u8>` đệm tới `\n\n` hoặc `\r\n\r\n` rồi mới kiểm tra `std::str::from_utf8`, bất khả `panic!` |
+| **Vòng lặp 10.000 bước** | Đệ quy sâu gây *Stack Overflow* (SIGSEGV); không có `TCO` đảm bảo ở `-O0` | Chạm `RecursionError` ngay ở bước `1.000` (`sys.getrecursionlimit()`) | Ngăn xếp goroutine tự nở tới trần `1 GiB` nhưng tốn bộ nhớ và GC quét | `Bounce<S, T>` + `run_trampoline` phẳng hóa hoàn toàn về khung ngăn xếp $O(1)$ |
+| **Tiền tố KV-Cache & Lược đồ MCP** | `std::map` ổn định thứ tự nhưng `std::unordered_map` làm xáo trộn khóa | `dict` giữ thứ tự chèn (nhưng thứ tự phụ thuộc trình tự gọi `register`) | `map[string]string` cố ý ngẫu nhiên hóa thứ tự duyệt, làm trượt KV-Cache | `BTreeMap<String, String>` cưỡng chế thứ tự từ điển tất định, giữ hash FNV-1a bất biến |
+| **Kế toán FinOps (`PicoDollars`)** | `double` dễ trôi sai số; phải tự viết lớp cố định điểm hoặc `uint128_t` (không chuẩn MSVC) | `float` tích lũy sai số IEEE-754; `decimal.Decimal` chậm và phải truyền tay | `float64` trôi sai số khi cộng triệu lượt; phải dùng `math/big.Int` cồng kềnh | `PicoDollars(u128)` tích hợp sẵn `checked_add`/`checked_mul`/`saturating_sub` không mất 1 pico |
+| **Gương ngữ cảnh (CLM) & Edge Case #4** | Con trỏ thô tới cấu trúc tin nhắn dễ hỏng khi cắt ghép hoặc thiếu đối xứng | `list[dict]` tự do: dễ giả `role: "system"` hoặc cắt cụt làm mồ côi `tool_use_id` | `[]Message` dễ hoán đổi thứ tự slice nếu thiếu hàm kiểm toán bất biến | `apply_context_mirror_edit` cưỡng chế 6 bất biến + kiểm tra thứ tự con không đảo lộn |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Giải mã từng gói TCP thành `&str` ngay khi nhận**:
+   - ❌ **Đối mẫu**: Gọi `std::str::from_utf8(chunk).unwrap()` trên từng chunk TCP; một chữ tiếng Việt `'ế'` bị tách làm hai gói sẽ làm sập toàn bộ tiến trình tác tử ngay lúc đang chạy.
+   - ✅ **Chuẩn mực**: Đẩy byte thô vào vùng đệm `Vec<u8>`, chỉ tìm ranh giới khung SSE sớm nhất (`\n\n` hoặc `\r\n\r\n`) rồi mới chuyển sang UTF-8 và `drain(..cursor)` phần đã xử lý.
+2. **Thực thi gọi công cụ ngay khi thấy JSON gần giống đủ khi `max_tokens`**:
+   - ❌ **Đối mẫu**: Bỏ qua `stop_reason` rồi cố vá chuỗi JSON cụt đuôi bằng regex để chạy lệnh shell.
+   - ✅ **Chuẩn mực**: Kiểm tra cờ `max_tokens` **trước** bước kiểm tra ngoặc LIFO và trả về `TurnOutcome::TruncatedMaxTokens` để ngăn tuyệt đối việc chạy lệnh bị cắt cụt.
+3. **Đưa đồng hồ thời gian hoặc `HashMap` vào tiền tố prompt**:
+   - ❌ **Đối mẫu**: Lưu `mcp_tool_schemas` trong `HashMap` hoặc đặt `timestamp` vào đầu `SystemPrompt`, làm 100% KV-Cache trượt qua mỗi lượt.
+   - ✅ **Chuẩn mực**: Đóng băng phần tĩnh ở đầu prompt qua `PrefixStablePrompt` dùng `BTreeMap` tất định, đẩy mọi dữ liệu biến động (`DeltaEnvEmitter`, lượt mới) xuống phần đuôi.
+4. **Hạch toán chi phí bằng `f64` và cộng đè snapshot tích lũy**:
+   - ❌ **Đối mẫu**: Dùng `f64` cộng dồn micro-cost hoặc cộng trực tiếp trường `usage` dạng cumulative từ API vào tổng phiên, gây sai số đối soát và phồng chi phí theo cấp số nhân.
+   - ✅ **Chuẩn mực**: Đóng gói tiền tệ trong `PicoDollars(u128)` với `checked_mul`/`checked_add`, kết hợp `LastLegUsageMeter` kiểm tra tính đơn điệu tăng và tính vi sai chặng cuối.
+5. **Viết mẫu giải tham chiếu `|(_, &s)|` trong Rust 2024 hoặc tự sửa `Vec<CtxMessage>` không kiểm toán**:
+   - ❌ **Đối mẫu**: Dùng `filter(|(_, &s)| s >= threshold)` (lỗi *binding modes* ở Rust 2024) hoặc cho phép LLM viết đè trực tiếp mảng tin nhắn hội thoại.
+   - ✅ **Chuẩn mực**: Viết `filter(|(_, s)| **s >= threshold)` (hoặc `|&(_, &s)|`) chuẩn Rust 2024, và đi qua `apply_context_mirror_edit` để khóa 6 bất biến CLM cùng kiểm toán Edge Case #4.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn dưới đây được trích xuất từ crate `code/ch86/src/main.rs`. Crate được viết bằng **100% Rust 2024 thuần `std`**, không sử dụng bất kỳ thư viện ngoài nào, tuân thủ nghiêm ngặt quy tắc đặt tên trường cho struct và vượt qua toàn bộ các kiểm tra khắt khe của `clippy -D warnings`.
+Toàn bộ mã nguồn dưới đây được trích xuất từ crate [`code/ch86/src/main.rs`](./code/ch86/src/main.rs) — viết bằng **100% Rust 2024 thuần `std`**, không dùng thư viện ngoài, tuân thủ quy tắc đặt tên trường cho mọi `struct`, không dùng `#[allow(dead_code)]`, và vượt qua kiểm tra `rustc --edition 2024 --test -D warnings`. Để bạn đọc dễ theo dõi từng khớp nối kiến trúc mà không bị choáng ngợp trước một khối mã dài hơn 1.300 dòng, mã nguồn được chia thành **9 phân khu nối tiếp nhau** kèm chỉ dẫn kỹ thuật đầu mỗi phân khu.
+
+### 4.1. Phân tích khung SSE & Lắp ráp lượt streaming (`SseFrameParser`, `SseTurnAssembler`)
+
+Phân khu đầu tiên cài đặt ranh giới an toàn ở tầng vận chuyển: `SseFrameParser` tích lũy các gói byte thô vào `buffer: Vec<u8>`, chỉ tách khung tại ranh giới `\n\n` hoặc `\r\n\r\n` **xuất hiện sớm nhất** rồi mới giải mã UTF-8 (tránh vỡ ký tự tiếng Việt đa byte). Ở phía trên, `SseTurnAssembler` ghép từng `text_delta` và `tool_call_delta`, kiểm tra cân bằng ngoặc LIFO bằng `check_balanced_brackets`, và luôn kiểm tra `stop_reason == "max_tokens"` **trước** khi phân tích ngoặc để chặn đứng mọi lệnh công cụ cụt đuôi.
 
 ```rust
-//! Crate ch86: Cài đặt hoàn chỉnh bộ khung tác tử (Agent Harness) cấp sản xuất
-//! bằng 100% Rust 2024 thuần std.
-
-use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashSet};
-
-// ============================================================================
-// 1. PHÂN TÍCH KHUNG SSE & LẮP RÁP LƯỢT STREAMING
-// ============================================================================
+//! Crate ch86: Phân khu 1 — Phân tích khung SSE & Lắp ráp lượt streaming
+//! (100% Rust 2024 thuần std)
 
 /// Khung sự kiện Server-Sent Events (SSE) theo đặc tả WHATWG HTML (mục 9.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -520,13 +583,15 @@ impl SseFrameParser {
 
         while cursor < len {
             let slice = &self.buffer[cursor..];
-            let boundary = if let Some(pos) = slice.windows(2).position(|w| w == b"\n\n") {
-                Some((pos, 2))
-            } else {
-                slice
-                    .windows(4)
-                    .position(|w| w == b"\r\n\r\n")
-                    .map(|pos| (pos, 4))
+            let lf_pos = slice.windows(2).position(|w| w == b"\n\n").map(|p| (p, 2));
+            let crlf_pos = slice
+                .windows(4)
+                .position(|w| w == b"\r\n\r\n")
+                .map(|p| (p, 4));
+            let boundary = match (lf_pos, crlf_pos) {
+                (Some(a), Some(b)) => Some(if a.0 <= b.0 { a } else { b }),
+                (Some(a), None) | (None, Some(a)) => Some(a),
+                (None, None) => None,
             };
 
             if let Some((frame_len, sep_len)) = boundary {
@@ -736,10 +801,15 @@ impl SseTurnAssembler {
         }
     }
 }
+```
 
-// ============================================================================
-// 2. PHẲNG HÓA ĐỆ QUY TRAMPOLINE & HÀNG ĐỢI LÁI LƯỢT (BOUNCE & INBOX QUEUE)
-// ============================================================================
+### 4.2. Phẳng hóa đệ quy Trampoline & Hàng đợi lái lượt (`Bounce`, `TurnInboxQueue`)
+
+Phân khu thứ hai giải quyết khả năng chạy bền hàng chục nghìn bước: `run_trampoline` tiêu thụ trạng thái qua *move semantics* trên một khung ngăn xếp $O(1)$ duy nhất thông qua `Bounce<S, T>`, còn `TurnInboxQueue` dùng `BinaryHeap<InboxItem>` sắp xếp theo hai khóa (`priority` giảm dần, `sequence` tăng dần) để tín hiệu `SystemCancel` luôn ngắt tức thì và giữ FIFO trong cùng cấp ưu tiên.
+
+```rust
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
 
 /// Trạng thái bước nhảy của vòng lặp phẳng hóa đệ quy (Trampoline pattern).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -838,10 +908,14 @@ impl TurnInboxQueue {
         self.heap.is_empty()
     }
 }
+```
 
-// ============================================================================
-// 3. PHÂN CẤP CHỈ THỊ & PHÁT HIỆN DELTA MÔI TRƯỜNG (SCOPE & DELTA ENV)
-// ============================================================================
+### 4.3. Phân giải phạm vi chỉ thị & Phát hiện Delta môi trường (`InstructionScopeResolver`, `DeltaEnvEmitter`)
+
+Phân khu thứ ba thiết lập kỷ luật cấu hình từ trên xuống: `InstructionScopeResolver` sắp xếp các khối chỉ thị theo khóa nguyên của `ScopeLevel` (`Enterprise = 0` đứng đầu bất biến), còn `DeltaEnvEmitter` đối chiếu ảnh chụp `BTreeMap<String, String>` với `baseline` để chỉ phát ra đúng các `EnvDelta::Set` và `EnvDelta::Unset` thay đổi qua mỗi lượt.
+
+```rust
+use std::collections::BTreeMap;
 
 /// Tầng phân cấp phạm vi chỉ thị của hệ thống tác tử.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -934,10 +1008,14 @@ impl DeltaEnvEmitter {
         deltas
     }
 }
+```
 
-// ============================================================================
-// 4. ĐƯỜNG ỐNG ĐIỂM NGỮ CẢNH GSSC & TIỀN TỐ ỔN ĐỊNH (GSSC & PREFIX CACHE)
-// ============================================================================
+### 4.4. Đường ống chấm điểm ngữ cảnh GSSC & Tiền tố ổn định KV-Cache (`GsscPipeline`, `PrefixStablePrompt`)
+
+Phân khu thứ tư cân bằng hai mục tiêu tưởng như đối nghịch: `GsscPipeline` tính điểm chọn lọc $C = \sum_{i=1}^6 w_i c_i$ cho các mẩu ngữ cảnh động, trong khi `PrefixStablePrompt` đóng băng phần tĩnh (`static_prefix`, `enterprise_rules`, `BTreeMap<String, String>` lược đồ MCP) ở đầu prompt và xác minh bằng mã băm FNV-1a 64-bit qua mọi lượt tương tác.
+
+```rust
+use std::collections::{BTreeMap, HashSet};
 
 /// Một ứng viên ngữ cảnh được đưa vào đánh giá trong đường ống GSSC.
 #[derive(Debug, Clone, PartialEq)]
@@ -1058,11 +1136,13 @@ impl PrefixStablePrompt {
         out
     }
 }
+```
 
-// ============================================================================
-// 5. SỔ CÁI SỐ NGUYÊN PICO-DOLLARS & ĐỒNG HỒ LƯỢT CUỐI (FINOPS & ADR-0018)
-// ============================================================================
+### 4.5. Sổ cái số nguyên PicoDollars & Đồng hồ lượt cuối ADR-0018 (`CostLedger`, `LastLegUsageMeter`)
 
+Phân khu thứ năm loại bỏ sai số dấu phẩy động và lỗi nhân đôi token khi hạch toán chi phí: `PicoDollars` dùng `u128` với biểu giá 5 tầng TTL (`1.0x`, `1.25x`, `2.0x`, `0.10x`, `5.0x`) qua `checked_mul` / `checked_add`, còn `LastLegUsageMeter` trừ vi sai từ ảnh chụp tích lũy và từ chối ngay nếu API báo giảm bất thường.
+
+```rust
 /// Đơn vị đo chi phí số nguyên tuyệt đối Pico-Dollars: 1 USD = 10^12 PicoDollars.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct PicoDollars {
@@ -1205,11 +1285,13 @@ impl LastLegUsageMeter {
         Ok(self.current_leg)
     }
 }
+```
 
-// ============================================================================
-// 6. BỘ NÉN HAI TẦNG & CÂU HỎI THĂM DÒ (COMPACTOR & PROBES)
-// ============================================================================
+### 4.6. Bộ nén hai tầng & Bộ đánh giá câu hỏi thăm dò (`TwoTierCompactor`, `AnchoredSummary`)
 
+Phân khu thứ sáu quản trị áp lực cửa sổ ngữ cảnh khi phiên chạy kéo dài: `TwoTierCompactor::microcompact_turn` cắt tỉa kết quả công cụ cồng kềnh còn 10 từ đầu kèm bộ đếm từ bị cắt, `AnchoredSummary` định hình tóm tắt theo đúng 6 mục neo, và `evaluate_probes` chấm tỷ lệ vượt qua 4 nhóm câu hỏi thăm dò.
+
+```rust
 /// Bản tóm tắt có điểm neo 6 thành phần bất biến (`AnchoredSummary`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnchoredSummary {
@@ -1306,10 +1388,14 @@ impl TwoTierCompactor {
         passed as f64 / probes.len() as f64
     }
 }
+```
 
-// ============================================================================
-// 7. GƯƠNG NGỮ CẢNH TỰ QUẢN CLM & SỬA EDGE CASE #4 (LIVE CONTEXT MIRROR)
-// ============================================================================
+### 4.7. Gương ngữ cảnh tự quản CLM & Khắc phục Edge Case #4 (`LiveContextMirror`)
+
+Phân khu thứ bảy hiện thực hóa giao thức biên tập ngữ cảnh có kiểm toán: `render_context_mirror` kết xuất các lượt ngoài vùng ghim thành thẻ `[[CTX_TURN ...]]`, và `apply_context_mirror_edit` thực thi trọn vẹn 6 bất biến CLM — đặc biệt kiểm tra ID giả mạo qua `orig_tool_set`, kiểm tra mồ côi qua `symmetric_difference`, và xác minh thứ tự đơn điệu của `rebuilt_tool_uses` trên `orig_tool_seq` (Edge Case #4).
+
+```rust
+use std::collections::{BTreeSet, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CtxRole {
@@ -1600,10 +1686,15 @@ pub fn apply_context_mirror_edit(
         is_pure: policy.is_pure,
     }
 }
+```
 
-// ============================================================================
-// 8. BỘ PHÁT HIỆN THOÁI HÓA NGỮ CẢNH & NÉN TIỀM ẨN MAD (DEGRADATION & MAD)
-// ============================================================================
+### 4.8. Bộ phát hiện thoái hóa ngữ cảnh & Nén KV tiềm ẩn theo MAD (`ContextDegradationDetector`, `LatentKvCompactor`)
+
+Phân khu thứ tám đóng vai trò lớp tự bảo vệ và nén không gian ẩn: `ContextDegradationDetector` quét 5 dấu hiệu suy thoái (lặp lượt, gọi công cụ ảo, bùng phát độ dài $> 300\%$, vi phạm cụm từ cấm, lượt rỗng liên tiếp), còn `LatentKvCompactor` lọc điểm chú ý theo ngưỡng kháng ngoại lai $\text{median}(X) + \tau \cdot \text{MAD}(X)$.
+
+```rust
+use std::cmp::Ordering;
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DegradationType {
@@ -1756,11 +1847,13 @@ impl LatentKvCompactor {
             .collect()
     }
 }
+```
 
-// ============================================================================
-// 9. CHƯƠNG TRÌNH CHÍNH (MAIN FUNCTION)
-// ============================================================================
+### 4.9. Chương trình điều phối tổng hợp (`main`) & Kết quả chạy thực tế
 
+Phân khu cuối cùng nối liền tiền tố `PrefixStablePrompt`, sổ cái `CostLedger`, vòng lặp phẳng hóa `run_trampoline` (5.000 bước) và quy trình kết xuất–kiểm toán gương ngữ cảnh `LiveContextMirror` trong `fn main()`.
+
+```rust
 fn main() {
     println!("=== CHƯƠNG 86: VÒNG LẶP TÁC TỬ STREAMING, KV-CACHE & GƯƠNG NGỮ CẢNH CLM ===");
 
@@ -1829,49 +1922,129 @@ fn main() {
 }
 ```
 
----
+### 4.10. Giải phẫu crate `ch86` & Kết quả chạy thực tế
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+Khi biên dịch trực tiếp tệp [`code/ch86/src/main.rs`](./code/ch86/src/main.rs) với `rustc --edition 2024 -D warnings`, toàn bộ chương trình chạy tất định không cảnh báo và cho kết quả đầu ra thực tế như sau:
 
-Dưới đây là 8 lỗi biên dịch Rust phổ biến nhất khi phát triển bộ khung tác tử và cách khắc phục triệt để:
+```text
+=== CHƯƠNG 86: VÒNG LẶP TÁC TỬ STREAMING, KV-CACHE & GƯƠNG NGỮ CẢNH CLM ===
+1. Khởi tạo tiền tố KV-Cache: Mã băm FNV-1a = 0xa8092ce5e3d4eaab
+2. Sổ cái FinOps: 1000 uncached = 3000000000 picos, 4000 cache-hit = 1200000000 picos | Tổng: 4200000000 picos
+3. Vòng lặp phẳng hóa: Hoàn thành xuất sắc 5000 bước nhảy Trampoline an toàn ngăn xếp!
+4. Gương ngữ cảnh kết xuất:
+[[CTX_TURN 1 role=user]]
+Hãy đọc tệp cấu hình và chạy kiểm thử
+[[CTX_TURN 2 role=assistant tool_use=call_01]]
+read_file
+Cargo.toml
+[[CTX_TURN 3 role=user tool_result=call_01]]
+package name = ch86
+[[CTX_TURN 4 role=assistant]]
+Tôi đã thấy cấu hình. Đang chạy test...
 
-| Mã lỗi biên dịch | Nguyên nhân gốc rễ | Cách khắc phục chuẩn xác |
-|---|---|---|
-| `E0382: use of moved value` | Di chuyển biến trạng thái `state` vào closure trong vòng lặp Trampoline mà không tạo giá trị kế tiếp. | Sử dụng mẫu `Bounce::Continue { state: next_val }` với kiểu dữ liệu có thể di chuyển quyền sở hữu hoặc cài đặt trait `Clone` nếu cần thiết. |
-| `E0716: temporary value dropped while borrowed` | Tạo chuỗi tạm khi phân tích cú pháp SSE (ví dụ `line.strip_prefix().unwrap()`) rồi gán trực tiếp tham chiếu vào struct. | Chuyển đổi dữ liệu tạm thời thành `String` sở hữu độc lập bằng `.to_string()` hoặc `into()` trước khi lưu vào `SseFrame`. |
-| `clippy::collapsible_match` | Viết các khối `match` lồng nhau với `if` kiểm tra điều kiện bên trong thân nhánh. | Sử dụng bảo vệ mẫu (*Match Guards*), ví dụ: `'}' if stack.pop() != Some('{') => return false`. |
-| `cannot explicitly dereference within an implicitly-borrowing pattern` (Rust 2024) | Dùng cú pháp `filter(|(_, &s)| ...)` khi duyệt qua iterator trả về tham chiếu lồng trong Rust 2024. | Sửa thành `filter(|(_, s)| **s >= threshold)` hoặc `filter(|&(_, &s)| s >= threshold)` để phù hợp với quy tắc ràng buộc mẫu mới của Rust 2024. |
-| `attempt to multiply with overflow` | Tính toán chi phí token bằng phép nhân `tokens * unit_price` bằng kiểu số nguyên cơ bản gây tràn số. | Bắt buộc sử dụng phương thức toán học có kiểm tra an toàn `checked_mul` và trả về `Result` hoặc bọc trong kiểu `PicoDollars`. |
-| `clippy::needless_range_loop` | Dùng vòng lặp `for i in 0..6` để lập chỉ mục mảng `components[i]`. | Chuyển đổi sang phong cách hàm chuẩn của Rust bằng `.iter().zip().map().sum()`. |
-| `clippy::manual_is_multiple_of` (Rust 1.90 trở lên) | Dùng phép chia lấy dư truyền thống `len % 2 == 0` khi tính trung vị. | Thay thế bằng phương thức chuẩn `len.is_multiple_of(2)` (`is_multiple_of` cho số nguyên không dấu được ổn định từ Rust 1.90, không phụ thuộc edition). |
-| `clippy::collapsible_if` | Lồng các câu lệnh `if let` hoặc `if condition` liên tiếp trong kiểm tra gộp tin nhắn hoặc ranh giới SSE. | Sử dụng cú pháp chuỗi điều kiện let-chains: `if condition && let Some(val) = opt { ... }`. |
-
-### Phân tích chi tiết lỗi mẫu liên kết ngầm trong Rust 2024
-
-Hãy xem xét lỗi thú vị xuất hiện trong Rust 2024 Edition:
-
-```rust
-// Mã nguồn gây lỗi biên dịch trong Rust 2024:
-scores
-    .iter()
-    .enumerate()
-    .filter(|(_, &s)| s >= threshold) // LỖI: reference pattern not allowed when implicitly borrowing
-    .map(|(idx, _)| idx)
-    .collect();
+5. Kết quả kiểm toán CLM: NoChange
+=== HOÀN TẤT CHƯƠNG TRÌNH KHỞI ĐỘNG CHƯƠNG 86 ===
 ```
 
-**Nguyên nhân**: Trong Rust 2024, quy tắc *Match Ergonomics* được siết chặt để tránh sự mơ hồ khi khớp mẫu trên các kiểu tham chiếu. Khi bạn viết `|(_, &s)|`, trình biên dịch coi đây là một mẫu không tham chiếu (non-reference pattern) áp lên một giá trị tham chiếu `&(usize, &f64)`. Việc giải tham chiếu tường minh `&s` bên trong một mẫu đang mượn ngầm bị cấm.
+Song song đó, mô-đun `#[cfg(test)] mod tests` cuối tệp [`code/ch86/src/main.rs`](./code/ch86/src/main.rs) gồm **36 bài kiểm thử đơn vị tất định** (`test_01` đến `test_35`, bao gồm cả `test_30b`) kiểm chứng toàn bộ từ cắt ngang byte UTF-8, ranh giới `\r\n\r\n`/`\n\n` hỗn hợp, chặn `max_tokens`, vòng lặp 10.000 bước, 6 bất biến CLM + Edge Case #4 cho tới tính ngưỡng MAD.
 
-**Giải pháp**: Nhận trực tiếp tham chiếu lồng và giải tham chiếu tường minh trong biểu thức logic:
+---
+
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
+
+Dưới đây là 8 lỗi biên dịch và cảnh báo `clippy` phổ biến nhất khi phát triển bộ khung tác tử bằng Rust 2024 cùng cách khắc phục triệt để:
+
+| Mã lỗi biên dịch / Lint | Nguyên nhân gốc rễ | Cách khắc phục chuẩn xác |
+|---|---|---|
+| `E0382` (`use of moved value`) | Di chuyển một trường sở hữu (như `state.note` hay `self`) trước khi tạo `Bounce::Continue { state }` hoặc sau `finalize(self)`. | Dùng cấu trúc `Bounce::Continue { state: next_val }`, tách trường mượn trước khi di chuyển, hoặc `std::mem::take` giá trị cục bộ. |
+| `E0716` / `E0515` (`temporary value dropped while borrowed`) | Tạo `String` tạm (như `raw.trim().to_string()`) rồi giữ lát cắt `&str` mượn từ biến tạm đó khi phân tích khung SSE. | Gắn giá trị sở hữu vào biến `let` sống đủ dài, hoặc chuyển lát cắt thành `String` độc lập bằng `.to_string()` trước khi lưu vào `SseFrame`. |
+| `clippy::collapsible_match` | Viết các khối `match` lồng nhau với `if` kiểm tra điều kiện bên trong thân nhánh. | Sử dụng bảo vệ mẫu (*Match Guards*), ví dụ: `'}' if stack.pop() != Some('{') => return false`. |
+| Lỗi *binding modes* Rust 2024 (`cannot explicitly dereference within an implicitly-borrowing pattern`) | Dùng cú pháp `filter(\|(_, &s)\| ...)` khi duyệt qua iterator trả về tham chiếu lồng trong Rust 2024 Edition. | Sửa thành `filter(\|(_, s)\| **s >= threshold)` hoặc `filter(\|&(_, &s)\| s >= threshold)` để khớp đúng quy tắc mượn ngầm mới. |
+| Tràn số học số nguyên (`attempt to multiply with overflow`) | Tính toán chi phí token bằng phép nhân `tokens * unit_price` trực tiếp trên kiểu số nguyên cơ bản. | Bắt buộc dùng `checked_mul` / `checked_add` trả về `Result` hoặc bọc trong kiểu `PicoDollars`. |
+| `clippy::needless_range_loop` | Dùng vòng lặp `for i in 0..6` để lập chỉ mục mảng `components[i]` trong bộ chấm điểm GSSC. | Chuyển sang phong cách hàm chuẩn Rust bằng `.iter().zip(components.iter()).map(\|(w, c)\| w * c).sum()`. |
+| `clippy::manual_is_multiple_of` (Rust 1.90+) | Dùng phép chia lấy dư truyền thống `len % 2 == 0` khi tính trung vị. | Thay thế bằng `len.is_multiple_of(2)` (`is_multiple_of` cho số nguyên không dấu được ổn định từ Rust 1.90). |
+| `clippy::collapsible_if` | Lồng nhiều câu lệnh `if` và `if let` liên tiếp trong kiểm tra gộp tin nhắn hoặc giải mã khung SSE. | Dùng cú pháp `let-chains` của Rust 2024: `if let Ok(text) = std::str::from_utf8(frame_bytes) && let Some(frame) = ...`. |
+
+### Chẩn đoán thực tế từ `rustc --edition 2024` (`binding-modes`, `E0382`, `E0716`)
+
+Đoạn mã dưới đây tái hiện ba lỗi biên dịch thường gặp nhất khi viết bộ nén MAD, vòng lặp Trampoline và bộ phân tích khung SSE trong **Rust 2024 Edition**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH TRONG RUST 2024:
+fn bad_rust2024_pattern(scores: &[f64], threshold: f64) -> Vec<usize> {
+    scores
+        .iter()
+        .enumerate()
+        .filter(|(_, &s)| s >= threshold) // Lỗi Rust 2024 binding-modes
+        .map(|(idx, _)| idx)
+        .collect()
+}
+
+struct TurnState {
+    step: usize,
+    note: String,
+}
+
+fn bad_moved_state(state: TurnState) -> (usize, String) {
+    let label = state.note; // Di chuyển state.note ra ngoài
+    println!("len={}", label.len());
+    (state.step, state.note) // Lỗi E0382: dùng lại trường đã bị move
+}
+
+fn bad_temp_borrow(raw: &str) -> usize {
+    let part = raw.trim().to_string().strip_prefix("data:").unwrap_or(""); // Lỗi E0716
+    part.len()
+}
+```
+
+Khi biên dịch bằng `rustc --edition 2024`, trình biên dịch in ra các chẩn đoán chi tiết sau:
+
+```text
+error: cannot explicitly dereference within an implicitly-borrowing pattern
+ --> src/main.rs:5:22
+  |
+5 |         .filter(|(_, &s)| s >= threshold)
+  |                      ^ reference pattern not allowed when implicitly borrowing
+  |
+  = note: for more information, see <https://doc.rust-lang.org/reference/patterns.html#binding-modes>
+help: match on the reference with a reference pattern to avoid implicitly borrowing
+  |
+5 |         .filter(|&(_, &s)| s >= threshold)
+  |                  +
+
+error[E0382]: use of moved value: `state.note`
+  --> src/main.rs:18:18
+   |
+16 |     let label = state.note;
+   |                 ---------- value moved here
+17 |     println!("len={}", label.len());
+18 |     (state.step, state.note)
+   |                  ^^^^^^^^^^ value used here after move
+
+error[E0716]: temporary value dropped while borrowed
+  --> src/main.rs:22:16
+   |
+22 |     let part = raw.trim().to_string().strip_prefix("data:").unwrap_or("");
+   |                ^^^^^^^^^^^^^^^^^^^^^^                                    - temporary value is freed at the end of this statement
+   |                |
+   |                creates a temporary value which is freed while still in use
+```
+
+**Nguyên nhân & Giải pháp chuẩn Rust 2024**:
+- Với **lỗi *binding modes***, Rust 2024 siết chặt quy tắc *Match Ergonomics*: khi khớp một mẫu không tham chiếu `|(_, &s)|` lên giá trị `&(usize, &f64)`, việc giải tham chiếu `&s` bên trong mẫu đang mượn ngầm bị cấm. Cách sửa chuẩn là giữ tham chiếu lồng `|(_, s)| **s >= threshold` (hoặc `|&(_, &s)|`).
+- Với **`E0382`**, hãy giữ `label` bằng cách mượn `&state.note` trước khi di chuyển toàn bộ `state` sang bước `Bounce::Continue` tiếp theo.
+- Với **`E0716`**, hãy gán chuỗi tạm `raw.trim().to_string()` vào biến `let owned = ...` trước khi gọi `.strip_prefix(...)`, hoặc duyệt thẳng trên lát cắt `&str` đầu vào mà không cấp phát lại.
 
 ```rust
-// Mã nguồn chuẩn xác trong Rust 2024:
-scores
-    .iter()
-    .enumerate()
-    .filter(|(_, s)| **s >= threshold) // s có kiểu &&f64, giải tham chiếu 2 lần
-    .map(|(idx, _)| idx)
-    .collect()
+// ✅ Mã nguồn chuẩn xác biên dịch sạch trên Rust 2024:
+pub fn keep_indices(scores: &[f64], threshold: f64) -> Vec<usize> {
+    scores
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| **s >= threshold)
+        .map(|(idx, _)| idx)
+        .collect()
+}
 ```
 
 ---
@@ -1881,7 +2054,7 @@ scores
 ### Tóm tắt cốt lõi chương
 
 1. **Vòng lặp Streaming**:
-   - `SseFrameParser` dùng vùng đệm byte liên tục, xử lý an toàn các ký tự UTF-8 đa byte vỡ qua ranh giới chunk mạng.
+   - `SseFrameParser` dùng vùng đệm byte liên tục, xử lý an toàn các ký tự UTF-8 đa byte vỡ qua ranh giới chunk mạng và ranh giới `\n\n` / `\r\n\r\n`.
    - `SseTurnAssembler` thực thi bất biến chặn đứng `tool_use` cụt đuôi khi chạm trần `max_tokens`.
 2. **Khả năng mở rộng & Lái hướng**:
    - `Bounce<S, T>` phẳng hóa mọi đệ quy thành $O(1)$ stack, loại trừ hoàn toàn nguy cơ tràn ngăn xếp.
@@ -1900,10 +2073,14 @@ scores
 ### Bài tập rèn luyện
 
 #### Bài tập 1: Bộ đệm SSE tự phục hồi khi gặp khung hỏng (Resilient SSE Parser)
-**Mục tiêu**: Mở rộng `SseFrameParser` để khi gặp một khung dữ liệu bị lỗi byte UTF-8 không hợp lệ nằm giữa luồng, bộ phân tích cú pháp không bỏ cuộc mà ghi nhận một cảnh báo `corrupted_frames_count`, bỏ qua phần byte hỏng tới ranh giới `\n\n` kế tiếp và tiếp tục giải mã bình thường các khung phía sau.
+**Mục tiêu**: Mở rộng `SseFrameParser` để khi gặp một khung dữ liệu bị lỗi byte UTF-8 không hợp lệ nằm giữa luồng, bộ phân tích cú pháp không bỏ cuộc mà ghi nhận một cảnh báo `corrupted_frames_count`, bỏ qua phần byte hỏng tới ranh giới `\n\n` hoặc `\r\n\r\n` sớm nhất và tiếp tục giải mã bình thường các khung phía sau.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 1</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Hãy dùng cùng chiến lược tìm ranh giới sớm nhất giữa `b"\n\n"` và `b"\r\n\r\n"` như `SseFrameParser::push_chunk`, thay nhánh `if let Ok(text)` bằng `match std::str::from_utf8(frame_bytes)` để tăng `corrupted_frames_count` trong nhánh `Err(_)`, và luôn tịnh tiến `cursor += frame_len + sep_len` trước khi gọi `self.buffer.drain(..cursor)`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Default)]
@@ -1925,13 +2102,15 @@ impl ResilientSseParser {
 
         while cursor < len {
             let slice = &self.buffer[cursor..];
-            let boundary = if let Some(pos) = slice.windows(2).position(|w| w == b"\n\n") {
-                Some((pos, 2))
-            } else {
-                slice
-                    .windows(4)
-                    .position(|w| w == b"\r\n\r\n")
-                    .map(|pos| (pos, 4))
+            let lf_pos = slice.windows(2).position(|w| w == b"\n\n").map(|p| (p, 2));
+            let crlf_pos = slice
+                .windows(4)
+                .position(|w| w == b"\r\n\r\n")
+                .map(|p| (p, 4));
+            let boundary = match (lf_pos, crlf_pos) {
+                (Some(a), Some(b)) => Some(if a.0 <= b.0 { a } else { b }),
+                (Some(a), None) | (None, Some(a)) => Some(a),
+                (None, None) => None,
             };
 
             if let Some((frame_len, sep_len)) = boundary {
@@ -1943,7 +2122,7 @@ impl ResilientSseParser {
                         }
                     }
                     Err(_) => {
-                        // Ghi nhận khung hỏng và phục hồi tiếp tục
+                        // Ghi nhận khung hỏng và phục hồi đọc khung tiếp theo
                         self.corrupted_frames_count += 1;
                     }
                 }
@@ -1961,6 +2140,10 @@ impl ResilientSseParser {
         let mut data_lines = Vec::new();
         let mut event = None;
         for line in text.lines() {
+            let line = line.trim_end_matches('\r');
+            if line.is_empty() || line.starts_with(':') {
+                continue;
+            }
             if let Some(v) = line.strip_prefix("event:") {
                 event = Some(v.trim().to_string());
             } else if let Some(v) = line.strip_prefix("data:") {
@@ -1979,16 +2162,39 @@ impl ResilientSseParser {
         }
     }
 }
+
+#[cfg(test)]
+mod sol_ex1_tests {
+    use super::*;
+
+    #[test]
+    fn test_ex1_resilient_sse_recovers_after_corrupted_utf8() {
+        let mut parser = ResilientSseParser::new();
+        let mut payload = Vec::new();
+        payload.extend_from_slice(b"event: text_delta\ndata: ");
+        payload.extend_from_slice(&[0xff, 0xfe, 0x80]); // UTF-8 lỗi
+        payload.extend_from_slice(b"\n\nevent: text_delta\ndata: phuc hoi\n\n");
+
+        let frames = parser.push_chunk_resilient(&payload);
+        assert_eq!(parser.corrupted_frames_count, 1);
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0].data, "phuc hoi");
+    }
+}
 ```
 </details>
 
 ---
 
 #### Bài tập 2: Cơ chế ngắt mạch ngân sách khẩn cấp (Emergency Cost Circuit Breaker)
-**Mục tiêu**: Xây dựng cấu trúc `EmergencyCircuitBreaker` bọc quanh `CostLedger`. Cấu trúc này nhận vào một hạn mức trần cứng `hard_limit: PicoDollars`. Khi tổng chi phí tích lũy vượt quá 95% hạn mức, phát tín hiệu cảnh báo màu vàng. Khi chạm hoặc vượt 100% hạn mức, ngắt mạch lập tức chuyển sang trạng thái `Open`, tự động đẩy một thông điệp `Priority::SystemCancel` vào hàng đợi `TurnInboxQueue` để dừng khẩn cấp toàn bộ hệ thống tác tử.
+**Mục tiêu**: Xây dựng cấu trúc `EmergencyCircuitBreaker` bọc quanh giới hạn trần `hard_limit: PicoDollars`. Khi tổng chi phí tích lũy đạt từ 95% hạn mức trở lên (nhưng chưa chạm 100%), chuyển sang trạng thái cảnh báo `WarningThreshold`. Khi chạm hoặc vượt 100% hạn mức, ngắt mạch lập tức sang `OpenTripped` và đẩy thông điệp `Priority::SystemCancel` vào hàng đợi `TurnInboxQueue`.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 2</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Dùng `self.hard_limit.amount.saturating_mul(95) / 100` (hoặc chia `100` trước nếu cần) để tính ngưỡng 95% trên `u128` mà không bị tràn số, sau đó kiểm tra nhánh `>= self.hard_limit.amount` trước nhánh cảnh báo 95%.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2016,6 +2222,7 @@ impl EmergencyCircuitBreaker {
         current_total: PicoDollars,
         inbox: &mut TurnInboxQueue,
     ) -> CircuitState {
+        let warn_threshold = self.hard_limit.amount.saturating_mul(95) / 100;
         if current_total.amount >= self.hard_limit.amount {
             self.state = CircuitState::OpenTripped;
             inbox.push(
@@ -2025,12 +2232,40 @@ impl EmergencyCircuitBreaker {
                     current_total.amount, self.hard_limit.amount
                 ),
             );
-        } else if current_total.amount >= (self.hard_limit.amount * 95) / 100 {
+        } else if current_total.amount >= warn_threshold {
             self.state = CircuitState::WarningThreshold;
         } else {
             self.state = CircuitState::ClosedNormal;
         }
         self.state
+    }
+}
+
+#[cfg(test)]
+mod sol_ex2_tests {
+    use super::*;
+
+    #[test]
+    fn test_ex2_circuit_breaker_trips_and_enqueues_cancel() {
+        let mut breaker = EmergencyCircuitBreaker::new(PicoDollars::from_picos(1000));
+        let mut inbox = TurnInboxQueue::new();
+
+        assert_eq!(
+            breaker.inspect_and_guard(PicoDollars::from_picos(900), &mut inbox),
+            CircuitState::ClosedNormal
+        );
+        assert_eq!(
+            breaker.inspect_and_guard(PicoDollars::from_picos(950), &mut inbox),
+            CircuitState::WarningThreshold
+        );
+        assert!(!inbox.has_system_cancel());
+
+        assert_eq!(
+            breaker.inspect_and_guard(PicoDollars::from_picos(1000), &mut inbox),
+            CircuitState::OpenTripped
+        );
+        assert!(inbox.has_system_cancel());
+        assert_eq!(inbox.pop().unwrap().priority, Priority::SystemCancel);
     }
 }
 ```
@@ -2039,28 +2274,32 @@ impl EmergencyCircuitBreaker {
 ---
 
 #### Bài tập 3: Cắt tỉa KV tiềm ẩn đa kênh thích ứng (Adaptive Multi-Head Latent Pruner)
-**Mục tiêu**: Cài đặt cấu trúc `MultiHeadLatentPruner` nhận vào một ma trận trọng số chú ý 2D (kích thước `[num_heads, seq_len]`). Thay vì tính một ngưỡng MAD duy nhất cho toàn bộ ma trận, hãy tính ngưỡng cắt MAD độc lập cho từng đầu chú ý (*Attention Head*). Trả về tập hợp các chỉ số token quan trọng là **hợp (union)** của các token vượt ngưỡng qua ít nhất một nửa số đầu chú ý.
+**Mục tiêu**: Cài đặt cấu trúc `MultiHeadLatentPruner` nhận vào một ma trận trọng số chú ý 2D (kích thước `[num_heads, seq_len]`). Thay vì tính một ngưỡng MAD duy nhất cho toàn bộ ma trận, hãy tính ngưỡng cắt MAD độc lập cho từng đầu chú ý (*Attention Head*). Trả về tập hợp các chỉ số token quan trọng vượt ngưỡng ở ít nhất một nửa số đầu chú ý (`num_heads.div_ceil(2)`).
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 3</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Tính chiều dài chung `seq_len` an toàn từ các hàng đầu vào, dùng `num_heads.div_ceil(2)` cho tiêu chuẩn "ít nhất một nửa" (ví dụ `2/3` hoặc `2/4`), cộng dồn số phiếu vào `token_votes: Vec<usize>`, rồi lọc chỉ số theo cú pháp Rust 2024 `filter(|(_, votes)| **votes >= min_head_votes)`.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub struct MultiHeadLatentPruner;
 
 impl MultiHeadLatentPruner {
     pub fn prune_multi_head(head_scores: &[Vec<f64>], tau: f64) -> Vec<usize> {
-        if head_scores.is_empty() || head_scores[0].is_empty() {
+        let seq_len = head_scores.iter().map(Vec::len).min().unwrap_or(0);
+        if head_scores.is_empty() || seq_len == 0 {
             return Vec::new();
         }
         let num_heads = head_scores.len();
-        let seq_len = head_scores[0].len();
-        let min_head_votes = (num_heads / 2).max(1);
+        let min_head_votes = num_heads.div_ceil(2);
 
         let mut token_votes = vec![0usize; seq_len];
 
         for head in head_scores {
-            let threshold = LatentKvCompactor::compute_mad_threshold(head, tau);
-            for (idx, &score) in head.iter().enumerate() {
+            let threshold = LatentKvCompactor::compute_mad_threshold(&head[..seq_len], tau);
+            for (idx, &score) in head.iter().take(seq_len).enumerate() {
                 if score >= threshold {
                     token_votes[idx] += 1;
                 }
@@ -2075,16 +2314,37 @@ impl MultiHeadLatentPruner {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod sol_ex3_tests {
+    use super::*;
+
+    #[test]
+    fn test_ex3_multi_head_pruner_majority_union() {
+        let heads = vec![
+            vec![1.0, 2.0, 2.2, 2.4, 10.0], // vượt ngưỡng tại idx 4
+            vec![1.0, 2.1, 2.3, 9.5, 11.0], // vượt ngưỡng tại idx 3, 4
+            vec![9.0, 2.0, 2.1, 2.2, 2.3],  // vượt ngưỡng tại idx 0
+        ];
+        // 3 đầu -> cần ít nhất 2 phiếu -> chỉ idx 4 đạt >= 2 phiếu
+        let kept = MultiHeadLatentPruner::prune_multi_head(&heads, 1.5);
+        assert_eq!(kept, vec![4]);
+    }
+}
 ```
 </details>
 
 ---
 
 #### Bài tập 4: Tích hợp Gương ngữ cảnh CLM vào Vòng lặp Trampoline tự hành
-**Mục tiêu**: Xây dựng một vòng lặp phẳng hóa Trampoline hoàn chỉnh `run_autonomous_agent_turn` nhận vào danh sách thông điệp, chính sách `MirrorPolicy`, và thực thi kiểm toán CLM tự động sau mỗi lượt phản hồi của mô hình. Nếu tổng token vượt quá 80% ngân sách, tự động kích hoạt cổng `EditGate::Shrink` để thu gọn ngữ cảnh trước khi bước sang vòng lặp kế tiếp.
+**Mục tiêu**: Xây dựng vòng lặp phẳng hóa Trampoline `run_autonomous_agent_turn` nhận vào danh sách thông điệp, chính sách `MirrorPolicy`, và thực thi kiểm toán CLM tự động khi tổng token vượt quá 80% ngân sách bằng cách kích hoạt cổng `EditGate::Shrink` để nén các lượt văn bản cũ thành một lượt tóm tắt hợp lệ mà vẫn bảo toàn nguyên vẹn vùng ghim và các cặp `(tool_use, tool_result)`.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 4</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Đừng đảo ngược dòng chữ của `render_context_mirror` (vì sẽ phá vỡ tiêu đề `[[CTX_TURN ...]]` và thứ tự cặp công cụ). Thay vào đó, hãy gom các thông điệp văn bản thuần ngoài vùng ghim thành một khối `[[CTX_TURN ... role=user]]` ngắn gọn và giữ nguyên mọi cặp `tool_use` / `tool_result` theo đúng thứ tự tiến tới trước khi gọi `apply_context_mirror_edit`.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub struct AgentState {
@@ -2092,6 +2352,33 @@ pub struct AgentState {
     pub policy: MirrorPolicy,
     pub step: usize,
     pub max_steps: usize,
+}
+
+fn build_compacted_mirror(messages: &[CtxMessage], pinned_count: usize, step: usize) -> String {
+    let mut blocks = Vec::new();
+    let mut turn_num = pinned_count;
+    blocks.push(format!(
+        "[[CTX_TURN {turn_num} role=user]]\n[Tóm tắt tiến độ {step} lượt trước đó]"
+    ));
+    for m in messages.iter().skip(pinned_count) {
+        if m.tool_use_id.is_some() || m.tool_result_id.is_some() {
+            turn_num += 1;
+            let role = match m.role {
+                CtxRole::Assistant => "assistant",
+                CtxRole::User | CtxRole::System => "user",
+            };
+            let mut header = format!("[[CTX_TURN {turn_num} role={role}");
+            if let Some(ref id) = m.tool_use_id {
+                header.push_str(&format!(" tool_use={id}"));
+            }
+            if let Some(ref id) = m.tool_result_id {
+                header.push_str(&format!(" tool_result={id}"));
+            }
+            header.push_str(&format!("]]\n{}", m.content));
+            blocks.push(header);
+        }
+    }
+    blocks.join("\n")
 }
 
 pub fn run_autonomous_agent_turn(initial: AgentState) -> Result<Vec<CtxMessage>, &'static str> {
@@ -2102,26 +2389,20 @@ pub fn run_autonomous_agent_turn(initial: AgentState) -> Result<Vec<CtxMessage>,
             };
         }
 
-        // Ước lượng tổng token hiện tại
         let current_tokens: usize = state.messages.iter().map(CtxMessage::token_estimate).sum();
 
-        // Nếu vượt quá 80% ngân sách, chuyển sang cổng Shrink để ép thu nhỏ
         if current_tokens > (state.policy.token_budget * 80) / 100 {
-            state.policy.gate = EditGate::Shrink;
-            let rendered = render_context_mirror(&state.messages, state.policy.pinned_count);
-            // Giả lập tác tử tự tóm tắt các lượt cũ
-            let compacted_view = format!(
-                "[[CTX_TURN 1 role=user]]\n[Tóm tắt tiến độ {} lượt trước đó]\n{}",
-                state.step,
-                rendered.lines().rev().take(4).collect::<Vec<_>>().join("\n")
-            );
-            let outcome = apply_context_mirror_edit(&state.messages, &compacted_view, &state.policy);
+            let mut shrink_policy = state.policy;
+            shrink_policy.gate = EditGate::Shrink;
+            let compacted_view =
+                build_compacted_mirror(&state.messages, shrink_policy.pinned_count, state.step);
+            let outcome =
+                apply_context_mirror_edit(&state.messages, &compacted_view, &shrink_policy);
             if outcome.receipt == EditReceipt::AppliedShrank {
                 state.messages = outcome.messages;
             }
         }
 
-        // Tác tử thực hiện bước suy luận mới
         state.step += 1;
         state.messages.push(CtxMessage::plain(
             CtxRole::Assistant,
@@ -2130,6 +2411,37 @@ pub fn run_autonomous_agent_turn(initial: AgentState) -> Result<Vec<CtxMessage>,
 
         Bounce::Continue { state }
     })
+}
+
+#[cfg(test)]
+mod sol_ex4_tests {
+    use super::*;
+
+    #[test]
+    fn test_ex4_trampoline_clm_shrinks_over_budget() {
+        let long_prose = vec!["chi_tiet"; 30].join(" ");
+        let state = AgentState {
+            messages: vec![
+                CtxMessage::plain(CtxRole::System, "Hệ thống bất biến"),
+                CtxMessage::plain(CtxRole::User, long_prose),
+                CtxMessage::tool_call("c1", "read_file"),
+                CtxMessage::tool_reply("c1", "ok"),
+            ],
+            policy: MirrorPolicy {
+                pinned_count: 1,
+                token_budget: 25,
+                gate: EditGate::Fit,
+                is_pure: true,
+            },
+            step: 0,
+            max_steps: 2,
+        };
+
+        let result = run_autonomous_agent_turn(state).unwrap();
+        assert_eq!(result[0].content, "Hệ thống bất biến");
+        let total_tokens: usize = result.iter().map(CtxMessage::token_estimate).sum();
+        assert!(total_tokens < 35);
+    }
 }
 ```
 </details>

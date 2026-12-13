@@ -12,7 +12,7 @@
 //!   (`<think>`, `</think>`, `<call:calc>`, `</call:calc>`, `<result>`, `</result>`, `<answer>`, `</answer>`).
 //! - **Chặng 2**: Tiền huấn luyện nhân quả với bộ tối ưu hóa hỗn hợp `MuonOptimizer` (trực giao hóa Newton–Schulz 5 bước)
 //!   kết hợp `AdamW` và lịch học `WsdSchedule` (Warmup - Stable - Decay).
-//! - **Chặng 3**: Tinh chỉnh có giám sát `MaskedSftTrainer` thông qua tầng tương thích thích ứng hạng thấp `LoraLinear`
+//! - **Chặng 3**: Tinh chỉnh có giám sát `masked_sft_loss_and_grads` thông qua tầng thích ứng hạng thấp `LoraLinear`
 //!   (khởi tạo A ngẫu nhiên, B = 0, đảm bảo zero-cost tương đương tại bước 0).
 //! - **Chặng 4**: Căn chỉnh sở thích với `dpo_loss` (Direct Preference Optimization kèm làm mịn nhãn) và
 //!   `orpo_loss` (Odds Ratio Preference Optimization sử dụng hàm hai nhánh ổn định số học `log1mexp`).
@@ -1867,7 +1867,7 @@ fn main() {
         receipt.rlvr_accuracy * 100.0
     );
     println!(
-        "5. Sai sai số hợp nhất LoRA (Merge Invariance Diff): {:e}",
+        "5. Sai số hợp nhất LoRA (Merge Invariance Diff): {:e}",
         receipt.lora_merge_diff
     );
     println!(

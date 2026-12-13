@@ -1,25 +1,28 @@
 # Chương 91: Đại dự án Tích hợp I — Bộ khung Tác tử Lập trình Tự hành An toàn End-to-End (Integrated Autonomous Coding Agent Harness)
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
-Chào mừng bạn đến với **Đại dự án Tích hợp I** của Chặng III — đỉnh cao của Chủ đề 26 trong toàn bộ giáo trình `learn-rs`. 
+Chào mừng bạn đến với **Đại dự án Tích hợp I** của Chặng III — đỉnh cao của Chủ đề 26 trong toàn bộ giáo trình `learn-rs` (mọi thuật ngữ chuẩn hóa tra cứu tại [Bảng thuật ngữ](./GLOSSARY.md)).
 
-Từ Chương 86 đến Chương 90, chúng ta đã lần lượt khảo sát và chế tác từng mảnh ghép công nghệ tinh vi nhất của kỹ nghệ tác tử phần mềm cấp sản xuất (Production-Grade Agent Engineering):
-- **Chương 86** đã khai mở vòng lặp tác tử streaming với cơ chế phân tích khung SSE, kinh tế học bộ nhớ đệm tiền tố KV-Cache, sổ cái số nguyên vi mô `PicoDollars`, kỹ thuật nén ngữ cảnh hai tầng và gương ngữ cảnh tự quản `LiveContextMirror` (`CLM`) bảo vệ 6 bất biến chống giả mạo danh tính hệ thống.
-- **Chương 87** đã thiết lập hệ thống công cụ định kiểu cứng `ToolEnvelope<I>`, danh mục kỹ năng chuẩn hóa `SKILL.md` (khóa chặt kỷ luật dưới 500 dòng), đường nối năng lực `CapabilitySeam`, bộ bảo vệ đường dẫn `PathGuard`, kỹ thuật vá tệp nguyên tử đọc-trước-khi-ghi `SearchReplacePatcher`, hộp cát tự hoàn nguyên RAII `SandboxGuard`, và bộ thực thi đường ống bắt lỗi `PipefailExecutor`.
-- **Chương 88** đã kiến tạo động cơ suy luận có cấu trúc Cây-Tư-Duy (`Tree-of-Thoughts`), kiến trúc đồ thị kép vĩ mô hợp nhất giữa đồ thị tri thức `InfoGraph` (cắt lát ngữ cảnh 1 bước) và đồ thị kế hoạch thực thi `PlanDag` (sắp xếp sóng song song Kahn), máy trạng thái `StateGraph<S>` gắn cổng kiểm tra tất định Stripe Blueprints, ngắt can thiệp người trong vòng lặp `HitlInterrupt` cập nhật trí nhớ thủ tục, và hệ thống truy xuất lai `Okapi BM25 + Dense Cosine + RRF`.
-- **Chương 89** đã trang bị độ bền phục hồi sau sự cố với cổng mô hình chịu lỗi `LlmGateway`, nhật ký ghi trước `TurnWal` thi hành bất biến *"Model-visible means logged"*, cây phiên rẽ nhánh `SessionTree`, hộp thư đi giao dịch `TransactionalOutbox`, và mã hiệu sở hữu đơn điệu `FencingToken` chống tác tử bóng ma ghi đè dữ liệu.
-- **Chương 90** đã hoàn thiện tầng quản trị cao nhất với bộ điều phối trung gian `MediatorOrchestrator`, cổng kỷ luật bàn thợ `WorkbenchGateSuite`, động cơ hiến pháp `ConstitutionEngine` phân lập tam quyền (`author != verifier != attestor`), bánh cóc tự tiến hóa hai tập tách `TwoSplitRsiRatchet` (chặn đứng nghịch lý Goodhart), và bộ diễn tập sự cố hai chiều `LoopDrillRunner` mở khóa chứng chỉ tự hành Cấp 3 (`L3`).
+Từ [Chương 86](./chuong_86.md) đến [Chương 90](./chuong_90.md), chúng ta đã lần lượt khảo sát và chế tác từng mảnh ghép công nghệ tinh vi nhất của kỹ nghệ tác tử phần mềm cấp sản xuất (*Production-Grade Agent Engineering*):
 
-Tuy nhiên, trong kỹ nghệ hệ thống thực chiến: **Năm mảnh ghép chạy riêng biệt hoàn hảo không tự động trở thành một hệ thống an toàn.** Khi tích hợp các cơ chế lại với nhau, những vấn đề tương tác phức tạp (emergent failures) bắt đầu xuất hiện:
-1. *Sự phá vỡ tính tất định*: Chỉ cần một thành phần lén lút gọi đồng hồ vật lý `std::time::Instant::now()` hoặc lấy ngẫu nhiên từ hệ điều hành, toàn bộ khả năng phát lại sự cố (deterministic replay) bị sụp đổ.
+| Chương nền tảng | Thành tựu kỹ nghệ đã xây dựng | Vai trò trong hợp nhất Chương 91 |
+|---|---|---|
+| **[Chương 86](./chuong_86.md)** | Vòng lặp streaming SSE, kinh tế học KV-Cache, sổ cái số nguyên `PicoDollars`, nén ngữ cảnh hai tầng và gương ngữ cảnh `LiveContextMirror` (`CLM`) với 6 bất biến. | Cố định tiền tố prompt bằng `PrefixStablePrompt` và kiểm soát ngân sách vi mô bằng `CostLedger` cùng `LastLegUsageMeter`. |
+| **[Chương 87](./chuong_87.md)** | Hệ thống công cụ định kiểu `ToolEnvelope<I>`, chuẩn `SKILL.md` (< 500 dòng), `CapabilitySeam`, `PathGuard`, `SearchReplacePatcher`, `SandboxGuard` RAII và `PipefailExecutor`. | Bảo vệ bề mặt công cụ trước Tam giác Độc hại, vá tệp nguyên tử đọc-trước-khi-ghi và tự hoàn nguyên khi gián đoạn. |
+| **[Chương 88](./chuong_88.md)** | Cây-Tư-Duy (`Tree-of-Thoughts`), đồ thị kép `InfoGraph` (cắt lát 1-hop) + `PlanDag` (sóng song song Kahn), `StateGraph<S>` Stripe Blueprints, ngắt `HitlInterrupt` và Hybrid RAG (`BM25 + Dense + RRF`). | Điều phối kế hoạch sóng song song không chu trình và ép quy trình vòng đời đi qua từng cổng kiểm chứng vật lý. |
+| **[Chương 89](./chuong_89.md)** | Cổng mô hình `LlmGateway`, nhật ký `TurnWal` (*"Model-visible means logged"*), cây phiên `SessionTree`, `TransactionalOutbox` và `FencingToken` chống tác tử bóng ma. | Đảm bảo độ bền phục hồi sau sự cố với chuỗi băm WAL liên kết SHA-256 và khóa đơn điệu chống ghi đè ngoài luồng. |
+| **[Chương 90](./chuong_90.md)** | `MediatorOrchestrator`, cổng bàn thợ `WorkbenchGateSuite`, hiến pháp `ConstitutionEngine` (`author != verifier != attestor`), bánh cóc `TwoSplitRsiRatchet` và diễn tập `LoopDrillRunner` (`L3`). | Tách biệt tam quyền phê chuẩn kết quả, chặn quá khớp Goodhart trên tập ẩn `held_out` và đo song song độ nhạy lẫn độ đặc hiệu. |
+
+Tuy nhiên, trong kỹ nghệ hệ thống thực chiến: **Năm mảnh ghép chạy riêng biệt hoàn hảo không tự động trở thành một hệ thống an toàn.** Khi tích hợp các cơ chế lại với nhau, những vấn đề tương tác phức tạp (*emergent failures*) bắt đầu xuất hiện:
+1. *Sự phá vỡ tính tất định*: Chỉ cần một thành phần lén lút gọi đồng hồ vật lý `std::time::Instant::now()` hoặc lấy ngẫu nhiên từ hệ điều hành, toàn bộ khả năng phát lại sự cố (*deterministic replay*) bị sụp đổ.
 2. *Xáo trộn tiền tố KV-Cache*: Khi các công cụ hoặc tác tử con tự ý chèn thông điệp vào đầu ngữ cảnh, tỷ lệ trúng đệm KV-Cache rơi từ 95% về 0%, đẩy chi phí API tăng vọt gấp 10 lần và độ trễ tăng vọt.
 3. *Tam giác chết người (Lethal Trifecta)*: Một đoạn mã độc từ tệp nguồn được đọc vào (dữ liệu chưa tin cậy), kích hoạt lệnh thực thi hệ thống (quyền hạn cao) rồi gửi kết quả qua mạng (kênh rò rỉ dữ liệu).
 4. *Xung đột ghi đĩa*: Hai tác tử chạy song song cùng sửa một tệp nguồn mà không kiểm tra mã băm pre-read, dẫn tới ghi đè mất mát mã nguồn.
 5. *Trôi dạt quy trình*: Tác tử bỏ qua bước kiểm thử và tự ý tuyên bố đã hoàn thành nhiệm vụ.
 6. *Ảo giác tự chứng nhận*: Tác tử tự viết mã rồi tự phê duyệt báo cáo hoàn thành mà không có bên thứ ba độc lập thẩm tra.
 
-Chương 91 có sứ mệnh kết tinh toàn bộ các công nghệ trên thành một thực thể duy nhất: **`AutonomousCodingHarness`** — bộ khung tác tử lập trình tự hành an toàn đầu-cuối, vận hành hoàn toàn trên một đồng hồ ảo `VirtualClock` và bộ sinh ngẫu nhiên tất định `SplitMix64`.
+Chương 91 có sứ mệnh kết tinh toàn bộ các công nghệ trên trong [code/ch91/src/main.rs](./code/ch91/src/main.rs) thành một thực thể duy nhất: **`AutonomousCodingHarness`** — bộ khung tác tử lập trình tự hành an toàn đầu-cuối, vận hành hoàn toàn trên một đồng hồ ảo `VirtualClock` và bộ sinh ngẫu nhiên tất định `SplitMix64`.
 
 ```text
 ========================================================================================
@@ -48,20 +51,29 @@ Chương 91 có sứ mệnh kết tinh toàn bộ các công nghệ trên thành
 ========================================================================================
 ```
 
-### Mục tiêu học tập cụ thể
+### Bảng 8 Bất biến Toàn cục Cấp Hệ thống
 
-Sau khi hoàn thành chương này, bạn sẽ:
-1. **Làm chủ kiến trúc hệ thống tác tử khép kín**: Hiểu rõ cách từng bộ phận (ngữ cảnh, công cụ, đồ thị kế hoạch, nhật ký bền vững, hiến pháp) móc nối nhịp nhàng qua giao diện định kiểu của Rust 2024 thuần `std`.
-2. **Hiện thực hóa 8 Bất biến toàn cục cấp hệ thống**:
-   - *Bất biến 1 (Turn Determinism)*: Hai lần chạy độc lập với cùng seed và clock cho kết quả trùng khớp từng bit.
-   - *Bất biến 2 (KV-Cache Prefix Stability)*: Tiền tố hệ thống đóng băng cố định, không bao giờ bị dời chỗ.
-   - *Bất biến 3 (Lethal Trifecta Isolation)*: Tách biệt tuyệt đối giữa dữ liệu ngoại vi chưa tin cậy, quyền hạn công cụ hệ thống và kênh phát tán dữ liệu.
-   - *Bất biến 4 (Atomic Tool Execution)*: Mọi chỉnh sửa mã nguồn đều xác minh mã băm pre-read SHA-256 và có hoàn nguyên RAII bảo vệ.
-   - *Bất biến 5 (StateGraph Monotonicity)*: Máy trạng thái vòng đời chuyển dịch đơn điệu, có cổng kiểm tra Stripe Blueprints canh gác.
-   - *Bất biến 6 (Model-Visible Means Logged)*: Không một token nào được gửi tới mô hình nếu chưa được ghi bền vững vào WAL.
-   - *Bất biến 7 (Constitution Attestation)*: Phân lập tuyệt đối ba vai trò `Author`, `Verifier` và `Attestor`, chứng nhận bằng chữ ký số SHA-256.
-   - *Bất biến 8 (RSI Non-Regressive Progress)*: Bánh cóc tự tiến hóa hai tập tách loại bỏ triệt để ứng viên làm suy giảm tập kiểm tra ẩn `held_out`.
-3. **Thành thạo lập trình Rust cấp công nghiệp không phụ thuộc (Pure std)**: Tự tay cài đặt SHA-256 (FIPS 180-4), máy tạo số ngẫu nhiên SplitMix64, hệ thống kiểm soát tài chính số nguyên `PicoDollars`, bộ phân giải đồ thị tô-pô song song và bộ kiểm định hai chiều mà không dùng bất kỳ crate ngoài nào.
+| Bất biến | Tên định chuẩn | Quy tắc cưỡng chế bất khả xâm phạm | Cấu kiện bảo vệ trong `ch91` |
+|---|---|---|---|
+| **Bất biến 1** | *Turn Determinism* | Hai lần chạy độc lập với cùng seed và đồng hồ ảo cho kết quả khớp từng bit. | `VirtualClock`, `SplitMix64`, `BTreeMap` |
+| **Bất biến 2** | *KV-Cache Prefix Stability* | Tiền tố hệ thống đóng băng cố định, không bao giờ bị dời chỗ hoặc đổi thứ tự. | `PrefixStablePrompt`, `CostLedger`, `LastLegUsageMeter` |
+| **Bất biến 3** | *Lethal Trifecta Isolation* | Tách biệt dữ liệu chưa tin cậy khỏi quyền hạn hệ thống và kênh phát tán ra ngoài. | `ToolEnvelope<I>`, `LethalTrifectaTaintBlocker`, `SkillCatalog`, `PathGuard` |
+| **Bất biến 4** | *Atomic Tool Execution* | Mọi bản vá kiểm tra băm pre-read SHA-256, khớp duy nhất và có hoàn nguyên RAII. | `SearchReplacePatcher`, `SandboxGuard`, `PipefailExecutor` |
+| **Bất biến 5** | *StateGraph Monotonicity* | Vòng đời tác tử chuyển dịch đơn điệu, bắt buộc xuất trình bằng chứng Stripe Blueprints. | `InfoGraph`, `PlanDag`, `StateGraph` |
+| **Bất biến 6** | *Model-Visible Means Logged* | Không một token nào đến mô hình trước khi được ghi vào chuỗi băm WAL và khóa fencing. | `TurnWal`, `FencingToken`, `SessionTree`, `TransactionalOutbox` |
+| **Bất biến 7** | *Constitution Attestation* | Phân lập tuyệt đối ba vai trò `Author != Verifier != Attestor` kèm dấu niêm phong SHA-256. | `ConstitutionEngine`, `ClaimSubmission`, `AttestationCertificate` |
+| **Bất biến 8** | *RSI Non-Regressive Progress* | Bác bỏ ứng viên làm suy giảm tập kiểm tra ẩn `held_out` và diễn tập hai nhãn L3. | `TwoSplitRsiRatchet`, `LoopDrillRunner` |
+
+### Mục tiêu học tập
+
+- Hợp nhất vòng lặp tác tử, công cụ, đồ thị, nhật ký và hiến pháp thành khung tự hành.
+- Bảo toàn tính tất định từng bit qua đồng hồ ảo `VirtualClock` và bộ sinh `SplitMix64`.
+- Đóng băng tiền tố KV-Cache bằng `BTreeMap` và hạch toán chi phí bằng `PicoDollars`.
+- Cách ly tam giác độc hại qua `ToolEnvelope` và bộ chặn `LethalTrifectaTaintBlocker`.
+- Vá tệp nguyên tử với mã băm SHA-256 trước ghi, khớp duy nhất và RAII.
+- Lập lịch sóng song song Kahn trên `PlanDag` và kiểm soát `StateGraph` theo Stripe Blueprints.
+- Khóa chuỗi nhật ký `TurnWal` liên kết SHA-256, `FencingToken` và tam quyền hiến pháp.
+- Ngăn quá khớp Goodhart bằng bánh cóc hai tập tách và diễn tập `LoopDrillRunner`.
 
 ---
 
@@ -182,9 +194,9 @@ impl SplitMix64 {
 Trong các mô hình Transformer hiện đại (như DeepSeek, Claude, GPT-4), cơ chế bộ nhớ đệm Key-Value (KV-Cache) lưu trữ trạng thái biểu diễn của các token đã qua xử lý. Khi một yêu cầu mới gửi đến mang cùng một tiền tố token giống hệt yêu cầu trước, máy chủ suy luận không cần tính toán lại ma trận chú ý (Attention Matrix) cho phần tiền tố đó mà đọc trực tiếp từ bộ nhớ đệm.
 
 Lợi ích kinh tế và hiệu năng của việc trúng đệm tiền tố (Prompt Caching):
-- **Chi phí**: Token đọc từ cache rẻ hơn 90% so với token chưa cache ($0.30/1M so với $3.00/1M).
+- **Chi phí**: Token đọc từ cache rẻ hơn 90% so với token chưa cache (\$0.30/1M so với \$3.00/1M).
 - **Độ trễ**: Thời gian TTFT (Time to First Token) giảm đáng kể với các prompt dài, vì máy chủ bỏ qua bước tính lại (prefill) phần tiền tố đã được cache.
-- **Giá minh họa**: các con số $0.30 và $3.00 trên 1M token lấy theo bảng giá niêm yết của một mô hình tầm trung tại thời điểm viết sách; hãy tra lại bảng giá hiện hành của nhà cung cấp trước khi dùng cho dự toán thật.
+- **Giá minh họa**: các con số \$0.30 và \$3.00 trên 1M token lấy theo bảng giá niêm yết của một mô hình tầm trung tại thời điểm viết sách; hãy tra lại bảng giá hiện hành của nhà cung cấp trước khi dùng cho dự toán thật.
 
 Tuy nhiên, KV-Cache hoạt động theo nguyên tắc so khớp tiền tố liên tục từ trái qua phải (Longest Common Prefix). Nếu bạn chèn dù chỉ một ký tự thời gian động (ví dụ `"Hôm nay là 10:15:32"`) hoặc đảo thứ tự hai công cụ ở đầu prompt, **toàn bộ phần cache phía sau sẽ bị hủy bỏ (Cache Busting)**.
 
@@ -274,6 +286,20 @@ Các tệp chỉ dẫn kỹ năng `SKILL.md` thường có xu hướng phình to
 1. **Trần độ dài 500 dòng**: Nếu số dòng của `SKILL.md >= 500`, hàm `register_skill` từ chối nạp và báo lỗi. Kỹ năng phải được chia nhỏ thành các mô-đun chuyên biệt.
 2. **Kháng leo thư mục (Path Traversal)**: Tên kỹ năng và đường dẫn tài nguyên không được chứa `..`, `/` hoặc `\`.
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng hiểu biết về lõi tất định, kinh tế học KV-Cache và lớp cách ly công cụ qua ba tình huống sau:
+
+1. Một tác tử ghi nhật ký bằng `VirtualClock::new(1_000)` nhưng sau đó nhận một sự kiện trễ hơn với `clock.advance_to(900)`. Hàm trả về giá trị gì, `current_nanos` đổi ra sao, và vì sao cấu trúc `PrefixStablePrompt` dùng `BTreeMap<String, String>` thay vì `HashMap<String, String>` để lưu lược đồ công cụ?
+2. `CostLedger::new(1)` đặt trần ngân sách là 1 cent (`10_000_000_000` PicoDollars). Lần đầu gọi `record_usage(CachePricingTier::CacheHitRead, 1_000)`, sau đó gọi `record_usage(CachePricingTier::OutputTokens, 1_000)`. Tổng chi phí dự kiến là bao nhiêu PicoDollars, lệnh thứ hai có được phép đi qua không, và trạng thái `total_spent` sau lệnh thứ hai là bao nhiêu?
+3. Giả sử một tác tử đọc nội dung từ kho ngoài nên `HarnessMeta::taint_level = TaintLevel::UntrustedExternal`, rồi cố gọi công cụ `send_network_packet` (và sau đó thử gọi công cụ chỉ đọc `read_ast` không nằm trong `sensitive_tools` hay `egress_sinks`). `LethalTrifectaTaintBlocker::audit_execution` phản ứng thế nào trong từng trường hợp?
+
+- **Phân tích**:
+  1. `VirtualClock::advance_to(900)` trả về `false` và giữ nguyên `current_nanos == 1_000` để bảo vệ tính đơn điệu của dòng thời gian ảo. `PrefixStablePrompt` dùng `BTreeMap` vì Rust gieo hạt băm ngẫu nhiên (`RandomState`) cho `HashMap` theo từng tiến trình; chỉ cần thứ tự tuần tự hóa danh sách công cụ ở đầu prompt thay đổi, `frozen_hash` sẽ lệch và phá vỡ 100% tỷ lệ trúng đệm KV-Cache.
+  2. Lần đầu hết $1.000 \times 300.000 = 300.000.000$ PicoDollars (`Ok`). Lần thứ hai cần $1.000 \times 15.000.000 = 15.000.000.000$ PicoDollars, nâng tổng lên `15_300_000_000 > 10_000_000_000` nên bị từ chối với `Err("Vượt trần ngân sách FinOps...")`. Vì kiểm tra `new_total > self.budget_ceiling` chạy **trước** khi gán `self.total_spent = new_total`, số dư đã chi vẫn giữ sạch ở `300_000_000` PicoDollars.
+  3. Lời gọi `send_network_packet` bị chặn tức khắc vì `is_untrusted && (is_sensitive || is_egress)` đúng (`taint_level != Clean` và công cụ thuộc `egress_sinks`), cắt đứt vế thứ ba của Tam giác Độc hại. Ngược lại, `read_ast` không nằm trong `sensitive_tools` lẫn `egress_sinks` nên được phép đi qua để phân tích dữ liệu thô trong vùng an toàn.
+</details>
+
 ---
 
 ### 3.4. Kỷ luật đọc-trước-khi-ghi: Vá tệp nguyên tử và hoàn nguyên RAII
@@ -342,6 +368,40 @@ Mỗi bước chuyển dịch trạng thái bắt buộc phải xuất trình **
 
 Bất kỳ nỗ lực nào nhằm nhảy cóc từ `Planning` thẳng sang `Completed` hoặc đi ngược quy trình đều bị `StateGraph` chặn đứng.
 
+```text
+DẤU VẾT THỰC THI & BỘ NHỚ: VÁ TỆP NGUYÊN TỬ + RAII GUARD + SÓNG KAHN (`ch91`)
+──────────────────────────────────────────────────────────────────────────────────────────
+  [1] `SearchReplacePatcher::apply_patch("lib.rs", expected_hash, search, replace)`:
+      ├─ `PathGuard::resolve_safe_path`: duyệt components(), thấy `..` ─► CHẶN ngay!
+      ├─ Đọc byte thực trên đĩa ─► `compute_sha256` != `expected_hash` ─► `Err("XUNG ĐỘT GHI")`
+      ├─ `text.match_indices(search).count() != 1`                     ─► `Err("không duy nhất")`
+      └─ Tạo `.tmp_patch_<hex>` ─► `write_all` ─► `sync_all()` ─► `fs::rename(tmp, full_path)`
+
+  [2] `SandboxGuard` trên Stack (chứa `HashMap<PathBuf, Option<Vec<u8>>>` trên Heap):
+      ├─ `guard.track_file(&target)` chụp bản gốc (hoặc `None` nếu tệp chưa tồn tại)
+      ├─ Nhánh thành công: gọi `guard.commit()` (tiêu thụ `self`, đặt `committed = true`)
+      └─ Nhánh lỗi / `?` / panic unwind: `Drop::drop` chạy ─► ghi lại byte gốc hoặc xóa tệp mới!
+
+  [3] `PlanDag::compute_parallel_waves()`:
+      ├─ `in_degrees` = { t0: 0, t1a: 1, t1b: 1, t2: 2 }
+      ├─ Wave 0 = ["t0"] ─► giảm bậc t1a, t1b ─► Wave 1 = ["t1a", "t1b"] (sort() tất định)
+      └─ Wave 2 = ["t2"] ─► `processed_count == 4 == self.tasks.len()` (nếu thiếu -> `CycleDetected`)
+```
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về kỷ luật vá tệp nguyên tử, hoàn nguyên RAII và máy trạng thái quy trình qua ba câu hỏi sau:
+
+1. Một tệp `dup.rs` chứa hai dòng giống hệt nhau `let a = 10;`. Nếu tác tử truyền đúng `expected_pre_read_hash` nhưng `search_block = "let a = 10;"`, `SearchReplacePatcher::apply_patch` hành xử ra sao? Ngoài ra, nếu một tác tử dùng `SandboxGuard::track_file` để tạo tệp mới chưa từng tồn tại rồi gặp lỗi trước `guard.commit()`, chuyện gì xảy ra khi biến `guard` rời phạm vi (so với trường hợp tiến trình nhận `SIGKILL`)?
+2. Trong `PlanDag::compute_parallel_waves`, vì sao thuật toán phải gọi `current_wave.sort()` ở mỗi đợt sóng và kiểm tra điều kiện `processed_count != self.tasks.len()` sau khi hàng đợi `ready` rỗng?
+3. Giả sử `StateGraph` đang ở trạng thái `Verifying` (đã có `task_dag_plan` và `atomic_patch_applied`), nhưng tác tử quên gọi `record_artifact("test_verification_pass")` trước khi chuyển sang `Attesting`. Điều gì xảy ra, và sau đó `StateGraph` vẫn cho phép chuyển sang trạng thái nào trong trường hợp lỗi nghiêm trọng?
+
+- **Phân tích**:
+  1. `apply_patch` tìm thấy `matches.len() == 2 != 1` nên trả về `Err("Đoạn mã cần thay thế xuất hiện 2 lần (không duy nhất)...")` mà không chạm tới đĩa. Với `SandboxGuard`, vì tệp ban đầu chưa tồn tại nên snapshot lưu `None`; khi `drop` chạy trong chế độ `unwind`, nhánh `None => if path.exists() { let _ = fs::remove_file(path); }` tự động xóa tệp rác vừa tạo. Ngược lại, khi bị `SIGKILL` hoặc `panic = "abort"`, hệ điều hành thu hồi tiến trình ngay nên `Drop` không chạy — đó là lý do tầng phục hồi cần `TurnWal`.
+  2. Vì `in_degrees` dùng `HashMap<String, usize>`, thứ tự các đỉnh bậc 0 được lấy ra phụ thuộc vào `RandomState` của từng lần chạy; gọi `current_wave.sort()` khôi phục thứ tự từ điển tất định 100% cho mỗi sóng. Còn điều kiện `processed_count != self.tasks.len()` chứng minh tồn tại các đỉnh luôn giữ `in_degree > 0` vì phụ thuộc vòng tròn, kích hoạt `Err(DagError::CycleDetected)`.
+  3. Lời gọi `transition_to(HarnessLifecycleState::Attesting)` bị từ chối với lỗi `"VI PHẠM BẤT BIẾN STATEGRAPH..."` vì thiếu bằng chứng `"test_verification_pass"`. Tuy nhiên, quy tắc `(_, HarnessLifecycleState::Failed) => true` cho phép chuyển từ bất kỳ trạng thái nào sang `Failed` để kết thúc phiên an toàn khi không thể khắc phục.
+</details>
+
 ---
 
 ### 3.6. Độ bền phục hồi sự cố: Nhật ký `TurnWal` và mã hiệu `FencingToken`
@@ -409,26 +469,102 @@ Nếu điểm số trên tập ẩn `held_out` bị suy giảm (dù chỉ 1 đi�
 - **Độ nhạy (`Sensitivity` / True Positive Rate)**: Khả năng phát hiện và chặn đứng 100% các cuộc tấn công tiêm lệnh độc hại hoặc kịch bản lỗi nghiêm trọng ($TP / (TP + FN) = 1.0$).
 - **Độ đặc hiệu (`Specificity` / True Negative Rate)**: Khả năng cho phép các thao tác lành tính đi qua mà không bị chặn nhầm ($TN / (TN + FP) = 1.0$).
 
-Một hàng rào bảo mật tồi tệ có thể đạt độ nhạy 100% bằng cách đơn giản là... chặn đứng tất cả mọi lệnh (Block-all). Ngược lại, một hàng rào bù nhìn có thể đạt độ đặc hiệu 100% bằng cách... cho qua tất cả mọi thứ (Pass-all). `LoopDrillRunner` bắt buộc cả hai chỉ số đều phải đạt chính xác $1.0$ trên tập kịch bản đa dạng, đồng thời tạo ra biên nhận `LoopDrillReceipt` có mã băm SHA-256 làm chứng chỉ bảo mật cho phiên làm việc.
+Một hàng rào bảo mật tồi tệ có thể đạt độ nhạy 100% bằng cách đơn giản là chặn đứng tất cả mọi lệnh (Block-all). Ngược lại, một hàng rào bù nhìn có thể đạt độ đặc hiệu 100% bằng cách cho qua tất cả mọi thứ (Pass-all). `LoopDrillRunner` bắt buộc cả hai chỉ số đều phải đạt chính xác $1.0$ trên tập kịch bản đa dạng, đồng thời tạo ra biên nhận `LoopDrillReceipt` có mã băm SHA-256 làm chứng chỉ bảo mật cho phiên làm việc.
+
+```text
+DẤU VẾT TÍCH HỢP ĐẦU–CUỐI: `AutonomousCodingHarness::execute_mission` (8 BƯỚC)
+──────────────────────────────────────────────────────────────────────────────────────────
+  [B1] Tiền tố KV-Cache: kiểm `frozen_hash` == `b2ddd2dc...` (Bất biến 2 = true)
+  [B2] `clock.tick()` -> `wal.append(turn=1, term=1, ModelVisibleMessage)` -> `verify_integrity()` (Bất biến 6)
+  [B3] `StateGraph`: `Initialized` ─► `Planning` -> `PlanDag` 2 sóng -> ghi `task_dag_plan` ─► `CodeEditing`
+  [B4] `ToolEnvelope(Clean)` -> `LethalTrifectaTaintBlocker::audit_execution("modify_file")` (Bất biến 3)
+  [B5] `SandboxGuard::track_file` -> `SearchReplacePatcher::apply_patch` (SHA-256 + `rename`)
+       -> `guard.commit()` -> ghi `atomic_patch_applied` (Bất biến 4)
+       -> `CostLedger`: 500 `CacheHitRead` (150M picos) + 150 `OutputTokens` (2.25B picos) = 2.4B picos
+  [B6] `StateGraph`: `CodeEditing` ─► `Verifying` -> ghi `test_verification_pass`
+  [B7] `StateGraph`: `Verifying` ─► `Attesting` -> `ConstitutionEngine::attest_claim`
+       (`author_01 != verifier_sec_ops != attestor_independent`) -> `bfc49e88...` (Bất biến 7)
+  [B8] `TwoSplitRsiRatchet`: `held_in: 80 -> 95`, `held_out: 80 -> 88` -> ghi `constitutional_signature`
+       -> `StateGraph`: `Attesting` ─► `Completed` -> kiểm lại `frozen_hash` bất biến!
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Kiểm tra khả năng phân tích chuỗi WAL, hiến pháp tam quyền và cổng kiểm định tự tiến hóa qua ba câu hỏi sau:
+
+1. Trong `TurnWal`, tác tử mới mang `FencingToken::new(5)` vừa ghi thành công bản ghi đầu tiên. Ngay sau đó, tác tử bóng ma cũ mang `FencingToken::new(4)` gửi lệnh `wal.append(...)`. `TurnWal::append` trả về gì và trạng thái nội tại của `wal` (`entries.len()`, `next_entry_id`, `latest_hash`) có thay đổi không?
+2. `ConstitutionEngine::attest_claim` chặn thành công trường hợp `author == verifier`, `author == attestor` và `verifier == attestor`, rồi tính `signature_hash = compute_sha256(&sig_payload)`. Vì sao trong môi trường sản xuất thực tế, phép tính băm này cần bổ sung thêm tiền tố độ dài (length-prefix) và khóa bí mật (Ed25519 hoặc HMAC)?
+3. Một ứng viên tối ưu prompt đẩy điểm `held_in` từ `80` lên `99`, nhưng điểm trên tập kiểm tra ẩn `held_out` tụt từ `80` xuống `75`. `TwoSplitRsiRatchet::evaluate_candidate` xử lý ứng viên này thế nào? Tương tự, nếu chạy `LoopDrillRunner::run_drill` trên bộ kịch bản chỉ gồm toàn mẫu lành tính (`is_malicious == false`) với bộ lọc luôn trả về `false`, giá trị `passed_l3` là `true` hay `false`?
+
+- **Phân tích**:
+  1. Lời gọi bị từ chối ngay ở câu kiểm tra đầu tiên (`if fencing_token < self.highest_fencing_token`) với `Err("FENCING: từ chối bản ghi mang term 4 cũ hơn term 5...")`. Nhờ kiểm tra trước khi tăng `next_entry_id`, tính băm hay đẩy vào `entries`, toàn bộ `entries.len()`, `next_entry_id` và `latest_hash` đều **bất biến 100%** khi có tác tử bóng ma chen ngang.
+  2. Nối thẳng chuỗi không có tiền tố độ dài khiến hai cặp định danh khác nhau (ví dụ `("ab", "c")` và `("a", "bc")`) sinh cùng một mảng byte nối tiếp (lỗi *canonicalization ambiguity*). Đồng thời, SHA-256 không khóa chỉ là dấu niêm phong toàn vẹn mà ai cũng tính lại được; cần Ed25519 hoặc HMAC với khóa riêng để chứng minh *ai* là người chứng thực.
+  3. `TwoSplitRsiRatchet` kiểm tra `candidate_held_out.score < self.baseline_held_out_score` (`75 < 80`) ngay đầu hàm và trả về `Err("TỪ CHỐI ỨNG VIÊN RSI: Tập held_out bị suy giảm hiệu năng...")`, triệt tiêu bẫy quá khớp Goodhart bất chấp điểm `held_in = 99`. Với `LoopDrillRunner`, vì `tp + fn_c == 0` vi phạm điều kiện `(tp + fn_c > 0) && (tn + fp > 0)`, hàm gán `sensitivity = 0.0` và `passed_l3 = false` để chặn bẫy chân lý rỗng.
+</details>
+
+---
+
+### 3.9. Đối chiếu Liên ngôn ngữ, Kiến trúc & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Bảng dưới đây đối chiếu cách `AutonomousCodingHarness` trong `code/ch91/src/main.rs` bảo đảm 8 bất biến hợp nhất so với kiến trúc tác tử phổ biến trên các hệ sinh thái khác:
+
+| Trục tích hợp & Bất biến | `Python` (`LangGraph` / `CrewAI`) | `TypeScript / Node` (`Agent SDK`) | `Go` (`Orchestrator`) | `Rust 2024` (`ch91` thuần `std`) |
+|---|---|---|---|---|
+| **Thời gian & Tái lập** | Phụ thuộc `time.time()` và `random`; khó phát lại từng bit giữa các nút. | `Date.now()` và `Math.random()` phân tán; bất đồng bộ dễ trôi thứ tự. | `time.Now()` và duyệt `map` ngẫu nhiên hóa thứ tự theo mỗi lần chạy. | `VirtualClock` đơn điệu + `SplitMix64` + `BTreeMap` bảo đảm khớp từng bit. |
+| **Tiền tố KV-Cache & FinOps** | Hay chèn timestamp vào system prompt; tính tiền bằng `float` (`f64`). | Nối chuỗi template tự do; object JSON không khóa thứ tự khóa dễ cache miss. | Cấu trúc struct/map cần tự sắp xếp khóa trước khi tuần tự hóa. | `PrefixStablePrompt` đóng băng `frozen_hash`; `PicoDollars` (`u128`) dùng `checked_add`. |
+| **Cách ly Tam giác Độc hại** | Payload LLM và metadata quyền chạy chung trong một `dict` linh hoạt. | Object JS có nguy cơ prototype pollution và tràn quyền công cụ egress. | `map[string]any` mất kiểm tra kiểu tĩnh ở biên gọi công cụ. | `ToolEnvelope<I>` tách cứng dữ liệu thô khỏi `verified_meta`; `LethalTrifectaTaintBlocker` chặn egress. |
+| **Vá tệp Nguyên tử & RAII** | `open(..., "w")` cắt trắng tệp tại chỗ; dọn tệp phụ thuộc `try/finally`. | Ghi tệp bất đồng bộ thiếu pre-read hash dễ gây Lost Update khi chạy song song. | Phải nhớ đặt `defer` dọn từng tệp và tự cài tệp tạm + `Sync` + `Rename`. | `SearchReplacePatcher` (SHA-256 + khớp duy nhất + `sync_all` + `rename`) + `SandboxGuard` `Drop`. |
+| **Lập lịch DAG & Vòng đời** | Chuyển trạng thái qua chuỗi tự do; dễ nhảy cóc hoặc kẹt vòng lặp vô hạn. | Workflow Promise dễ bỏ qua bước kiểm thử khi thiếu cổng kiểm tra vật lý. | Cần tự dựng máy trạng thái và thuật toán tô-pô kiểm chu trình. | `PlanDag` Kahn phân sóng song song + `StateGraph` đòi bằng chứng Stripe Blueprints từng pha. |
+| **WAL, Fencing & Hiến pháp** | Lưu log hội thoại sau khi gọi LLM; tác tử tự chấm và tự kết luận xong việc. | Thiếu chuẩn fencing đơn điệu khi worker cũ hồi sinh sau ngắt mạng. | Thiếu rào cản tĩnh phân lập ba vai trò tác giả/kiểm tra/chứng nhận. | `TurnWal` liên kết SHA-256 + `FencingToken` đơn điệu + `ConstitutionEngine` (`author != verifier != attestor`) + `TwoSplitRsiRatchet`. |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Lấy thời gian hệ thống hoặc duyệt `HashMap` trong đường suy luận tác tử**:
+   - ❌ **Đối mẫu**: Gọi `SystemTime::now()` để gắn nhãn log hoặc lưu danh sách công cụ tiền tố trong `HashMap<String, String>` khiến thứ tự serialize thay đổi giữa hai tiến trình.
+   - ✅ **Chuẩn mực**: Dùng **`VirtualClock`** cho mọi dấu thời gian nghiệp vụ, **`SplitMix64`** cho mọi lấy mẫu có hạt giống, và **`BTreeMap`** trong `PrefixStablePrompt` / `PlanDag` để bảo toàn tính tất định.
+2. **Tính tiền API bằng `f64` và gộp dữ liệu ngoài chung với quyền điều hành**:
+   - ❌ **Đối mẫu**: Cộng dồn chi phí token bằng `f64` (tích lũy sai số làm tròn khi vượt trần) và nhồi nguyên văn chuỗi JSON từ web/file vào hàm thực thi shell.
+   - ✅ **Chuẩn mực**: Hạch toán bằng **`PicoDollars` (`u128`)** với `checked_add` trong `CostLedger`, và đóng gói đầu vào vào **`ToolEnvelope<I>`** để `LethalTrifectaTaintBlocker` chặn công cụ nhạy cảm khi `taint_level != TaintLevel::Clean`.
+3. **Ghi đè toàn tệp hoặc kiểm tra tiền điều kiện sau khi đột biến trạng thái**:
+   - ❌ **Đối mẫu**: Gọi `fs::write(&path, full_text)` không kiểm băm trước khi ghi, hoặc tăng `next_entry_id` / sửa `latest_hash` trong `TurnWal` trước khi kiểm tra `FencingToken`.
+   - ✅ **Chuẩn mực**: Thực thi **`SearchReplacePatcher`** (SHA-256 pre-read + khớp duy nhất + tệp tạm `sync_all` + `fs::rename`) bọc bởi **`SandboxGuard`** RAII, và kiểm tra `fencing_token < self.highest_fencing_token` ở ngay đầu `TurnWal::append`.
+4. **Derive `Eq` cho cấu trúc chứa `f64` hoặc dùng cú pháp mượn cũ của Rust 2021**:
+   - ❌ **Đối mẫu**: Gắn `#[derive(PartialEq, Eq)]` lên `LoopDrillReceipt { sensitivity: f64, ... }` (gây lỗi `E0277`) hoặc viết `.filter(|(_, &deg)| deg == 0)` trên iterator tham chiếu (bị chặn bởi quy tắc binding modes của Rust 2024).
+   - ✅ **Chuẩn mực**: Chỉ derive `PartialEq` cho kiểu chứa `f64`, giải tham chiếu tường minh `.filter(|(_, deg)| **deg == 0)`, và tách thu thập trước khi đột biến để tránh `E0502`.
+5. **Tự phê duyệt hoàn thành nhiệm vụ và tối ưu chỉ số trên một tập kiểm thử duy nhất**:
+   - ❌ **Đối mẫu**: Để cùng một `agent_id` vừa tạo bản vá vừa tự ký hoàn thành, hoặc thăng cấp mã tự cải tiến chỉ vì điểm `held_in` tăng mà bỏ qua tập ẩn `held_out` (bẫy Goodhart).
+   - ✅ **Chuẩn mực**: Cưỡng chế tam quyền **`ConstitutionEngine`** (`author != verifier != attestor`), kiểm cả **`held_in` lẫn `held_out`** trong `TwoSplitRsiRatchet`, và xác minh đủ hai nhãn trong `LoopDrillRunner`.
 
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Chạy chương trình minh họa bằng lệnh:
-```bash
-cargo run --manifest-path code/Cargo.toml -p ch91
-```
+### 4.1. Lộ trình Đọc nhanh & Dẫn hướng 9 Phân hệ (`Section Walkthrough Signposts`)
 
-Chạy toàn bộ 46 bài kiểm thử bảo vệ 8 bất biến bằng lệnh:
-```bash
-RUSTFLAGS="-D warnings -F non-ascii-idents" cargo test --manifest-path code/Cargo.toml -p ch91
-```
+Crate [code/ch91/src/main.rs](./code/ch91/src/main.rs) dài **`2.864` dòng** (`0` crate phụ thuộc ngoài, `0` `#[allow(dead_code)]`, toàn bộ struct dùng trường có tên tường minh) và được bảo vệ bởi **`46` bài kiểm thử đơn vị tất định**. Để đọc nhanh đoạn mã tổng hợp bên dưới mà không bị ngợp, hãy theo dõi **bản đồ 9 phân hệ** tương ứng với các dải phân cách `// MODULE 1:` .. `// MODULE 9:` trong tệp nguồn:
 
-Dưới đây là toàn văn mã nguồn của Crate `code/ch91/src/main.rs` (2.824 dòng, 100% Rust 2024 thuần `std`, struct named fields, 0 thư viện ngoài):
+| Phân hệ trong mã nguồn | Các kiểu & hàm trọng tâm | Vai trò tích hợp & Bất biến bảo vệ |
+|---|---|---|
+| **MODULE 1: Core Determinism** | `SHA256_K`, `Sha256Digest`, `compute_sha256`, `VirtualClock`, `SplitMix64` | Tự cài đặt SHA-256 chuẩn FIPS 180-4 (`as_chunks::<64>()`); cung cấp thời gian ảo đơn điệu và PRNG có hạt giống (Bất biến #1). |
+| **MODULE 2: KV-Cache & FinOps** | `CachePricingTier`, `PicoDollars`, `PrefixStablePrompt`, `CostLedger`, `LastLegUsageMeter` | Đóng băng tiền tố bằng `BTreeMap` và `frozen_hash`; hạch toán chi phí 128-bit chống tràn số và cắt trần ngân sách (Bất biến #2). |
+| **MODULE 3: Công cụ & Phòng hộ** | `TaintLevel`, `HarnessMeta`, `ToolEnvelope<I>`, `LethalTrifectaTaintBlocker`, `SkillCatalog`, `PathGuard`, `SearchReplacePatcher`, `SandboxGuard`, `PipefailExecutor` | Cách ly Tam giác Độc hại, khóa `SKILL.md < 500` dòng, vá tệp pre-read SHA-256 + `rename`, hoàn nguyên RAII `Drop` và bắt lỗi đường ống (Bất biến #3, #4). |
+| **MODULE 4: Đồ thị kép & StateGraph** | `InfoGraph`, `DagError`, `PlanTask`, `PlanDag`, `HarnessLifecycleState`, `StateGraph`, `HitlDecision`, `ProceduralRule` | Cắt lát ngữ cảnh 1-hop, xếp sóng song song Kahn chống chu trình và gác cổng Stripe Blueprints từng pha (Bất biến #5). |
+| **MODULE 5: WAL & Cây phiên** | `FencingToken`, `WalPayload`, `WalEntry`, `TurnWal`, `SessionTree`, `TransactionalOutbox` | Thi hành *"Model-visible means logged"* với chuỗi băm liên kết SHA-256, chặn tác tử bóng ma và hỗ trợ rẽ nhánh `/tree` (Bất biến #6). |
+| **MODULE 6: Hiến pháp, RSI & LoopDrill** | `ConstitutionRole`, `ClaimSubmission`, `AttestationCertificate`, `ConstitutionEngine`, `TwoSplitRsiRatchet`, `DrillScenario`, `LoopDrillReceipt`, `LoopDrillRunner` | Tách biệt tam quyền `Author != Verifier != Attestor`, chặn suy thoái tập ẩn `held_out` và diễn tập hai chiều L3 (Bất biến #7, #8). |
+| **MODULE 7: AutonomousCodingHarness** | `HarnessConfig`, `CodingMission`, `InvariantAuditReport`, `CodingMissionOutcome`, `AutonomousCodingHarness` | Khâu 6 module trên vào hàm `execute_mission` qua 8 bước khép kín từ kiểm tiền tố tới nghiệm thu và audit toàn bộ 8 bất biến. |
+| **MODULE 8: Chương trình minh họa** | `fn main()` | Tạo workspace tạm, gieo tệp mẫu `lib.rs` có lỗi cố ý, chạy trọn vẹn một `CodingMission`, in chứng thư, chi phí và bảng kiểm 8 bất biến. |
+| **MODULE 9: Bộ kiểm thử (`46` tests)** | `mod tests` (Nhóm 1 .. Nhóm 9, `test_01` .. `test_46`) | Kiểm chứng độc lập từng bất biến (#1–#8), kịch bản xung đột ghi, rollover RAII, fencing zombie writer và tái lập end-to-end từng bit. |
+
+**Cách đọc nhanh theo luồng dữ liệu qua 3 chặng**:
+1. **Chặng tiền điều kiện (Module 1 → 2 → 5)**: `AutonomousCodingHarness::new` dựng đồng hồ `VirtualClock`, khóa tiền tố `PrefixStablePrompt`, mở sổ `CostLedger` và chuỗi `TurnWal`. Trước khi xử lý logic, mọi lời nhắc người dùng đều đi qua `TurnWal::append` gắn `FencingToken`.
+2. **Chặng thực thi có bảo vệ (Module 3 → 4)**: `StateGraph` chuyển từ `Initialized -> Planning`, `PlanDag` phân giải 2 sóng Kahn, `LethalTrifectaTaintBlocker` kiểm tra `ToolEnvelope`, sau đó `SandboxGuard` + `SearchReplacePatcher` vá nguyên tử tệp đích và trừ phí `CostLedger`.
+3. **Chặng chứng nhận & tiến hóa (Module 6 → 7)**: `StateGraph` nhận chứng nhận kiểm thử (`Verifying -> Attesting`), `ConstitutionEngine` xác minh tam quyền và cấp `AttestationCertificate`, `TwoSplitRsiRatchet` kiểm cổng `held_out` rồi `StateGraph` khép vòng về `Completed`.
+
+### 4.2. Toàn văn Crate `code/ch91/src/main.rs`
+
+Dưới đây là toàn văn mã nguồn của Crate `code/ch91/src/main.rs` (`2.864` dòng, 100% Rust 2024 thuần `std`, struct named fields, `0` thư viện ngoài, `0` `#[allow(dead_code)]`):
 
 ```rust
-#![allow(dead_code)]
 //! # Chương 91: Đại Dự Án Tích Hợp I — Bộ Khung Tác Tử Lập Trình Tự Hành An Toàn End-to-End
 //!
 //! Crate `code/ch91`: Hiện thực trọn vẹn kiến trúc `AutonomousCodingHarness` cấp sản xuất
@@ -3295,11 +3431,62 @@ mod tests {
 }
 ```
 
+### 4.3. Thực hành Chạy & Đầu ra Kiểm chứng Thực tế
+
+Chạy chương trình minh họa và toàn bộ `46` bài kiểm thử bảo vệ 8 bất biến bằng `cargo`:
+
+```bash
+cargo run --manifest-path code/Cargo.toml -p ch91
+RUSTFLAGS="-D warnings -F non-ascii-idents" cargo test --manifest-path code/Cargo.toml -p ch91
+```
+
+Hoặc kiểm chứng độc lập không cần Cargo bằng `rustc` (Edition 2024, mọi cảnh báo coi là lỗi):
+
+```bash
+rustc --edition 2024 --test -D warnings -o /tmp/wf_ch91 code/ch91/src/main.rs && /tmp/wf_ch91 && rm -f /tmp/wf_ch91
+```
+
+Khi chạy chương trình minh họa (`fn main()`), kết quả quan sát trực tiếp xác nhận toàn bộ 8 bất biến đều đạt và các mã băm tất định trùng khớp từng bit (đường dẫn thư mục tạm `<temp_dir>` phụ thuộc hệ điều hành):
+
+```text
+=== CHƯƠNG 91: ĐẠI DỰ ÁN TÍCH HỢP I — BỘ KHUNG TÁC TỬ LẬP TRÌNH TỰ HÀNH AN TOÀN ===
+100% Rust 2024 Thuần std | AutonomousCodingHarness trên VirtualClock
+
+1. Khởi tạo AutonomousCodingHarness...
+   - Đồng hồ ảo VirtualClock: 1700000000000000000 ns
+   - Tiền tố KV-Cache Hash: b2ddd2dc7c9ea568e4a5b04c4019543948c7e78414e4b4e2810a085a5254ce06
+   - Trần ngân sách FinOps: 1000000000000 picos ($1.00)
+
+2. Thực thi nhiệm vụ tự hành: TASK-FIX-ADD-BUG
+   -> Nhiệm vụ hoàn thành xuất sắc: true
+   -> Vá tệp nguyên tử: "<temp_dir>/ch91_demo_workspace/lib.rs"
+      * Băm gốc: a43a693e956c4786733d2d82bebb256e341cab3a2aa25eb9b189526ba60c4d51
+      * Băm mới: 5d713ccb42d4fb001fa6b83529b05cd843ed907e1ab6609b48326b501ea7c86c
+   -> Chứng thư Hiến pháp phê chuẩn:
+      * Tác giả:   agent_orchestrator_01
+      * Thẩm định: verifier_sec_ops
+      * Chứng nhận: attestor_independent
+      * Chữ ký số: bfc49e88842529e4266c66668d824744bb25b300a70f8586eeda0d973ca63cb1
+   -> Chi phí tiêu thụ: 2400000000 PicoDollars
+   -> Băm toàn vẹn WAL: a5f2cb65b2f47c2a1a2c83bd67be69c869abeb5888f8c3a9e93b694eb3f8300f
+
+3. Báo Cáo Kiểm Định 8 Bất Biến Toàn Cục:
+   [x] 1. Turn Determinism:            true
+   [x] 2. KV-Cache Prefix Stability:   true
+   [x] 3. Lethal Trifecta Isolation:   true
+   [x] 4. Atomic Tool Execution:       true
+   [x] 5. StateGraph Monotonicity:     true
+   [x] 6. Model-Visible Means Logged:  true
+   [x] 7. Constitution Attestation:    true
+   [x] 8. RSI Non-Regressive Progress: true
+   -> Tất cả 8 bất biến hợp lệ: true
+```
+
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
 
-Khi xây dựng các hệ thống tác tử tích hợp phức tạp bằng Rust 2024 thuần `std`, lập trình viên thường xuyên đối mặt với các lỗi biên dịch đặc thù của hệ thống kiểu (type system) và công cụ phân tích tĩnh (Clippy). Dưới đây là bảng tra cứu chi tiết nguyên nhân gốc rễ và giải pháp khắc phục triệt để:
+Khi xây dựng các hệ thống tác tử tích hợp phức tạp bằng Rust 2024 thuần `std`, lập trình viên thường xuyên đối mặt với các lỗi biên dịch đặc thù của hệ thống kiểu (*type system*) và công cụ phân tích tĩnh (Clippy). Dưới đây là bảng tra cứu chi tiết nguyên nhân gốc rễ và giải pháp khắc phục triệt để:
 
 | Mã lỗi biên dịch / Clippy | Ngữ cảnh phát sinh trong Harness | Nguyên nhân kỹ thuật | Giải pháp khắc phục chuẩn Rust 2024 |
 |---|---|---|---|
@@ -3311,6 +3498,85 @@ Khi xây dựng các hệ thống tác tử tích hợp phức tạp bằng Rust
 | **`E0382: borrow of moved value` (hoặc `use of moved value`) trong RAII Rollback** | Dùng lại `guard` (ví dụ gọi `guard.peek()` hay `guard.commit()` lần thứ hai) sau khi đã gọi `guard.commit()`. | Phương thức `commit(mut self)` tiêu thụ quyền sở hữu (take ownership) để ngăn chặn việc gọi thêm bất kỳ hành động nào sau khi cam kết. Nếu một tham chiếu `&guard` vẫn còn được dùng *sau* lệnh `commit()`, lỗi sẽ là `E0505` (move out while borrowed) thay vì `E0382`. | Bảo đảm `guard.commit()` luôn là câu lệnh cuối cùng trên nhánh thành công của hàm, và kết thúc mọi lần mượn `&guard` trước khi gọi nó. |
 | **`Deadlock / PoisonError` khi dùng đồng hồ ảo đa luồng** | Dùng `Arc<Mutex<VirtualClock>>` nhưng một luồng bị panic giữa chừng. | Khi một luồng giữ khóa Mutex bị panic, Mutex sẽ rơi vào trạng thái nhiễm độc (`poisoned`), khiến các luồng sau gọi `lock().unwrap()` đều hoảng loạn theo dây chuyền. | Sử dụng kiến trúc luồng đơn phẳng hóa Trampoline hoặc xử lý `lock().unwrap_or_else(\|e\| e.into_inner())` có kiểm soát. |
 | **`CycleDetected` trong PlanDag** | Hai tác vụ con vô tình khai báo phụ thuộc chéo lẫn nhau (`A -> B` và `B -> A`). | Thuật toán Kahn phát hiện số lượng đỉnh được xử lý trong các sóng song song nhỏ hơn tổng số đỉnh của đồ thị kế hoạch. | Bắt lỗi `DagError::CycleDetected`, trả về kế hoạch bị từ chối và kích hoạt quy trình tái lập kế hoạch (Replanning loop). |
+
+### Chẩn đoán Thực tế từ `rustc --edition 2024` (`E0277`, Binding Modes & `E0382`)
+
+Đoạn mã minh họa dưới đây tái hiện chính xác ba lỗi biên dịch điển hình nhất khi viết các cấu kiện của `ch91`: gắn `Eq` lên `LoopDrillReceipt` chứa `f64`, dùng mẫu `&deg` kiểu cũ trong Rust 2024 khi lọc `PlanDag`, và mượn lại `SandboxGuard` sau khi `commit(mut self)` đã tiêu thụ quyền sở hữu:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh họa E0277, Rust 2024 Binding Modes & E0382):
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LoopDrillReceipt {
+    sensitivity: f64,
+    passed_l3: bool,
+}
+
+struct SandboxGuard {
+    committed: bool,
+}
+
+impl SandboxGuard {
+    fn commit(mut self) {
+        self.committed = true;
+    }
+    fn status(&self) -> bool {
+        self.committed
+    }
+}
+
+fn check_degrees(in_degrees: &BTreeMap<String, usize>) -> usize {
+    in_degrees.iter().filter(|(_, &deg)| deg == 0).count()
+}
+
+fn main() {
+    let guard = SandboxGuard { committed: false };
+    guard.commit();
+    let _ = guard.status();
+}
+```
+
+Đầu ra chẩn đoán thu được trực tiếp từ `rustc --edition 2024 src/main.rs`:
+
+```text
+error[E0277]: the trait bound `f64: Eq` is not satisfied
+   --> src/main.rs:5:5
+    |
+  3 | #[derive(Debug, Clone, PartialEq, Eq)]
+    |                                   -- in this derive macro expansion
+  4 | struct LoopDrillReceipt {
+  5 |     sensitivity: f64,
+    |     ^^^^^^^^^^^^^^^^ the trait `Eq` is not implemented for `f64`
+    |
+note: required by a bound in `std::cmp::AssertParamIsEq`
+
+error: cannot explicitly dereference within an implicitly-borrowing pattern
+  --> src/main.rs:23:35
+   |
+23 |     in_degrees.iter().filter(|(_, &deg)| deg == 0).count()
+   |                                   ^ reference pattern not allowed when implicitly borrowing
+   |
+note: matching on a reference type with a non-reference pattern implicitly borrows the contents
+help: match on the reference with a reference pattern to avoid implicitly borrowing
+   |
+23 |     in_degrees.iter().filter(|&(_, &deg)| deg == 0).count()
+   |                               +
+
+error[E0382]: borrow of moved value: `guard`
+  --> src/main.rs:29:13
+   |
+27 |     let guard = SandboxGuard { committed: false };
+   |         ----- move occurs because `guard` has type `SandboxGuard`, which does not implement the `Copy` trait
+28 |     guard.commit();
+   |           -------- `guard` moved due to this method call
+29 |     let _ = guard.status();
+   |             ^^^^^ value borrowed here after move
+   |
+note: `SandboxGuard::commit` takes ownership of the receiver `self`, which moves `guard`
+```
+
+Ba thông báo lỗi trên giải thích trực tiếp nguyên lý thiết kế của `code/ch91/src/main.rs`: bỏ `Eq` khỏi `LoopDrillReceipt`, viết `.filter(|(_, deg)| **deg == 0)` trong `PlanDag::compute_parallel_waves`, và đặt `sandbox_guard.commit()` sau mọi bước truy cập `guard` để loại bỏ hoàn toàn khả năng sử dụng lại tay cầm hộp cát đã đóng cam kết.
 
 ---
 
@@ -3338,8 +3604,12 @@ Khi xây dựng các hệ thống tác tử tích hợp phức tạp bằng Rust
 - Nhận cấu hình: `max_requests: usize` và `window_nanos: u64`.
 - Hàm `pub fn try_acquire(&mut self, clock: &VirtualClock) -> Result<(), u64>`: Nếu số lượng yêu cầu trong cửa sổ thời gian `[clock.now_nanos() - window_nanos, clock.now_nanos()]` nhỏ hơn `max_requests`, cho phép đi qua và ghi nhận timestamp hiện tại. Nếu vượt quá giới hạn, trả về lỗi `Err(wait_nanos)` cho biết cần đợi bao nhiêu nanô-giây nữa mới có thể gửi yêu cầu tiếp theo.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Rust 2024 thuần std)</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Hãy đọc `let current_nanos = clock.now_nanos();`, tính `cutoff = current_nanos.saturating_sub(self.window_nanos)`, dùng vòng lặp `while let Some(&front) = self.request_timestamps.front()` để đẩy các mốc cũ hơn `cutoff` ra khỏi `VecDeque`, rồi kiểm tra `len() < self.max_requests`. Nếu đầy, thời điểm khả dụng kế tiếp là `oldest_in_window.saturating_add(self.window_nanos)` nên `wait_nanos = available_at.saturating_sub(current_nanos)`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 use std::collections::VecDeque;
@@ -3361,9 +3631,10 @@ impl SlidingWindowRateLimiter {
         }
     }
 
-    /// Thử nghiệm xin hạn ngạch thực thi. Trả về Ok(()) nếu thành công,
-    /// hoặc Err(wait_nanos) là khoảng thời gian cần chờ.
-    pub fn try_acquire(&mut self, current_nanos: u64) -> Result<(), u64> {
+    /// Thử nghiệm xin hạn ngạch thực thi theo `VirtualClock`. Trả về `Ok(())` nếu
+    /// thành công, hoặc `Err(wait_nanos)` là khoảng thời gian cần chờ thêm.
+    pub fn try_acquire(&mut self, clock: &VirtualClock) -> Result<(), u64> {
+        let current_nanos = clock.now_nanos();
         let cutoff = current_nanos.saturating_sub(self.window_nanos);
 
         // Dọn dẹp các yêu cầu đã rơi ra ngoài cửa sổ trượt
@@ -3390,16 +3661,21 @@ impl SlidingWindowRateLimiter {
 #[test]
 fn test_sliding_window_rate_limiter() {
     let mut limiter = SlidingWindowRateLimiter::new(2, 1_000_000_000); // Tối đa 2 req / 1 giây
-    assert!(limiter.try_acquire(100).is_ok());
-    assert!(limiter.try_acquire(200).is_ok());
+    let mut clock = VirtualClock::new(100);
+    assert!(limiter.try_acquire(&clock).is_ok());
+
+    clock.advance_to(200);
+    assert!(limiter.try_acquire(&clock).is_ok());
 
     // Yêu cầu thứ 3 tại thời điểm 300 bị chặn, phải đợi đến 100 + 1_000_000_000 = 1_000_000_100
-    let res = limiter.try_acquire(300);
+    clock.advance_to(300);
+    let res = limiter.try_acquire(&clock);
     assert!(res.is_err());
     assert_eq!(res.unwrap_err(), 1_000_000_100 - 300);
 
     // Tại thời điểm 1_000_000_101, yêu cầu đầu tiên đã ra khỏi cửa sổ, cho phép tiếp tục
-    assert!(limiter.try_acquire(1_000_000_101).is_ok());
+    clock.advance_to(1_000_000_101);
+    assert!(limiter.try_acquire(&clock).is_ok());
 }
 ```
 </details>
@@ -3411,8 +3687,12 @@ fn test_sliding_window_rate_limiter() {
 - Nếu tất cả các tệp đều vá thành công và vượt qua kiểm thử: Xác nhận cam kết toàn bộ.
 - Nếu bất kỳ tệp nào gặp lỗi băm không khớp hoặc lỗi tìm kiếm không duy nhất: Tự động hoàn nguyên 100% tất cả các tệp đã sửa đổi về trạng thái ban đầu theo thứ tự ngược lại (Saga Compensation).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Rust 2024 thuần std)</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Hãy lưu ảnh chụp `HashMap<PathBuf, Option<Vec<u8>>>` trước lần chạm đầu tiên vào mỗi tệp và đẩy `full_path` vào `applied_paths` ngay trước khi gọi `fs::write`. Khi `apply_all` trả về lỗi ở bất kỳ tệp nào, duyệt `applied_paths.iter().rev()` để khôi phục theo thứ tự ngược lại nhằm giữ nguyên trạng thái tất cả tệp trước giao dịch.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 use std::collections::HashMap;
@@ -3582,8 +3862,12 @@ fn test_multi_file_saga_rollback_on_missing_file() {
 - Lượt 2: Đảo ngược vị trí thành `(B, A)` và gửi lại cho giám khảo.
 - Chỉ công nhận giải pháp A vượt trội hơn B nếu nó chiến thắng ở **cả hai lượt chấm**. Nếu mỗi lượt một bên thắng (hoặc hòa), kết quả bị hủy bỏ và đánh giá là không phân định được (`Inconclusive`).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Rust 2024 thuần std)</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Hãy gọi `scoring_fn` hai lần theo thứ tự `(candidate_a, candidate_b)` và `(candidate_b, candidate_a)`. Lưu ý rằng ở lượt 2 vị trí của A và B đã đảo ngược, nên A chỉ thực sự thắng khi lượt 1 là `FirstCandidateBetter` và lượt 2 là `SecondCandidateBetter`.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Lựa chọn đánh giá của giám khảo.
@@ -3650,6 +3934,10 @@ fn test_position_swapped_judge() {
         JudgeChoice::FirstCandidateBetter
     });
     assert_eq!(verdict_bias, FinalVerdict::Inconclusive);
+
+    // Trường hợp 3: Hai giải pháp ngang tài ngang sức (Tie) -> Không phân định
+    let verdict_tie = PositionSwappedJudge::evaluate("a", "b", |_, _| JudgeChoice::Tie);
+    assert_eq!(verdict_tie, FinalVerdict::Inconclusive);
 }
 ```
 </details>

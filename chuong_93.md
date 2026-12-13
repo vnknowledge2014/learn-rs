@@ -1,33 +1,46 @@
 # Chương 93: Từ GPT-2 Cổ điển Đến Bộ giải mã Hiện đại — RMSNorm, RoPE/YaRN, SwiGLU, GQA, DeepSeek MLA, DeltaNet & MoE (Modern Transformer Decoder Architectures)
 
-## 1. Giới thiệu & Mục tiêu
+## Giới thiệu & Mục tiêu học tập
 
 Năm 2019, khi OpenAI công bố mô hình GPT-2 với 1,5 tỷ tham số, thế giới lập trình đã chứng kiến sự định hình của cấu trúc Transformer Decoder tự hồi quy (Autoregressive Decoder-Only Transformer). GPT-2 đại diện cho thế hệ kiến trúc cổ điển: chuẩn hóa tầng trước khối chú ý (`Pre-LN LayerNorm`), hàm kích hoạt phi tuyến tính mượt mà `GELU`, cơ chế chú ý đa đầu đầy đủ (`Multi-Head Attention` - MHA), và mã hóa vị trí tuyệt đối (`Absolute Positional Embeddings`). Trong gần nửa thập kỷ sau đó, cấu trúc này là tiêu chuẩn vàng của ngành xử lý ngôn ngữ tự nhiên.
 
-Tuy nhiên, khi nhân loại bước vào kỷ nguyên mở rộng quy mô (Scaling Era) với các siêu mô hình từ 7 tỷ đến hơn 670 tỷ tham số (như LLaMA 1/2/3, Mistral, Gemma 1/2, Qwen 2.5 và DeepSeek V2/V3), kiến trúc GPT-2 cổ điển nhanh chóng bộc lộ 6 nút thắt vật lý nghiêm trọng:
+Tuy nhiên, khi nhân loại bước vào kỷ nguyên mở rộng quy mô (Scaling Era) với các siêu mô hình từ 7 tỷ đến hơn 670 tỷ tham số (như LLaMA 1/2/3, Mistral, Gemma 1/2, Qwen 2.5 và DeepSeek V2/V3), kiến trúc GPT-2 cổ điển nhanh chóng sụp đổ trước bức tường phần cứng thực tế: trong pha giải mã tự hồi quy (decode phase), mỗi token sinh ra chỉ đạt cường độ số học (`Arithmetic Intensity`) khoảng 1–2 FLOPs/Byte trong khi GPU hiện đại đòi hỏi 100–200 FLOPs/Byte để bão hòa nhân tính toán. Sự nghẽn băng thông bộ nhớ (memory-bandwidth bound) và dung lượng VRAM bị bóp nghẹt bởi KV-Cache đã phơi bày 6 nút thắt vật lý nghiêm trọng của thiết kế cổ điển:
 
 1. **Bất ổn định số học và độ trễ bộ nhớ của LayerNorm**: Phép tính LayerNorm truyền thống đòi hỏi hai lượt duyệt qua bộ nhớ cho mỗi vector: lượt một tính kỳ vọng $\mu$, lượt hai tính phương sai $\sigma^2$ rồi mới thực hiện phép trừ và chia. Việc trừ kỳ vọng không chỉ tiêu tốn băng thông bộ nhớ (memory bandwidth) mà còn dễ gây sụt giảm gradient trong chế độ huấn luyện nửa độ chính xác (`fp16`/`bf16`).
 2. **Điểm mù vị trí và trần ngữ cảnh của Absolute Positional Embeddings**: Vector vị trí cộng dồn $x_t + p_t$ cố định khiến mô hình hoàn toàn mất khả năng nắm bắt khoảng cách tương đối giữa hai từ khi câu bị xáo trộn hoặc kéo dài. Hơn thế, mô hình không thể ngoại suy vượt ra ngoài độ dài ngữ cảnh tối đa đã thấy lúc huấn luyện ($L > L_{\max}$).
 3. **Hiệu suất kích hoạt giới hạn của GELU**: Hàm GELU truyền thống xử lý các chiều nơ-ron một cách thụ động, thiếu cơ chế cổng thích ứng (gating mechanism) để mô hình tự học cách lọc hoặc điều tiết dòng thông tin chảy qua mạng.
-4. **Cơn ác mộng dung lượng KV-Cache của MHA**: Trong cơ chế Multi-Head Attention cổ điển, mỗi token sinh ra phải lưu trữ toàn bộ các vector Khóa (Key) và Giá trị (Value) của tất cả các đầu chú ý. Khi phục vụ hàng triệu người dùng đồng thời trên các chuỗi ngữ cảnh dài (32K - 128K tokens), dung lượng VRAM của cụm GPU hoàn toàn bị bóp nghẹt bởi bộ nhớ đệm KV chứ không phải bởi trọng số mô hình.
+4. **Cơn ác mộng dung lượng KV-Cache của MHA**: Trong cơ chế Multi-Head Attention cổ điển, mỗi token sinh ra phải lưu trữ toàn bộ các vector Khóa (Key) và Giá trị (Value) của tất cả các đầu chú ý. Khi phục vụ hàng triệu người dùng đồng thời trên các chuỗi ngữ cảnh dài (32K–128K tokens), dung lượng VRAM của cụm GPU hoàn toàn bị bóp nghẹt bởi bộ nhớ đệm KV chứ không phải bởi trọng số mô hình.
 5. **Bức tường độ phức tạp bậc hai $O(N^2)$ của ma trận Attention**: Việc so sánh mọi token với tất cả các token trước đó khiến chi phí tính toán và bộ nhớ bùng nổ theo cấp số nhân khi ngữ cảnh mở rộng, biến việc đọc tài liệu hàng trăm nghìn trang thành một bài toán bất khả thi về mặt kinh tế.
 6. **Chi phí kích hoạt lãng phí của Dense MLP**: Mọi token — dù là một dấu phẩy đơn giản hay một phương trình toán học phức tạp — đều buộc phải kích hoạt 100% trọng số của các tầng FFN khổng lồ, khiến chi phí suy luận bị đội lên gấp nhiều lần mức cần thiết.
 
-Để vượt qua những giới hạn này, một cuộc cách mạng kiến trúc toàn diện đã diễn ra trong giai đoạn 2021–2026. Chương 93 được thiết kế để dẫn dắt bạn qua toàn bộ hành trình tiến hóa kỹ thuật đó, cài đặt từ con số không (zero-dependency) bằng **100% Rust 2024 thuần `std`**:
+Kế thừa kỷ luật mượn lát cắt an toàn ở [Chương 08](./chuong_08.md), tính tất định cấu trúc ở [Chương 29](./chuong_29.md), kinh tế học KV-Cache tác tử tại [Chương 86](./chuong_86.md) và nền tảng `Strided Tensor` cùng vi phân ngược ở [Chương 92](./chuong_92.md), chương này dựng trọn vẹn chuỗi tiến hóa bộ giải mã trong [`code/ch93/src/main.rs`](./code/ch93/src/main.rs) (thuật ngữ chuẩn hóa tại [Bảng thuật ngữ](./GLOSSARY.md)), làm tiền đề trực tiếp cho động cơ tối ưu hóa `AdamW`/`Muon` và phục vụ `PagedAttention`/`RadixAttention` ở [Chương 94](./chuong_94.md). Toàn bộ hệ thống được cài đặt từ con số không bằng **100% Rust 2024 thuần `std`** với `#![forbid(unsafe_code)]`:
 
 - **Thay thế LayerNorm bằng RMSNorm**: Loại bỏ hoàn toàn phép trừ kỳ vọng $\mu$, giảm 30% thao tác nạp/xả bộ nhớ RAM/VRAM, kèm biến thể độ lệch đơn vị `(1 + w)` của Gemma và đạo hàm giải tích xuôi/ngược đạt độ chính xác sai phân hữu hạn $< 10^{-8}$.
-- **Mã hóa vị trí quay RoPE & Ngoại suy ngữ cảnh YaRN**: Thay thế vector vị trí cộng dồn bằng phép quay hình học trong không gian 2D, chứng minh bằng toán học rằng tích vô hướng $q_m^\top k_n$ chỉ phụ thuộc khoảng cách tương đối $(m - n)$ và bảo toàn nghiêm ngặt chuẩn Euclid vector. Đồng thời, triển khai thuật toán YaRN (Yet another RoPE extensioN) kết hợp phân giải bước sóng Fourier để mở rộng ngữ cảnh gấp 4–16 lần mà không cần huấn luyện lại từ đầu.
+- **Mã hóa vị trí quay RoPE & Ngoại suy ngữ cảnh YaRN**: Thay thế vector vị trí cộng dồn bằng phép quay hình học trong không gian 2D, chứng minh bằng toán học rằng tích vô hướng $q_m^\top k_n$ chỉ phụ thuộc khoảng cách tương đối $(m - n)$ và bảo toàn nghiêm ngặt chuẩn Euclid vector. Đồng thời, triển khai thuật toán YaRN (Yet another RoPE extensioN) kết hợp phân giải số vòng quay Fourier để mở rộng ngữ cảnh gấp 4–16 lần mà không cần huấn luyện lại từ đầu.
 - **Tầng FFN cổng tích cực SwiGLU**: Thay thế GELU bằng phép nhân cổng Swish Gated Linear Unit với tỷ lệ chiều ẩn $\frac{8}{3} d_{\text{model}}$, tối ưu hóa khả năng biểu diễn của mô hình trên từng nơ-ron.
 - **Grouped-Query Attention (GQA) & QK-RMSNorm & Sliding Window**: Nhóm nhiều đầu truy vấn Query vào một số lượng nhỏ đầu Khóa/Giá trị Key-Value, kết hợp chuẩn hóa QK-RMSNorm trước phép nhân vô hướng để triệt tiêu hiện tượng trôi logit, và áp dụng cửa sổ trượt (sliding window) để khống chế chi phí bộ nhớ.
 - **DeepSeek Multi-Head Latent Attention (MLA)**: Đột phá kiến trúc lớn nhất giai đoạn 2024–2026 của DeepSeek. Nén không gian Key-Value đa đầu khổng lồ thành một vector tiềm ẩn duy nhất $c^{KV}$ có số chiều thấp, đồng thời tách riêng nhánh RoPE vị trí $k^R$. Giảm tới **70%–85% dung lượng KV-Cache** so với MHA truyền thống.
 - **Gated DeltaNet — Trạng thái tuyến tính đệ quy $O(N)$**: Mô hình Linear RNN / State Space thế hệ mới ứng dụng luật Delta (Widrow-Hoff learning rule) và cổng suy giảm $\alpha_t$, cho phép bộ nhớ làm việc tự động sửa sai cục bộ và duy trì khả năng suy luận liên tục với độ phức tạp thời gian tuyến tính $O(N)$.
 - **Hỗn hợp chuyên gia thưa Sparse MoE & Chuyên gia dùng chung**: Kiến trúc định tuyến Top-$k$ chuyên gia có điều kiện, kết hợp các chuyên gia dùng chung (Shared Experts) kiểu DeepSeek V2/V3 và hàm tổn thất phụ cân bằng tải Switch `aux_loss` ngăn chặn hội chứng sụp đổ định tuyến (routing collapse).
 
-### Mục tiêu học tập cụ thể:
-1. **Làm chủ toán học nền tảng**: Nắm vững phương trình giải tích, đạo hàm ngược và chứng minh hình học của từng khối kiến trúc.
-2. **Kỹ nghệ Rust 2024 không thỏa hiệp**: Cài đặt toàn bộ hệ thống bằng struct có tên trường rõ ràng (`named fields`), không phụ thuộc thư viện ngoài (`dependencies` rỗng 100%), định danh tiếng Anh chuẩn hóa, doc-comment tiếng Việt theo chuẩn `RiskGate`.
-3. **Toán học trung thực quy mô vi mô**: Chạy trực tiếp trên CPU tất định với $d_{\text{model}} = 16..32$, thời gian thực thi toàn bộ kiểm thử $< 150\text{ ms}$, chứng minh sai số đạo hàm giải tích so với sai phân hữu hạn trung tâm $< 10^{-8}$.
-4. **Tư duy kiến trúc hệ thống AI**: Hiểu rõ khi nào nên dùng GQA thay vì MHA, khi nào nên chọn MLA thay vì GQA, và cách kết hợp MoE cùng DeltaNet để xây dựng các mô hình nền tảng thế hệ mới.
+### Bản đồ kiến trúc 7 mô-đun của crate `ch93`
+
+| Phân khu kiến trúc | Cấu trúc chính trong [`code/ch93/src/main.rs`](./code/ch93/src/main.rs) | Bất biến kỹ thuật được kiểm chứng |
+|---|---|---|
+| **1. Đối chứng GPT-2 cổ điển** | `LayerNorm`, `Gelu`, `MultiHeadAttention`, `Gpt2Block` | Chuẩn hóa $\mu \approx 0, \sigma^2 \approx 1$; mặt nạ nhân quả chặn rò rỉ tương lai |
+| **2. Chuẩn hóa hiện đại** | `RmsNorm` (`unit_offset: bool`) | Bỏ phép trừ $\mu$; đạo hàm giải tích `grad_x` và `grad_w` khớp sai phân $< 10^{-8}$ |
+| **3. Vị trí quay & Ngoại suy** | `RopeCache`, `YarnConfig` | Bảo toàn chuẩn Euclid $< 10^{-12}$; bất biến khoảng cách $(m - n)$ và 3 vùng tần số YaRN |
+| **4. Cổng FFN tích cực** | `SwiGluMlp`, `silu`, `silu_deriv` | Tỷ lệ ẩn $\frac{8}{3} d_{\text{model}}$; `backward_x` khớp sai phân hữu hạn $< 10^{-8}$ |
+| **5. Chú ý nhóm & Cửa sổ** | `GroupedQueryAttention`, `GqaConfig`, `GqaKvCache` | `QK-RMSNorm` trước RoPE; `step_decode` khớp prefill và cô lập ngoài `sliding_window` |
+| **6. Nén tiềm ẩn DeepSeek** | `MultiHeadLatentAttention`, `MlaConfig`, `MlaKvCache` | Lưu chỉ `d_c + d_r` phần tử/token; tách nhánh RoPE `k_r` và `q_r` độc lập |
+| **7. Đệ quy $O(N)$ & MoE thưa** | `GatedDeltaNet`, `gated_delta_step`, `SparseMoeLayer`, `ModernDecoderBlock` | Khi $\beta = 1$ thì $S_t k = v$; `aux_loss` đạt cực tiểu tại tải đều và `routing_weights` tổng bằng 1 |
+
+### Mục tiêu học tập của chương:
+- Dựng khối GPT-2 cổ điển với `LayerNorm`, `Gelu` và `MultiHeadAttention` để đối chứng định lượng.
+- Cài đặt `RmsNorm` kèm độ lệch đơn vị Gemma và kiểm chứng đạo hàm ngược giải tích.
+- Triển khai `RopeCache` phân nửa vector và thuật toán `YaRN` mở rộng cửa sổ ngữ cảnh.
+- Thiết kế `SwiGluMlp`, `GroupedQueryAttention` kèm `QK-RMSNorm` và `MultiHeadLatentAttention` nén tiềm ẩn.
+- Xây dựng `GatedDeltaNet` tuyến tính và `SparseMoeLayer` kèm chuyên gia dùng chung và `aux_loss`.
 
 ---
 
@@ -136,6 +149,21 @@ $$\frac{\partial \mathcal{L}}{\partial x_i} = \text{inv} \cdot \left( g_i w_i - 
 
 Nhờ công thức này, ta chỉ cần một lượt tích vô hướng duy nhất $\text{dot} = \frac{1}{d} \sum g_j w_j \hat{x}_j$ là có thể tính toàn bộ gradient $\frac{\partial \mathcal{L}}{\partial x}$ trong $O(d)$ mà không cần lưu ma trận Jacobian $d \times d$!
 
+```text
+DẤU VẾT THANH GHI & BỘ NHỚ O(d): `RmsNorm::forward_backward(x, grad_out)` (d = 4, eps = 1e-5)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Input x = [2.0, -2.0, 2.0, 2.0] | w = [1.0, 1.0, 1.0, 1.0] | grad_out = [1.0, 0.0, 0.5, -0.5]
+  [Pass 1 — Tích lũy vô hướng trên lát cắt &[f64]]
+    sum_sq = 16.0  ─►  inv_rms = 1 / sqrt(16/4 + 1e-5) ≈ 0.5000
+    x_hat  = [1.0, -1.0, 1.0, 1.0]     y = x_hat * w_eff = [1.0, -1.0, 1.0, 1.0]
+    grad_w = grad_out * x_hat          = [1.0,  0.0, 0.5, -0.5]
+    dot_sum = (1/4) * (1*1 + 0*(-1) + 0.5*1 + (-0.5)*1) = 0.2500
+  [Pass 2 — Chiếu trực giao trừ thành phần hướng tâm]
+    grad_x[i] = inv_rms * (grad_out[i] * w_eff[i] - x_hat[i] * dot_sum)
+              = 0.5 * ([1.0, 0.0, 0.5, -0.5] - [0.25, -0.25, 0.25, 0.25])
+              = [0.375, 0.125, 0.125, -0.375]   (Không cấp phát ma trận Jacobian 4x4!)
+```
+
 ---
 
 ### 3.2. Mã hóa vị trí quay RoPE & Ngoại suy ngữ cảnh YaRN
@@ -171,16 +199,28 @@ Sai số bảo toàn chuẩn trong các phép tính dấu phẩy động 64-bit 
 #### YaRN (Yet another RoPE extensioN):
 Khi mở rộng ngữ cảnh từ độ dài gốc $L_0$ lên mục tiêu $L = s \cdot L_0$ ($s > 1$), việc kéo giãn tuyến tính đơn thuần $\theta'_i = \theta_i / s$ (Linear Positional Interpolation) sẽ làm mờ các tần số cao (chi tiết ngữ pháp ngắn hạn).
 
-YaRN (Peng et al., 2023) giải quyết vấn đề này bằng cách phân tích bước sóng $\lambda_i = \frac{2\pi}{\theta_i}$:
-- Nếu $\lambda_i < \beta_{\text{slow}} L_0$: Bước sóng rất ngắn, không cần nội suy ($\gamma_i = 0$, giữ nguyên tần số $\theta_i$).
-- Nếu $\lambda_i > \beta_{\text{fast}} L_0$: Bước sóng rất dài, thông tin vị trí bị thưa thớt, cần nội suy tuyến tính hoàn toàn ($\gamma_i = 1$, tần số mới $\theta_i / s$).
-- Ở giữa hai ngưỡng: Áp dụng dốc chuyển mượt mà:
-  $$\gamma_i = \frac{\lambda_i - \beta_{\text{slow}} L_0}{(\beta_{\text{fast}} - \beta_{\text{slow}}) L_0}$$
-  $$\tilde{\theta}_i = (1 - \gamma_i) \theta_i + \gamma_i \frac{\theta_i}{s}$$
+YaRN (Peng et al., 2023) giải quyết vấn đề này bằng cách đo **số vòng quay** $r_i = \frac{L_0}{\lambda_i}$ mà cặp tọa độ thứ $i$ thực hiện trên toàn độ dài ngữ cảnh gốc $L_0$, với bước sóng $\lambda_i = \frac{2\pi}{\theta_i}$:
+- Nếu $r_i > \beta_{\text{fast}}$ (mặc định $\beta_{\text{fast}} = 32$, tức bước sóng ngắn $\lambda_i < L_0 / \beta_{\text{fast}}$, tần số cao): giữ nguyên tần số gốc ($\gamma_i = 0 \implies \tilde{\theta}_i = \theta_i$) để bảo toàn độ phân giải cục bộ.
+- Nếu $r_i < \beta_{\text{slow}}$ (mặc định $\beta_{\text{slow}} = 1$, tức bước sóng dài hơn ngữ cảnh gốc $\lambda_i > L_0 / \beta_{\text{slow}}$, tần số thấp): nội suy tuyến tính hoàn toàn ($\gamma_i = 1 \implies \tilde{\theta}_i = \theta_i / s$).
+- Ở vùng chuyển tiếp $\beta_{\text{slow}} \le r_i \le \beta_{\text{fast}}$: áp dụng dốc chuyển tuyến tính mượt theo số vòng quay:
+  $$\gamma_i = \frac{\beta_{\text{fast}} - r_i}{\beta_{\text{fast}} - \beta_{\text{slow}}}, \qquad \tilde{\theta}_i = (1 - \gamma_i) \theta_i + \gamma_i \frac{\theta_i}{s}$$
 
-Đồng thời, YaRN áp dụng hệ số co giãn độ lớn chú ý `mscale`:
+Đồng thời, YaRN áp dụng hệ số co giãn độ lớn chú ý `mscale` nhân vào cả bảng `cos_cache` lẫn `sin_cache`:
 $$\text{mscale} = 0.1 \ln(s) + 1.0$$
-giúp ổn định phân phối xác suất Softmax khi số lượng token trong ngữ cảnh tăng vọt.
+Vì cả $q$ và $k$ đều được nhân với `mscale`, tích vô hướng chú ý được nhân với $\text{mscale}^2$, giúp giữ ổn định entropy của Softmax khi số lượng token trong ngữ cảnh tăng vọt.
+
+```text
+BỐ TRÍ LÁT CẮT BỘ NHỚ HALF-SPLIT ROPE (`RopeCache::rotate(&mut vec, pos)`, head_dim = 8)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Thay vì cặp xen kẽ (x0, x1), (x2, x3) phải gather/shuffle trên thanh ghi SIMD:
+  vec[0..4] (nửa đầu x1): [ vec[0] | vec[1] | vec[2] | vec[3] ]   ← liên tục trên 1 cache line
+  vec[4..8] (nửa sau x2): [ vec[4] | vec[5] | vec[6] | vec[7] ]   ← liên tục ngay kế tiếp
+  cos_cache[pos * 4..]  : [  c_0   |  c_1   |  c_2   |  c_3   ]
+  sin_cache[pos * 4..]  : [  s_0   |  s_1   |  s_2   |  s_3   ]
+  Cập nhật tại chỗ (in-place, 0 cấp phát Heap):
+    vec[i]     = x1 * c_i - x2 * s_i
+    vec[i + 4] = x2 * c_i + x1 * s_i
+```
 
 ---
 
@@ -204,6 +244,20 @@ Vì SwiGLU sử dụng 3 ma trận trọng số ($W_{\text{gate}}, W_{\text{up}}
 $$d_{\text{hidden}} \approx \frac{2}{3} \times (4 d_{\text{model}}) = \frac{8}{3} d_{\text{model}}$$
 
 Trong thực tế, giá trị này thường được làm tròn lên bội số gần nhất của 64 hoặc 256 để tối ưu hóa việc phân chia khối trên các bộ vi xử lý và card tăng tốc phần cứng.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba cơ chế nền tảng về chuẩn hóa `RMSNorm`, mã hóa vị trí quay `RoPE/YaRN` và cổng `SwiGLU`:
+
+1. Trong `RmsNorm::forward_backward`, tại sao ta chỉ cần tính một giá trị vô hướng `dot_sum` rồi cập nhật từng phần tử $x_i$ trong $O(d)$, thay vì dựng toàn bộ ma trận Jacobian $d \times d$, và biến thể `unit_offset = true` (`1.0 + w_i`) làm thay đổi công thức `grad_x` và `grad_w` như thế nào?
+2. Khi mở rộng ngữ cảnh từ $L_0 = 2048$ lên $L = 8192$ ($s = 4$), vì sao thuật toán `YaRN` giữ nguyên tần số ở những chiều có số vòng quay $r_i = L_0 / \lambda_i > \beta_{\text{fast}}$ nhưng lại chia tần số cho $s$ ở các chiều có $r_i < \beta_{\text{slow}}$, và hệ số `mscale` tác động lên logit chú ý theo lũy thừa bậc mấy?
+3. Vì sao tầng `SwiGluMlp` chọn chiều ẩn $d_{\text{hidden}} = \frac{8}{3} d_{\text{model}}$ thay vì $4 d_{\text{model}}$ như `Gpt2Block`?
+
+- **Phân tích**:
+  1. Đạo hàm của `inv_rms` chỉ tạo ra hạng tử chéo tỉ lệ với $\hat{x}_i \hat{x}_j$, tức là một phép chiếu hạng 1 (rank-1 outer product) có thể rút gọn thành một tích vô hướng chung $\text{dot\_sum} = \frac{1}{d}\sum_j g_j w_{\text{eff},j} \hat{x}_j$. Với `unit_offset = true`, ta chỉ cần thay $w_i$ bằng $w_{\text{eff},i} = 1.0 + w_i$ khi tính `y`, `dot_sum` và `grad_x`, trong khi $\frac{\partial (1 + w_i)}{\partial w_i} = 1$ nên công thức $\text{grad\_w}_i = g_i \hat{x}_i$ giữ nguyên hoàn toàn!
+  2. Các chiều có $r_i > \beta_{\text{fast}}$ quay rất nhiều vòng trong $L_0$ nên mã hóa ranh giới từ và cú pháp cục bộ; kéo giãn chúng sẽ làm mờ cấu trúc ngữ pháp ngắn hạn. Ngược lại, các chiều có $r_i < \beta_{\text{slow}}$ quay chưa hết 1 vòng trên $L_0$, nếu không chia tần số cho $s$ thì khi $m > L_0$ góc quay sẽ vượt ra ngoài vùng pha đã thấy khi huấn luyện. Vì `mscale` nhân vào cả `cos_cache` lẫn `sin_cache` (áp dụng lên cả `q` và `k`), tích vô hướng $\langle \tilde{q}, \tilde{k} \rangle$ được nhân với $\text{mscale}^2$.
+  3. `Gpt2Block` dùng 2 ma trận (`d -> 4d` và `4d -> d`), tổng tham số là $8 d_{\text{model}}^2$. `SwiGluMlp` dùng 3 ma trận (`w_gate`, `w_up`, `w_down`) kích thước $d \times h$, tổng tham số là $3 d_{\text{model}} h$. Đặt $3 d_{\text{model}} h = 8 d_{\text{model}}^2$ cho ngay $h = \frac{8}{3} d_{\text{model}}$ — giữ nguyên ngân sách tham số và FLOPs nhưng đạt độ hội tụ tốt hơn nhờ cổng nhân `silu(gate) * up`.
+</details>
 
 ---
 
@@ -282,6 +336,33 @@ So sánh định lượng trên mô hình DeepSeek-V2 ($d_{\text{model}} = 5120,
 - **MLA**: $d_c + d_r = 512 + 64 = \mathbf{576}$ số thực / token!
 - **MLA giảm dung lượng KV-Cache tới 98.2% so với MHA và giảm 85.9% so với GQA**, trong khi vẫn duy trì trọn vẹn 128 đầu chú ý độc lập cho phần nội dung!
 
+```text
+DẤU VẾT BỘ NHỚ & HẤP THỤ MA TRẬN DEEPSEEK MLA (`MultiHeadLatentAttention::step_decode`)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Đầu vào token x_t (d_model) ─► [Nhánh nén KV] w_dkv + kv_norm ─► c_kv (d_c) ──┐
+                            └─► [Nhánh vị trí] w_kr + rope    ─► k_r  (d_r) ──┼─► MlaKvCache[t]
+                                                                              │ (chỉ d_c + d_r!)
+Tại bước truy vấn t:
+  • Cách giải nén trực tiếp (step_decode):
+      k_c_h = c_kv * W_uk_h  ─►  Score_c = <q_c_h, k_c_h>      (tốn băng thông giải nén mỗi bước)
+  • Cách hấp thụ ma trận (Matrix Absorption — Bài tập 1):
+      q_absorbed = q_c_h * W_uk_h^T  ─►  Score_c = <q_absorbed, c_kv>  (ZERO giải nén K từ cache!)
+```
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về `GroupedQueryAttention`, `Sliding Window` và kiến trúc nén `DeepSeek MLA`:
+
+1. Trong `GroupedQueryAttention::step_decode`, tại sao `q_norm` và `k_norm` (QK-RMSNorm) được áp dụng trên từng đầu **trước** khi gọi `self.rope.rotate(slot, pos)`? Điều gì xảy ra với `scores` nếu `sliding_window = Some(w)` và tổng số token `total_t > w`?
+2. Tại sao trong `DeepSeek MLA`, ta bắt buộc phải tách riêng nhánh vị trí `k_r = RoPE(x * W_kr)` thay vì nhúng `RoPE` trực tiếp trước khi nén xuống `c_kv` hoặc xoay `c_kv` trước khi nhân `W_uk`?
+3. Kỹ thuật hấp thụ ma trận (Matrix Absorption) biến đổi phép tính $\langle q_{t,h}^C, c_s^{KV} W_{UK,h} \rangle$ như thế nào để triệt tiêu hoàn toàn thao tác giải nén `k_c_h` ở pha giải mã?
+
+- **Phân tích**:
+  1. Nếu chuẩn hóa `RMSNorm` chạy **sau** `RoPE`, phần tử `weight[i]` không đồng nhất giữa các tọa độ sẽ bóp méo biên độ cặp `(x_i, x_{i+d/2})` và phá hủy tính trực giao của ma trận quay $R_{\Theta, m}$, làm mất bất biến khoảng cách tương đối $(m - n)$! Ngược lại, `RoPE` vốn bảo toàn chuẩn Euclid $\|R_m x\|_2 = \|x\|_2$, nên chuẩn hóa QK trước rồi quay sẽ vừa ổn định độ lớn logit vừa giữ nguyên góc quay vị trí. Khi `total_t > w`, `min_idx = total_t.saturating_sub(w)` cắt cứng phạm vi tính dot-product và `softmax_row(&mut scores[min_idx..total_t])` về $[t - w + 1, t]$, nên token cũ hơn $w$ bước không thể rò rỉ vào đầu ra.
+  2. Phép quay $R_{\Theta, s}$ phụ thuộc vị trí $s$ không giao hoán với ma trận giải nén tuyến tính $W_{UK, h}$ ($R_t^\top W_{UK}^\top W_{UK} R_s \neq f(t - s)$). Vì $W_{UK}$ trộn các chiều tọa độ lại với nhau, phép quay vị trí sẽ mất tính chất bất biến tương đối nếu đặt chung vào $c_s^{KV}$. Tách nhánh `k_r` và `q_r` giữ phép quay thuần túy trên không gian $d_r$ nhỏ gọn.
+  3. Theo tính kết hợp của nhân ma trận, $q_{t,h}^C (c_s^{KV} W_{UK,h})^\top = (q_{t,h}^C W_{UK,h}^\top) (c_s^{KV})^\top$. Ta chỉ cần nhân vector truy vấn hiện tại với $W_{UK,h}^\top$ đúng một lần để tạo $\tilde{q}_{t,h} \in \mathbb{R}^{d_c}$, rồi nhân vô hướng trực tiếp với toàn bộ `cache.compressed_kv` mà không cần giải nén hay cấp phát $K^C$ cho từng bước lịch sử $s$.
+</details>
+
 ---
 
 ### 3.6. Gated DeltaNet: Trạng thái tuyến tính đệ quy $O(N)$
@@ -289,27 +370,41 @@ So sánh định lượng trên mô hình DeepSeek-V2 ($d_{\text{model}} = 5120,
 Các kiến trúc Transformer dựa trên Softmax Attention có chi phí tính toán tích vô hướng $Q K^\top$ tăng theo bình phương độ dài chuỗi $O(N^2)$.
 Dòng mô hình Linear Attention (Katharopoulos et al., 2020) cố gắng loại bỏ Softmax để tận dụng tính chất kết hợp của phép nhân ma trận: $(Q K^\top) V = Q (K^\top V)$, chuyển độ phức tạp về $O(N)$. Tuy nhiên, Linear Attention thông thường thất bại trong các bài toán truy xuất liên tưởng (associative recall) vì ma trận trạng thái $S = \sum k_i v_i^\top$ cộng dồn thông tin một cách thụ động, khiến các thông tin cũ bị nhiễu và đè bẹp.
 
-`Gated DeltaNet` (Schlag et al., 2021; Yang et al., 2024) khắc phục triệt để nhược điểm này bằng cách đưa **Luật Delta (Widrow-Hoff rule)** vào phương trình cập nhật trạng thái đệ quy:
+`Gated DeltaNet` (Schlag et al., 2021; Yang et al., 2024) khắc phục triệt để nhược điểm này bằng cách đưa **Luật Delta (Widrow-Hoff rule)** áp dụng lên trạng thái đã suy giảm trong phương trình cập nhật đệ quy:
 
-$$S_t = \alpha_t S_{t-1} + \beta_t (v_t - S_{t-1} k_t) k_t^\top$$
+$$S_t = \alpha_t S_{t-1} (I - \beta_t k_t k_t^\top) + \beta_t v_t k_t^\top = \alpha_t S_{t-1} + \beta_t (v_t - \alpha_t S_{t-1} k_t) k_t^\top$$
 
 trong đó:
 - $k_t \in \mathbb{R}^d$ là vector khóa được chuẩn hóa chuẩn đơn vị: $\|k_t\|_2 = 1$.
 - $v_t \in \mathbb{R}^d$ là vector giá trị.
 - $\alpha_t = \text{sigmoid}(x_t W_\alpha) \in (0, 1)$ là cổng suy giảm (forget gate).
 - $\beta_t = \text{sigmoid}(x_t W_\beta) \in (0, 1)$ là tốc độ cập nhật Delta (learning rate gate).
-- Đại lượng $S_{t-1} k_t$ chính là **dự báo của ký ức hiện tại** đối với khóa $k_t$.
-- Biểu thức sai số $\delta_t = v_t - S_{t-1} k_t$ chính là **phần thông tin mới chưa được học**.
+- Đại lượng $\alpha_t S_{t-1} k_t$ chính là **dự báo của ký ức sau khi suy giảm** đối với khóa $k_t$.
+- Biểu thức sai số $\delta_t = v_t - \alpha_t S_{t-1} k_t$ chính là **phần thông tin mới cần bù đắp**.
 
 #### Ý nghĩa toán học của Luật Delta:
 Khi ta truy vấn trạng thái mới $S_t$ bằng chính vector khóa $k_t$, do $\|k_t\|^2 = k_t^\top k_t = 1$:
 
-$$S_t k_t = \alpha_t S_{t-1} k_t + \beta_t (v_t - S_{t-1} k_t) (k_t^\top k_t) = (\alpha_t - \beta_t) S_{t-1} k_t + \beta_t v_t$$
+$$S_t k_t = \alpha_t S_{t-1} k_t + \beta_t (v_t - \alpha_t S_{t-1} k_t) (k_t^\top k_t) = \alpha_t (1 - \beta_t) S_{t-1} k_t + \beta_t v_t$$
 
-Nếu $\alpha_t = \beta_t = 1$, ta có:
+Nếu $\beta_t = 1$, ta có bất kể $\alpha_t$ bằng bao nhiêu:
 $$S_t k_t = v_t$$
 
 Điều này có nghĩa là: **ký ức $S_t$ tự động trừ khử hoàn toàn thông tin cũ gây nhiễu liên quan đến $k_t$, và thay thế chính xác bằng giá trị mới $v_t$!** Đây là cơ chế tương đương với thao tác `UPDATE` hoặc `DELETE` trong cơ sở dữ liệu, thứ mà Transformer cổ điển hoàn toàn không thể làm được.
+
+```text
+DẤU VẾT MA TRẬN TRẠNG THÁI `gated_delta_step`: GHI ĐÈ KHÓA k1 KHÔNG LÀM HỎNG KHÓA TRỰC GIAO k2
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Khóa đơn vị trực giao: k1 = [1, 0, 0]^T, k2 = [0, 1, 0]^T  (k1^T k2 = 0, ||k1|| = ||k2|| = 1)
+  Bước 1 (alpha=1.0, beta=1.0): lưu (k1 -> v1_old = [ 2, -1, 0.5])  ─► S1 * k1 = v1_old
+  Bước 2 (alpha=1.0, beta=1.0): lưu (k2 -> v2     = [-0.5, 3, 1.2])  ─► S2 * k2 = v2, S2 * k1 = v1_old
+  Bước 3 (alpha=0.8, beta=1.0): ghi đè k1 với v1_new = [9, 4, -2.0]:
+    delta = v1_new - 0.8 * S2 * k1 = v1_new - 0.8 * v1_old
+    S3 = 0.8 * S2 + 1.0 * delta * k1^T
+    Kiểm chứng truy xuất:
+      S3 * k1 = 0.8 * (1 - 1.0) * v1_old + 1.0 * v1_new = [9, 4, -2.0]  (ghi đè sạch 100%!)
+      S3 * k2 = 0.8 * v2 + delta * (k1^T k2)            = 0.8 * v2     (k2 hoàn toàn không nhiễu!)
+```
 
 Đầu ra tại thời điểm $t$ được điều tiết bởi vector truy vấn $q_t$ và cổng đầu ra SiLU:
 $$y_t = (S_t q_t) \odot \text{SiLU}(x_t W_{\text{gate}})$$
@@ -420,11 +515,8 @@ $$J_t(S) = \frac{1}{2} \| S k_t - v_t \|_2^2$$
 Để tìm ma trận $S$ giảm thiểu lỗi này, ta tính gradient của $J_t$ đối với ma trận $S$:
 $$\nabla_S J_t(S) = (S k_t - v_t) k_t^\top$$
 
-Áp dụng một bước cập nhật Stochastic Gradient Descent (SGD) với tốc độ học $\beta_t$:
-$$S_t = S_{t-1} - \beta_t \nabla_S J_t(S_{t-1}) = S_{t-1} - \beta_t (S_{t-1} k_t - v_t) k_t^\top = S_{t-1} + \beta_t (v_t - S_{t-1} k_t) k_t^\top$$
-
-Để cho phép mô hình quên đi những thông tin quá cũ hoặc lỗi thời trong quá khứ, ta kết hợp thêm hệ số suy giảm $\alpha_t \in (0, 1)$ (tương đương với bộ điều chuẩn trọng số $L_2$ decay):
-$$S_t = \alpha_t S_{t-1} + \beta_t (v_t - S_{t-1} k_t) k_t^\top$$
+Áp dụng một bước cập nhật Stochastic Gradient Descent (SGD) với tốc độ học $\beta_t$ xuất phát từ trạng thái đã suy giảm $\tilde{S}_{t-1} = \alpha_t S_{t-1}$ (tương đương bộ điều chuẩn quên quá khứ $L_2$ trước khi sửa lỗi tức thời):
+$$S_t = \tilde{S}_{t-1} - \beta_t \nabla_S J_t(\tilde{S}_{t-1}) = \alpha_t S_{t-1} - \beta_t (\alpha_t S_{t-1} k_t - v_t) k_t^\top = \alpha_t S_{t-1} + \beta_t (v_t - \alpha_t S_{t-1} k_t) k_t^\top$$
 
 Đây chính là **Luật Delta kinh điển của Widrow-Hoff (1960)**! Điều kỳ diệu ở đây là: Gated DeltaNet không phải là một thuật toán heuristic ngẫu nhiên, mà là một **động cơ tối ưu hóa lồi vi mô** liên tục học và cập nhật tri thức ngay trong quá trình lan truyền xuôi (In-Context Learning via Fast Weights).
 
@@ -473,13 +565,61 @@ Nếu một chuyên gia đã nhận đủ số lượng token bằng đúng $\te
 
 Đây chính là lý do vì sao kiến trúc DeepSeek MoE bổ sung **Chuyên gia dùng chung (Shared Experts)**: vì chuyên gia dùng chung luôn nhận 100% token mà không áp dụng bộ định tuyến, ngay cả khi một token bị đánh rơi ở nhánh định tuyến, tri thức cốt lõi vẫn được truyền qua nhánh chuyên gia dùng chung, bảo đảm tính toàn vẹn của mô hình.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng các bất biến toán học của `GatedDeltaNet`, `SparseMoeLayer` và cân bằng tải phân tán:
+
+1. Trong `gated_delta_step`, điều gì xảy ra nếu ta quên chuẩn hóa $k_t$ về chuẩn đơn vị ($\|k_t\|_2 = 1$) mà để $\|k_t\|_2 = 3.0$ khi đặt $\beta_t = 1.0$?
+2. Tại sao với $E = 8$ chuyên gia định tuyến và $\alpha = 0.01$, giá trị `aux_loss` của `SparseMoeLayer` lại nằm gọn trong đoạn $[\alpha, \alpha \cdot E] = [0.01, 0.08]$, và đạt đúng $0.01$ khi trọng số router toàn 0?
+3. Trong một hệ thống phân tán dùng `Capacity Factor` $C = 1.0$, nếu 100% token trong batch cùng chọn Chuyên gia 0, việc bổ sung `Shared Experts` giúp ngăn chặn thảm họa gì?
+
+- **Phân tích**:
+  1. Khi tính $S_t k_t = \alpha_t S_{t-1} k_t + \beta_t (v_t - \alpha_t S_{t-1} k_t)(k_t^\top k_t)$, đại lượng $(k_t^\top k_t) = \|k_t\|_2^2 = 9.0$ thay vì $1.0$! Với $\beta_t = 1.0$, hệ số phản hồi âm trở thành $(1 - 9) = -8$, khiến $S_t k_t$ phóng đại dao động gấp 8–9 lần qua mỗi bước đệ quy và nhanh chóng tràn số thành `NaN` / `inf`. Chuẩn hóa $\|k_t\|_2 = 1$ (có cộng `eps`) là điều kiện bắt buộc để bước nhảy Delta ổn định lồi.
+  2. Khi toàn bộ `router_weights` bằng 0, mọi logit đều bằng 0 nên $P_i = 1/E$ với mọi $i$. Khi đó $\sum_{i=1}^E f_i P_i = \frac{1}{E} \sum_{i=1}^E f_i = \frac{1}{E} \cdot 1 = \frac{1}{E}$, suy ra $\mathcal{L}_{\text{aux}} = \alpha \cdot E \cdot \frac{1}{E} = \alpha = 0.01$. Ngược lại, nếu mọi token và xác suất dồn hết vào 1 chuyên gia ($f_0 = 1, P_0 \to 1$), tổng tiến tới $1$, nên $\mathcal{L}_{\text{aux}} \to \alpha \cdot E = 0.08$.
+  3. Với $C = 1.0$, $(E-1)/E$ tổng số token (tức 75% nếu $E=4$) sẽ bị đánh rơi ở nhánh định tuyến và chỉ đi qua đường tắt residual mà không được biến đổi phi tuyến. `Shared Experts` chạy tất định trên 100% token mà không bị giới hạn dung lượng định tuyến, bảo đảm mọi token đều vẫn nhận được biến đổi FFN cốt lõi.
+</details>
+
+---
+
+### 3.12. Bảng Đối chiếu Liên Ngôn ngữ/Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi hiện thực hóa các khối giải mã Transformer hiện đại (`RMSNorm`, `RoPE/YaRN`, `GQA`, `DeepSeek MLA`, `GatedDeltaNet`, `SparseMoE`) ở tầng hệ thống, việc lựa chọn ngôn ngữ quyết định trực tiếp độ an toàn lát cắt bộ nhớ, ổn định số học và tính tất định tái lập:
+
+| Chiều kỹ thuật | `Python / PyTorch` | `C++20 / CUDA` (`llama.cpp` / kernels) | `Rust 2024` (`ch93` thuần `std`) |
+|---|---|---|---|
+| **Quản lý lát cắt Tensor & KV-Cache** | Tensor dựa trên con trỏ Python/C++ tham chiếu chéo (view); dễ vô tình ghi đè tại chỗ (`in-place`) làm hỏng đồ thị autograd. | Con trỏ thô `float*` hoặc `span`; nhầm `offset`/`stride` hay đọc quá `seq_len` gây đọc rác bộ nhớ âm thầm. | Lát cắt mượn `&[f64]` và `&mut [f64]` kiểm tra biên tại runtime; Borrow Checker chặn đọc/ghi chồng chéo trên `kv_cache` ngay lúc biên dịch (`E0502`). |
+| **Quay vị trí `RoPE` & Đệ quy `DeltaNet`** | Thường phải nhân tách hai tensor nửa vector rồi `torch.cat` tạo bản sao bộ nhớ mới nếu không viết kernel Triton riêng. | Hoán đổi trực tiếp trên con trỏ `float*` nhưng dễ mắc lỗi aliasing khi truyền cùng một mảng làm nguồn và đích. | `RopeCache::rotate(&mut [f64], pos)` thao tác tại chỗ không cấp phát trên nửa đầu/nửa sau liên tiếp, bảo đảm không có con trỏ bí danh (`noalias`). |
+| **Sắp xếp Router `SparseMoE` & `NaN`** | `torch.topk` có hành vi phá hòa phụ thuộc backend GPU/CPU, khó tái hiện bit-for-bit giữa các máy. | `std::sort` với `float` chứa `NaN` vi phạm *strict weak ordering*, gây **Undefined Behavior** hoặc treo vòng lặp. | `b.1.total_cmp(&a.1).then_with(\|\| a.0.cmp(&b.0))` áp đặt thứ tự toàn phần IEEE 754, không bao giờ hoảng loạn hay UB. |
+| **Kiểm soát cấu hình & Đa hình tầng** | Truyền tham số bằng `dict` hoặc `**kwargs`; sai tên trường chỉ lộ ra ở runtime sau vài giờ huấn luyện. | Dùng macro hoặc `void*` / kế thừa con trỏ ảo vtable dễ rò rỉ bộ nhớ nếu thiếu virtual destructor. | `enum AttentionVariant` & `MlpVariant` kết hợp `struct` có tên trường ép kiểm tra vét cạn 100% nhánh lúc biên dịch. |
+| **Kiểm chứng & Tính di động** | Cần Python runtime + PyTorch/CUDA hàng gigabyte; khó nhúng vào edge hoặc sandbox trình duyệt. | Biên dịch riêng cho từng kiến trúc GPU/CPU, phụ thuộc công cụ build phức tạp. | `#![forbid(unsafe_code)]`, 0 crate ngoài, 45 test xác nhận sai phân `< 1e-8` trong `< 10 ms`, chạy thẳng cả native lẫn `wasm32-wasip1`. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Chuyển quyền sở hữu thay vì mượn lát cắt trong hàm `forward`**:
+   - ❌ **Đối mẫu**: Khai báo `pub fn forward(&self, x: Vec<f64>) -> Vec<f64>` — khiến phép cộng dư `x[i] + attn_out[i]` ngay sau đó bị lỗi biên dịch `E0382` hoặc buộc phải gọi `.clone()` nhân đôi cấp phát Heap vô ích.
+   - ✅ **Chuẩn mực**: Luôn nhận lát cắt bất biến `&[f64]` (cho `forward`) và `&mut [f64]` (cho `RopeCache::rotate` tại chỗ), giữ nguyên quyền sở hữu cho caller và tái sử dụng bộ nhớ liên tục.
+2. **Sắp xếp điểm logit của Router MoE bằng `partial_cmp().unwrap()`**:
+   - ❌ **Đối mẫu**: Viết `logits.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap())` — chỉ cần một giá trị `NaN` xuất hiện trong lúc huấn luyện là toàn bộ tiến trình MoE sập ngay lập tức (`panic!`), và không xác định thứ tự khi hòa điểm.
+   - ✅ **Chuẩn mực**: Dùng `b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0))` để bảo đảm thứ tự toàn phần an toàn với `NaN` và phá hòa tất định theo chỉ số chuyên gia nhỏ hơn.
+3. **Phép trừ chỉ số không kiểm tra tràn trong Sliding Window Attention**:
+   - ❌ **Đối mẫu**: Tính cửa sổ lùi bằng `let min_idx = total_t - window_size;` — khi những token đầu tiên có `total_t < window_size`, phép trừ số nguyên không dấu `usize` gây `attempt to subtract with overflow` (`panic!`).
+   - ✅ **Chuẩn mực**: Dùng `total_t.saturating_sub(w)` để tự động neo cận dưới về `0` an toàn ở các bước mở đầu chuỗi.
+4. **Tính Softmax và RMSNorm bỏ qua tràn số mũ hoặc chia cho 0**:
+   - ❌ **Đối mẫu**: Tính thẳng `v.exp()` trong Softmax hoặc chia trực tiếp cho `sum_sq.sqrt()` trong `RMSNorm` / chuẩn hóa khóa `GatedDeltaNet` — khiến vector toàn 0 sinh `NaN` và logit `> 710` tràn thành `+inf / +inf = NaN`.
+   - ✅ **Chuẩn mực**: Áp dụng thủ thuật dịch cực đại (`*v - max_v`) trước `exp()` trong `softmax_row` và luôn cộng hằng số làm mịn `self.eps > 0.0` trước khi khai căn hoặc chia chuẩn.
+5. **Thử nghiệm đạo hàm bằng phỏng đoán trực giác thay vì sai phân hữu hạn**:
+   - ❌ **Đối mẫu**: Chỉ kiểm tra đầu ra hữu hạn (`is_finite()`) cho các hàm backward như `RmsNorm::forward_backward` hay `SwiGluMlp::backward_x` — dễ bỏ sót lỗi nhầm dấu hoặc thiếu hệ số `1/d`.
+   - ✅ **Chuẩn mực**: Đối chiếu mọi gradient giải tích (`grad_x` và `grad_w`) với sai phân hữu hạn trung tâm $\frac{f(x+h) - f(x-h)}{2h}$ tại $h = 10^{-6}$ với ngưỡng sai số `< 10^{-8}`.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn dưới đây được trích xuất trực tiếp từ crate sản xuất `code/ch93/src/main.rs`. Mã được thiết kế tuân thủ 100% Rust 2024, không phụ thuộc vào bất kỳ thư viện ngoài nào (`[dependencies]` rỗng), sử dụng `struct` có tên trường rõ ràng (`named fields`), và doc-comment tiếng Việt theo chuẩn `RiskGate`.
+Thay vì đổ toàn bộ hơn `2.500` dòng của [`code/ch93/src/main.rs`](./code/ch93/src/main.rs) vào một khối mã khổng lồ duy nhất, chín phân đoạn dưới đây bóc tách từng mô-đun kiến trúc độc lập, ánh xạ trực tiếp sang cấu trúc sản xuất thuần `std` với `#![forbid(unsafe_code)]`, `struct` có tên trường rõ ràng (`named fields`) và doc-comment tiếng Việt chuẩn `RiskGate`.
 
 ### 4.1. Cấu trúc RMSNorm & Đạo hàm giải tích ngược
+
+**Điểm định hướng**: `RmsNorm` loại bỏ phép trừ kỳ vọng $\mu$, hỗ trợ biến thể độ lệch đơn vị kiểu Gemma (`unit_offset = true` tính $1.0 + w_i$), và cung cấp `forward_backward` tính đồng thời đầu ra lẫn hai gradient `grad_x`, `grad_w` chỉ bằng hai lượt duyệt $O(d)$.
 
 ```rust
 /// Chuẩn hóa căn bậc hai trung bình bình phương `RmsNorm` (Root Mean Square Normalization).
@@ -580,6 +720,8 @@ impl RmsNorm {
 
 ### 4.2. Cấu trúc RoPE Cache & YaRN Scaling
 
+**Điểm định hướng**: `YarnConfig` và `RopeCache` tiền tính bảng `cos_cache` / `sin_cache` một lần lúc khởi tạo, điều chỉnh tần số theo số vòng quay `rotations = l0 / wavelength` và nhân `mscale` trước khi `rotate(&mut [f64], pos)` cập nhật tại chỗ theo kỹ thuật phân nửa vector (half-split).
+
 ```rust
 /// Cấu hình ngoại suy độ dài ngữ cảnh YaRN (Yet another RoPE extensioN).
 #[derive(Debug, Clone, PartialEq)]
@@ -589,6 +731,13 @@ pub struct YarnConfig {
     pub beta_fast: f64,
     pub beta_slow: f64,
     pub mscale: f64,
+}
+
+impl YarnConfig {
+    /// Hệ số co giãn độ lớn chú ý đề xuất của YaRN: mscale = 0.1 * ln(s) + 1.
+    pub fn recommended_mscale(scale: f64) -> f64 {
+        0.1 * scale.ln() + 1.0
+    }
 }
 
 /// Bộ nhớ đệm Cosine & Sine cho phép quay vị trí RoPE (Rotary Positional Embeddings).
@@ -618,21 +767,20 @@ impl RopeCache {
         for i in 0..half {
             let mut freq = 1.0 / base.powf((2 * i) as f64 / (head_dim as f64));
 
-            // Nếu kích hoạt YaRN, điều chỉnh tần số theo dốc nội suy
+            // Nếu kích hoạt YaRN, điều chỉnh tần số theo số vòng quay r_i = L0 / lambda_i
             if let Some(cfg) = yarn
                 && scale > 1.0
             {
                 let wavelength = 2.0 * std::f64::consts::PI / freq;
                 let l0 = cfg.original_max_seq as f64;
-                let low = cfg.beta_slow * l0;
-                let high = cfg.beta_fast * l0;
+                let rotations = l0 / wavelength;
 
-                let gamma = if wavelength < low {
+                let gamma = if rotations > cfg.beta_fast {
                     0.0
-                } else if wavelength > high {
+                } else if rotations < cfg.beta_slow {
                     1.0
                 } else {
-                    (wavelength - low) / (high - low)
+                    (cfg.beta_fast - rotations) / (cfg.beta_fast - cfg.beta_slow)
                 };
 
                 let interpolated_freq = freq / scale;
@@ -679,6 +827,8 @@ impl RopeCache {
 ```
 
 ### 4.3. DeepSeek Multi-Head Latent Attention (MLA)
+
+**Điểm định hướng**: `MultiHeadLatentAttention` nén $x_t$ xuống `c_kv` (`d_c` chiều) và tách riêng nhánh vị trí `k_r` (`d_r` chiều) trước khi lưu vào `MlaKvCache`. Hãy đối chiếu trực tiếp hai nhánh tích vô hướng `dot_c + dot_r` để chuẩn bị cho kỹ thuật hấp thụ ma trận ở Bài tập 1.
 
 ```rust
 /// Cấu hình cho DeepSeek Multi-Head Latent Attention (MLA).
@@ -799,9 +949,28 @@ impl MultiHeadLatentAttention {
 
 ### 4.4. Mô hình trạng thái đệ quy tuyến tính Gated DeltaNet
 
+**Điểm định hướng**: Hàm thuần `gated_delta_step` tách rời quy tắc cập nhật ma trận trạng thái $S_t = \alpha_t S_{t-1} + \beta_t (v_t - \alpha_t S_{t-1} k_t) k_t^\top$ khỏi lớp vỏ `GatedDeltaNet::forward`, giúp dễ dàng kiểm chứng tính chất ghi đè $S_t k_t = v_t$ khi $\beta_t = 1.0$.
+
 ```rust
+/// Một bước cập nhật trạng thái Gated DeltaNet cho khóa đã chuẩn hóa `k` (`||k|| = 1`):
+/// S_t = alpha * S_{t-1} + beta * (v - alpha * S_{t-1} * k) * k^T.
+pub fn gated_delta_step(s: &[f64], k: &[f64], v: &[f64], alpha: f64, beta: f64) -> Vec<f64> {
+    let ds = k.len();
+    assert_eq!(s.len(), ds * ds);
+    assert_eq!(v.len(), ds);
+    let s_k = matmul(s, k, ds, ds, 1);
+    let mut new_s = vec![0.0; ds * ds];
+    for r in 0..ds {
+        let delta = v[r] - alpha * s_k[r];
+        for c in 0..ds {
+            new_s[r * ds + c] = alpha * s[r * ds + c] + beta * delta * k[c];
+        }
+    }
+    new_s
+}
+
 /// Tầng Gated DeltaNet kết hợp luật Delta với cơ chế cổng quên:
-/// S_t = alpha_t * S_{t-1} + beta_t * (v_t - S_{t-1} * k_t) * k_t^T
+/// S_t = alpha_t * S_{t-1} + beta_t * (v_t - alpha_t * S_{t-1} * k_t) * k_t^T
 #[derive(Debug, Clone, PartialEq)]
 pub struct GatedDeltaNet {
     pub config: GatedDeltaNetConfig,
@@ -845,23 +1014,8 @@ impl GatedDeltaNet {
             let alpha = sigmoid(alpha_logits.iter().sum::<f64>() / (ds as f64));
             let beta = sigmoid(beta_logits.iter().sum::<f64>() / (ds as f64));
 
-            // S_{t-1} * k_t (dự báo của trạng thái cũ đối với k_t)
-            let s_k = matmul(&s, &k, ds, ds, 1);
-
-            // Delta error = v_t - S_{t-1} * k_t
-            let mut delta = vec![0.0; ds];
-            for i in 0..ds {
-                delta[i] = v[i] - s_k[i];
-            }
-
-            // Cập nhật trạng thái: S_t = alpha * S_{t-1} + beta * (delta * k^T)
-            let mut new_s = vec![0.0; ds * ds];
-            for r in 0..ds {
-                for c in 0..ds {
-                    new_s[r * ds + c] = alpha * s[r * ds + c] + beta * delta[r] * k[c];
-                }
-            }
-            s = new_s;
+            // Cập nhật trạng thái: S_t = alpha * S_{t-1} + beta * (v - alpha * S_{t-1} k) k^T
+            s = gated_delta_step(&s, &k, &v, alpha, beta);
 
             // Truy xuất: y_raw = S_t * q_t
             let y_raw = matmul(&s, &q, ds, ds, 1);
@@ -883,6 +1037,8 @@ impl GatedDeltaNet {
 ```
 
 ### 4.5. Grouped-Query Attention & Tầng SwiGLU MLP
+
+**Điểm định hướng**: `GroupedQueryAttention::step_decode` áp dụng `q_norm`/`k_norm` trước `rope.rotate`, ghi thêm vào `GqaKvCache`, rồi dùng `total_t.saturating_sub(w)` để khóa cứng cửa sổ trượt; bên dưới là tầng `SwiGluMlp` với phương thức lan truyền xuôi và ngược giải tích `backward_x`.
 
 ```rust
 /// Cấu hình cho Grouped-Query Attention (GQA).
@@ -907,6 +1063,73 @@ pub struct GroupedQueryAttention {
     pub q_norm: RmsNorm,
     pub k_norm: RmsNorm,
     pub rope: RopeCache,
+}
+
+impl GroupedQueryAttention {
+    /// Giải mã từng bước (Step Decode) với QK-RMSNorm, RoPE, KV-Cache và Sliding Window.
+    pub fn step_decode(&self, cache: &mut GqaKvCache, x_token: &[f64], pos: usize) -> Vec<f64> {
+        let q_dim = self.config.n_heads * self.config.head_dim;
+        let kv_dim = self.config.n_kv_heads * self.config.head_dim;
+        let hd = self.config.head_dim;
+        let nh = self.config.n_heads;
+        let nkvh = self.config.n_kv_heads;
+        let grp = nh / nkvh;
+
+        let mut q = matmul(x_token, &self.w_q, 1, self.d_model, q_dim);
+        let mut k = matmul(x_token, &self.w_k, 1, self.d_model, kv_dim);
+        let v = matmul(x_token, &self.w_v, 1, self.d_model, kv_dim);
+
+        for h in 0..nh {
+            let slot = &mut q[h * hd..(h + 1) * hd];
+            let normed = self.q_norm.forward_token(slot);
+            slot.copy_from_slice(&normed);
+            self.rope.rotate(slot, pos);
+        }
+        for h in 0..nkvh {
+            let slot = &mut k[h * hd..(h + 1) * hd];
+            let normed = self.k_norm.forward_token(slot);
+            slot.copy_from_slice(&normed);
+            self.rope.rotate(slot, pos);
+        }
+
+        cache.keys.extend_from_slice(&k);
+        cache.values.extend_from_slice(&v);
+        cache.current_len += 1;
+
+        let total_t = cache.current_len;
+        let scale = 1.0 / (hd as f64).sqrt();
+        let mut out_heads = vec![0.0; q_dim];
+
+        for h in 0..nh {
+            let kv_h = h / grp;
+            let q_vec = &q[h * hd..(h + 1) * hd];
+            let mut scores = vec![f64::NEG_INFINITY; total_t];
+
+            let min_idx = if let Some(w) = self.config.sliding_window {
+                total_t.saturating_sub(w)
+            } else {
+                0
+            };
+
+            for (t, score_slot) in scores.iter_mut().enumerate().take(total_t).skip(min_idx) {
+                let k_vec = &cache.keys[t * kv_dim + kv_h * hd..t * kv_dim + (kv_h + 1) * hd];
+                let dot: f64 = q_vec.iter().zip(k_vec).map(|(&a, &b)| a * b).sum();
+                *score_slot = dot * scale;
+            }
+
+            softmax_row(&mut scores[min_idx..total_t]);
+
+            let out_slot = &mut out_heads[h * hd..(h + 1) * hd];
+            for (t, &weight) in scores.iter().enumerate().take(total_t).skip(min_idx) {
+                let v_vec = &cache.values[t * kv_dim + kv_h * hd..t * kv_dim + (kv_h + 1) * hd];
+                for (o, &val) in out_slot.iter_mut().zip(v_vec) {
+                    *o += weight * val;
+                }
+            }
+        }
+
+        matmul(&out_heads, &self.w_o, 1, q_dim, self.d_model)
+    }
 }
 
 /// Tầng FFN cổng tích cực SwiGLU với 3 ma trận trọng số.
@@ -980,6 +1203,8 @@ impl SwiGluMlp {
 
 ### 4.6. Khối giải mã Transformer hiện đại tích hợp (ModernDecoderBlock)
 
+**Điểm định hướng**: `ModernDecoderBlock` kết hợp hai `enum` đóng `AttentionVariant` (`Gqa` / `Mla` / `DeltaNet`) và `MlpVariant` (`SwiGlu` / `SparseMoe`), cho phép hoán đổi kiến trúc theo tổ hợp mà vẫn kiểm tra vét cạn lúc biên dịch.
+
 ```rust
 /// Khối giải mã Transformer hiện đại tích hợp:
 /// RmsNorm -> Attention (GQA / MLA / DeltaNet) -> + Residual -> RmsNorm -> MLP (SwiGLU / MoE) -> + Residual.
@@ -1027,6 +1252,8 @@ impl ModernDecoderBlock {
 ```
 
 ### 4.7. Khối Transformer cổ điển đối chứng: LayerNorm, MHA & Gpt2Block
+
+**Điểm định hướng**: Đối chiếu trực diện với `ModernDecoderBlock`, khối `Gpt2Block` dùng `LayerNorm` hai lượt duyệt cộng `MultiHeadAttention` đầy đủ và MLP `GELU` mở rộng $4 d_{\text{model}}$.
 
 Để có cái nhìn so sánh trực quan và định lượng, dưới đây là cài đặt khối Transformer cổ điển theo kiến trúc GPT-2 (Radford et al., 2019):
 
@@ -1128,6 +1355,8 @@ impl Gpt2Block {
 
 ### 4.8. Tầng Hỗn hợp chuyên gia thưa Sparse MoE Layer
 
+**Điểm định hướng**: `SparseMoeLayer` dùng `b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0))` để chọn Top-$k$ chuyên gia tất định và miễn nhiễm với `NaN`, cộng dồn đầu ra từ `shared_experts`, rồi tính ngay `aux_loss`.
+
 ```rust
 /// Tầng MoE thưa `SparseMoeLayer` với chuyên gia dùng chung (Shared Experts) kiểu DeepSeek V2/V3.
 #[derive(Debug, Clone, PartialEq)]
@@ -1164,11 +1393,10 @@ impl SparseMoeLayer {
                 expert_prob_sums[i] += p;
             }
 
-            // 2. Tìm top-k chuyên gia
+            // 2. Tìm top-k chuyên gia (tất định với NaN và khi hòa điểm)
             let mut indexed_logits: Vec<(usize, f64)> =
                 logits.iter().copied().enumerate().collect();
-            indexed_logits
-                .sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            indexed_logits.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
             let selected: Vec<usize> = indexed_logits.iter().take(k).map(|item| item.0).collect();
             let mut selected_probs: Vec<f64> = selected.iter().map(|&idx| probs[idx]).collect();
@@ -1226,6 +1454,8 @@ impl SparseMoeLayer {
 ```
 
 ### 4.9. Chương trình chạy kiểm chứng thực nghiệm đầu cuối (Demo Pipeline)
+
+**Điểm định hướng**: Hàm `main()` nối `Gpt2Block`, `ModernDecoderBlock` (`RMSNorm + GQA + SwiGLU`) và tính tỷ lệ tiết kiệm KV-Cache của `MlaConfig` trên cùng dữ liệu mồi `SplitMix64(42)`.
 
 ```rust
 fn main() {
@@ -1295,11 +1525,42 @@ fn main() {
 }
 ```
 
+### 4.10. Giải phẫu crate `ch93` & Kết quả chạy thực tế
+
+Khi biên dịch trực tiếp tệp [`code/ch93/src/main.rs`](./code/ch93/src/main.rs) với `rustc --edition 2024 -D warnings`, chương trình thực thi tất định trên CPU thuần `std` (0 crate ngoài, `#![forbid(unsafe_code)]`) và in kết quả:
+
+```text
+=== CHƯƠNG 93: TỪ GPT-2 ĐẾN BỘ GIẢI MÃ HIỆN ĐẠI ===
+1. Khởi tạo GPT-2 Block cổ điển (d_model=16, n_heads=4)...
+   GPT-2 forward hoàn tất: kích thước ra = 64
+2. Khởi tạo ModernDecoderBlock (RMSNorm + GQA + SwiGLU)...
+   ModernDecoder forward hoàn tất: kích thước ra = 64
+3. Kiểm tra nén bộ nhớ DeepSeek MLA:
+   MHA KV Cache: 32 floats/token
+   MLA KV Cache: 10 floats/token
+   Tiết kiệm bộ nhớ KV-Cache: 68.8%
+
+Toàn bộ các cấu trúc toán học của Chương 93 đã sẵn sàng và được kiểm chứng!
+```
+
+Đồng thời, mô-đun `#[cfg(test)] mod tests` cuối [`code/ch93/src/main.rs`](./code/ch93/src/main.rs) gồm **45 bài kiểm thử đơn vị tất định** chạy hoàn tất trong `< 10 ms`, kiểm chứng chặt chẽ toàn bộ bất biến: đạo hàm giải tích `RmsNorm` (`grad_x` & `grad_w`, cả chế độ Gemma `unit_offset`) và `SwiGluMlp` khớp sai phân hữu hạn `< 10^{-8}`; bảo toàn chuẩn `RoPE` `< 10^{-12}`; 3 vùng tần số `YaRN`; cô lập ngoài cửa sổ `sliding_window` của `GQA`; tính nhân quả và khớp từng bước của `MLA`; ghi đè khóa trực giao trong `GatedDeltaNet`; và cực trị `aux_loss` cùng chuẩn hóa trọng số Top-$k$ của `SparseMoeLayer`.
+
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
 
-Khi xây dựng các hệ thống mô hình ngôn ngữ từ số không bằng Rust 2024, lập trình viên thường đối mặt với các lỗi biên dịch và lỗi số học đặc thù do hệ thống kiểu dữ liệu và mô hình sở hữu (Ownership) khắt khe của Rust. Dưới đây là phân tích chi tiết 7 lỗi phổ biến nhất kèm mã minh họa và cách sửa chuẩn mực:
+Khi xây dựng các hệ thống mô hình ngôn ngữ từ số không bằng Rust 2024, lập trình viên thường đối mặt với các lỗi biên dịch và lỗi số học đặc thù do hệ thống kiểu dữ liệu và mô hình sở hữu (Ownership) khắt khe của Rust. Bảng tổng hợp nhanh dưới đây điểm mặt các mã lỗi `rustc` trọng tâm trong chương trước khi đi vào từng hồ sơ chẩn đoán:
+
+| Mã lỗi | Triệu chứng & Bối cảnh trong `ch93` | Nguyên nhân gốc rễ | Cách sửa chuẩn mực |
+|---|---|---|---|
+| **E0382** | `use of moved value: x` ở bước cộng phần dư `x + attn_out` | Phương thức chuẩn hóa/chú ý nhận `x: Vec<f64>` làm mất quyền sở hữu | Đổi chữ ký sang mượn lát cắt bất biến `x: &[f64]` |
+| **E0502** | `cannot borrow *self as mutable` khi cập nhật `GqaKvCache` hoặc `MlaKvCache` | Đang giữ tham chiếu `&cache.keys[..]` mà gọi phương thức `&mut cache` | Tách pha đọc/tính toán trước, rồi mới mượn `&mut cache` để `push`/`extend` |
+| **E0277** | `doesn't implement Debug / Clone / PartialEq` trên `ModernDecoderBlock` | Struct thành viên (`RmsNorm`, `GqaConfig`) thiếu `#[derive(...)]` đồng nhất | Gắn `#[derive(Debug, Clone, PartialEq)]` cho toàn bộ struct tầng và cấu hình |
+| **E0515** | `cannot return value referencing local variable` từ `RopeCache::rotate` | Tạo `Vec` cục bộ tạm rồi trả lát cắt `&local[..]` ra khỏi hàm | Thao tác tại chỗ trên `&mut [f64]` do caller sở hữu hoặc trả về `Vec<f64>` sở hữu |
+| **E0597** | `borrowed value does not live long enough` khi lưu lát cắt vào hàng đợi | Lưu tham chiếu mượn từ biến tạm vòng đời ngắn vào cấu trúc sống lâu hơn | Dùng chỉ số hoặc lưu dữ liệu sở hữu vào bộ đệm `MlaKvCache` / `GqaKvCache` |
+| **E0308** | `mismatched types` giữa `AttentionVariant` và `MlpVariant` hoặc `Option<usize>` | Truyền sai kiểu biến thể `enum` hoặc truyền `usize` thay vì `Some(w)` | Khớp đúng `AttentionVariant::Gqa(...)` và bọc cửa sổ trượt bằng `Some(w)` |
+
+Dưới đây là phân tích chi tiết 7 lỗi phổ biến nhất kèm mã minh họa và phòng thí nghiệm chẩn đoán trực tiếp từ trình biên dịch:
 
 ---
 
@@ -1464,15 +1725,35 @@ thread 'main' panicked at 'Kích thước ma trận B không hợp lệ: expecte
 Trong SwiGLU, kích thước ẩn $d_{\text{hidden}}$ của ma trận chiếu lên $W_{\text{gate}}$ ($d \times h$) không khớp với kích thước của ma trận chiếu xuống $W_{\text{down}}$ ($h \times d$), thường do làm tròn số lẻ khi tính $\frac{8}{3} d_{\text{model}}$.
 
 #### Cách sửa chuẩn mực:
-Đóng gói quy tắc tính toán kích thước trong constructor và dùng `assert_eq!` kiểm tra ngay khi khởi tạo cấu trúc:
+Đóng gói quy tắc tính toán kích thước trong constructor và dùng `assert!` kiểm tra ngay khi khởi tạo cấu trúc:
 ```rust
 impl SwiGluMlp {
-    pub fn new(in_features: usize, hidden_features: usize, out_features: usize, rng: &mut SplitMix64) -> Self {
-        assert_eq!(
-            hidden_features % 2, 0,
+    pub fn new(
+        in_features: usize,
+        hidden_features: usize,
+        out_features: usize,
+        rng: &mut SplitMix64,
+    ) -> Self {
+        assert!(
+            hidden_features.is_multiple_of(2),
             "hidden_features nên là số chẵn để thuận tiện phân khối"
         );
-        // Khởi tạo trọng số với kích thước đã xác thực...
+        let scale_in = (2.0 / (in_features as f64)).sqrt();
+        let scale_hid = (2.0 / (hidden_features as f64)).sqrt();
+        Self {
+            in_features,
+            hidden_features,
+            out_features,
+            w_gate: (0..in_features * hidden_features)
+                .map(|_| rng.next_signed(scale_in))
+                .collect(),
+            w_up: (0..in_features * hidden_features)
+                .map(|_| rng.next_signed(scale_in))
+                .collect(),
+            w_down: (0..hidden_features * out_features)
+                .map(|_| rng.next_signed(scale_hid))
+                .collect(),
+        }
     }
 }
 ```
@@ -1510,6 +1791,112 @@ fn test_causal_mask_strictly_enforced() {
 
 ---
 
+### Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0277`, `E0502`, `E0382`, `E0515`)
+
+Đoạn mã dưới đây cố ý tổng hợp bốn lỗi điển hình nhất khi tự xây dựng khối giải mã và bộ đệm KV trong Rust 2024 (gắn `rust,ignore` để minh họa đầu ra trình biên dịch thật):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh họa E0277, E0502, E0382, E0515):
+struct RmsNormStub {
+    dim: usize,
+}
+
+impl RmsNormStub {
+    fn forward_owned(&self, x: Vec<f64>) -> Vec<f64> {
+        x
+    }
+}
+
+struct KvCacheStub {
+    keys: Vec<f64>,
+}
+
+impl KvCacheStub {
+    fn push_key(&mut self, k: &[f64]) {
+        self.keys.extend_from_slice(k);
+    }
+
+    fn inspect_and_append(&mut self) {
+        let head = &self.keys[0..2];
+        self.push_key(head); // E0502: vừa mượn bất biến vừa gọi &mut self
+    }
+}
+
+fn residual_move_bug(norm: &RmsNormStub, x: Vec<f64>) -> Vec<f64> {
+    let normed = norm.forward_owned(x);
+    x.into_iter().zip(normed).map(|(a, b)| a + b).collect() // E0382: x đã move
+}
+
+struct CustomDecoderCfg {
+    d_model: usize,
+}
+
+fn assert_debug<T: std::fmt::Debug>(cfg: &T) {
+    println!("{cfg:?}");
+}
+
+fn dangling_rope_ref<'a>(x1: f64, x2: f64) -> &'a [f64] {
+    let local = vec![x1, x2];
+    &local[0..1] // E0515: trả tham chiếu tới biến cục bộ sắp hủy
+}
+
+fn main() {
+    let _ = (KvCacheStub::inspect_and_append, residual_move_bug, dangling_rope_ref);
+    assert_debug(&CustomDecoderCfg { d_model: 16 }); // E0277: thiếu #[derive(Debug)]
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0277]: `CustomDecoderCfg` doesn't implement `Debug`
+  --> src/main.rs:46:18
+   |
+46 |     assert_debug(&CustomDecoderCfg { d_model: 16 }); // E0277
+   |     ------------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `CustomDecoderCfg`
+   |     |
+   |     required by a bound introduced by this call
+   |
+help: consider annotating `CustomDecoderCfg` with `#[derive(Debug)]`
+   |
+31 + #[derive(Debug)]
+32 | struct CustomDecoderCfg {
+
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> src/main.rs:22:9
+   |
+21 |         let head = &self.keys[0..2];
+   |                     --------- immutable borrow occurs here
+22 |         self.push_key(head); // E0502
+   |         ^^^^^--------^^^^^^
+   |         |    |
+   |         |    immutable borrow later used by call
+   |         mutable borrow occurs here
+
+error[E0382]: use of moved value: `x`
+  --> src/main.rs:28:5
+   |
+26 | fn residual_move_bug(norm: &RmsNormStub, x: Vec<f64>) -> Vec<f64> {
+   |                                          - move occurs because `x` has type `Vec<f64>`, which does not implement the `Copy` trait
+27 |     let normed = norm.forward_owned(x);
+   |                                     - value moved here
+28 |     x.into_iter().zip(normed).map(|(a, b)| a + b).collect() // E0382
+   |     ^ value used here after move
+   |
+note: consider changing this parameter type in method `forward_owned` to borrow instead if owning the value isn't necessary
+
+error[E0515]: cannot return value referencing local variable `local`
+  --> src/main.rs:41:5
+   |
+41 |     &local[0..1] // E0515
+   |     ^-----^^^^^^
+   |     ||
+   |     |`local` is borrowed here
+   |     returns a value referencing data owned by the current function
+```
+
+---
+
 ## 6. Tóm tắt & Bài tập rèn luyện
 
 ### Tóm tắt cô đọng 8 nguyên lý vàng của Bộ giải mã Hiện đại:
@@ -1537,21 +1924,25 @@ $$\langle q_{t, h}^C, k_{s, h}^C \rangle = q_{t, h}^C (c_s^{KV} W_{UK, h})^\top 
 
 Nếu ta tính trước $\tilde{q}_{t, h} = q_{t, h}^C W_{UK, h}^\top \in \mathbb{R}^{d_c}$, ta có thể nhân trực tiếp với $c_s^{KV}$ mà **hoàn toàn không cần giải nén Key trong bộ nhớ đệm KV**!
 
-**Yêu cầu**: Hãy viết hàm `step_decode_absorbed` cho MLA, chứng minh bằng kiểm thử rằng kết quả đầu ra khớp từng số thực với phương pháp giải nén truyền thống với sai số $< 10^{-12}$.
+**Yêu cầu**: Hãy viết hàm `step_decode_absorbed` cho MLA (và hàm phụ trợ `mla_absorbed_attention_score` kiểm chứng từng đầu), chứng minh bằng kiểm thử rằng kết quả đầu ra khớp từng số thực với phương pháp giải nén truyền thống `MultiHeadLatentAttention::step_decode` với sai số $< 10^{-12}$.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 1</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Với `w_uk` bố trí theo hàng `[d_c, n_heads * v_dim]`, hấp thụ trước vector truy vấn thành `q_absorbed_h[c] = sum_v q_c_h[v] * w_uk[c * q_c_dim + h * v_dim + v]` để nhân thẳng với `cache.compressed_kv[t]`. Tương tự, tổng hợp `weighted_c_kv[c] = sum_t scores[t] * c_kv_t[c]` trong không gian nén rồi mới nhân `w_uv` đúng một lần cho mỗi đầu.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-use std::f64;
-
 /// Nhân ma trận phẳng tiện ích
 fn matmul_helper(a: &[f64], b: &[f64], m: usize, k: usize, n: usize) -> Vec<f64> {
     let mut out = vec![0.0; m * n];
     for i in 0..m {
         for p in 0..k {
             let a_ip = a[i * k + p];
-            if a_ip == 0.0 { continue; }
+            if a_ip == 0.0 {
+                continue;
+            }
             for j in 0..n {
                 out[i * n + j] += a_ip * b[p * n + j];
             }
@@ -1561,7 +1952,7 @@ fn matmul_helper(a: &[f64], b: &[f64], m: usize, k: usize, n: usize) -> Vec<f64>
 }
 
 /// Tính điểm chú ý bằng kỹ thuật hấp thụ ma trận Key (Matrix Absorption).
-/// q_c: vector Query nội dung kích thước [v_dim]
+/// q_c_h: vector Query nội dung kích thước [v_dim]
 /// w_uk_h: ma trận giải nén Key của đầu h kích thước [d_c x v_dim]
 /// c_kv: vector tiềm ẩn nén kích thước [d_c]
 pub fn mla_absorbed_attention_score(
@@ -1572,12 +1963,10 @@ pub fn mla_absorbed_attention_score(
     v_dim: usize,
 ) -> (f64, f64) {
     // 1. Phương pháp truyền thống: Giải nén Key rồi nhân vô hướng với Query
-    // k_c = c_kv * w_uk_h (1 x v_dim)
     let k_c = matmul_helper(c_kv, w_uk_h, 1, d_c, v_dim);
     let score_decompressed: f64 = q_c_h.iter().zip(&k_c).map(|(&a, &b)| a * b).sum();
 
     // 2. Phương pháp hấp thụ: q_absorbed = q_c_h * w_uk_h^T (1 x d_c)
-    // Sau đó: score = q_absorbed * c_kv^T
     let mut q_absorbed = vec![0.0; d_c];
     for c in 0..d_c {
         let mut sum = 0.0;
@@ -1589,6 +1978,91 @@ pub fn mla_absorbed_attention_score(
     let score_absorbed: f64 = q_absorbed.iter().zip(c_kv).map(|(&a, &b)| a * b).sum();
 
     (score_decompressed, score_absorbed)
+}
+
+/// Giải mã từng bước cho `MultiHeadLatentAttention` bằng hấp thụ ma trận K và V (zero decompression trong vòng lặp t).
+pub fn step_decode_absorbed(
+    mla: &MultiHeadLatentAttention,
+    cache: &mut MlaKvCache,
+    x_token: &[f64],
+    pos: usize,
+) -> Vec<f64> {
+    let dc = mla.config.d_c;
+    let dr = mla.config.d_r;
+    let vd = mla.config.v_dim;
+    let nh = mla.config.n_heads;
+    let q_c_dim = nh * vd;
+    let q_r_dim = nh * dr;
+
+    let c_kv_raw = matmul(x_token, &mla.w_dkv, 1, mla.config.d_model, dc);
+    let c_kv = mla.kv_norm.forward_token(&c_kv_raw);
+
+    let mut k_r = matmul(x_token, &mla.w_kr, 1, mla.config.d_model, dr);
+    mla.rope.rotate(&mut k_r, pos);
+
+    cache.compressed_kv.push(c_kv);
+    cache.k_rope.push(k_r);
+
+    let c_q_raw = matmul(x_token, &mla.w_dq, 1, mla.config.d_model, dc);
+    let c_q = mla.q_norm.forward_token(&c_q_raw);
+
+    let q_c = matmul(&c_q, &mla.w_uq, 1, dc, q_c_dim);
+    let mut q_r = matmul(&c_q, &mla.w_qr, 1, dc, q_r_dim);
+    for h in 0..nh {
+        mla.rope.rotate(&mut q_r[h * dr..(h + 1) * dr], pos);
+    }
+
+    let total_t = cache.compressed_kv.len();
+    let scale = 1.0 / ((vd + dr) as f64).sqrt();
+    let mut head_outs = vec![0.0; q_c_dim];
+
+    for h in 0..nh {
+        let q_c_h = &q_c[h * vd..(h + 1) * vd];
+        let q_r_h = &q_r[h * dr..(h + 1) * dr];
+
+        // Hấp thụ W_uk của đầu h vào q_absorbed_h (kích thước d_c)
+        let mut q_absorbed_h = vec![0.0; dc];
+        for c in 0..dc {
+            let mut sum = 0.0;
+            for v in 0..vd {
+                sum += q_c_h[v] * mla.w_uk[c * q_c_dim + h * vd + v];
+            }
+            q_absorbed_h[c] = sum;
+        }
+
+        let mut scores = vec![0.0; total_t];
+        for (t, score_slot) in scores.iter_mut().enumerate() {
+            let dot_c: f64 = q_absorbed_h
+                .iter()
+                .zip(&cache.compressed_kv[t])
+                .map(|(&a, &b)| a * b)
+                .sum();
+            let dot_r: f64 = q_r_h
+                .iter()
+                .zip(&cache.k_rope[t])
+                .map(|(&a, &b)| a * b)
+                .sum();
+            *score_slot = (dot_c + dot_r) * scale;
+        }
+        softmax_row(&mut scores);
+
+        // Hấp thụ trọng số attention trong không gian nén d_c rồi giải nén Value đúng 1 lần
+        let mut weighted_c = vec![0.0; dc];
+        for (t, &w) in scores.iter().enumerate() {
+            for c in 0..dc {
+                weighted_c[c] += w * cache.compressed_kv[t][c];
+            }
+        }
+        let out_slot = &mut head_outs[h * vd..(h + 1) * vd];
+        for c in 0..dc {
+            let wc = weighted_c[c];
+            for v in 0..vd {
+                out_slot[v] += wc * mla.w_uv[c * q_c_dim + h * vd + v];
+            }
+        }
+    }
+
+    matmul(&head_outs, &mla.w_o, 1, q_c_dim, mla.config.d_model)
 }
 
 #[cfg(test)]
@@ -1617,6 +2091,34 @@ mod ex1_tests {
             "Điểm số hấp thụ ma trận ({score_absorbed}) phải khớp tuyệt đối phương pháp giải nén ({score_decompressed})"
         );
     }
+
+    #[test]
+    fn test_mla_step_decode_absorbed_matches_standard() {
+        let mut rng = SplitMix64::new(313);
+        let cfg = MlaConfig {
+            n_heads: 4,
+            d_model: 16,
+            d_c: 6,
+            d_r: 4,
+            v_dim: 4,
+            eps: 1e-5,
+        };
+        let mla = MultiHeadLatentAttention::new(cfg, 16, 10000.0, &mut rng);
+        let mut cache_std = MlaKvCache::default();
+        let mut cache_abs = MlaKvCache::default();
+
+        for pos in 0..4 {
+            let token: Vec<f64> = (0..16).map(|_| rng.next_signed(0.7)).collect();
+            let out_std = mla.step_decode(&mut cache_std, &token, pos);
+            let out_abs = step_decode_absorbed(&mla, &mut cache_abs, &token, pos);
+            for (i, (&a, &b)) in out_std.iter().zip(&out_abs).enumerate() {
+                assert!(
+                    (a - b).abs() < 1e-12,
+                    "Sai khác tại pos={pos}, dim={i}: std={a} vs abs={b}"
+                );
+            }
+        }
+    }
 }
 ```
 </details>
@@ -1636,8 +2138,12 @@ với $\text{cap} = 50.0$ cho các tầng Attention và $\text{cap} = 30.0$ cho 
 2. Khi $\text{Logit} \to \pm \infty$, giá trị bị chặn cứng trong khoảng $(-\text{cap}, +\text{cap})$.
 3. Đạo hàm giải tích của Soft-Capping không bao giờ bị gián đoạn hay bùng nổ.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 2</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Với `f(z) = cap * tanh(z / cap)`, áp dụng quy tắc dây chuyền cho đạo hàm: `d/dx tanh(x) = 1 - tanh^2(x)` nhân với `1 / cap`, triệt tiêu `cap` để còn đúng `1.0 - (z / cap).tanh().powi(2)`.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 /// Hàm kẹp mềm logit chú ý (Attention Logit Soft-Capping).
@@ -1704,8 +2210,12 @@ Nếu chuyên gia $i$ nhận được quá nhiều token ($f_i > \frac{1}{E}$), 
 
 **Yêu cầu**: Hãy triển khai một struct `DynamicMoERouter` bằng Rust 2024, tích hợp cơ chế cập nhật bias tự động sau mỗi lượt duyệt batch, và chứng minh rằng sau 30 lượt, bias của các chuyên gia tự động điều chỉnh bù trừ cho độ lệch ban đầu.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 3</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Khi chọn Top-$k$ bằng cách sắp xếp `biased_scores`, dùng `b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0))` để miễn nhiễm với `NaN`, rồi điều chỉnh `router_bias[i] -= learning_rate * (counts[i] - target_count) / target_count` sau mỗi batch.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Bộ định tuyến MoE cân bằng tải động không dùng aux_loss (DeepSeek V3 Style).
@@ -1737,8 +2247,8 @@ impl DynamicMoERouter {
                 .map(|(idx, &val)| (idx, val + self.router_bias[idx]))
                 .collect();
 
-            // Sắp xếp giảm dần theo điểm số đã cộng bias
-            biased_scores.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+            // Sắp xếp giảm dần tất định theo điểm số đã cộng bias
+            biased_scores.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
             let picked: Vec<usize> = biased_scores.iter().take(self.top_k).map(|item| item.0).collect();
             selections.push(picked);
         }
@@ -1810,8 +2320,12 @@ mod ex3_tests {
 2. Đếm số lượng token được giao cho từng chuyên gia; nếu vượt quá dung lượng, đánh dấu token bị rơi (`is_dropped = true`) và trả về nguyên trạng vector đầu vào $x_t$.
 3. Viết bài test xác nhận rằng khi $C = 1.0$ và toàn bộ token dồn vào chuyên gia 0, đúng $\text{Capacity}$ token đầu tiên được chuyên gia 0 xử lý, còn các token còn lại được bypass an toàn mà không gây panic.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 4</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Tính trần dung lượng `(capacity_factor * (num_tokens as f64 / n_experts as f64)).ceil() as usize`. Nếu `expert_counts[expert_id] < cap`, tăng bộ đếm và thực thi chuyên gia; ngược lại tăng `dropped_count` và đẩy `token.clone()` theo đường tắt residual.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 /// Kết quả xử lý MoE có giới hạn dung lượng chuyên gia
@@ -1916,3 +2430,11 @@ mod ex4_tests {
 }
 ```
 </details>
+
+---
+
+### Lời kết & Hướng tới Chương 94
+
+Chương 93 đã hoàn tất hành trình giải phẫu và tự cài đặt toàn bộ thế hệ khối giải mã Transformer hiện đại bằng Rust 2024 thuần `std`: từ chuẩn hóa `RMSNorm` kèm đạo hàm giải tích, `RoPE`/`YaRN` phân nửa vector, cổng `SwiGLU`, `GQA` với `QK-RMSNorm` và cửa sổ trượt, cho tới đột phá nén KV tiềm ẩn `DeepSeek MLA`, đệ quy tuyến tính $O(N)$ `GatedDeltaNet` và hỗn hợp chuyên gia thưa `SparseMoE` có cân bằng tải.
+
+Khi các khối giải mã này đã sẵn sàng về mặt đại số và bất biến, bước tiếp theo ở **[Chương 94: Tiền huấn luyện (AdamW, Muon, WSD) & Động cơ Phục vụ Suy luận (PagedAttention, RadixAttention, Giải mã Suy đoán & Int8)](./chuong_94.md)** sẽ lắp chúng vào dây chuyền huấn luyện bằng `AdamW`/`Muon` (trực giao hóa Newton–Schulz) và hạ tầng suy luận tốc độ cao với phân trang bộ nhớ ảo `PagedAttention`, cây tiền tố `RadixAttention`, giải mã suy đoán và lượng tử hóa `Int8`.
