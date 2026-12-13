@@ -81,7 +81,7 @@ let add_one_v3 = |x| x + 1;
 ### 2. Bản chất bên dưới nắp ca-pô: Closure thực chất là một Struct vô danh!
 
 Khi bạn viết một closure bắt giữ các biến xung quanh, trình biên dịch Rust thực sự làm gì?
-Rust **không hề dùng con trỏ hàm chậm chạp hay bộ nhớ động dư thừa**. Thay vào đó, `rustc` tự động tạo ra một `struct` ẩn giấu với tên gọi nội bộ duy nhất (ví dụ: `Closure$1234`), trong đó các trường (fields) chính là các biến được bắt giữ:
+Rust **không hề dùng con trỏ hàm chậm chạp hay bộ nhớ động dư thừa**. Thay vào đó, `rustc` tự động tạo ra một `struct` ẩn giấu với tên gọi nội bộ duy nhất (ví dụ: `{closure#0}`), trong đó các trường (fields) chính là các biến được bắt giữ:
 
 ```rust
 let name = String::from("Rust");

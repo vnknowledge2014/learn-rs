@@ -11,11 +11,11 @@ Trong các ngôn ngữ như C hay C++, các tiền xử lý macro (`#define`) kh
 
 Mục tiêu học tập của chương này:
 - Hiểu sâu sắc khái niệm **Tính vệ sinh (Macro Hygiene)** và cơ chế gán nhãn ngữ cảnh cú pháp (Syntax Context) của trình biên dịch `rustc`.
-- Phân biệt phạm vi vệ sinh: Những gì được bảo vệ (biến cục bộ) và những gì cần cẩn trọng (tên struct, tên trait, đường dẫn thư viện `$crate`).
+- Phân biệt phạm vi vệ sinh: Những gì được bảo vệ (biến cục bộ) và những gì cần cẩn trọng (tên struct, tên trait, đường dẫn gốc nội bộ crate qua từ khóa \$crate).
 - Làm chủ toàn diện các toán tử lặp:
-  - **`$(...)*`**: Lặp lại từ 0 đến vô số lần.
-  - **`$(...),+`**: Lặp lại từ 1 đến vô số lần (ít nhất một phần tử).
-  - **`$(...)?`**: Tùy chọn (xuất hiện 0 hoặc 1 lần), đặc biệt là kỹ thuật xử lý dấu phẩy cuối dòng `$(,)?`.
+  - **Nhóm lặp `*` (\$(...)\*)**: Lặp lại từ 0 đến vô số lần.
+  - **Nhóm lặp `+` (\$(...),+)**: Lặp lại từ 1 đến vô số lần (ít nhất một phần tử).
+  - **Nhóm lặp `?` (\$(...)?)**: Tùy chọn (xuất hiện 0 hoặc 1 lần), đặc biệt là kỹ thuật xử lý dấu phẩy cuối dòng \$(,)?.
 - Thiết kế các cấu trúc lặp lồng nhau (**Nested Repetitions**) cho dữ liệu bảng biểu và ma trận đa chiều.
 - Khám phá mẫu thiết kế đệ quy nâng cao: **Bộ nhai thẻ bài (TT Muncher - Token Tree Muncher)**.
 - Xử lý các trường hợp biên (Edge Cases): Giới hạn đệ quy `#![recursion_limit]` và quy tắc xuất bản macro qua nhiều crate với `#[macro_export]`.
@@ -55,7 +55,7 @@ Hãy cùng giải mã Tính vệ sinh và Mẫu lặp lại qua hai hình tượ
 - Hãy quan sát người nghệ sĩ chơi chiếc đàn xếp accordion:
   - Dây đàn và hộp hơi có thể ép sát lại không còn khoảng trống (lặp 0 lần - `*`).
   - Khi nghệ sĩ kéo dãn đàn ra, hàng chục nếp gấp mở rộng linh hoạt theo từng giai điệu (lặp nhiều lần - `+`).
-  - Cho dù bản nhạc có 1 nốt, 5 nốt hay 50 nốt, thân đàn vẫn co giãn hoàn hảo để đáp ứng. Cú pháp lặp `$(...)*` trong Rust hoạt động y hệt như những nếp gấp đàn xếp đó!
+  - Cho dù bản nhạc có 1 nốt, 5 nốt hay 50 nốt, thân đàn vẫn co giãn hoàn hảo để đáp ứng. Cú pháp lặp \$(...)* trong Rust hoạt động y hệt như những nếp gấp đàn xếp đó!
 
 ---
 
@@ -86,12 +86,14 @@ Khi chạy chương trình:
 - Dòng in ngoài macro xuất hiện: `Ngoài macro: 100`
 Biến `result` của người gọi vẫn giữ nguyên giá trị `100` trọn vẹn! Trình biên dịch xem chúng là `result#Context1` và `result#Context2`.
 
-*Lưu ý về giới hạn của tính vệ sinh*: Tính vệ sinh trong `macro_rules!` bảo vệ biến cục bộ, nhưng **không tự động bảo vệ đường dẫn mô-đun hoặc tên kiểu dữ liệu**. Vì vậy, khi viết thư viện, luôn dùng từ khóa `$crate::` để tham chiếu đến các mục bên trong chính crate định nghĩa macro (ví dụ: `$crate::helpers::build_map()`), và dùng đường dẫn tuyệt đối `::std::collections::HashMap` thay vì viết trần `HashMap` — phòng trường hợp người dùng quên `use std::collections::HashMap;` hoặc có một kiểu khác trùng tên `HashMap`.
+*Lưu ý về giới hạn của tính vệ sinh*: Tính vệ sinh trong `macro_rules!` bảo vệ biến cục bộ, nhưng **không tự động bảo vệ đường dẫn mô-đun hoặc tên kiểu dữ liệu**. Vì vậy, khi viết thư viện, luôn dùng tiền tố \$crate:: để tham chiếu đến các mục bên trong chính crate định nghĩa macro (ví dụ: \$crate::helpers::build_map()), và dùng đường dẫn tuyệt đối `::std::collections::HashMap` thay vì viết trần `HashMap` — phòng trường hợp người dùng quên `use std::collections::HashMap;` hoặc có một kiểu khác trùng tên `HashMap`.
 
 ### 2. Cú pháp Lặp lại Toàn diện: `*`, `+`, và `?`
 
 Cú pháp lặp trong `macro_rules!` có dạng chuẩn:
-`$( <khuôn_mẫu> )<ký_tự_ngăn_cách><toán_tử_lặp>`
+\$( <khuôn_mẫu> )<ký_tự_ngăn_cách><toán_tử_lặp>
+
+*(xem sơ đồ giải phẫu ngay dưới đây)*
 
 ```
        ┌─── Bắt đầu khối lặp
@@ -103,13 +105,13 @@ Cú pháp lặp trong `macro_rules!` có dạng chuẩn:
        $( $item:expr ) , *
 ```
 
-1. **`$( $x:expr ),*`**: Nhận danh sách các biểu thức cách nhau bởi dấu phẩy, có thể rỗng (0 phần tử, 1 phần tử, hoặc nhiều phần tử).
-2. **`$( $x:expr ),+`**: Đòi hỏi **ít nhất 1 phần tử** trở lên. Nếu truyền rỗng `()`, macro sẽ báo lỗi biên dịch ngay.
-3. **`$(,)?`**: Kỹ thuật kinh điển để xử lý dấu phẩy tùy chọn ở phần tử cuối cùng:
+1. **Toán tử `*` (\$( \$x:expr ),\*)**: Nhận danh sách các biểu thức cách nhau bởi dấu phẩy, có thể rỗng (0 phần tử, 1 phần tử, hoặc nhiều phần tử).
+2. **Toán tử `+` (\$( \$x:expr ),+)**: Đòi hỏi **ít nhất 1 phần tử** trở lên. Nếu truyền rỗng `()`, macro sẽ báo lỗi biên dịch ngay.
+3. **Toán tử `?` (\$(,)?)**: Kỹ thuật kinh điển để xử lý dấu phẩy tùy chọn ở phần tử cuối cùng:
    ```rust
    ( $( $x:expr ),* $(,)? )
    ```
-   Nhờ đoạn `$(,)?` này, người dùng có thể viết `my_macro!(1, 2, 3)` hoặc `my_macro!(1, 2, 3,)` (có dấu phẩy cuối) đều được chấp nhận hợp lệ!
+   Nhờ đoạn \$(,)? này, người dùng có thể viết `my_macro!(1, 2, 3)` hoặc `my_macro!(1, 2, 3,)` (có dấu phẩy cuối) đều được chấp nhận hợp lệ!
 
 ### 3. Mẫu lặp lồng nhau (Nested Repetitions)
 
@@ -128,7 +130,7 @@ macro_rules! matrix {
 ```
 Ở đây có hai cấp lặp:
 - Cấp ngoài: lặp qua từng hàng `[ ... ]`.
-- Cấp trong: lặp qua từng phần tử `$value` trong hàng đó.
+- Cấp trong: lặp qua từng phần tử \$value trong hàng đó.
 
 ### 4. Mẫu thiết kế Đệ quy: "Bộ nhai thẻ bài" (TT Muncher)
 
@@ -314,9 +316,9 @@ Các lỗi biên dịch thường gặp khi làm việc với mẫu lặp và đ
 | Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
 |---|---|---|---|
 | **Giới hạn đệ quy** (không có mã) | ``recursion limit reached while expanding `...` `` | Macro đệ quy (như TT Muncher) gọi lồng nhau vượt quá giới hạn mặc định của Rust (thường là 128 tầng đệ quy). | Kiểm tra nhánh dừng cơ sở xem có bị thiếu không. Nếu logic đệ quy thực sự cần xử lý tập dữ liệu lớn, thêm thuộc tính `#![recursion_limit = "256"]` ở đầu tệp gốc crate (`main.rs` hoặc `lib.rs`). |
-| **Lỗi lặp** (không có mã) | `variable 'item' is still repeating at this depth` | Bạn khai báo một biến nằm trong khối lặp `$( $x:expr ),*`, nhưng khi bung mã ở vế phải bạn lại không đặt nó bên trong khối `$( ... )*` tương ứng. | Đảm bảo mọi biến bắt giữ trong khối lặp đều được mở rộng bên trong khối lặp ở thân macro. |
+| **Lỗi lặp** (không có mã) | `variable 'item' is still repeating at this depth` | Bạn khai báo một biến nằm trong khối lặp \$( \$x:expr ),*, nhưng khi bung mã ở vế phải bạn lại không đặt nó bên trong khối \$( ... )* tương ứng. | Đảm bảo mọi biến bắt giữ trong khối lặp đều được mở rộng bên trong khối lặp ở thân macro. |
 | **Lỗi cú pháp** (không có mã) | `unexpected end of macro invocation` | Macro đòi hỏi ít nhất một phần tử (`+`) hoặc một ký tự kết thúc, nhưng người gọi lại đóng ngoặc quá sớm. | Kiểm tra lại các điều kiện dừng hoặc chuyển từ toán tử `+` sang `*` nếu cho phép trường hợp rỗng. |
-| **Lỗi cú pháp** (không có mã) | `expected expression, found '$'` | Mỗi nhánh của `macro_rules!` có bộ biến macro **riêng**. Nếu thân của một nhánh dùng `$x` mà vế trái của chính nhánh đó không bắt `$x` (dù nhánh khác có), `$x` bị chép nguyên văn ra mã sinh và gây lỗi cú pháp ở chỗ gọi. (Lưu ý: mã **E0408** — "variable is not bound in all patterns" — là lỗi của mẫu `\|` trong `match`, không phải của các nhánh macro.) | Khai báo `$x` ở vế trái của đúng nhánh đang dùng nó, hoặc tách phần dùng chung thành một nhánh phụ. |
+| **Lỗi cú pháp** (không có mã) | thông báo *"expected expression, found '\$'"* | Mỗi nhánh của `macro_rules!` có bộ biến macro **riêng**. Nếu thân của một nhánh dùng \$x mà vế trái của chính nhánh đó không bắt \$x (dù nhánh khác có), \$x bị chép nguyên văn ra mã sinh và gây lỗi cú pháp ở chỗ gọi. (Lưu ý: mã **E0408** — "variable is not bound in all patterns" — là lỗi của mẫu `\|` trong `match`, không phải của các nhánh macro.) | Khai báo \$x ở vế trái của đúng nhánh đang dùng nó, hoặc tách phần dùng chung thành một nhánh phụ. |
 
 ### Phân tích lỗi thực tế: Quên khối lặp ở thân mở rộng
 
@@ -348,18 +350,18 @@ macro_rules! print_right {
 2. **Bộ ba toán tử lặp**:
    - `*`: 0 hoặc nhiều lần.
    - `+`: Ít nhất 1 lần trở lên.
-   - `?`: Tùy chọn 0 hoặc 1 lần (công thức vàng để hỗ trợ dấu phẩy cuối `$(,)?`).
+   - `?`: Tùy chọn 0 hoặc 1 lần (công thức vàng để hỗ trợ dấu phẩy cuối \$(,)?).
 3. **Mẫu lặp lồng nhau**: Cho phép mô hình hóa các cấu trúc dữ liệu nhiều chiều (Vector trong Vector) một cách tự nhiên và ngắn gọn.
 4. **TT Muncher Đệ quy**: Biến `macro_rules!` thành một cỗ máy phân tích ngôn ngữ đặc thù (DSL) mạnh mẽ bằng cách duyệt qua từng thẻ bài cú pháp.
 
 ### Bài tập rèn luyện tự giải:
 1. **Bài tập 1 (Macro Tính Tổng Đa năng)**:  
-   Viết một macro mang tên `sum_all!($( $x:expr ),* $(,)?)` có thể nhận số lượng tham số tùy ý cách nhau bằng dấu phẩy, hỗ trợ dấu phẩy ở cuối, và trả về tổng của tất cả các số đó. Kiểm tra với:
+   Viết một macro mang tên `sum_all!` với mẫu \$( \$x:expr ),* \$(,)? có thể nhận số lượng tham số tùy ý cách nhau bằng dấu phẩy, hỗ trợ dấu phẩy ở cuối, và trả về tổng của tất cả các số đó. Kiểm tra với:
    - `sum_all!()` (trả về 0)
    - `sum_all!(5, 10, 15,)` (trả về 30).
 
 2. **Bài tập 2 (Macro Đếm Số lượng Đối số)**:  
-   Sử dụng cú pháp lặp `$(...)*` để tạo một macro `count_args!( $( $item:expr ),* )` trả về số lượng các tham số được truyền vào dưới dạng `usize` mà không cần duyệt mảng lúc chạy. *(Gợi ý: Mở rộng mỗi tham số thành một số `1usize` rồi lấy `.len()` của mảng)*.
+   Sử dụng cú pháp lặp \$(...)* để tạo một macro `count_args!` nhận \$( \$item:expr ),* trả về số lượng các tham số được truyền vào dưới dạng `usize` mà không cần duyệt mảng lúc chạy. *(Gợi ý: Mở rộng mỗi tham số thành một số `1usize` rồi lấy `.len()` của mảng)*.
 
 3. **Bài tập 3 (Xử lý Giới hạn Đệ quy)**:  
    Viết một macro TT Muncher in ra từng ký tự của một chuỗi thẻ bài. Điều gì xảy ra nếu bạn truyền vào một dãy 200 phần tử? Hãy thực hành thêm `#![recursion_limit = "256"]` để quan sát cách trình biên dịch mở rộng ngưỡng chịu tải.
@@ -371,7 +373,7 @@ macro_rules! print_right {
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Mẫu lặp `$( $x:expr ),*` bắt không hoặc nhiều biểu thức. `$(,)?` cho phép dấu phẩy thừa ở cuối. Cộng dồn bằng cách mở rộng thành `0 $( + $x )*`.
+Mẫu lặp \$( \$x:expr ),* bắt không hoặc nhiều biểu thức. \$(,)? cho phép dấu phẩy thừa ở cuối. Cộng dồn bằng cách mở rộng thành 0 \$( + \$x )*.
 </details>
 
 <details>
@@ -397,7 +399,7 @@ fn main() {
 }
 ```
 
-Mẹo `0 $( + $x )*` giải quyết trường hợp rỗng một cách gọn gàng: không có tham số thì biểu thức thu về đúng `0`, chứ không phải một biểu thức rỗng gây lỗi cú pháp.
+Mẹo 0 \$( + \$x )* giải quyết trường hợp rỗng một cách gọn gàng: không có tham số thì biểu thức thu về đúng `0`, chứ không phải một biểu thức rỗng gây lỗi cú pháp.
 
 **Cái giá của mẹo này:** hạt giống `0` là số nguyên nên nó *ghim kiểu*, và `sum_all!(1.5, 2.5)` sẽ báo `E0277: cannot add a float to an integer`. Muốn dùng cho mọi kiểu cộng được thì bỏ hạt giống đi và dùng `reduce` thay vì `fold` — nhưng khi đó trường hợp rỗng lại không có câu trả lời. Đây đúng là đánh đổi giữa **nửa nhóm** (cộng được, không có phần tử đơn vị) và **vị nhóm** (có phần tử đơn vị, nhưng phần tử đó ghim kiểu) ở Chương 18.
 </details>
@@ -475,5 +477,5 @@ error: recursion limit reached while expanding `stringify!`
 
 (Tên macro trong thông báo là lời gọi đang mở rộng đúng lúc chạm ngưỡng — ở đây là `stringify!` lồng bên trong `print_each!` tầng thứ 128.) Ngưỡng mặc định là **128**, và nó tính theo *số tầng mở rộng*, không phải số phần tử — nên một macro gọi hai lần mỗi tầng sẽ chạm ngưỡng sớm hơn nhiều.
 
-Thêm `#![recursion_limit = "256"]` ở **đầu tệp crate** (`main.rs` hoặc `lib.rs`, không phải giữa tệp) sẽ nới ngưỡng. Nhưng nới ngưỡng là chữa triệu chứng: mỗi tầng đệ quy làm trình biên dịch chậm đi, và với vài nghìn phần tử thì thời gian biên dịch tăng theo bậc hai. Cách chữa gốc là **gặm nhiều thẻ mỗi tầng** (`$a:tt $b:tt $c:tt $($r:tt)*`) hoặc chuyển sang macro thủ tục, nơi bạn dùng vòng lặp thật thay vì đệ quy.
+Thêm `#![recursion_limit = "256"]` ở **đầu tệp crate** (`main.rs` hoặc `lib.rs`, không phải giữa tệp) sẽ nới ngưỡng. Nhưng nới ngưỡng là chữa triệu chứng: mỗi tầng đệ quy làm trình biên dịch chậm đi, và với vài nghìn phần tử thì thời gian biên dịch tăng theo bậc hai. Cách chữa gốc là **gặm nhiều thẻ mỗi tầng** (gộp \$a:tt \$b:tt \$c:tt \$(\$r:tt)* ở vế trái macro) hoặc chuyển sang macro thủ tục, nơi bạn dùng vòng lặp thật thay vì đệ quy.
 </details>

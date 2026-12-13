@@ -212,10 +212,10 @@ $$1 \text{ Cent} = 10^{10} \text{ PicoDollars}$$
 Bảng giá được ánh xạ cụ thể:
 | Bậc định giá (`CachePricingTier`) | Giá trên 1M token (USD) | Giá trên 1 token (PicoDollars) |
 |---|---|---|
-| `UncachedInput` | $3.00 | $3.000.000$ |
-| `CacheHitRead` | $0.30 | $300.000$ |
-| `CacheWriteCreate` | $3.75 | $3.750.000$ |
-| `OutputTokens` | $15.00 | $15.000.000$ |
+| `UncachedInput` | \$3.00 | $3.000.000$ |
+| `CacheHitRead` | \$0.30 | $300.000$ |
+| `CacheWriteCreate` | \$3.75 | $3.750.000$ |
+| `OutputTokens` | \$15.00 | $15.000.000$ |
 
 Sổ cái `CostLedger` áp dụng phép cộng có kiểm tra tràn số `checked_add` và cưỡng chế trần ngân sách cứng (Hard Budget Ceiling). Khi chi phí vượt quá giới hạn ngân sách (dù chỉ 1 PicoDollar), lệnh gọi lập tức bị từ chối với mã lỗi FinOps, ngăn chặn hiện tượng tác tử rơi vào vòng lặp vô tận đốt cháy hàng ngàn USD tiền thẻ tín dụng.
 

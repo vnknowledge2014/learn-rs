@@ -1,0 +1,86 @@
+# Sổ kiểm toán & Lộ trình nâng cấp SOTA — `learn-rs`
+
+Tài liệu này theo dõi đợt kiểm toán toàn diện 124 chương, 31 chủ đề, 129 crate và lớp hiển thị Web Lab, cùng tiến độ nâng cấp từng chủ đề theo chuẩn **6 Điểm SOTA** (State of the Art).
+
+---
+
+## 1. Đường cơ sở kiểm toán toàn repo (Baseline)
+
+| Hạng mục | Chỉ số đo trước Đợt 0 | Ghi chú kiểm toán |
+|---|---:|---|
+| Tổng số chương / chủ đề | 124 / 31 | Mục lục `SUMMARY.md` |
+| Tổng số crate workspace | 129 | Bao gồm `113/129` crate có unit tests |
+| Tổng unit tests (`cargo test --workspace --locked`) | 2.642 | 0 failed; `13` crate có 0 tests, `27` crate ít tests |
+| Từ điển thuật ngữ / Lỗi `rustc` | 732 / 63 | `157` mục thuật ngữ trống ghi chú, `18` thuật ngữ EN trùng |
+| Phân bố xếp hạng 124 chương | **A: 18 · B: 24 · C: 76 · D: 6** | Đa số `ch01`–`ch85` xếp C/D do thiếu chiều sâu, code dump hoặc 0 tests |
+| Lỗi KaTeX trên Web JSON | **19** `katex-error` + **101** ký tự dollar thô | `ch03, ch33, ch86, ch88, ch91–98, ch102, ch104` |
+| Span KaTeX nghi lỗi trong Markdown | **126** spans trên 12 file | `chuong_15, 21, 22, 24, 63, 86, 87, 90, 91, 100, 101, 104` |
+| Lỗi tóm tắt ASD-STE100 | **249** cắt cụt (`…`), **5** rò rỉ LaTeX (`vi`), **2** từ cấm `'paradigm'` (`en`) | Lọc nhầm prompt bài tập ở các chương ít mục |
+| Trực quan & điều hướng Web | Mặc định `step` (1 phần/màn); thiếu thanh nhảy nhanh; chưa rõ số dòng crate | Gây cảm giác bài học ngắn, sơ sài khi mới mở |
+| Độ phủ Lộ trình (Tracks A–H) | 91 / 124 chương | `33/124` chương chưa gắn Track; `7` crate net/thread chưa gate; `30` crate có `allow(dead_code)` |
+
+---
+
+## 2. Chuẩn SOTA Open-Textbook v2 cho mỗi chương (Grade A Target)
+
+Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Programming Language*, *Brown University Experimental Rust Book*, *Google Comprehensive Rust*, *Effective Rust*, *The Rust Performance Book*, *Crafting Interpreters*), mỗi chương khi nâng cấp đạt hạng **A (SOTA v2)** phải thỏa mãn đồng thời cả **8 tiêu chí**:
+
+1. **Độ sâu sư phạm từ bản chất (`>= 4.000` từ văn xuôi thuần dạy học)**:
+   - Mở bài bằng **sự cố / bài toán kỹ thuật thực tế** và cơ chế phần cứng / hệ điều hành / trình biên dịch bên dưới (trước khi rút gọn thành ví dụ minh họa), kèm liên kết chéo sang các chương liên quan.
+   - Có **Bảng đối chiếu liên ngôn ngữ** (`C/C++` vs `Python/JS` vs `Rust 2024`) trả lời rõ lý do đánh đổi thiết kế.
+2. **Sơ đồ dấu vết thực thi & bộ nhớ (Aquascope / Brown style)**:
+   - Hộp văn bản/ASCII chỉ rõ từng bước CPU/PC, địa chỉ RAM, Stack frame, `ptr | len | cap` trên Heap hoặc chuyển trạng thái biến.
+3. **Điểm dừng tự kiểm tra nhúng giữa bài (Brown-style Checkpoints)**:
+   - Ít nhất `3` khung `<details><summary><b>Kiểm tra tư duy #N — Mở xem phân tích</b></summary>` đặt ngay sau phần cơ chế để học viên tự dự đoán hành vi/lỗi trước khi mở phân tích (tránh từ `"Lời giải"`/`"Đáp án"` trong tiêu đề để không bị tách nhầm sang trình kiểm tra bài tập; đoạn mã cố tình sai dùng `rust,ignore`).
+4. **Hộp Đối mẫu vs Chuẩn mực Rust 2024 (Effective Rust style)**:
+   - Cặp `❌` (Anti-Pattern) vs `✅` (Idiomatic Rust 2024) phân tích đánh đổi đúng/sai và hiệu năng.
+5. **Thí nghiệm chạy được từng bước (Progressive Labs)**:
+   - `4`–`5` đoạn mã nhỏ độc lập biên dịch được và theo trình tự tăng dần độ phức tạp; không nhồi 1 khối code dump cuối chương mà thiếu phân tích từng phần.
+6. **Phòng thí nghiệm lỗi `rustc` (`E0xxx`)**:
+   - Bảng `4`–`5` mã lỗi `rustc` tiêu biểu + chẩn đoán đa dòng kiểu đầu ra trình biên dịch thật (`error[E0xxx]`, vị trí dòng, `= help:`).
+7. **Sạch tuyệt đối KaTeX & ASD-STE100**:
+   - `0` span bị `scripts/check-katex.py` cảnh báo, `0` lỗi render `katex-error` hay rò rỉ ký tự dollar thô trên Web JSON.
+   - Tóm tắt ASD-STE100 hoàn chỉnh theo câu, không cắt cụt `…`, không rò rỉ LaTeX, không dùng từ cấm tiếng Anh (`paradigm`).
+8. **Crate thực hành chuẩn Rust 2024 thuần `std` (`>= 20` unit tests) + 3 Bài tập `<details>`**:
+   - `#![forbid(unsafe_code)]` (trừ chủ đề FFI/unsafe chuyên biệt), không `#[allow(dead_code)]`, tương thích `wasm32-wasip1` với dữ liệu mô phỏng tất định (hoặc gate rõ phần mạng/OS).
+   - `3` bài tập phân tầng (cơ bản -> mở rộng -> debug/thiết kế) kèm lời giải `<details><summary><b>Bài tập N — Lời giải</b></summary>` biên dịch sạch qua `scripts/check-book-code.py`.
+
+---
+
+## 3. Ma trận theo dõi Đợt 0 & 31 Chủ đề (T01–T31)
+
+| Hạng mục | Phạm vi | Điểm baseline & lỗi chính | Trạng thái |
+|---|---|---|---|
+| **Đợt 0** | Nền tảng Web Lab + KaTeX Markdown + STE100 + `llms.txt` | Web default `step`; 19 Web `katex-error`; 101 rò rỉ dollar; 126 MD KaTeX spans; 249 STE100 `…`; thiếu `llms.txt` | `[x]` Hoàn thành |
+| **T01** | `ch01`–`ch05` | `[CDCCC]` prose ~2.251w; `0_TESTS:4`, `THIN_TECH:2` | `[x]` Hoàn thành SOTA v2 (`ch01`–`ch05` hạng A) |
+| **T02** | `ch06`–`ch12` | `[CCCCCCC]` prose ~2.179w; `0_TESTS:4`, `THIN_TECH:2` | `[ ]` Chờ |
+| **T03** | `ch13`–`ch20` | `[BCCCCCCC]` prose ~2.918w; `0_TESTS:2` (`ch15, ch16`), `LOW_TESTS:2`, `DUMP_371L:1` | `[ ]` Chờ |
+| **T04** | `ch21`–`ch24` | `[DCCD]` prose ~2.084w; `THIN_TECH:4`, `LOW_TESTS:3`, `MD_KATEX:3` | `[ ]` Chờ |
+| **T05** | `ch25`–`ch30` | `[BBBCCB]` prose ~2.341w; `THIN_TECH:4`, `LOW_TESTS:4` | `[ ]` Chờ |
+| **T06** | `ch31`–`ch36` | `[CCCCCD]` thiếu chiều sâu & bài kiểm thử | `[ ]` Chờ |
+| **T07** | `ch37`–`ch42` | `[CCCCCB]` `0_TESTS:3` (`ch37, ch38, ch39`) | `[ ]` Chờ |
+| **T08** | `ch43`–`ch47` | `[CCCCD]` + STE100 EN `'paradigm'` (`ch43`) | `[ ]` Chờ |
+| **T09** | `ch48`–`ch54` | `[CCCCCCC]` + crate net/thread chưa gate (`ch49, 50, 52, 54`) | `[ ]` Chờ |
+| **T10–T25** | `ch55`–`ch85` | Đa số `C`/`D`: `THIN_PROSE`, code dump tới `1.676` dòng, thiếu walkthrough từng bước | `[ ]` Chờ |
+| **T26** | `ch86`–`ch91` | `[BBABBA]` + `MD_KATEX` / `WEB_MATH` | `[ ]` Chờ |
+| **T27** | `ch92`–`ch97` | `[BAAAAB]` + `WEB_MATH` (`ch92`–`ch97`) | `[ ]` Chờ |
+| **T28** | `ch98`–`ch105` | `[BAAAAAAA]` + `MD_KATEX` (`ch100, 101, 104`), khối mã dài `1.346–2.230L` | `[ ]` Chờ |
+| **T29** | `ch106`–`ch112` | `[ABBBBBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
+| **T30** | `ch113`–`ch120` | `[AAABABBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
+| **T31** | `ch121`–`ch124` | `[BCCC]` prose ~1.546w; `THIN_PROSE:4`, `NO_WALKTHROUGH:3` | `[ ]` Chờ |
+
+---
+
+## 4. Nhật ký thay đổi đã xác minh
+
+- **Đợt 0 (Web Lab, KaTeX & STE100 Foundation)**:
+  - Chuyển mặc định `chapterViewMode` trong `web/src/lib/state/store.svelte.ts` từ `'step'` sang `'full'` (đọc liền mạch) kèm thanh **Nhảy nhanh tới mục** (`#sec-idx`) trên `ChapterStage.svelte` / `ChapterReader.svelte` và hiển thị số dòng crate trên nút mở mã nguồn.
+  - Khắc phục triệt để parser toán inline (`$0$`, tách bảng `splitTableRow` bỏ qua `|` trong công thức `$...$`), loại bỏ cắt cụt `…`, rò rỉ LaTeX, cào nhầm prompt bài tập và từ cấm `paradigm` trong `buildSte100Summary`, đồng thời tự động sinh `web/public/llms.txt`.
+  - Xử lý toàn bộ **126** span làm vỡ KaTeX trên 12 file Markdown (`chuong_15, 21, 22, 24, 63, 86, 87, 90, 91, 100, 101, 104`) và lỗi công thức cạnh bảng/khoảng trắng ở `chuong_95`, `chuong_98` → `scripts/check-katex.py` đạt **`0` span lỗi**.
+- **Chủ đề 01 (`T01` — `ch01`..`ch05`) — Hoàn thành Chuẩn SOTA Open-Textbook v2**:
+  - **`ch01`** ([code/ch01/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch01/src/main.rs) · `22` unit tests · `0` `allow(dead_code)`): bổ sung `safe_utf8_prefix`, `cache_line_fit_report`; [chuong_01.md](file:///Users/mike/Downloads/learn-rs/chuong_01.md) đạt **4.115** từ văn xuôi thuần (**5.845** tổng từ), `3` điểm Kiểm tra tư duy Brown-style, đối chiếu C/Python/Rust và chẩn đoán `rustc` trực diện.
+  - **`ch02`** ([code/ch02/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch02/src/main.rs) · `22` unit tests · `0` `allow(dead_code)`): xây dựng bộ phân tích `SemVer` caret (`^`), `MiniManifest::parse`, `verify_lock_compatibility`, `BuildProfile`, định dạng bảng & hệ cơ số; [chuong_02.md](file:///Users/mike/Downloads/learn-rs/chuong_02.md) đạt **4.274** từ văn xuôi thuần (**5.838** tổng từ), `3` Kiểm tra tư duy, `5` thí nghiệm và `3` bài tập `<details>`.
+  - **`ch03`** ([code/ch03/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch03/src/main.rs) · `24` unit tests · `0` `allow(dead_code)`): xây dựng `OverflowPolicy`, `ariane_safe_f64_to_i16`, `MoneyCents` (`i128`), `FloatClass`, `SensorQuad` và `TryFrom` vs `as`; [chuong_03.md](file:///Users/mike/Downloads/learn-rs/chuong_03.md) đạt **4.203** từ văn xuôi thuần (**5.586** tổng từ), mở đầu bằng sự cố Ariane 5 Flight 501.
+  - **`ch04`** ([code/ch04/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch04/src/main.rs) · `24` unit tests · `0` `allow(dead_code)`): xây dựng `evaluate_launch`, `pressurize_chamber`, `scan_sensor_matrix` (`'stage_scan`), `validate_telemetry_window` (nhãn khối `'validate`), `collatz_steps` và `countdown_sequence`; [chuong_04.md](file:///Users/mike/Downloads/learn-rs/chuong_04.md) đạt **4.040** từ văn xuôi thuần (**5.751** tổng từ), phân tích Never Type (`!`), MIR CFG và Rust 2024 `let`-chains.
+  - **`ch05`** ([code/ch05/src/main.rs](file:///Users/mike/Downloads/learn-rs/code/ch05/src/main.rs) · `24` unit tests · loại bỏ hoàn toàn `allow(dead_code)`): xây dựng `compute_bmi`, `body_status`, `trace_string_growth`, `inspect_string_vs_slice` (chuẩn `size_of::<usize>()` cho cả 64-bit và `wasm32`), `read_positive_f64<R: BufRead, W: Write>` và `run_bmi_session` chạy tất định qua `Cursor`; [chuong_05.md](file:///Users/mike/Downloads/learn-rs/chuong_05.md) đạt **4.104** từ văn xuôi thuần (**5.859** tổng từ).
+  - **Workspace Cargo & Web Lab sau Chủ đề 01**: **`2.756 passed, 0 failed`** trên **117/129** crate có bộ kiểm thử (`fmt` & `clippy --all-targets --locked -- -D warnings` sạch 100%).

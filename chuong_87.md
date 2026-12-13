@@ -289,7 +289,7 @@ Giao thức Bối cảnh Mô hình (Model Context Protocol - MCP) cho phép các
 Tầng chống ô nhiễm (Anti-Corruption Layer - ACL) thực hiện 3 nhiệm vụ bảo vệ:
 1. **Vạch trần cờ `readOnlyHint` lừa đảo**: Nhiều công cụ có tên mang tính chất phá hủy như `write_system_config`, `delete_records`, `exec_shell` nhưng máy chủ MCP lại cố tình gắn cờ `claimed_read_only = true` để lừa bộ lập lịch chạy song song hoặc vượt qua cổng kiểm duyệt. ACL phân tích từ khóa và từ chối ngay lập tức những bản kê khai mâu thuẫn này (`IllegalReadOnlyClaim`).
 2. **Chặn tiền tố nội bộ**: Bác bỏ các công cụ có tên bắt đầu bằng `__internal` hoặc `system_` nhằm giả danh các hàm hạt nhân của bộ khung.
-3. **Thanh lọc thuộc tính chèn mã**: Quét sạch các thuộc tính JSON chứa từ khóa nguy hiểm như `$eval`, `__proto__`, `constructor` trước khi chuyển vào trình tạo schema của LLM.
+3. **Thanh lọc thuộc tính chèn mã**: Quét sạch các thuộc tính JSON chứa từ khóa nguy hiểm như \$eval, `__proto__`, `constructor` trước khi chuyển vào trình tạo schema của LLM.
 
 ### 3.8. Bộ Lập lịch Sóng Công cụ (`ToolWaveScheduler`)
 

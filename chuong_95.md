@@ -78,7 +78,7 @@ Trong chương này, chúng ta sẽ bóc tách toán học, cài đặt từ đ�
 | **`log1mexp`** | Tính toán $\ln(1 - e^x)$ cho các thuật toán căn chỉnh ưu tiên mà không bị triệt tiêu thảm họa (catastrophic cancellation) | Sai số tuyệt đối $< 10^{-12}$ trên toàn miền $x \in [-10^{-14}, -50.0]$; liên tục mượt mà tại điểm gãy $-\ln 2$ |
 | **`dpo_loss`** | Bỏ qua bước huấn luyện mô hình phần thưởng riêng biệt; tối ưu hóa trực tiếp chính sách thông qua tỷ số xác suất | Đạo hàm khớp sai phân hữu hạn; tăng đơn điệu biên độ $\log \pi(y_w) - \log \pi(y_l)$ qua các bước lặp; hỗ trợ label smoothing |
 | **`ipo_loss`** | Ngăn chặn hiện tượng trôi vô hạn tỷ số xác suất và suy biến phân phối của DPO | Điều hòa bậc hai quanh lề mục tiêu $1/(2\tau)$; đạo hàm tuyến tính đối xứng không dùng sigmoid |
-| **`simpo_loss`** | Loại bỏ mô hình tham chiếu $\pi_{\text{ref}}$ (tiết kiệm 50% RAM), chuẩn hóa độ dài để chống bẫy câu trả lời dài dòng | Chuẩn hóa độ dài chuỗi $1/|y|$; lề $\gamma > 0$ phạt nặng các câu trả lời tương đồng; đạo hàm khớp sai phân hữu hạn |
+| **`simpo_loss`** | Loại bỏ mô hình tham chiếu $\pi_{\text{ref}}$ (tiết kiệm 50% RAM), chuẩn hóa độ dài để chống bẫy câu trả lời dài dòng | Chuẩn hóa độ dài chuỗi $1/\lvert y \rvert$; lề $\gamma > 0$ phạt nặng các câu trả lời tương đồng; đạo hàm khớp sai phân hữu hạn |
 | **`orpo_loss`** | Hậu huấn luyện 1 bước duy nhất (kết hợp SFT và tỷ số Odds Ratio) không cần mô hình tham chiếu | Ứng dụng hàm `log1mexp` ổn định; cân bằng giữa việc học ngôn ngữ và bài trừ câu sai |
 | **`kto_loss`** | Huấn luyện trên dữ liệu phản hồi nhị phân đơn lẻ (không cần cặp so sánh $y_w \succ y_l$) dựa trên Prospect Theory | Đạo hàm mẫu không mong muốn phản ánh tính chất ác cảm mất mát ($\lambda_U > \lambda_D$); khớp sai phân hữu hạn |
 

@@ -212,8 +212,8 @@ $$\text{label}(n) = \Big( E[n \bmod 36],\; O[\lfloor n/36 \rfloor \bmod 26],\; E
 
 trong đó:
 
-* $E = $ `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"` (36 ký tự: chữ hoa + chữ số) — dùng cho **vị trí chẵn** (0, 2);
-* $O = $ `"abcdefghijklmnopqrstuvwxyz"` (26 ký tự: chữ thường) — dùng cho **vị trí lẻ** (1, 3).
+* $E$ = `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"` (36 ký tự: chữ hoa + chữ số) — dùng cho **vị trí chẵn** (0, 2);
+* $O$ = `"abcdefghijklmnopqrstuvwxyz"` (26 ký tự: chữ thường) — dùng cho **vị trí lẻ** (1, 3).
 
 Hệ cơ sở hỗn $36 \cdot 26 \cdot 36 \cdot 26 = 876\,096$ nhãn đảm bảo **tính duy nhất tuyệt đối** trong phạm vi thực tế. Với nhãn đầu tiên:
 

@@ -15,7 +15,7 @@ Mục tiêu học tập của chương này:
 - Hiểu rõ bản chất **Siêu lập trình (Metaprogramming)**: Viết mã nguồn để sinh ra mã nguồn tại thời điểm biên dịch (Compile-time).
 - Phân biệt sự khác nhau cốt lõi giữa **Hàm (`fn`)** thực thi lúc chạy (Runtime) và **Macro (`!`)** mở rộng lúc biên dịch (Compile-time).
 - Nhận biết hai phân loại Macro lớn trong Rust: **Macro khai báo (`macro_rules!`)** và **Macro thủ tục (Procedural Macros)**.
-- Làm chủ cú pháp định nghĩa `macro_rules!` và các **Bộ khớp cú pháp (Syntax Matchers / Designators)**: `$expr`, `$ident`, `$ty`, `$stmt`, `$path`, `$block`, `$literal`.
+- Làm chủ cú pháp định nghĩa `macro_rules!` và các **Bộ khớp cú pháp (Syntax Matchers / Designators)** (viết kèm tiền tố đô la \$): `expr`, `ident`, `ty`, `stmt`, `path`, `block`, `literal`.
 - Sử dụng các macro tích hợp sẵn hỗ trợ gỡ lỗi: `stringify!`, `file!`, `line!`.
 - Biết cách dùng công cụ `cargo expand` để soi tận mắt đoạn mã máy tính thực sự nhìn thấy sau khi macro bung ra.
 
@@ -108,22 +108,22 @@ macro_rules! my_macro {
 
 ### 3. Bảng tra cứu các Bộ khớp cú pháp (Syntax Designators)
 
-Mỗi vị trí điền dữ liệu trong macro đều bắt đầu bằng dấu đô la `$`, theo sau là tên định danh và **Bộ chỉ định cú pháp (Syntax designator)**:
+Mỗi vị trí điền dữ liệu trong macro đều bắt đầu bằng dấu đô la (\$), theo sau là tên định danh và **Bộ chỉ định cú pháp (Syntax designator)**:
 
-| Bộ chỉ định | Tên tiếng Anh | Ý nghĩa trong cú pháp Rust | Ví dụ thực tế |
+| Bộ chỉ định (viết kèm \$) | Tên tiếng Anh | Ý nghĩa trong cú pháp Rust | Ví dụ thực tế |
 |---|---|---|---|
-| **`$e:expr`** | Expression | Bất kỳ biểu thức nào sinh ra giá trị | `1 + 2`, `x * 5`, `String::new()` |
-| **`$i:ident`** | Identifier | Tên định danh (tên biến, tên hàm, tên struct) | `quantity`, `User`, `sum_all` |
-| **`$t:ty`** | Type | Một kiểu dữ liệu hợp lệ trong Rust | `i32`, `String`, `Vec<u8>`, `&str` |
-| **`$s:stmt`** | Statement | Một câu lệnh, **không** kèm dấu `;` ở cuối | `let x = 10`, `count += 1` |
-| **`$p:path`** | Path | Đường dẫn định danh mô-đun hoặc kiểu dữ liệu | `std::collections::HashMap`, `crate::api` |
-| **`$b:block`** | Block | Một khối mã được bao bọc bởi cặp ngoặc `{}` | `{ let a = 1; a + 2 }` |
-| **`$lit:literal`** | Literal | Một hằng số nguyên bản | `42`, `"Xin chào"`, `true`, `'🦀'` |
-| **`$tt:tt`** | Token Tree | Một thẻ bài đơn lẻ hoặc một nhóm ngoặc `()` `[]` `{}` | Bất kỳ ký tự cú pháp hợp lệ nào |
+| **`e:expr`** | Expression | Bất kỳ biểu thức nào sinh ra giá trị | `1 + 2`, `x * 5`, `String::new()` |
+| **`i:ident`** | Identifier | Tên định danh (tên biến, tên hàm, tên struct) | `quantity`, `User`, `sum_all` |
+| **`t:ty`** | Type | Một kiểu dữ liệu hợp lệ trong Rust | `i32`, `String`, `Vec<u8>`, `&str` |
+| **`s:stmt`** | Statement | Một câu lệnh, **không** kèm dấu `;` ở cuối | `let x = 10`, `count += 1` |
+| **`p:path`** | Path | Đường dẫn định danh mô-đun hoặc kiểu dữ liệu | `std::collections::HashMap`, `crate::api` |
+| **`b:block`** | Block | Một khối mã được bao bọc bởi cặp ngoặc `{}` | `{ let a = 1; a + 2 }` |
+| **`lit:literal`** | Literal | Một hằng số nguyên bản | `42`, `"Xin chào"`, `true`, `'🦀'` |
+| **`tt:tt`** | Token Tree | Một thẻ bài đơn lẻ hoặc một nhóm ngoặc `()` `[]` `{}` | Bất kỳ ký tự cú pháp hợp lệ nào |
 
 ### 4. Công cụ Ma thuật: `stringify!` và `cargo expand`
 
-- **`stringify!($e)`**: Chuyển đổi trực tiếp đoạn mã nguồn thành một chuỗi ký tự `&str` ngay lúc biên dịch mà không cần tính toán giá trị của nó.
+- **`stringify!(...)`**: Chuyển đổi trực tiếp đoạn mã nguồn thành một chuỗi ký tự `&str` ngay lúc biên dịch mà không cần tính toán giá trị của nó.
   - Ví dụ: `stringify!(1 + 1)` sẽ sinh ra chuỗi `"1 + 1"`, chứ không phải `"2"`!
 - **`cargo expand`**: Công cụ dòng lệnh cài đặt qua `cargo install cargo-expand`. Nó cho phép bạn in toàn bộ mã nguồn của dự án ra màn hình sau khi tất cả các macro đã được bung ra hoàn toàn. Đây là chiếc "kính lúp soi macro" không thể thiếu của mọi lập trình viên Rust chuyên nghiệp.
 
@@ -297,8 +297,8 @@ Khi bắt đầu viết macro với `macro_rules!`, bạn sẽ gặp những l�
 |---|---|---|---|
 | **E0423** | `expected function, found macro 'println'` | Bạn gọi một macro nhưng quên viết dấu chấm than `!` ở phía sau tên macro (ví dụ viết `println("...")` thay vì `println!("...")`). | Thêm dấu chấm than `!` ngay sau tên macro: `my_macro!(...)`. |
 | **Lỗi cú pháp** (không có mã) | `no rules expected ','` (hoặc token khác) | Tham số bạn truyền vào khi gọi macro không khớp với bất kỳ nhánh so khớp nào đã được định nghĩa trong `macro_rules!`. | Kiểm tra lại khuôn mẫu ở vế trái: dấu ngăn cách (dấu phẩy, dấu mũi tên `=>`), kiểu dữ liệu của matcher, hoặc bổ sung thêm nhánh so khớp mới. |
-| **Lỗi cú pháp** (không có mã) | `` `$e:expr` is followed by `$i:ident`, which is not allowed for `expr` fragments `` | Quy tắc an toàn cú pháp của Rust: Sau một biểu thức `$e:expr`, bạn chỉ được phép đặt các ký tự phân cách an toàn như `,`, `;`, hoặc `=>`. Bạn không thể đặt ngay một định danh khác liền kề vì trình biên dịch sẽ bị nhập nhằng cú pháp. | Đặt dấu phẩy `,` hoặc dấu chấm phẩy `;` ngăn cách giữa các matcher. |
-| **E0425** | `cannot find value 'x' in this scope` | Mã bên trong thân macro tham chiếu đến một biến cục bộ (vd `x`) không được truyền vào qua tham số. Vì **tính vệ sinh (hygiene)**, macro không "nhìn thấy" biến cục bộ của người gọi, kể cả khi ở chỗ gọi có biến `x`. | Đảm bảo các biến cần thiết được truyền trực tiếp vào macro qua tham số, hoặc sử dụng đường dẫn đầy đủ dạng `std::...` hoặc `$crate::...`. |
+| **Lỗi cú pháp** (không có mã) | lỗi phân mảnh biểu thức `expr` theo sau ngay bởi định danh `ident` (`is not allowed for expr fragments`) | Quy tắc an toàn cú pháp của Rust: Sau một biểu thức `expr`, bạn chỉ được phép đặt các ký tự phân cách an toàn như `,`, `;`, hoặc `=>`. Bạn không thể đặt ngay một định danh khác liền kề vì trình biên dịch sẽ bị nhập nhằng cú pháp. | Đặt dấu phẩy `,` hoặc dấu chấm phẩy `;` ngăn cách giữa các matcher. |
+| **E0425** | `cannot find value 'x' in this scope` | Mã bên trong thân macro tham chiếu đến một biến cục bộ (vd `x`) không được truyền vào qua tham số. Vì **tính vệ sinh (hygiene)**, macro không "nhìn thấy" biến cục bộ của người gọi, kể cả khi ở chỗ gọi có biến `x`. | Đảm bảo các biến cần thiết được truyền trực tiếp vào macro qua tham số, hoặc sử dụng đường dẫn đầy đủ dạng `std::...` hoặc biến trỏ crate gốc của `macro_rules!`. |
 
 ### Phân tích lỗi thực tế "no rules expected":
 
@@ -331,15 +331,15 @@ macro_rules! print_double_fixed {
 ### 4 Điểm cốt lõi cần ghi nhớ:
 1. **Bản chất Siêu lập trình**: Code sinh ra code tại thời điểm biên dịch (Compile-time), không gây ra bất kỳ chi phí trễ nào lúc chạy (Zero Runtime Overhead).
 2. **Sức mạnh vượt trội so với Hàm**: Macro chấp nhận số lượng tham số linh hoạt, có thể nhận cả định danh và kiểu dữ liệu, cho phép sáng tạo cú pháp mới (DSL).
-3. **Bộ khớp cú pháp (Matchers)**: Sử dụng các designator chuẩn xác (`$expr`, `$ident`, `$ty`, `$block`) để định hình khung mẫu tiếp nhận mã nguồn.
+3. **Bộ khớp cú pháp (Matchers)**: Sử dụng các designator chuẩn xác (`expr`, `ident`, `ty`, `block` đứng sau ký hiệu đô la \$) để định hình khung mẫu tiếp nhận mã nguồn.
 4. **Vũ khí gỡ lỗi**: Khai thác sức mạnh của `stringify!`, `file!`, `line!`, và công cụ `cargo expand` để thấu suốt bản chất mã nguồn sau khi được bung ra.
 
 ### Bài tập rèn luyện tự giải:
 1. **Bài tập 1 (Macro Hoán đổi Biến)**:  
-   Hãy viết một macro mang tên `swap!($a:ident, $b:ident)` nhận vào hai định danh biến và hoán đổi giá trị của chúng cho nhau bằng một biến tạm. Viết hàm `main` kiểm tra với hai biến số nguyên `mut x = 5; mut y = 10;`.
+   Hãy viết một macro mang tên `swap!` (nhận hai định danh biến `a:ident`, `b:ident` kèm tiền tố đô la \$) và hoán đổi giá trị của chúng cho nhau bằng một biến tạm. Viết hàm `main` kiểm tra với hai biến số nguyên `mut x = 5; mut y = 10;`.
 
 2. **Bài tập 2 (Macro So sánh Giá trị Lớn nhất)**:  
-   Viết một macro `max_of!($a:expr, $b:expr)` sử dụng biểu thức `if/else` để trả về giá trị lớn hơn giữa hai biểu thức. Đảm bảo kết quả của macro có thể được gán trực tiếp vào một biến bất biến: `let max = max_of!(15, 27);`.
+   Viết một macro `max_of!` (nhận hai biểu thức `a:expr`, `b:expr` kèm tiền tố đô la \$) sử dụng biểu thức `if/else` để trả về giá trị lớn hơn giữa hai biểu thức. Đảm bảo kết quả của macro có thể được gán trực tiếp vào một biến bất biến: `let max = max_of!(15, 27);`.
 
 3. **Bài tập 3 (Tư duy thiết kế Macro vs Hàm)**:  
    Khi nào bạn nên viết một hàm bình thường `fn`, và khi nào bạn thực sự bắt buộc phải dùng `macro_rules!`? Hãy liệt kê 3 trường hợp mà hàm thông thường hoàn toàn bất lực không thể giải quyết được.
@@ -351,7 +351,7 @@ macro_rules! print_double_fixed {
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-`$a:ident` bắt một **định danh**, nên bên trong macro bạn dùng nó như một biến bình thường. Cần một biến tạm — và biến đó do macro tự sinh, người dùng không thấy.
+Bộ khớp định danh `ident` (dạng metavariable `a`) bắt một **định danh**, nên bên trong macro bạn dùng nó như một biến bình thường. Cần một biến tạm — và biến đó do macro tự sinh, người dùng không thấy.
 </details>
 
 <details>
@@ -390,7 +390,7 @@ Bài này tồn tại để chỉ ra **tính vệ sinh (hygiene)**: biến `tmp`
 <details>
 <summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-`$a:expr` bắt một **biểu thức**. Macro phải trả về giá trị nên dùng `{{ }}` (khối biểu thức), và nhớ gán biểu thức vào biến trước khi so sánh — nếu không nó bị *tính hai lần*.
+Bộ khớp biểu thức `expr` (dạng metavariable `a`) bắt một **biểu thức**. Macro phải trả về giá trị nên dùng `{{ }}` (khối biểu thức), và nhớ gán biểu thức vào biến trước khi so sánh — nếu không nó bị *tính hai lần*.
 </details>
 
 <details>

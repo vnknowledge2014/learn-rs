@@ -576,7 +576,7 @@ pub fn run() {
 <p>Còn lại: {remaining} việc chưa xong</p>
 ```
 
-Svelte 5 dùng *rune* `$state` và thuộc tính `onclick` (cú pháp `on:click` cũ vẫn chạy ở chế độ tương thích). Chạy `cargo tauri dev` để phát triển, `cargo tauri build` để đóng gói ra `.dmg` (macOS), `.msi` (Windows), `.deb`/`.AppImage` (Linux) — **cùng một mã nguồn**.
+Svelte 5 dùng *rune* `state` (ký hiệu dollar + `state`) và thuộc tính `onclick` (cú pháp `on:click` cũ vẫn chạy ở chế độ tương thích). Chạy `cargo tauri dev` để phát triển, `cargo tauri build` để đóng gói ra `.dmg` (macOS), `.msi` (Windows), `.deb`/`.AppImage` (Linux) — **cùng một mã nguồn**.
 
 ## Mã gpui (giao diện native, như Zed)
 

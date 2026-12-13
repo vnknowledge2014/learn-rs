@@ -470,7 +470,7 @@ $$
 $$
 
 Để tăng xác suất trúng, `WordlistMutator` biến thể 7 quy tắc: viết hoa chữ đầu, viết hoa
-chữ đầu + thường phần còn lại, leet (`a→@, e→3, i→1, o→0, s→$`), thêm hậu tố số, thêm hậu tố
+chữ đầu + thường phần còn lại, leet (`a→@`, `e→3`, `i→1`, `o→0`, `s`→\$), thêm hậu tố số, thêm hậu tố
 ký tự đặc biệt, đảo ngược và nhân đôi.
 
 ### 3.6. `PrivEscEngine` — Leo thang đặc quyền và kiểm chứng sự thật nền

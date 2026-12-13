@@ -374,7 +374,13 @@ $$
 
 #### 3.6.3. LM Hash — cái bóng của thời xưa
 
-LMHASH chuẩn dùng DES: mật khẩu viết HOA, cắt/đệm về 14 byte, tách thành hai nửa **7 byte**, mỗi nửa làm **khoá DES** để mã hoá hằng số cố định `KGS!@#$%`: `LMHASH = DES_H1("KGS!@#$%") || DES_H2("KGS!@#$%")`. Vì DES quá nặng so với giá trị bảo mật mà nó mang, chương này **không cài DES** mà dùng một **biến thể minh hoạ** (MD5 cắt 8 byte, giữ nguyên cấu trúc hai nửa 8 byte) — và ghi rõ trong doc-comment rằng đây **không phải** LMHASH chuẩn, chỉ để minh hoạ luồng "bẻ khoá băm cũ".
+LMHASH chuẩn dùng DES: mật khẩu viết HOA, cắt/đệm về 14 byte, tách thành hai nửa **7 byte**, mỗi nửa làm **khoá DES** để mã hoá hằng số cố định KGS!@#\$%:
+
+```text
+LMHASH = DES_{H1}("KGS!@#$%") || DES_{H2}("KGS!@#$%")
+```
+
+Vì DES quá nặng so với giá trị bảo mật mà nó mang, chương này **không cài DES** mà dùng một **biến thể minh hoạ** (MD5 cắt 8 byte, giữ nguyên cấu trúc hai nửa 8 byte) — và ghi rõ trong doc-comment rằng đây **không phải** LMHASH chuẩn, chỉ để minh hoạ luồng "bẻ khoá băm cũ".
 
 ### 3.7. RC4 (RFC 4757) — mã hoá dòng của Kerberos
 
@@ -712,7 +718,7 @@ Từ điển "thô" chỉ chứa mật khẩu phổ biến nhất. Nhưng mật 
 | Mẫu | Biến thể phổ biến | Quy tắc trong `MutationRule` |
 |---|---|---|
 | `password` | `Password`, `PASSWORD` | `UppercaseFirst`, `Capitalize` |
-| `password` | `p@$$w0rd` | `Leet` |
+| `password` | p@\$\$w0rd | `Leet` |
 | `admin` | `admin2026`, `admin1` | `AppendDigits` |
 | `admin` | `admin!`, `admin@`, `admin#` | `AppendSpecial` |
 | `admin` | `nimda` | `Reverse` |
@@ -723,7 +729,7 @@ Từ điển "thô" chỉ chứa mật khẩu phổ biến nhất. Nhưng mật 
 | Ký tự | Thay bằng | | Ký tự | Thay bằng |
 |---|---|---|---|---|
 | `a` | `@` | | `o` | `0` |
-| `e` | `3` | | `s` | `$` |
+| `e` | `3` | | `s` | \$ |
 | `i` | `1` | | *(khác)* | giữ nguyên |
 
 #### 3.13.3. Số lượng ứng viên
@@ -1378,7 +1384,7 @@ impl CrackEngine {
 }
 ```
 
-`.trim().to_ascii_lowercase()` ở cả hai vế là chi tiết quan trọng trong đời thực: giá trị băm lấy từ file `hashes.txt` thường kèm khoảng trắng, chữ hoa/thường lẫn lộn, và còn tiền tố kiểu `$NT$` — nếu không chuẩn hoá, bẻ khoá sẽ **không bao giờ** khớp.
+`.trim().to_ascii_lowercase()` ở cả hai vế là chi tiết quan trọng trong đời thực: giá trị băm lấy từ file `hashes.txt` thường kèm khoảng trắng, chữ hoa/thường lẫn lộn, và còn tiền tố kiểu \$NT\$ — nếu không chuẩn hoá, bẻ khoá sẽ **không bao giờ** khớp.
 
 ### 4.13. Suy ra khoá RC4-HMAC và salt
 
@@ -1622,7 +1628,7 @@ fn main() {
 
 #### Bài 3 — Bộ đột biến "leet nâng cao"
 
-Mở rộng `MutationRule::Leet` để hỗ trợ bảng tra cứu đầy đủ (`a→@, e→3, i→1, o→0, s→$`, `t→7`, `l→1`, `g→9`, `b→8`) và viết hàm `leet_variants(word) -> Vec<String>` sinh **tất cả** tổ hợp thay thế (ví dụ `"password"` → 3 số cách điệu `p@$$w0rd`, `p@55w0rd`, `p@$$w0rđ`...). Sau đó chứng minh số biến thể bằng một test.
+Mở rộng `MutationRule::Leet` để hỗ trợ bảng tra cứu đầy đủ (`a→@`, `e→3`, `i→1`, `o→0`, `s` → \$, `t→7`, `l→1`, `g→9`, `b→8`) và viết hàm `leet_variants(word) -> Vec<String>` sinh **tất cả** tổ hợp thay thế (ví dụ `"password"` → các cách điệu p@\$\$w0rd, p@55w0rd, p@\$\$w0rđ...). Sau đó chứng minh số biến thể bằng một test.
 
 <details><summary>Gợi ý & Lời giải mẫu</summary>
 

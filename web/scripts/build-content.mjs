@@ -67,6 +67,7 @@ function splitTableRow(line) {
   const cells = [];
   let current = '';
   let backtickTicks = 0;
+  let inMath = false;
 
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i];
@@ -96,7 +97,18 @@ function splitTableRow(line) {
       continue;
     }
 
-    if (ch === '|' && backtickTicks === 0) {
+    if (ch === '$' && backtickTicks === 0) {
+      if (trimmed[i + 1] === '$') {
+        current += '$$';
+        i++;
+        continue;
+      }
+      inMath = !inMath;
+      current += ch;
+      continue;
+    }
+
+    if (ch === '|' && backtickTicks === 0 && !inMath) {
       cells.push(current.trim());
       current = '';
       continue;
@@ -252,8 +264,9 @@ function parseInline(input) {
       }
       if (found !== -1 && found > i + 1) {
         const tex = input.slice(i + 1, found).trim();
-        // Avoid accidental match on plain numbers like $5...$10
-        if (tex && !/^\d[\d.,]*$/.test(tex)) {
+        const isUnescapedCurrencySpan =
+          /^\d[\d.,]*\s+(?:so với|và|hoặc|tới|đến|cho|and|or|to|vs\.?|per)\b/i.test(tex);
+        if (tex && !isUnescapedCurrencySpan) {
           flush();
           nodes.push({
             kind: 'math',
@@ -704,20 +717,91 @@ function stageForTopic(topicId) {
 
 const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120, 124]);
 
-function truncateWords(text, maxWords = 24) {
+function texToReadable(tex) {
+  return String(tex ?? '')
+    .replace(/\\(?:text|mathrm|textbf|mathit|mathsf|mathbf)\{([^}]*)\}/g, '$1')
+    .replace(/\\mathcal\{O\}/g, 'O')
+    .replace(/\\mathbb\{([A-Z])\}/g, '$1')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\le(?:q)?/g, '≤')
+    .replace(/\\ge(?:q)?/g, '≥')
+    .replace(/\\ne(?:q)?/g, '≠')
+    .replace(/\\times/g, '×')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\leftrightarrow/g, '↔')
+    .replace(/\\(?:to|rightarrow)/g, '→')
+    .replace(/\\leftarrow/g, '←')
+    .replace(/\\in/g, '∈')
+    .replace(/\\notin/g, '∉')
+    .replace(/\\sum/g, '∑')
+    .replace(/\\prod/g, '∏')
+    .replace(/\\infty/g, '∞')
+    .replace(/\\alpha/g, 'α')
+    .replace(/\\beta/g, 'β')
+    .replace(/\\gamma/g, 'γ')
+    .replace(/\\theta/g, 'θ')
+    .replace(/\\lambda/g, 'λ')
+    .replace(/\\mu/g, 'μ')
+    .replace(/\\sigma/g, 'σ')
+    .replace(/\\pm/g, '±')
+    .replace(/\\log/g, 'log')
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)')
+    .replace(/\^2\b/g, '²')
+    .replace(/\^3\b/g, '³')
+    .replace(/\^\{([^}]*)\}/g, '^$1')
+    .replace(/_\{([^}]*)\}/g, '_$1')
+    .replace(/\\([a-zA-Z]+)/g, '$1')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeEnSte100(text) {
+  return text
+    .replace(/\bParadigms\b/g, 'Models')
+    .replace(/\bparadigms\b/g, 'models')
+    .replace(/\bParadigm\b/g, 'Model')
+    .replace(/\bparadigm\b/g, 'model');
+}
+
+function finalizeSentence(s) {
+  const trimmed = s.trim().replace(/[,:;—–-]+$/, '').trim();
+  if (!trimmed) return '';
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+function summarizeSteSentence(text, maxWords = 28) {
   const clean = stripMarkdown(text)
+    .replace(/…+/g, '.')
+    .replace(/\.{2,}/g, '.')
     .replace(/\s+([:;,.)!?])(?=\s|$)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
-  // Prefer keeping the first crisp sentence if it fits within budget
-  const firstSentence = clean.split(/(?<=[.!?])\s+/)[0] ?? clean;
-  const fWords = firstSentence.split(' ');
-  if (fWords.length >= 6 && fWords.length <= maxWords) {
-    return firstSentence;
+  if (!clean) return '';
+
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const first = sentences[0] ?? clean;
+  if (first.split(' ').length <= maxWords) {
+    return finalizeSentence(first);
   }
-  const words = clean.split(' ');
-  if (words.length <= maxWords) return clean;
-  return words.slice(0, maxWords).join(' ').replace(/[,:;—-]+$/, '') + '…';
+
+  const withoutParens = first.replace(/\s*\([^)]{8,}\)/g, '').replace(/\s+/g, ' ').trim();
+  if (withoutParens.split(' ').length <= maxWords) {
+    return finalizeSentence(withoutParens);
+  }
+
+  const words = withoutParens.split(' ');
+  const prefix = words.slice(0, maxWords).join(' ');
+  const clauseMatch = prefix.match(/^(.{20,}?)(?:[;:—–]|,\s+)(?=[^;:—–,]+$)/);
+  if (clauseMatch && clauseMatch[1].split(' ').length >= 6) {
+    return finalizeSentence(clauseMatch[1]);
+  }
+  return finalizeSentence(prefix);
+}
+
+function truncateWords(text, maxWords = 24) {
+  return summarizeSteSentence(text, maxWords);
 }
 
 function collectObjectivesList(introSections) {
@@ -749,28 +833,31 @@ function buildSte100Summary(meta, sections, errorRows) {
     for (const item of objList.items) {
       if (viPoints.length >= 3) break;
       const plain = spansToPlain(item.spans);
-      if (plain.length > 12) viPoints.push(truncateWords(plain, 24));
+      if (plain.length > 12) viPoints.push(summarizeSteSentence(plain, 28));
     }
   }
 
-  const exSec = sections.find((s) => s.kind === 'exercises');
-  if (exSec && viPoints.length < 4) {
-    for (const blk of exSec.blocks) {
-      if (blk.kind === 'list') {
-        for (const item of blk.items) {
-          if (viPoints.length >= 4) break;
-          const plain = spansToPlain(item.spans);
-          if (plain.length > 15 && !/bài tập/i.test(plain.slice(0, 18))) {
-            viPoints.push(truncateWords(plain, 24));
+  if (viPoints.length < 2) {
+    for (const sec of sections) {
+      if (sec.kind === 'exercises' || sec.kind === 'errors') continue;
+      for (const blk of sec.blocks) {
+        if (viPoints.length >= 3) break;
+        if (blk.kind === 'paragraph') {
+          const plain = spansToPlain(blk.spans);
+          if (plain.length > 24 && !/^(lưu ý|note|tip)/i.test(plain)) {
+            const summaryLine = summarizeSteSentence(plain, 26);
+            if (summaryLine && !viPoints.includes(summaryLine)) {
+              viPoints.push(summaryLine);
+            }
           }
         }
-        break;
       }
+      if (viPoints.length >= 3) break;
     }
   }
 
   if (viPoints.length === 0) {
-    viPoints.push(truncateWords(`${meta.titleVi}: nắm vững cơ chế và chạy mẫu kiểm chứng.`, 24));
+    viPoints.push(summarizeSteSentence(`${meta.titleVi}: nắm vững cơ chế và chạy mẫu kiểm chứng.`, 26));
   }
   if (meta.cargoCmd) {
     viPoints.push(`Chạy \`${meta.cargoCmd}\` trong thư mục \`code/\` để kiểm chứng.`);
@@ -781,7 +868,7 @@ function buildSte100Summary(meta, sections, errorRows) {
   }
 
   const enPoints = [
-    truncateWords(`Goal: Master ${meta.titleEn}.`, 22),
+    sanitizeEnSte100(summarizeSteSentence(`Goal: Master ${meta.titleEn}.`, 24)),
     meta.cargoCmd
       ? `Run \`${meta.cargoCmd}\` inside \`code/\` to execute the verified example.`
       : `Inspect every code block directly inside the Rust Lab.`,
@@ -809,7 +896,7 @@ function spansToPlain(spans) {
     spans
       .map((sp) => {
         if (sp.kind === 'br') return ' ';
-        if (sp.kind === 'math') return sp.tex;
+        if (sp.kind === 'math') return texToReadable(sp.tex);
         if (sp.kind === 'code') return `\`${sp.text}\``;
         return sp.text ?? '';
       })
@@ -1171,7 +1258,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 2642,
+    testsCount: 2756,
   },
   topics,
   chapters: chapterMetaOut,
@@ -1204,6 +1291,34 @@ ${sitemapUrls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}
 </urlset>
 `;
 writeFileSync(join(WEB_ROOT, 'public/sitemap.xml'), sitemapXml, 'utf8');
+
+// Build llms.txt index for LLM agents and search crawlers
+const topicIndexLines = topics.map(
+  (t) => `- ${t.code}: ${t.titleVi} / ${t.titleEn} (${t.chapterIds.length} chapters)`,
+);
+const chapterIndexLines = chapterMetaOut.map(
+  (c) =>
+    `- [${c.id}](${siteUrl}/#/chapter/${c.id}/1): ${c.titleVi} | EN: ${c.titleEn}${c.cargoCmd ? ` | Run: \`${c.cargoCmd}\`` : ''}`,
+);
+const llmsTxt = `# learn-rs — SOTA Interactive Rust 2024 Curriculum
+
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI & agent harness curriculum (${metaJson.stats.chapters} chapters + Appendix A, ${topics.length} topics, ${workspaceMembers.length} pure-std Cargo crates, ${metaJson.stats.testsCount} unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and ${glossaryEntries.length} glossary terms).
+
+## Core Entrypoints
+- Home & Reader: ${siteUrl}/
+- Learning Roadmap (Tracks A–H): ${siteUrl}/#/roadmap
+- Simulation Hub & 3D Teardowns: ${siteUrl}/#/hub
+- WASM Rust 2024 Sandbox: ${siteUrl}/#/sandbox
+- Glossary & rustc Error Reference: ${siteUrl}/#/reference
+- Progress & Quiz Inspector: ${siteUrl}/#/progress
+
+## Topics (${topics.length})
+${topicIndexLines.join('\n')}
+
+## Chapters (${chapterMetaOut.length})
+${chapterIndexLines.join('\n')}
+`;
+writeFileSync(join(WEB_ROOT, 'public/llms.txt'), llmsTxt, 'utf8');
 
 console.log(
   `Built content: ${metaJson.stats.chapters} chapters (+ Appendix A), ${topics.length} topics, ${workspaceMembers.length} crates, ${glossaryEntries.length} glossary terms, ${rustcErrors.length} rustc error codes.`,
