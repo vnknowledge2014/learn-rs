@@ -2,601 +2,928 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Trong một máy tính đơn lẻ, việc xác định "sự thật" rất đơn giản: Bạn đọc một ô nhớ trên RAM hoặc một khối dữ liệu trên đĩa cứng, dữ liệu đó là duy nhất và nhất quán. Nhưng khi hệ thống của bạn mở rộng thành một cụm gồm 10, 100 hay 1,000 máy chủ đặt rải rác ở Tokyo, Frankfurt và California, thế giới trở nên vô cùng hỗn loạn: **Cáp quang dưới biển có thể bị đứt (Network Partition), máy chủ có thể bị sập đột ngột (Crash Fault), và đồng hồ nguyên tử giữa các trung tâm dữ liệu không bao giờ khớp nhau từng phần tỉ giây.**
+Trong một tiến trình đơn lẻ chạy trên một máy tính cá nhân hay một máy chủ đơn, khái niệm *"sự thật của dữ liệu"* được phần cứng bảo trợ tự nhiên: mọi lõi CPU đều giao tiếp với cùng một bộ nhớ vật lý DRAM thông qua giao thức nhất quán bộ nhớ đệm MESI, và mọi lệnh ghi lên ổ đĩa cục bộ đều đi qua cùng một nhân hệ điều hành. Chỉ cần bảo vệ dữ liệu dùng chung bằng `Mutex`, hoặc tách biệt quyền sở hữu theo mô hình Actor ở [Chương 50](./chuong_50.md) và ghi nhật ký WAL tuần tự ở [Chương 34](./chuong_34.md), bạn có thể khẳng định dứt khoát giá trị hiện tại của một biến là bao nhiêu. Nhưng ngay khi hệ thống vượt qua ranh giới một máy để mở rộng thành cụm ba, năm hoặc bảy nút đặt rải rác qua nhiều giá đỡ máy chủ (*rack*) và vùng khả dụng (*availability zone*), toàn bộ các giả định êm đềm đó lập tức sụp đổ. Tín hiệu truyền qua cáp quang chịu độ trễ vật lý hàng mili-giây, bộ chuyển mạch mạng có thể rớt hoặc nhân bản gói tin tùy ý, tiến trình có thể đóng băng đột ngột nhiều giây vì thu gom rác hoặc quá tải bộ nhớ, và đồng hồ thạch anh trên các bo mạch chủ luôn trôi lệch nhau từng phần triệu giây.
 
-Làm thế nào hàng chục cỗ máy độc lập có thể cùng nhau thống nhất được một trạng thái duy nhất — ví dụ: *"Tài khoản của Alice còn 1 triệu đồng hay đã chuyển tiền cho Bob?"* — mà không bị xung đột dữ liệu? Câu trả lời nằm ở trái tim của toàn bộ ngành khoa học hệ thống phân tán: **Định lý CAP** và **Thuật toán Đồng thuận Raft (Raft Consensus Protocol)**.
+Trong sản xuất thực tế, ba thảm họa hệ phân tán kinh điển dưới đây phơi bày cái giá đắt đỏ khi kỹ sư coi nhẹ ranh giới của đồng thuận phân tán:
 
-Trong chương này, chúng ta sẽ chinh phục:
-- Bản chất khắc nghiệt của môi trường phân tán: Sự cố mạng là điều tất yếu chứ không phải ngoại lệ.
-- **Định lý CAP (Consistency, Availability, Partition Tolerance)**: Phân tích vì sao không một hệ thống nào trên thế giới có thể đồng thời đạt được cả tính Nhất quán tuyệt đối và Tính sẵn sàng 100% khi xảy ra đứt gãy mạng (Sự lựa chọn giữa CP và AP).
-- **Thuật toán đồng thuận Raft trực quan**: Ba trạng thái của Node (Follower, Candidate, Leader), vòng đời nhiệm kỳ (Term), và cơ chế bỏ phiếu bầu cử quá bán (Quorum).
-- Cơ chế **Sao chép Sổ nhật ký (Log Replication)** và Cam kết giao dịch (Commitment): Bảo đảm mọi nút trong mạng đều thực thi cùng một chuỗi câu lệnh theo đúng thứ tự.
-- Tự tay lập trình một mô hình mô phỏng cụm Raft Node hoàn chỉnh bằng Rust an toàn, không có điều kiện tranh chấp dữ liệu.
+1. **Thảm họa Não đôi (*Split-Brain Corruption*) khi Đứt gãy Mạng Đối xứng**: Một cụm lưu trữ gồm hai hoặc bốn máy chủ không cấu hình chặt chẽ ngưỡng quá bán (*quorum*) bị đứt kết nối giữa hai trung tâm dữ liệu. Cả hai phía đều kết luận phía bên kia đã chết và tự phong mình làm nút chính (*Primary/Leader*). Trong suốt mười lăm phút cáp quang bị cắt, hai nửa cụm cùng chấp nhận lệnh ghi trái ngược nhau lên cùng một khóa tài khoản ngân hàng hoặc cấu hình định tuyến Kubernetes. Khi kết nối được nối lại, không tồn tại bất kỳ cách tự động nào hợp nhất hai lịch sử mâu thuẫn mà không làm mất giao dịch đã xác nhận cho khách hàng.
+2. **Đọc Dữ liệu Cũ từ Leader Bị Cô lập (*Stale Read from Deposed Leader*) & Bão Bầu cử (*Election Livelock*)**: Một cụm `etcd` hoặc hệ điều phối dịch vụ năm nút đang chạy ổn định thì nút Leader hiện tại bị treo bộ đệm mạng khiến nó mất kết nối tới bốn nút còn lại. Bốn nút khỏe mạnh nhanh chóng bầu ra một Leader mới ở nhiệm kỳ cao hơn và cập nhật khóa cấu hình phân quyền mới. Tuy nhiên, Leader cũ ở nhánh thiểu số vẫn giữ nguyên vai trò Leader trong bộ nhớ của nó vì chưa từng nhận được thông điệp nào từ nhiệm kỳ mới! Nếu một dịch vụ khách gọi `GET` vào Leader cũ đó và Leader cũ đọc thẳng từ bảng băm cục bộ mà không xác minh lại quyền lực bằng vòng nhịp tim `ReadIndex`, khách hàng sẽ đọc phải dữ liệu lỗi thời đã bị ghi đè — phá vỡ tính nhất quán tuyến tính (*linearizability*). Ngược lại, nếu các nút dùng cùng một thời gian chờ cố định khi bầu cử, mọi ứng viên cùng hết hạn chờ một lúc, tự bầu cho bản thân và chia phiếu liên tục qua hàng chục nhiệm kỳ mà không bao giờ chọn được người điều hành.
+3. **Lỗi "Hình 8" (*Figure 8 Safety Bug*) & Cắt Nhật ký Mù Quáng (*Blind Log Truncation*)**: Nhiều kỹ sư cài đặt Raft dựa theo mô tả bề mặt thường vướng hai lỗi tinh vi phá hủy tính bất biến của sổ cái. Lỗi thứ nhất là cho phép Leader mới đếm số bản sao của một bản ghi cũ thuộc nhiệm kỳ trước rồi đánh dấu cam kết ngay khi thấy quá bán: trong đúng tình huống được minh họa tại Hình 8 của bài báo Raft gốc, bản ghi "tưởng như đã cam kết" đó vẫn có thể bị một Leader tương lai ở nhiệm kỳ cao hơn ghi đè mất! Lỗi thứ hai là khi Follower nhận một gói `AppendEntries` có chứa mảng nhật ký mới, lập trình viên gọi thẳng `log.truncate(prev_index)` một cách mù quáng trước khi kiểm tra xung đột: chỉ cần một gói tin cũ từ Leader đến trễ qua mạng không theo thứ tự, lệnh cắt mù quáng đó sẽ xóa sạch những bản ghi mới hơn thậm chí đã được cam kết trên Follower đó.
+
+Tiếp nối nền tảng nhật ký ghi trước WAL tại [Chương 34](./chuong_34.md), kiểm soát đồng thời MVCC ở [Chương 35](./chuong_35.md), kiến trúc vi dịch vụ tại [Chương 48](./chuong_48.md), vòng lặp sự kiện bất đồng bộ tại [Chương 49](./chuong_49.md), mô hình Actor truyền thông điệp qua kênh tại [Chương 50](./chuong_50.md), giao thức gRPC ở [Chương 51](./chuong_51.md) và tầng bộ đệm Redis cùng hàng đợi thông điệp ở [Chương 52](./chuong_52.md), chương này tháo rời tận gốc toán học lẫn kỹ nghệ của **Đồng thuận phân tán (Consensus)**, **Định lý CAP/PACELC** và **Thuật toán Raft**. Các nguyên lý này kết nối thẳng tới đại dự án Động cơ Xử lý Đơn hàng ở [Chương 54](./chuong_54.md), kỹ thuật mở rộng ngang tại [Chương 59](./chuong_59.md), tầng mạng TCP/IP tại [Chương 65](./chuong_65.md) và đồng thuận chịu lỗi Byzantine trong mạng ngang hàng ở [Chương 71](./chuong_71.md). Toàn bộ thuật ngữ Việt–Anh trong chương được thống nhất theo [Bảng thuật ngữ](./GLOSSARY.md).
+
+Mục tiêu học tập của chương này:
+- Phân tích vật lý mạng không tin cậy, lệch đồng hồ vật lý và giới hạn bất khả thi FLP.
+- Chứng minh định lý CAP, mô hình PACELC và đánh đổi giữa nhất quán với độ trễ.
+- Thiết kế bầu cử Raft bằng quy tắc quá bán, hạn chế nhật ký và chống đếm trùng phiếu.
+- Triển khai sao chép nhật ký, quay lui nhanh, quy tắc Hình 8 và đọc tuyến tính ReadIndex.
+- Xây dựng cụm mô phỏng Raft chịu sự cố và máy trạng thái khóa–giá trị bằng Rust thuần std.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-Để hiểu định lý CAP và thuật toán Raft mà không cần bất kỳ công thức toán học ma trận nào, hãy quan sát hai câu chuyện đời thường:
+Để nắm bắt bản chất vật lý đằng sau Định lý CAP, mô hình PACELC và giao thức đồng thuận Raft trước khi đi vào các phép chứng minh bất biến, hãy quan sát hai kịch bản đối chiếu trực quan trong đời thực:
 
+```text
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG HÓA: CHI NHÁNH NGÂN HÀNG TRÊN ĐẢO (CAP) VS HỘI ĐỒNG SỔ CÁI 5 NGƯỜI (RAFT) │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                          │
+│ [1] ĐỊNH LÝ CAP & PACELC: BÃO CẮT ĐỨT CÁP QUANG RA ĐẢO PHÚ QUỐC (NETWORK PARTITION)      │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │ • Ngày nắng (Không đứt cáp - E/L vs E/C):                                            │ │
+│ │     - Giao dịch viên gọi điện về Hà Nội xin xác nhận số dư -> Chắc chắn đúng (EC),   │ │
+│ │       nhưng khách phải chờ lâu hơn một cuộc gọi liên tỉnh (Latency cao).             │ │
+│ │     - Giao dịch viên ghi sổ tay tại quầy rồi báo về Hà Nội sau -> Phản hồi tức thì   │ │
+│ │       (EL), nhưng có rủi ro số dư trên đảo lệch tạm thời với đất liền.               │ │
+│ │ • Ngày bão (Cáp bị đứt hoàn toàn - Partition P):                                     │ │
+│ │     - CHỌN CP (Nhất quán): Đảo treo biển "Ngừng giao dịch rút tiền" vì không gọi    │ │
+│ │       được đất liền. Tiền được bảo vệ tuyệt đối, nhưng mất tính sẵn sàng (A).        │ │
+│ │     - CHỌN AP (Sẵn sàng): Đảo vẫn cho rút tiền bình thường (A = 100%). Khi hết bão, │ │
+│ │       hai bên đối chiếu phát hiện tài khoản bị rút trùng hai nơi -> Phải hòa giải!  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                          │
+│ [2] ĐỒNG THUẬN RAFT: HỘI ĐỒNG 5 THƯ KÝ GIỮ SỔ CÁI ĐÁNH SỐ NHIỆM KỲ (QUORUM = 3/5)        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │ Năm thư ký giữ 5 cuốn sổ giống hệt nhau: An, Bình, Cường, Dũng, Em.                 │ │
+│ │  1. Nhiệm kỳ (Term): Mọi lá thư đều đóng dấu số nhiệm kỳ hiện hành. Ai thấy dấu      │ │
+│ │     nhiệm kỳ cao hơn lập tức phục tùng theo lịch sử mới, không bao giờ cãi lại!     │ │
+│ │  2. Bầu Trưởng đoàn (Quorum = 3/5): Nếu An mất tích, Bình ứng cử nhưng phải đủ ít    │ │
+│ │     nhất 3/5 chữ ký — VÀ mọi người CHỈ bầu cho ứng viên có cuốn sổ mới ít nhất       │ │
+│ │     bằng cuốn sổ của mình! (Chặn kẻ thiếu trang sổ lên làm Trưởng đoàn).             │ │
+│ │  3. Cấm Trưởng đoàn cũ đọc trộm sổ (ReadIndex): An đi lạc sang ngọn đồi không sóng,  │ │
+│ │     Bình đã lên làm Trưởng đoàn ở dưới thung lũng. Khách hỏi An số dư: An bắt buộc │ │
+│ │     phải gọi bộ đàm xác nhận vẫn còn đủ 3/5 người nghe lệnh mình mới dám trả lời!    │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│              HÌNH TƯỢNG HÓA: ĐOÀN DU LỊCH 5 NGƯỜI BẦU TRƯỞNG ĐOÀN (RAFT)         │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│ [1. ĐOÀN XE 5 NGƯỜI VÀ BẦU CỬ QUÁ BÁN QUORUM (LEADER ELECTION)]                  │
-│ 5 người bạn lái 5 chiếc xe đi xuyên Việt: An, Bình, Cường, Dũng, Em.            │
-│ ┌──────────────────────────────────────────────────────────────────────┐         │
-│ │ Bình thường: An làm Trưởng đoàn (Leader). An định kỳ bấm bộ đàm:    │         │
-│ │   "Alo alo, tôi vẫn khỏe, đoàn cứ chạy thẳng nhé!" (Heartbeat).      │         │
-│ ├──────────────────────────────────────────────────────────────────────┤         │
-│ │ Biến cố: Xe của An bị nổ lốp, mất liên lạc quá 5 phút (Timeout)!     │         │
-│ ├──────────────────────────────────────────────────────────────────────┤         │
-│ │ 1. Bình thấy mất dấu An ──► Bình giơ tay ứng cử (Candidate, Term 2)! │         │
-│ │ 2. Bình phát loa: "Ai đồng ý bầu tôi làm Trưởng đoàn mới thì bấm còi!│         │
-│ │ 3. Cường và Dũng bấm còi đồng ý.                                     │         │
-│ │    ===> 3/5 người đồng ý (ĐỦ QUÁ BÁN QUORUM = 5/2 + 1 = 3 PHIẾU)!    │         │
-│ │ 4. Bình chính thức đắc cử làm TRƯỞNG ĐOÀN MỚI (LEADER)!              │         │
-│ └──────────────────────────────────────────────────────────────────────┘         │
-│                                                                                  │
-│ [2. ĐỊNH LÝ CAP: CƠN BÃO LÀM ĐỨT ĐƯỜNG DÂY ĐIỆN THOẠI (NETWORK PARTITION)]       │
-│ Một hòn đảo bị bão cắt đứt liên lạc với đất liền (Phân rã mạng P):               │
-│ - LỰA CHỌN CP (Nhất quán): Đảo từ chối cho rút tiền vì không thể xác nhận số dư  │
-│   với trụ sở chính (Từ chối phục vụ để bảo vệ tiền).                           │
-│ - LỰA CHỌN AP (Sẵn sàng): Đảo vẫn cho người dân rút tiền thoải mái, nhưng chấp   │
-│   nhận rủi ro tài khoản bị âm tiền khi nối lại cáp mạng (Bảo đảm phục vụ liên tục).│
-└──────────────────────────────────────────────────────────────────────────────────┘
-```
 
-### 1. Bầu trưởng đoàn đi xuyên Việt (Raft Leader Election)
-- Một cụm máy chủ Raft thường có số lượng nút lẻ: `3`, `5` hoặc `7` máy chủ.
-- **Quy tắc Quá bán (Quorum = $N/2 + 1$)**: Để đưa ra bất kỳ quyết định nào (bầu cử Trưởng đoàn hoặc ghi thêm dữ liệu vào sổ cái), hệ thống bắt buộc phải nhận được sự đồng thuận của hơn một nửa số thành viên (ít nhất 3/5 nút).
-- Nhờ quy tắc này, dù có 2 máy chủ bị sét đánh cháy nguồn, 3 máy chủ còn lại vẫn chiếm đa số và duy trì hệ thống hoạt động bình thường!
-
-### 2. Định lý CAP: Hòn đảo bị bão cô lập
-- Giả sử bạn gửi 10 triệu đồng vào ngân hàng ở Hà Nội. Cùng lúc đó bạn của bạn ở Đảo Phú Quốc cầm thẻ ATM ra cây rút tiền.
-- Bất ngờ một cơn bão biển giật đứt đường cáp quang nối Phú Quốc với đất liền (**Sự cố Phân tách mạng - Network Partitioning**). Cây ATM ở Phú Quốc không thể gọi điện về Hà Nội để hỏi: *"Tài khoản này còn tiền không?"*.
-- Ngân hàng buộc phải chọn một trong hai con đường:
-  - **Con đường 1: Chọn Tính Nhất quán (C - Consistency)**: Cây ATM báo lỗi: *"Mạng bị gián đoạn, xin quý khách quay lại sau"*. Ngân hàng bảo vệ số dư tuyệt đối chính xác, nhưng hy sinh Tính sẵn sàng (Availability). Hệ thống này gọi là hệ thống **CP**.
-  - **Con đường 2: Chọn Tính Sẵn sàng (A - Availability)**: Cây ATM vẫn nhả tiền cho bạn rút, nhưng chấp nhận rủi ro: Nếu ở Hà Nội bạn vừa rút hết tiền rồi, thì ở Phú Quốc người bạn rút thêm sẽ làm tài khoản bị âm. Hệ thống này gọi là hệ thống **AP**.
-- Bạn không thể chọn cả hai. Sự cố đứt mạng là quy luật vật lý, bạn bắt buộc phải đánh đổi!
+1. **Chi nhánh ngân hàng trên hòn đảo bị bão cô lập (Định lý CAP & PACELC)**: Giả sử khách hàng có đúng mười triệu đồng trong tài khoản gửi tại hội sở Hà Nội, và cả chi nhánh Phú Quốc lẫn Hà Nội đều có quyền tiếp nhận giao dịch. Khi một cơn bão giật đứt tuyến cáp quang biển (**Phân tách mạng — Partition `P`**), chi nhánh Phú Quốc không thể hỏi hội sở xem ở đất liền khách đã rút tiền hay chưa. Nếu ngân hàng đặt **Tính Nhất quán (`C`)** lên trên hết (**hệ CP**), chi nhánh Phú Quốc bắt buộc phải từ chối mọi yêu cầu rút tiền vì chỉ giữ một nửa thông tin — bảo toàn nguyên vẹn số dư không bao giờ âm nhưng hy sinh tính sẵn sàng. Ngược lại, nếu ngân hàng đặt **Tính Sẵn sàng (`A`)** lên trên hết (**hệ AP**), chi nhánh Phú Quốc vẫn tiếp nhận giao dịch bình thường để không làm gián đoạn khách hàng, chấp nhận hai cuốn sổ ở đảo và đất liền phân kỳ tạm thời và phải có cơ chế phát hiện, hòa giải xung đột sau khi cáp nối lại. Quan trọng không kém, ngay cả khi trời quang mây tạnh không hề đứt cáp (**chữ E — *Else* trong mô hình PACELC**), hệ thống vẫn phải đánh đổi giữa **Độ trễ (`L`)** và **Tính Nhất quán (`C`)**: chờ đa số máy chủ xác nhận trước khi trả lời thì an toàn nhưng chậm hơn, còn ghi cục bộ rồi trả lời ngay thì cực nhanh nhưng dễ đọc nhầm dữ liệu cũ.
+2. **Hội đồng năm thư ký giữ sổ cái chung theo Nhiệm kỳ (Giao thức Raft)**: Thay vì để năm người cùng viết tự do lên năm cuốn sổ rời rạc rồi cãi nhau khi đối chiếu, Raft buộc hội đồng phải chọn **duy nhất một Trưởng đoàn (`Leader`) trong mỗi Nhiệm kỳ (`Term`)**. Để ngăn một thư ký vừa đi vắng suốt ba tuần (cuốn sổ bị thiếu mười trang) bỗng nhiên tỉnh dậy giật quyền lãnh đạo rồi xóa mất giao dịch của mọi người, hội đồng đặt hai chốt khóa bằng thép: (a) mỗi quyết định bầu cử hay đóng dấu hoàn tất (*commit*) phải có ít nhất quá bán thành viên cả hội đồng đồng ý (`3/5` người), và (b) mọi thành viên từ chối bỏ phiếu cho bất kỳ ứng viên nào có cuốn sổ cũ hơn cuốn sổ của chính mình (**Hạn chế bầu cử**). Nhờ giao thoa tập hợp giữa đa số xác nhận trang sổ và đa số bầu lãnh đạo, bất kỳ Trưởng đoàn mới nào đắc cử chắc chắn đang nắm trong tay mọi trang sổ đã đóng dấu hợp lệ!
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-### 1. Phân tích Chi tiết Định lý CAP (Brewer's CAP Theorem)
+### 1. Vật lý Mạng Không tin cậy, Đồng hồ Logic & Giới hạn Bất khả thi FLP
 
-```
-        Tính Nhất quán (Consistency)
-               /\
-              /  \
-             /    \
-            /  CP  \
-           /        \
-          /__________\
-Tính Sẵn sàng       Tính Chịu Phân Rã
-(Availability)      (Partition Tolerance)
-```
+Mọi sai lầm thiết kế hệ phân tán đều khởi nguồn từ một trong các **"Ngộ nhận về Điện toán Phân tán" (*Fallacies of Distributed Computing*)**: mạng luôn đáng tin cậy, độ trễ bằng không, băng thông vô hạn, và đồng hồ các máy chủ chạy khớp nhau. Dưới góc độ vật lý phần cứng và hệ điều hành, ba hiện tượng sau diễn ra hàng ngày trên các cụm máy chủ thật:
 
-- **Tính Nhất quán (Consistency - C)**: Mọi thao tác đọc đều nhận được dữ liệu của lần ghi mới nhất hoặc trả về lỗi. Tuyệt đối không bao giờ trả về dữ liệu cũ đã lỗi thời.
-- **Tính Sẵn sàng (Availability - A)**: Mọi yêu cầu gửi tới các nút còn sống đều nhận được phản hồi thành công (không bị lỗi hoặc timeout), nhưng không đảm bảo đó là dữ liệu mới nhất.
-- **Tính Chịu đựng Phân rã mạng (Partition Tolerance - P)**: Hệ thống vẫn tiếp tục vận hành ngay cả khi các gói tin mạng giữa các máy chủ bị rơi rớt hoặc chậm trễ vô hạn.
-- **Kết luận thực tiễn**: Vì trong thế giới thực, mạng viễn thông chắc chắn sẽ có lúc bị đứt hoặc trễ (P luôn xảy ra), mọi kiến trúc sư phân tán chỉ có thể chọn: **Hệ thống CP** (như Raft, etcd, ZooKeeper, CockroachDB) hoặc **Hệ thống AP** (như DynamoDB, Cassandra, CouchDB).
-
-### 2. Ba Trạng Thái & Nhiệm Kỳ của Thuật toán Raft
-
-Mỗi máy chủ (Node) trong cụm Raft luôn nằm ở 1 trong 3 trạng thái:
-1. **Follower (Người phục tùng)**: Trạng thái mặc định ban đầu. Chỉ thụ động lắng nghe yêu cầu từ Leader và Candidate. Định kỳ nhận thông điệp nhịp tim (`Heartbeat / AppendEntries`).
-2. **Candidate (Ứng viên tranh cử)**: Khi không nhận được Heartbeat trong khoảng thời gian **Election Timeout** (ngẫu nhiên từ 150ms đến 300ms), Follower tự nâng cấp mình lên thành Candidate, tăng số thứ tự Nhiệm kỳ (`current_term += 1`), tự bỏ phiếu cho mình và gửi RPC `RequestVote` tới tất cả các nút khác.
-3. **Leader (Trưởng đoàn điều hành)**: Nếu Candidate nhận được đủ số phiếu quá bán ($\lfloor N/2 \rfloor + 1$, tính cả phiếu tự bầu), nó chính thức trở thành Leader. Leader bắt đầu gửi Heartbeat định kỳ để duy trì quyền lực và tiếp nhận mọi yêu cầu ghi từ Client.
-
-**Hạn chế bầu cử (Election Restriction)**: một nút chỉ bỏ phiếu cho ứng viên có nhật ký *mới ít nhất bằng* nhật ký của chính nó — so term của bản ghi cuối trước, nếu bằng thì so độ dài. Vì một bản ghi đã cam kết nằm trên đa số, và ứng viên cũng cần phiếu của đa số, hai đa số này luôn giao nhau ở ít nhất một nút — nút đó sẽ từ chối mọi ứng viên thiếu bản ghi. Nhờ vậy, Leader mới **luôn chứa mọi bản ghi đã cam kết**. Thiếu luật này, một nút tụt hậu có thể đắc cử rồi ghi đè mất dữ liệu đã cam kết.
-
-### 3. Quy trình Sao chép Sổ nhật ký (Log Replication)
-
-```
-Client ──► [LEADER (Node 1)] ──(AppendEntries)──► [FOLLOWER (Node 2)] (Ghi đệm)
-                 │
-                 └──(AppendEntries)──────────────► [FOLLOWER (Node 3)] (Ghi đệm)
-                 │
-           (Đủ 2/3 nút xác nhận!)
-                 ▼
-        [LEADER COMMIT!] ──► Cập nhật State Machine ──► Trả kết quả về Client
-```
-1. Client gửi lệnh: `set("account", "1000k")` tới Leader.
-2. Leader ghi lệnh vào cuối cuốn Sổ nhật ký (Log) của mình ở trạng thái Chưa cam kết (Uncommitted).
-3. Leader gửi bản sao lệnh đó tới tất cả các Follower thông qua RPC `AppendEntries`.
-4. Khi bản ghi đã nằm trên đa số **cả cụm** (tính cả chính Leader — với 3 nút, chỉ cần Leader + 1 Follower) và phản hồi thành công, Leader chính thức **Cam kết bản ghi (Commit)** và nạp vào máy trạng thái (State Machine). Hai chi tiết an toàn: Leader cam kết *theo từng chỉ số* (index N chỉ được cam kết khi chính N đã có trên đa số, không phải "cả nhật ký"), và **chỉ đếm bản sao để cam kết bản ghi thuộc term hiện tại** — bản ghi của term cũ được cam kết gián tiếp khi một bản ghi phía sau thuộc term hiện tại được cam kết (Hình 8 trong bài báo Raft cho thấy vì sao đếm bản sao cho bản ghi term cũ có thể làm mất dữ liệu).
-5. Leader trả lời Client: *"Ghi dữ liệu thành công!"*. Ở nhịp Heartbeat tiếp theo, Leader thông báo cho các Follower biết chỉ số Commit Index để các Follower cũng cam kết bản ghi vào máy trạng thái của họ. Các nút còn sống dần hội tụ về cùng một chuỗi lệnh đã cam kết.
+1. **Mạng Bất đồng bộ, Mất gói, Nhân bản & Chia cắt Bất đối xứng**: Ở tầng vận chuyển mạng ([Chương 65](./chuong_65.md)), các bộ định tuyến (*router*) có quyền đánh rơi gói tin khi tràn bộ đệm hàng đợi, định tuyến lại làm gói sau đến trước gói trước, hoặc truyền lặp cùng một khung gói tin hai lần khi lớp liên kết thử phát lại. Tệ hơn, đứt gãy mạng hiếm khi cắt đôi sạch sẽ cả hai chiều; thường xuyên xảy ra **phân tách bất đối xứng (*asymmetric partition*)** nơi nút A vẫn gửi được gói tin tới nút B, nút B gửi được cho nút C, nhưng A và C không thể nhìn thấy nhau! Và ngay trên một máy khỏe mạnh, một cơn tạm dừng của bộ thu gom rác (*Stop-the-World GC*) trên JVM/Go hay một lần hoán đổi trang bộ nhớ ảo (*page swap* trong [Chương 64](./chuong_64.md)) có thể làm tiến trình đóng băng hoàn toàn `5–10` giây — dưới góc nhìn mạng, nút đang đóng băng không khác gì một nút đã sập nguồn, chỉ khác là sau `10` giây nó tỉnh dậy và tiếp tục gửi đi các gói tin mang dấu thời gian quá khứ.
+2. **Vì sao Đồng hồ Vật lý (`SystemTime` / `NTP`) Không bao giờ Được dùng để Sắp thứ tự Giao dịch**: Một lập trình viên mới thường nghĩ: *"Chỉ cần gắn `SystemTime::now()` vào mỗi lệnh ghi rồi chọn bản có thời gian lớn nhất là giải quyết được xung đột!"* Đây là cái bẫy cực kỳ nguy hiểm. Các dao động tinh thể thạch anh trên bo mạch chủ máy chủ bị trôi lệch (*clock drift*) khoảng `10–50` phần triệu giây theo nhiệt độ phòng máy. Khi dịch vụ đồng bộ thời gian **NTP (*Network Time Protocol*)** điều chỉnh đồng hồ lùi ngược lại (*step backward*) để bù trôi, đồng hồ vật lý trên cùng một nút có thể **nhảy lùi về quá khứ**! Nếu máy A có đồng hồ chạy nhanh hơn máy B `80 ms`, giao dịch xảy ra sau ở máy B vẫn có nhãn thời gian nhỏ hơn giao dịch xảy ra trước ở máy A — dẫn tới chiến lược Last-Write-Wins dùng đồng hồ vật lý **lặng lẽ nuốt mất dữ liệu ghi mới hơn**! (Ngay cả Google Spanner với **TrueTime** phải trang bị đồng hồ nguyên tử và ăng-ten GPS trong từng trung tâm dữ liệu để kẹp sai số đồng hồ vào một khoảng chặn biết trước `[earliest, latest]`, rồi vẫn phải chờ hết khoảng bất định $\Delta t \approx 1\text{–}7\text{ ms}$ mới dám công bố giao dịch hoàn tất).
+3. **Đồng hồ Logic Lamport & Đồng hồ Vector (*Lamport & Vector Clocks*)**: Khi không tin được thời gian vật lý, Leslie Lamport (1978) đã thay thế thời gian tuyệt đối bằng **quan hệ thứ tự nhân–quả (*Happened-Before*, ký hiệu $a \rightarrow b$)**:
+   - **Đồng hồ Lamport (`LamportClock`)**: Mỗi nút giữ một bộ đếm nguyên tăng đơn điệu $L_i$. Khi có sự kiện cục bộ hoặc gửi tin nhắn, nút tăng $L_i \leftarrow L_i + 1$ và đính kèm $L_i$ vào thông điệp. Khi nhận thông điệp mang nhãn $t$, nút cập nhật $L_j \leftarrow \max(L_j, t) + 1$. Tính chất bảo toàn: nếu $a \rightarrow b$ thì chắc chắn $L(a) < L(b)$. Tuy nhiên chiều ngược lại **không đúng**: thấy $L(x) < L(y)$ không có nghĩa là $x$ gây ra $y$, vì hai sự kiện hoàn toàn độc lập ở hai nút không giao tiếp với nhau vẫn có thể có nhãn số khác nhau!
+   - **Đồng hồ Vector (`VectorClock`)**: Để phân biệt rành mạch giữa **nhân–quả ($A \rightarrow B$)** và **xung đột đồng thời ($A \parallel B$)**, mỗi nút lưu một ánh xạ bộ đếm cho từng nút trong cụm (`BTreeMap<u64, u64>`). Khi nút $k$ ghi sự kiện mới, nó tăng phần tử tại khóa $k$; khi đồng bộ với bản sao khác, nó lấy cực đại từng thành phần (*element-wise max*). Cho hai vector $V_A$ và $V_B$:
+     - $V_A = V_B$ khi mọi thành phần bằng nhau (`CausalOrder::Equal`).
+     - $V_A < V_B$ (`Before`) nếu mọi thành phần $V_A[i] \le V_B[i]$ và tồn tại ít nhất một nút $j$ mà $V_A[j] < V_B[j]$.
+     - Ngược lại, nếu tồn tại nút $i$ có $V_A[i] > V_B[i]$ đồng thời nút $j$ khác có $V_A[j] < V_B[j]$, hai phiên bản chắc chắn phát sinh độc lập trên hai nhánh mạng bị chia cắt (`CausalOrder::Concurrent`) — bắt buộc phải giữ lại làm hai anh em xung đột (*siblings*) để ứng dụng hoặc cấu trúc CRDT hợp nhất thay vì âm thầm ghi đè!
+4. **Định lý Bất khả thi FLP (*FLP Impossibility Result*, Fischer–Lynch–Paterson 1985)**: Trước khi đi tới CAP và Raft, cần khắc ghi ranh giới toán học tối hậu của ngành phân tán: *"Trong một mô hình mạng bất đồng bộ hoàn toàn (nơi thông điệp có thể bị trì hoãn lâu tùy ý nhưng không mất hẳn), nếu chỉ cần có khả năng **một** nút bị sập âm thầm không thể phân biệt với một nút chạy chậm, thì **không một thuật toán đồng thuận tất định nào** có thể đồng thời bảo đảm cả hai tính chất: **Tính An toàn (Safety — không bao giờ quyết định sai hoặc hai giá trị khác nhau)** và **Tính Sống (Liveness — mọi nút khỏe mạnh cuối cùng đều quyết định xong trong thời gian hữu hạn)**."*
+   - Hệ quả thực tiễn cực kỳ quan trọng lên kiến trúc Raft: vì không thể đánh bại FLP trong môi trường bất đồng bộ tuyệt đối, mọi thuật toán đồng thuận sản xuất (Paxos, Raft, Zab) đều **ưu tiên tuyệt đối Tính An toàn (`Safety`) trong mọi điều kiện mạng hỗn loạn**, và **tách rời Tính Sống (`Liveness`) sang giả định *Đồng bộ từng phần (Partial Synchrony)* kết hợp yếu tố bất định (thời gian chờ bầu cử ngẫu nhiên hoặc lệch pha)**! Nói cách khác: dù mạng có bị kẻ xấu làm chậm hay chia cắt hỗn loạn đến đâu, Raft **không bao giờ** cam kết sai hai giá trị mâu thuẫn; khi mạng đủ ổn định trong một cửa sổ ngắn vượt quá *election timeout*, hệ thống chắc chắn bầu được Leader và tiếp tục tiến lên.
 
 ---
 
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
+### 2. Định lý CAP (Gilbert & Lynch), Mô hình PACELC & Toán học Giao nhau Quorum
 
-Dưới đây là mã nguồn Rust hoàn chỉnh hiện thực hóa một **Động cơ Đồng thuận Raft thu nhỏ (Educational Raft Consensus Simulation)**: Mô phỏng 3 vai trò (Follower, Candidate, Leader), cơ chế tính toán nhiệm kỳ (Term), quy tắc bầu cử đạt ngưỡng quá bán Quorum ($\lfloor N/2 \rfloor + 1$) kèm hạn chế bầu cử, RPC `AppendEntries` chỉ cắt nhật ký khi có xung đột, và luật cam kết theo từng chỉ số chỉ cho bản ghi của term hiện tại. Mạng được mô phỏng bằng lời gọi hàm trực tiếp, không có luồng hay đồng hồ thật:
+Năm 2000, Eric Brewer nêu ra phỏng đoán CAP, và năm 2002, Seth Gilbert cùng Nancy Lynch đã chứng minh chặt chẽ thành **Định lý CAP**: một kho dữ liệu phân tán chỉ có thể bảo đảm tối đa hai trong ba thuộc tính sau đây khi hệ thống đối diện với sự cố mạng:
+
+1. **Tính Nhất quán (*Consistency — `C`*, chính xác là *Linearizability / Atomic Consistency*)**: Cần phân biệt dứt khoát khái niệm `C` trong CAP với chữ `C` trong ACID ở [Chương 35](./chuong_35.md) (*Consistency* trong ACID là bảo toàn ràng buộc toàn vẹn nghiệp vụ như khóa ngoại hay tổng tiền bảo toàn). Trong Định lý CAP, `C` có nghĩa là **Nhất quán tuyến tính**: mọi thao tác đọc ghi trên toàn bộ các nút phải hành xử như thể chỉ có **duy nhất một bản sao dữ liệu duy nhất**, và ngay tại thời điểm một thao tác ghi trả về thành công cho khách hàng theo thời gian thực, mọi thao tác đọc bắt đầu ngay sau mốc thời gian đó (dù gửi tới bất kỳ nút nào trong cụm) **bắt buộc** phải nhìn thấy giá trị mới đó hoặc giá trị mới hơn nữa — tuyệt đối không được phép trả về dữ liệu cũ!
+2. **Tính Sẵn sàng (*Availability — `A`*)**: Mọi yêu cầu gửi tới một nút **không bị sập** trong cụm đều phải nhận được phản hồi thành công (không trả lỗi dịch vụ tạm ngưng, không timeout vô hạn) trong một khoảng thời gian hữu hạn — **chú ý**: Định lý CAP không đòi hỏi giá trị trả về của hệ `AP` phải mới nhất, miễn là nút còn sống chịu trả lời! (Khái niệm `Availability` của CAP khắt khe hơn khái niệm SLA $99{,}99\%$ thông thường: nếu có `100` nút và `99` nút vẫn phục vụ bình thường nhưng `1` nút bị cô lập từ chối phục vụ để giữ an toàn dữ liệu, hệ thống đó **đã vi phạm chữ `A` của CAP**!).
+3. **Tính Chịu đựng Phân rã Mạng (*Partition Tolerance — `P`*)**: Hệ thống tiếp tục vận hành đúng cam kết bất chấp số lượng gói tin bị mạng làm rơi hoặc trì hoãn tùy ý giữa các phân nhóm nút.
+
+Vì hệ thống vật lý đặt qua mạng không bao giờ triệt tiêu được `P` (dây cáp có thể đứt, card mạng có thể treo, chuyển mạch có thể mất gói), không tồn tại hệ thống phân tán thực thụ nào gọi là `"CA"` khi mạng bị chia cắt. Khi `P` xảy ra, kiến trúc sư chỉ có hai con đường duy nhất: **CP** hoặc **AP**.
+
+Tuy nhiên, một câu hỏi thực tế nảy sinh: *Trong `99,99%` thời gian hệ thống chạy bình thường không có đứt gãy mạng, Định lý CAP không hề nói gì về hành vi của hệ thống!* Để lấp khoảng trống đó, năm 2012 Daniel Abadi đã đề xuất **Mô hình PACELC**:
+> **Nếu có Phân tách mạng (`P`)**, hệ thống phải đánh đổi giữa **Tính Sẵn sàng (`A`)** và **Tính Nhất quán (`C`)**; **Nếu không (`E` — *Else*, mạng bình thường)**, hệ thống vẫn phải đánh đổi giữa **Độ trễ (`L` — *Latency*)** và **Tính Nhất quán (`C`)**!
+
+```text
+MA TRẬN ĐÁNH ĐỔI CAP & PACELC TRONG HỆ THỐNG THỰC TẾ (CÀI ĐẶT TRONG `cap::CapCluster`)
+──────────────────────────────────────────────────────────────────────────────────────────
+                 │ Mạng bình thường (Else - E)     │ Đứt gãy mạng {1,2} | {3,4,5} (P)
+─────────────────┼─────────────────────────────────┼──────────────────────────────────────
+PC / EC (Raft,   │ Đợi đa số ACK (latency = 20u):  │ Nhánh đa số {3,4,5}: phục vụ bình
+etcd, TiKV,      │ Chấp nhận độ trễ RTT đồng bộ để │ thường; Nhánh thiểu số {1,2}:
+CockroachDB)     │ bảo đảm đọc tuyến tính 100%.    │ TRẢ LỖI `PartitionUnavailable` (hy
+                 │                                 │ sinh A tại nhánh cô lập để giữ C!).
+─────────────────┼─────────────────────────────────┼──────────────────────────────────────
+PA / EL          │ Ghi xong ở nút gần nhất là trả  │ CẢ HAI NHÁNH đều chấp nhận ghi mới!
+(Cassandra mặc   │ OK ngay (latency = 1u): cực     │ (A = 100%), nhưng dữ liệu phân kỳ
+định, Dynamo,    │ nhanh nhưng bản sao còn lại     │ thành 2 anh em xung đột đồng thời
+Riak)            │ cập nhật bất đồng bộ phía sau.  │ (cần LWW hoặc Vector Clock / CRDT).
+```
+
+Vũ khí toán học đứng sau mọi hệ thống `CP` (và cấu hình quorum tùy chỉnh $R + W > N$ trong Cassandra/Dynamo) là **Định lý Giao nhau Quá bán (*Quorum Intersection*)**:
+- Đặt $N$ là tổng số nút trong cụm, và $q = \lfloor N / 2 \rfloor + 1$ là kích thước một tập quá bán (*quorum*).
+- Xét hai tập quá bán bất kỳ $Q_1$ và $Q_2$ (chẳng hạn tập nút nhận ghi dữ liệu mới và tập nút tham gia bầu cử hoặc xác nhận đọc tuyến tính). Theo nguyên lý chuồng bồ câu (*Pigeonhole Principle*), vì:
+  $$\lvert Q_1 \rvert + \lvert Q_2 \rvert \ge 2 \left(\left\lfloor \frac{N}{2} \right\rfloor + 1\right) > N$$
+  nên tập hợp giao $Q_1 \cap Q_2$ **luôn chứa ít nhất một nút chung** ($\lvert Q_1 \cap Q_2 \rvert \ge 1$)!
+- Một hệ quả thiết kế trực tiếp từ công thức này giải thích tại sao các cụm Raft, etcd hay ZooKeeper trong thực tế **luôn chọn số nút lẻ (`3`, `5`, `7`) chứ không dùng số chẵn (`2`, `4`, `6`)**:
+  - Cụm `N = 3` nút cần $q = 2$, chịu được $f = \lfloor (3 - 1)/2 \rfloor = 1$ nút chết.
+  - Cụm `N = 4` nút cần $q = 3$, cũng **chỉ chịu được $f = \lfloor (4 - 1)/2 \rfloor = 1$ nút chết** (nếu `2` nút chết chỉ còn `2 < 3`, toàn cụm tê liệt!). Tệ hơn, khi mạng đứt đôi thành `2` nút và `2` nút, **cả hai nửa đều không đạt `3` phiếu nên hệ thống ngừng phục vụ 100%**, trong khi tốn thêm chi phí phần cứng và thêm một lượt sao chép mạng cho nút thứ tư mà không tăng thêm một chút khả năng chịu lỗi nào!
+
+```text
+SƠ ĐỒ THỰC THI `CapCluster` KHI MẠNG CHIA CẮT {1, 2} | {3, 4, 5} (N = 5, QUORUM = 3)
+──────────────────────────────────────────────────────────────────────────────────────────
+  Client ──write(key="bal", val="999")──► [Node 1] (Nhánh thiểu số: chỉ thấy {1, 2})
+    • Nếu mode == CpLinearizable: reachable = 2 < 3
+      └─► TỪ CHỐI NGAY: Err(PartitionUnavailable { reachable: 2, required: 3 })
+          => Bất biến Linearizability ĐƯỢC BẢO TOÀN! Nhánh {3,4,5} vẫn ghi "200" bình thường.
+    • Nếu mode == ApEventual:
+      ├─► Node 1 ghi cục bộ ("milk", vc={1:2}), trả Ok(latency=1u) -> Sẵn sàng 100%!
+      ├─► Node 3 ở nhánh kia ghi ("bread", vc={1:1, 3:1}), trả Ok(latency=1u)
+      └─► Khi heal(): `vc_a.compare(&vc_b)` == `CausalOrder::Concurrent`!
+          Cảnh báo xung đột 2 anh em; `reconcile_lww` chọn theo (lamport_ts, writer_id).
+```
+
+---
+
+### 3. Giải phẫu Raft — Ba Vai trò, Nhiệm kỳ, Bầu cử Quá bán & Hạn chế Nhật ký
+
+Trước năm 2014, **Paxos** (Leslie Lamport) là chuẩn mực đồng thuận duy nhất được giảng dạy rộng rãi, nhưng bản đặc tả gốc (*Single-Decree Paxos*) tách rời khỏi bản mở rộng thực chiến (*Multi-Paxos*) vốn thiếu các chi tiết chuẩn hóa về thay đổi cấu hình thành viên và bầu chọn lãnh đạo ổn định. Các kỹ sư xây dựng Chubby hay Spanner phải tự vá vô số khoảng trống dẫn đến những bản triển khai khó kiểm chứng. Diego Ongaro và John Ousterhout (Stanford, 2014) thiết kế **Raft** với mục tiêu kỹ thuật ngang hàng tính đúng đắn là **Tính dễ hiểu (*Understandability*)**: tách bài toán đồng thuận thành ba bài toán con ít phụ thuộc nhau nhất có thể — **(1) Bầu chọn Leader**, **(2) Sao chép Nhật ký**, và **(3) Bảo đảm An toàn**, đồng thời dùng cấu trúc Leader độc tôn mạnh (*Strong Leader*) nơi dữ liệu chỉ chảy một chiều từ Leader sang Follower.
+
+#### A. Ranh giới Trạng thái Bền vững vs Trạng thái Khả biến (Hình 2, Bài báo Raft)
+
+Một trong những sai lầm nghiêm trọng nhất khi lập trình Raft từ đầu là nhầm lẫn giữa các trường dữ liệu bắt buộc phải ghi xuống đĩa (`fsync`) trước khi trả lời bất kỳ gói tin RPC nào với các trường nằm thuần trên RAM:
+
+| Phân nhóm | Trường dữ liệu trên `RaftNode` | Ý nghĩa & Lý do sống còn |
+|---|---|---|
+| **Bền vững (Disk / `PersistentState`)** | `current_term: u64` | Nhiệm kỳ mới nhất nút từng nhìn thấy (tăng đơn điệu $0, 1, 2\dots$). Đóng vai trò **đồng hồ logic phân vùng (*fencing epoch*)** phát hiện Leader cũ lỗi thời. |
+| **Bền vững (Disk / `PersistentState`)** | `voted_for: Option<u64>` | Mã nút nhận phiếu bầu trong `current_term`. **BẮT BUỘC lưu bền vững trước khi gửi `RequestVoteReply`!** Nếu quên lưu xuống đĩa, nút có thể bầu cho A, sập nguồn, khởi động lại quên mất mình đã bầu rồi bầu tiếp cho B trong **cùng một nhiệm kỳ** — trực tiếp tạo ra hai Leader trong một Term (*Split-Brain*)! |
+| **Bền vững (Disk / `PersistentState`)** | `log: Vec<LogEntry>` | Sổ cái các lệnh `(term, index, command)` (chỉ số logic đánh từ `1`, quy ước `index = 0` có `term = 0`). |
+| **Khả biến mọi nút (RAM)** | `commit_index: u64`, `last_applied: u64` | Chỉ số cao nhất đã biết được cam kết và chỉ số cao nhất đã nạp vào máy trạng thái `KvStateMachine`. Khi khởi động lại sau sự cố, hai chỉ số này bắt đầu lại từ `0` và tự động tăng lại khi nhận nhịp tim từ Leader và chạy lại nhật ký vào `KvStateMachine`. |
+| **Khả biến riêng Leader (RAM)** | `next_index`, `match_index`, `votes_received`, `read_acks` | Chỉ tồn tại khi giữ vai trò Leader/Candidate; bị xóa sạch và khởi tạo lại mỗi lần nhậm chức mới (`next_index = last_log_index + 1`, `match_index = 0`). |
+
+#### B. Vòng đời Ba Vai trò, Nhiệm kỳ & Chống Lặp Phiếu Bầu
+
+```text
+MÁY TRẠNG THÁI CHUYỂN VAI TRÒ TRONG `raft::RaftNode` (AQUASCOPE & QUYỀN CHUYỂN TRẠNG THÁI)
+──────────────────────────────────────────────────────────────────────────────────────────
+                     [Hết election_timeout & không thấy Leader]
+  ┌─────────────────────────┐          (term += 1)          ┌───────────────────────────┐
+  │        FOLLOWER         │ ────────────────────────────► │         CANDIDATE         │
+  │ role = Follower         │                               │ role = Candidate          │
+  │ Chỉ nghe & trả lời RPC  │ ◄──────────────────────────── │ voted_for = Some(self)    │
+  └─────────────────────────┘   Thấy term > current_term    │ votes_received = {self}   │
+               ▲                HOẶC thấy AppendEntries từ  └───────────────────────────┘
+               │                Leader hợp lệ ở term >= cur               │
+               │                                                          │ Đủ votes_received.len()
+               │      Phát hiện RPC / Reply mang                          │ >= quorum(total_nodes)
+               │      `resp.term > self.current_term`                     ▼
+               │                                            ┌───────────────────────────┐
+               └─────────────────────────────────────────── │          LEADER           │
+                                                            │ role = Leader             │
+                                                            │ Đẩy NOOP vào log ở term   │
+                                                            │ hiện tại, phát Heartbeat  │
+                                                            └───────────────────────────┘
+```
+
+Ba quy tắc cốt lõi bảo vệ **Tính An toàn Bầu cử (*Election Safety — tối đa 1 Leader trong mỗi Term*)**:
+
+1. **Mỗi nút chỉ bầu tối đa một phiếu trong một Term (`voted_for`)**: Khi `step_request_vote` nhận yêu cầu ở `req.term == self.current_term`, nút chỉ chấp nhận khi `self.voted_for.is_none() || self.voted_for == Some(req.candidate_id)` (tính lũy đẳng cho phép trả lời lại cùng một ứng viên nếu gói trả lời bị rớt trên mạng, nhưng kiên quyết từ chối mọi ứng viên thứ hai!). Kết hợp với tính chất giao nhau của hai tập quá bán ($\lvert Q_1 \rvert + \lvert Q_2 \rvert > N$), **không thể tồn tại hai Leader cùng đắc cử trong một nhiệm kỳ**.
+2. **Chống lỗi Đếm trùng Phiếu trên Mạng không tin cậy (`HashSet<u64>`)**: Một lỗi lập trình phổ biến (từng tồn tại ở nhiều bản cài đặt sơ khai) là lưu `votes_received: usize` thay vì `HashSet<u64>`. Nếu cụm có `5` nút (cần `3` phiếu), Node 1 tự bầu `1` phiếu rồi nhận được **cùng một gói `RequestVoteReply` từ Node 2 bị mạng nhân bản gửi đến hai lần**, bộ đếm số nguyên thô sẽ cộng thành `1 + 1 + 1 = 3` và Node 1 tự phong làm Leader dù thực tế mới chỉ có **2/5** nút bầu cho nó! Lưu `votes_received: HashSet<u64>` trong `code/ch53/src/main.rs` triệt tiêu hoàn toàn lỗ hổng này.
+3. **Phá thế Chia phiếu (*Split-Vote*) bằng Thời gian chờ Lệch pha (*Staggered / Randomized Election Timeouts*)**: Nếu `3` nút cùng hết hạn `election_timeout` tại đúng một nhịp `tick = 6`, cả `3` cùng tăng lên Term 1, tự bầu cho chính mình rồi từ chối bầu cho hai nút kia -> không ai đạt `2/3` phiếu! Để thoát bế tắc (*livelock*), bài báo Raft dùng thời gian chờ ngẫu nhiên trong dải `[150 ms, 300 ms]`. Trong bộ mô phỏng tất định của chúng ta, hàm `deterministic_timeout(node_id, term)` dùng phép trộn bit `splitmix64` theo `(node_id, term)` sinh ra khoảng chờ lệch nhau giữa các nút (`6..=12` ticks) vừa tránh kẹt chia phiếu vừa tái lập được `100%` trong kiểm thử không dùng `rand` hay `sleep`!
+
+#### C. Hạn chế Bầu cử (*Election Restriction*, §5.4.1)
+
+Vì dữ liệu trong Raft chỉ chảy từ Leader xuống Follower, bất kỳ Leader nào thắng cử **bắt buộc phải đã sở hữu sẵn toàn bộ các bản ghi đã từng được cam kết ở các nhiệm kỳ trước** (*Leader Completeness*). Để bảo đảm điều này mà không cần truyền lại toàn bộ lịch sử nhật ký khi đi xin phiếu, mỗi ứng viên gửi kèm cặp `(last_log_term, last_log_index)` trong gói `RequestVoteReq`. Cử tri chỉ bỏ phiếu khi nhật ký của ứng viên **mới ít nhất bằng** nhật ký của chính cử tri theo phép so sánh từ điển hai tầng (*lexicographical tuple comparison*):
 
 ```rust
-use std::collections::HashMap;
+let candidate_up_to_date =
+    (req.last_log_term, req.last_log_index) >= (self.last_log_term(), self.last_log_index());
+```
 
-/// Ba vai trò khả dĩ của một nút trong cụm đồng thuận Raft
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum RaftRole {
-    Follower,
-    Candidate,
-    Leader,
+Tại sao phải so **`last_log_term` trước**, rồi mới so **`last_log_index`**? Giả sử nút A có nhật ký `[term 1, term 1, term 1]` (dài `3`, nhưng `last_log_term = 1` do bị cô lập từ sớm), còn nút B có nhật ký `[term 1, term 2]` (ngắn hơn, dài `2`, nhưng chứa bản ghi thuộc nhiệm kỳ mới hơn `term 2` vừa được đa số cam kết!). Nếu so độ dài trước, nút A cũ kỹ sẽ đắc cử và ghi đè mất bản ghi của `term 2`! So sánh `term` của bản ghi cuối trước bảo đảm mọi bản ghi đã cam kết trên đa số không bao giờ bị một ứng viên tụt hậu giành quyền.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Một kỹ sư triển khai cụm Raft `5` nút (cần quá bán `3` phiếu) gặp hai tình huống lạ trong nhật ký vận hành:
+1. Sau khi một bộ chuyển mạch mạng gặp lỗi phát lặp gói tin, Node 1 (đang là Candidate ở Term 2) bỗng tuyên bố trở thành Leader dù chỉ có đúng Node 1 và Node 2 trực tuyến trong cùng nhánh mạng bị cô lập (3 nút còn lại `{3, 4, 5}` đang ở phía bên kia đứt cáp). Kiểm tra mã nguồn thấy kỹ sư dùng `self.votes_received += 1` cho biến kiểu `usize` khi nhận `RequestVoteReply`. Hãy giải thích cơ chế khiến Split-Brain xảy ra.
+2. Ở một bản vá khác, một lập trình viên muốn đơn giản hóa bước lưu đĩa bằng cách chỉ gọi `fsync` để lưu `log` xuống ổ đĩa, còn `current_term` và `voted_for` chỉ giữ trên RAM để tăng tốc bầu cử. Khi một nút trong cụm bị sập nguồn rồi khởi động lại trong cùng một Term, bất biến an toàn nào bị phá vỡ?
+
+- **Phân tích**:
+  1. **Lỗ hổng Đếm trùng Phiếu (`Duplicate Vote Amplification`)**: Ở trạng thái ban đầu, Node 1 tự bầu cho chính mình (`votes_received = 1`). Khi Node 2 gửi phản hồi `vote_granted = true` về cho Node 1, mạng làm nhân bản gói tin đó thành hai bản giống hệt nhau. Nếu Node 1 chỉ cộng thô `votes_received += 1` mà không ghi nhớ định danh `voter_id` trong một tập hợp (`HashSet<u64>`), hai gói tin giống nhau từ cùng một Node 2 đẩy bộ đếm lên `1 + 1 + 1 = 3 >= quorum(5)`! Node 1 lên làm Leader ngay trong nhánh thiểu số `{1, 2}`, trong khi nhánh đa số `{3, 4, 5}` cũng bầu ra một Leader thứ hai hợp lệ ở cùng Term 2 — dẫn tới thảm họa **hai Leader trong cùng một nhiệm kỳ**.
+  2. **Phá vỡ Tính An toàn Bầu cử (*Election Safety Violation*)**: Giả sử ở Term 5, cụm 3 nút gồm `{1, 2, 3}` bầu cử: Node 3 bỏ phiếu cho Node 1 (Node 1 thắng cử với `{1, 3}`), nhưng vì `voted_for` không được ghi bền vững xuống đĩa, Node 3 sập nguồn rồi khởi động lại ngay trong Term 5 với `voted_for = None`! Khi Node 2 hết hạn chờ và xin phiếu cũng ở Term 5, Node 3 lại tiếp tục bỏ phiếu cho Node 2 (Node 2 thắng cử với `{2, 3}`), tạo ra **hai Leader đồng thời trong cùng Term 5**. Vì thế, Raft yêu cầu `current_term`, `voted_for` và `log` đều thuộc vùng trạng thái bền vững bắt buộc lưu trước khi trả lời mọi RPC.
+</details>
+
+---
+
+### 4. Sao chép Nhật ký, Log Matching, Quay lui Nhanh & Quy tắc Hình 8
+
+Sau khi thắng cử, Leader tiếp nhận mọi lệnh ghi từ Client (`append_client_command`), gán chỉ số mới `last_log_index + 1` cùng `current_term` vào cuối nhật ký cục bộ, rồi sao chép sang toàn bộ các Follower qua RPC `AppendEntries`. Khung cơ chế sao chép của Raft được neo giữ bởi bốn trụ cột thiết kế chặt chẽ:
+
+#### A. Bất biến Khớp Nhật ký (*Log Matching Property*) & Kiểm tra Điểm neo `(prev_log_index, prev_log_term)`
+
+Bất biến **Log Matching** phát biểu: *Nếu hai nhật ký khác nhau chứa một bản ghi có cùng `index` và cùng `term`, thì (1) chúng lưu cùng một lệnh `command` tại vị trí đó, và (2) toàn bộ phần tiền tố nhật ký từ chỉ số `1` đến `index` trên hai nút là giống hệt nhau từng bản ghi!*
+Tính chất quy nạp toán học này được bảo toàn bởi hai cơ chế đơn giản:
+1. Trong một Term cho trước, chỉ có tối đa một Leader được tạo bản ghi tại một `index` (nên không bao giờ có hai lệnh khác nhau cùng `(term, index)`).
+2. Khi Leader gửi `AppendEntriesReq` bắt đầu tại `next_index[follower]`, nó luôn đính kèm chữ ký của bản ghi đứng **ngay liền trước** là `(prev_log_index, prev_log_term)`. Follower chỉ chấp nhận nối tiếp bản ghi mới nếu trong sổ cái của mình tại `prev_log_index` thực sự tồn tại bản ghi mang đúng `prev_log_term` (hoặc `prev_log_index == 0`). Bằng phép quy nạp ngược về gốc `0`, hễ Follower chấp nhận nối tại `prev_log_index`, toàn bộ tiền tố phía trước tự động khớp với Leader!
+
+#### B. Cắt Xung đột Chọn lọc vs Cắt Mù Quáng & Quay lui Nhanh (*Fast Log Backtracking*, §5.3)
+
+Khi nhận một mảng `entries` hợp lệ sau khi vượt qua kiểm tra `prev_log_index`, Follower **tuyệt đối không được** gọi `self.log.truncate(prev_log_index)` một cách vô điều kiện rồi đẩy toàn bộ `entries` vào! Xét tình huống mạng làm giao chậm gói tin: Leader từng gửi gói A chứa `[entry 1, entry 2]` kèm `leader_commit = 2` (đã thành công), rồi Leader lại ghi thêm `entry 3`, `entry 4` (cũng đã cam kết trên Follower!). Đột nhiên gói A cũ bị trễ trên mạng lúc trước mới bay tới Follower lần nữa. Nếu Follower gọi `log.truncate(0)` trước khi nối `[entry 1, entry 2]`, nó sẽ **xóa sạch `entry 3` và `entry 4` đã cam kết**! Quy tắc chuẩn của Hình 2 Raft (và hàm `step_append_entries` trong `code/ch53/src/main.rs`) bắt buộc phải duyệt từng phần tử:
+- Nếu `self.term_at(entry.index) == Some(entry.term)`: **bỏ qua**, giữ nguyên bản ghi hiện có.
+- Chỉ khi `Some(t)` với `t != entry.term` (**xung đột thực sự**: cùng vị trí, khác nhiệm kỳ), mới `self.log.truncate(entry.index as usize - 1)` để quét sạch phần đuôi rẽ nhánh của Leader cũ đã bị lật đổ, rồi mới đẩy `entry` mới vào!
+
+Tương tự, nếu Follower bị tụt hậu hoặc mang hàng nghìn bản ghi rác từ một Leader cũ bị cô lập, thuật toán cơ bản của Raft lùi `next_index` từng bước một (`next_index -= 1`) mỗi lượt RPC — tốn hàng nghìn lượt khứ hồi mạng (*RTT*) chỉ để tìm lại điểm khớp! Bằng kỹ thuật **Quay lui Nhanh (*Fast Log Backtracking*, §5.3)** được triển khai trực tiếp trong `step_append_entries` và `step_append_entries_response`:
+- Nếu Follower ngắn hơn (`prev_log_index > last_log_index`), Follower báo ngay `conflict_term = None, conflict_index = last_log_index + 1` để Leader nhảy thẳng tới đuôi thực sự của Follower trong **đúng 1 RTT**.
+- Nếu tại `prev_log_index` có xung đột nhiệm kỳ (`c_term != prev_log_term`), Follower quét ngược về **chỉ số đầu tiên** mang nhiệm kỳ `c_term` và trả về `(Some(c_term), first_idx)`. Leader kiểm tra trong sổ của mình: nếu Leader có `c_term` thì nhảy tới ngay sau bản ghi cuối cùng của `c_term` trên Leader; nếu Leader không hề có `c_term` thì nhảy thẳng tới `conflict_index` — nhảy qua **trọn vẹn cả một nhiệm kỳ rác trong duy nhất 1 lượt khứ hồi**!
+
+#### C. Quy tắc Cam kết & Bài học Xương máu Hình 8 (*Raft Figure 8*, §5.4.2)
+
+Đây là bẫy lý thuyết nổi tiếng nhất của thuật toán Raft mà mọi kỹ sư hệ thống phải hiểu thấu đáo từng bước: **Leader tuyệt đối không bao giờ được phép nâng `commit_index` bằng cách đếm số bản sao của một bản ghi thuộc nhiệm kỳ cũ (`term < self.current_term`)!**
+
+Hãy theo dõi từng bước kịch bản 5 bước từ Hình 8 của bài báo Raft (với cụm `5` nút `S1..S5`) để thấy vì sao đếm bản sao cho bản ghi nhiệm kỳ cũ lại phá hủy dữ liệu đã cam kết:
+
+```text
+TRÌNH TỰ THẢM HỌA HÌNH 8 (NẾU LEADER TERM 4 DÁM CAM KẾT BẢN GHI TERM 2 BẰNG ĐẾM BẢN SAO)
+──────────────────────────────────────────────────────────────────────────────────────────
+  (a) Term 2: S1 làm Leader, ghi entry(term=2, idx=2) mới chép sang S2 (2/5 -> chưa commit).
+      S1 sập nguồn!
+  (b) Term 3: S5 thắng cử nhờ phiếu của {S3, S4, S5}, ghi entry(term=3, idx=2) cục bộ rồi SẬP.
+      ┌────┬────┬────┬────┬────┐
+      │ S1 │ S2 │ S3 │ S4 │ S5 │
+  idx1│ t1 │ t1 │ t1 │ t1 │ t1 │
+  idx2│ t2 │ t2 │    │    │ t3 │  <-- Chú ý: idx=2 trên S5 mang term 3!
+      └────┴────┴────┴────┴────┘
+  (c) Term 4: S1 sống lại, thắng cử nhờ {S1, S2, S3} (vì S3 chưa có idx=2 nên S1 mới bằng S3).
+      S1 sao chép entry(term=2, idx=2) sang S3 -> Lúc này entry(term=2, idx=2) đã nằm trên
+      3/5 nút {S1, S2, S3}!
+      ⚠ NẾU S1 CAM KẾT NGAY idx=2 (term 2) TẠI ĐÂY -> THẢM HỌA CHỜ BÙNG NỔ!
+  (d) S1 lại sập trước khi kịp sao chép bản ghi term 4!
+      Ngay sau đó ở Term 5: S5 sống lại xin phiếu của {S2, S3, S4, S5} -> S5 THẮNG CỬ!
+      (Vì trên S2, S3, last_log_term = 2 < S5.last_log_term = 3!! S5 hợp lệ theo §5.4.1!)
+      S5 đắc cử và ghi đè entry(term=3, idx=2) lên toàn bộ S1, S2, S3 -> XÓA MẤT BẢN GHI ĐÃ CAM KẾT!
+  (e) CÁCH SỬA CHUẨN RAFT: Ở bước (c), S1 CHỈ được phép nâng `commit_index` khi chính
+      S1 sao chép một bản ghi THUỘC TERM 4 (hoặc NOOP term 4) sang {S1, S2, S3} (3/5 nút)!
+      Khi idx=3 (term 4) nằm trên 3/5 nút, mọi nút có term 4 ở cuối sẽ CHẶN ĐỨNG S5 (last_term=3)!
+      Lúc đó, idx=2 (term 2) được CAM KẾT GIÁN TIẾP an toàn tuyệt đối 100%!
+```
+
+Quan sát thấy sự kỳ diệu ở bước `(e)`: một khi bản ghi của **nhiệm kỳ hiện tại (`term = 4`)** đã đạt đa số trên `{S1, S2, S3}`, thì bất kỳ ứng viên nào muốn thắng cử sau này (như `S5` mang `last_log_term = 3`) đều **không thể** thắng được đa số phiếu vì có ít nhất một nút trong đa số bầu cử đang giữ bản ghi `term = 4 > 3`! Đồng thời, ngay tại thời điểm bản ghi `term 4` được cam kết ở chỉ số `3`, mọi bản ghi đứng trước nó (kể cả `idx = 2, term = 2`) tự động được bảo vệ vĩnh viễn và được cam kết gián tiếp theo bất biến *Log Matching*. Đây cũng là lý do trong `RaftNode::become_leader`, ngay khi một Leader mới đắc cử, nó lập tức chèn một bản ghi rỗng **`NOOP`** mang `current_term` vào cuối nhật ký: vừa thúc đẩy cam kết gián tiếp các bản ghi còn treo từ nhiệm kỳ trước, vừa mở khóa cho cơ chế đọc tuyến tính `ReadIndex` ngay lập tức mà không cần đợi khách hàng gửi lệnh ghi mới!
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Xét hai đoạn mã minh họa sai lầm kinh điển trong hàm `handle_append_entries` và `advance_commit_index` của Raft:
+
+```rust,ignore
+// Sai lầm A: Follower cắt nhật ký vô điều kiện trước khi nối
+fn apply_entries_buggy(log: &mut Vec<LogEntry>, prev_index: usize, entries: &[LogEntry]) {
+    log.truncate(prev_index);
+    log.extend_from_slice(entries);
 }
 
-/// Một bản ghi nhật ký giao dịch trong sổ cái Raft (index bắt đầu từ 1)
-#[derive(Debug, Clone, PartialEq, Eq)]
+// Sai lầm B: Leader cam kết mọi index đạt đa số mà không kiểm tra term
+fn advance_commit_buggy(
+    log: &[LogEntry],
+    match_index: &HashMap<u64, u64>,
+    commit_index: &mut u64,
+    total_nodes: usize,
+) {
+    for n in ((*commit_index + 1)..=log.len() as u64).rev() {
+        let replicas = 1 + match_index.values().filter(|&&m| m >= n).count();
+        if replicas >= total_nodes / 2 + 1 {
+            *commit_index = n;
+            return;
+        }
+    }
+}
+```
+
+1. Mô tả một chuỗi sự kiện mạng thực tế khiến `apply_entries_buggy` làm mất dữ liệu **đã cam kết** trên một Follower khỏe mạnh.
+2. Nêu chính xác một điều kiện bị thiếu trong `advance_commit_buggy` và hậu quả trực tiếp theo kịch bản Hình 8.
+
+- **Phân tích**:
+  1. **Mất bản ghi đã cam kết do gói tin đến trễ (`Reordered Stale AppendEntries`)**: Giả sử Follower đã nhận trọn vẹn bản ghi `#1, #2, #3` và đã nâng `commit_index = 3`. Trên đường truyền mạng bất đồng bộ, một gói `AppendEntries` cũ hơn (từng được Leader gửi lúc mới chỉ có `prev_index = 0, entries = [entry #1]`) đi lòng vòng rồi mới tới đích muộn hơn. Hàm `apply_entries_buggy` chạy `log.truncate(0)` và nối `[entry #1]` — âm thầm xóa bay hai bản ghi `#2` và `#3` đã được cam kết khỏi nhật ký của Follower! Trong triển khai đúng, Follower phải kiểm tra từng phần tử trong `entries`: bản ghi đã có và trùng `term` thì giữ nguyên, chỉ gọi `truncate` tại đúng điểm đầu tiên có xung đột `existing.term != entry.term`.
+  2. **Thiếu điều kiện `log[n - 1].term == current_term` trong `advance_commit_buggy`**: Không kiểm tra bản ghi tại chỉ số `n` có thuộc nhiệm kỳ hiện tại của Leader hay không, Leader sẽ đếm bản sao và cam kết sớm một bản ghi từ nhiệm kỳ cũ (chẳng hạn bản ghi `term 2` ở bước `(c)` Hình 8), khiến một Leader tương lai từ nhiệm kỳ cao hơn (`term 5`, xuất phát từ nhánh chứa `term 3` đã thắng cử hợp lệ vì `3 > 2`) ghi đè mất dữ liệu vừa được báo thành công cho Client.
+</details>
+
+---
+
+### 5. Đọc Tuyến tính (`ReadIndex`), Chống Đọc Cũ & Kỷ luật Sở hữu Rust 2024
+
+Một hệ thống Raft đảm bảo được mọi thao tác **ghi** đều nhất quán tuyệt đối — nhưng chuyện gì xảy ra nếu khách hàng thực hiện một thao tác **đọc (`GET alice`)**? Rất nhiều người ngây thơ cho rằng: *"Cứ kiểm tra `if node.role == RaftRole::Leader` rồi đọc thẳng từ `node.state_machine` là xong, khỏi cần đi qua mạng!"*
+
+Đây chính là nguyên nhân gây ra sự cố **Stale Read từ Leader Bị Cô lập**: hãy tưởng tượng Node 1 đang làm Leader ở Term 1. Đột ngột mạng bị cắt chia Node 1 vào nhánh thiểu số `{1, 2}`, trong khi `{3, 4, 5}` bầu Node 3 lên làm Leader Term 2 và cam kết ghi `"SET alice 2500"`. Tại thời điểm này, vì cáp bị đứt, Node 1 không hề nhận được bất kỳ gói `AppendEntries` nào từ Node 3! Trong RAM của Node 1, **`node1.role` VẪN LÀ `RaftRole::Leader`**! Nếu có một ứng dụng khách kết nối được tới Node 1 và gửi yêu cầu đọc, Node 1 đọc cục bộ trả về giá trị cũ `"1000"` — vi phạm trực tiếp tính nhất quán tuyến tính (*Linearizability*)!
+
+Trong bài báo Raft (§8) và các hệ thống sản xuất như `etcd`, `TiKV` hay `CockroachDB`, có hai cách xử lý đọc tuyến tính và cách thứ nhất (**`ReadIndex`**) là chuẩn mực an toàn tuyệt đối không phụ thuộc vào độ trôi đồng hồ vật lý:
+
+1. **Giao thức `ReadIndex` (Heartbeat Quorum Barrier — được cài đặt trong `RaftNode::start_read_barrier` và `read_linearizable`)**:
+   - **Bước 1 (Kiểm chứng `committed_in_current_term`)**: Leader mới chỉ được phép phục vụ `ReadIndex` sau khi đã cam kết ít nhất một bản ghi thuộc nhiệm kỳ hiện tại của chính nó (nhờ bản ghi `NOOP` đẩy vào ngay lúc thắng cử). Tại sao? Vì ngay sau khi đắc cử, biến `commit_index` trên Leader có thể vẫn đang giữ giá trị cũ thấp hơn thực tế cụm trước khi nó biết chính xác bản ghi nào đã cam kết!
+   - **Bước 2 (Ghi mốc `read_index = commit_index` và Xác nhận Đa số Nhịp tim)**: Leader ghi nhận một định danh lượt đọc `read_seq`, đặt lại tập `read_acks = {self.node_id}`, rồi gửi một vòng `AppendEntries` (heartbeat) tới tất cả các nút khác. Chỉ khi **nhận đủ quá bán phản hồi ở đúng nhiệm kỳ hiện tại** (`read_acks.len() >= quorum(total_nodes)`), Leader mới chắc chắn tuyệt đối rằng tại khoảnh khắc phát nhịp tim đó, chưa có một Leader nhiệm kỳ cao hơn nào được bầu! (Nếu Node 1 đang bị cô lập trong nhánh thiểu số `{1, 2}`, nó chỉ nhận được tối đa `2/5` phản hồi nên `read_linearizable` trả về `Err(RaftError::ReadQuorumNotVerified)` — chặn đứng hoàn toàn việc đọc dữ liệu cũ!).
+   - **Bước 3 (Đợi áp dụng máy trạng thái)**: Leader đợi `last_applied >= read_index` rồi mới đọc từ `state_machine` trả về cho Client.
+2. **So sánh với `LeaseRead` & `Follower Read`**: Một số hệ thống tối ưu thêm bằng cách dùng **Thuê bao Lãnh đạo (*Leader Lease*)**: Follower cam kết không bầu cho ai khác trong một khoảng thời gian ngắn hơn *election timeout*, cho phép Leader trả lời đọc cục bộ miễn là đồng hồ chưa vượt quá hạn thuê bao. Tuy nhiên, `LeaseRead` đặt niềm tin vào **tốc độ trôi đồng hồ vật lý** giữa các máy chủ: nếu một Leader bị tạm dừng tiến trình (GC / VM live migration) hoặc phần cứng bị lệch đồng hồ nghiêm trọng, tính nhất quán tuyến tính vẫn có nguy cơ bị xuyên thủng. Ngược lại, `ReadIndex` **không hề phụ thuộc đồng hồ vật lý** và chỉ trả chi phí một vòng heartbeat nhẹ không cần ghi đĩa!
+
+```text
+LUỒNG THỰC THI `ReadIndex` & SỞ HỮU DỮ LIỆU TRONG `SimulatedCluster`
+──────────────────────────────────────────────────────────────────────────────────────────
+  Client ──read_linearizable("alice")──► Node 1 (Leader Term 1 cũ, đang bị cô lập ở {1, 2})
+    1. start_read_barrier():
+       • Kiểm tra role == Leader && committed_in_current_term == true
+       • read_seq += 1; read_acks = {1}
+       • Phát AppendEntries(read_seq=1) tới [2, 3, 4, 5]
+    2. Mạng chuyển phát qua `blocked_links`:
+       • Node 2 trả lời thành công -> read_acks = {1, 2} (2 phiếu)
+       • Gói gửi tới 3, 4, 5 bị rơi bởi partition -> dropped_messages += 3!
+    3. read_linearizable("alice"):
+       • read_acks.len() = 2 < quorum(5) = 3!
+       └─► TRẢ LỖI `Err(ReadQuorumNotVerified { acks: 2, required: 3 })` -> CHẶN ĐỌC CŨ!
+  ────────────────────────────────────────────────────────────────────────────────────────
+  (Trong khi đó ở phe đa số {3, 4, 5}: Node 3 thắng cử Term 2, phát NOOP + "SET alice 2500",
+   nhận ACK từ {3, 4, 5} = 3/5 -> read_linearizable("alice") trả Ok(Some("2500"))!)
+```
+
+#### Kỷ luật Sở hữu, Vay mượn & Tính Tất định trong Rust 2024
+
+Khi xây dựng động cơ đồng thuận và bộ mô phỏng mạng trong Rust (`#![forbid(unsafe_code)]`), ba quyết định thiết kế dưới đây giúp tránh hoàn toàn các lỗi kinh điển về bộ nhớ và đồng thời mà không cần tới con trỏ thô hay khóa thô:
+
+1. **Thay Đồ thị Tham chiếu `Rc<RefCell<RaftNode>>` bằng Truyền Thông điệp Rời (`RaftMessage`)**: Trong Java, Go hay Python, các nút thường giữ trực tiếp danh sách con trỏ tới các nút khác và gọi hàm trực tiếp qua lại. Nếu cài như vậy bằng `Rc<RefCell<RaftNode>>` trong Rust, việc một nút gửi `RequestVote` và nút kia phản hồi đệ quy ngay trong cùng ngăn xếp lời gọi sẽ làm nổ `RefCell` (`BorrowMutError` — `panic!` lúc chạy) vì nút đầu tiên vẫn đang bị mượn khả biến! Mô hình đúng trong Rust 2024 là tách bạch hoàn toàn **máy trạng thái thuần túy trên từng `RaftNode`** (nhận đầu vào `Req`/`Tick`, trả về `Vec<RaftMessage>`) khỏi **hàng đợi mạng trung gian `in_flight: VecDeque<RaftMessage>`** trong `SimulatedCluster`. Mỗi lượt rút một `RaftMessage` từ `in_flight`, chỉ **duy nhất một `RaftNode` đích** được mượn khả biến (`self.nodes.get_mut(&to)`), xử lý xong là nhả mượn ngay rồi mới đẩy các thông điệp phản hồi vào hàng đợi.
+2. **Dùng `BTreeMap` / `BTreeSet` thay `HashMap` cho Tác vụ Duyệt Thứ tự Tất định**: Trong Rust, `std::collections::HashMap` sử dụng hàm băm ngẫu nhiên (*RandomState SipHash*) thay đổi thứ tự duyệt phần tử sau mỗi lần chạy chương trình để chống tấn công HashDoS. Nếu bộ mô phỏng cụm duyệt danh sách nút bằng `HashMap::keys()` để chạy từng `tick`, thứ tự gọi nút sẽ thay đổi ngẫu nhiên giữa các lần chạy! Chuyển toàn bộ bảng nút `nodes`, bảng `next_index` / `match_index` và `blocked_links` sang `BTreeMap` / `BTreeSet` bảo đảm **thứ tự thực thi tất định tuyệt đối 100%** ở mọi lần chạy trên cả macOS, Linux lẫn Windows.
+3. **Số học Chỉ số An toàn cho Nhật ký Đánh số từ `1` (`saturating_sub` & `.get()`)**: Đặc tả Raft quy ước chỉ số nhật ký đầu tiên là `1` (cột mốc `0` là gốc ảo có `term = 0`). Khi ánh xạ `index: u64` sang mảng 0-indexed `Vec<LogEntry>` trong Rust, truy cập thô `self.log[index as usize - 1]` sẽ `panic!` ngay lập tức vì **tràn dưới (`underflow`)** nếu `index == 0` hoặc **vượt biên** nếu nhật ký ngắn hơn `index`. Hàm `term_at` và `build_append_entries_for` bắt buộc dùng nhánh kiểm tra `index == 0`, `.get(index as usize - 1)` và `.saturating_sub(1)` để loại bỏ `panic!` ở mọi giá trị biên.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Quan sát hai tình huống sau liên quan tới `ReadIndex` và kiến trúc Rust cho bộ mô phỏng cụm Raft:
+
+1. Một kỹ sư cho rằng: *"Trong `RaftNode::become_leader()`, không cần thiết phải chèn thêm bản ghi rỗng `NOOP` vào nhật ký làm tốn bộ nhớ; cứ giữ nguyên `log` hiện có và cho phép Leader mới xử lý `ReadIndex` ngay khi vừa thắng cử là đủ an toàn!"* Hãy chỉ ra lỗ hổng nếu Leader mới bỏ qua bước cam kết một bản ghi thuộc nhiệm kỳ hiện tại trước khi trả lời `ReadIndex`.
+2. Khi viết hàm chuyển phát tin nhắn trực tiếp giữa hai nút trong `nodes: &mut BTreeMap<u64, RaftNode>`, một lập trình viên viết:
+```rust,ignore
+let leader = nodes.get_mut(&leader_id).unwrap();
+let follower = nodes.get_mut(&follower_id).unwrap();
+let req = leader.build_append_entries_for(follower_id);
+let resp = follower.step_append_entries(req);
+leader.step_append_entries_response(resp);
+```
+Tại sao `rustc` từ chối đoạn mã trên với lỗi `E0499`, và kiến trúc nào giải quyết triệt để vấn đề này?
+
+- **Phân tích**:
+  1. **Lỗ hổng Đọc Cũ trước khi Cam kết trong Nhiệm kỳ Mới**: Khi một Leader mới vừa thắng cử (giả sử ở Term 5), theo Hạn chế bầu cử nó chắc chắn đang giữ mọi bản ghi đã cam kết trước đó trong `self.log` — **nhưng bản thân nó chưa biết chính xác `commit_index` là bao nhiêu** (vì thông tin `commit_index` trước đó chỉ nằm trên RAM của Leader cũ ở Term 4 hoặc đã cao hơn mức Follower mới nhận được!). Do quy tắc Hình 8 **cấm** Leader mới đếm bản sao để nâng `commit_index` cho các bản ghi ở nhiệm kỳ cũ (`term < 5`), nếu không có một bản ghi mới thuộc `Term 5` (chính là `NOOP`) được sao chép quá bán và cam kết, `commit_index` trên Leader mới có thể bị **tụt hậu** phía sau các bản ghi thực sự đã cam kết! Nếu cho phép phục vụ `ReadIndex` ngay lúc đó, `read_index = commit_index` sẽ quá nhỏ và khách hàng sẽ đọc thiếu các giao dịch vừa được cam kết ở nhiệm kỳ trước.
+  2. **Lỗi `E0499` (*Multiple Mutable Borrows*)**: `nodes.get_mut(&leader_id)` giữ một tham chiếu khả biến `&mut BTreeMap` sống xuyên suốt cho tới dòng `leader.step_append_entries_response(resp)`. Trong thời gian đó, lệnh `nodes.get_mut(&follower_id)` cố mượn khả biến cùng một `BTreeMap` lần thứ hai — trình kiểm tra mượn từ chối vì tại lúc biên dịch `rustc` không chứng minh được `leader_id != follower_id` (và việc mượn đồng thời hai phần tử cùng một cây `BTreeMap` vi phạm quy tắc *Aliasing XOR Mutability*). Cách giải quyết sạch sẽ nhất là tách ba bước: (a) mượn ngắn `&nodes[&leader_id]` (hoặc `&mut`) để sinh gói tin `req` rồi **nhả mượn ngay**, (b) mượn `nodes.get_mut(&follower_id)` để chạy `step_append_entries(req)` lấy `resp` rồi **nhả mượn**, và (c) mượn `nodes.get_mut(&leader_id)` để xử lý `resp` — hoặc đẩy mọi thông điệp qua hàng đợi `VecDeque<RaftMessage>` như `SimulatedCluster`.
+</details>
+
+---
+
+### 6. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Cùng một đặc tả thuật toán đồng thuận Raft từ bài báo của Diego Ongaro, mỗi hệ sinh thái ngôn ngữ lại đẩy trách nhiệm phòng vệ lỗi sang một tầng hoàn toàn khác nhau:
+
+| Khía cạnh kỹ thuật | `C / C++` | `Python / JavaScript / Go` | `Rust 2024` |
+|---|---|---|---|
+| **Biểu diễn vai trò & RPC** | Dùng `int role` kèm `switch` thiếu nhánh hoặc `union` C không có tag bảo vệ; dễ đọc nhầm trường khi là Follower/Leader. | Python/JS không kiểm tra kiểu tĩnh ở mọi nhánh thông điệp; Go dùng `interface{}` / `any` hoặc struct phẳng dễ lẫn trường tùy chọn. | **`enum RaftRole` & `enum RaftMessage` (ADT)**: trình biên dịch bắt buộc `match` vét cạn mọi biến thể và tách rành mạch từng kiểu RPC. |
+| **Quản lý Nhật ký & Cắt xung đột** | Con trỏ thô tới bộ đệm log; cắt nhầm chỉ số `0 - 1` gây tràn số không dấu (*unsigned wrap-around*) và đọc ngoài biên bộ nhớ. | Python/JS/Go tự kiểm tra biên mảng lúc chạy (`IndexError`/`panic`), nhưng Go hay chia sẻ ngầm mảng nền (*backing slice aliasing*) khi cắt lát cắt. | **Kiểm tra chỉ số tường minh `.get()`, `.saturating_sub()`, `truncate`**: chặn tràn chỉ số `0` và không bao giờ tạo truy cập ngoài biên (*UB*). |
+| **Thứ tự khóa & Cô lập Trạng thái** | Tự quản lý `pthread_mutex_t` và `condvar`; truyền con trỏ nút qua các luồng rất dễ gây *data race* hoặc lỗi *Use-After-Free*. | Python vướng nút thắt GIL; Go (`etcd/raft` thực tế) cũng phải tự cô lập máy trạng thái khỏi luồng mạng, nhưng con trỏ chia sẻ vẫn dễ rò rỉ dữ liệu nếu quên sao chép. | **Máy trạng thái thuần sở hữu + `BTreeMap` tất định**: lõi Raft không cần `Mutex` hay `unsafe`, hoàn toàn miễn nhiễm *data race* ngay lúc biên dịch. |
+| **Phát hiện Lặp Phiếu & Xung đột** | Dễ dùng bộ đếm thô hoặc bảng băm tự cài lỗi rò rỉ bộ nhớ khi đặt lại nhiệm kỳ. | Dễ dính thứ tự duyệt `dict`/`map` bất định trong Go (cố tình xáo trộn thứ tự duyệt) khiến test tái hiện lỗi chia cắt mạng trở nên chập chờn (*flaky*). | **`HashSet<u64>` chống đếm trùng + `BTreeMap` tất định**: tái hiện chính xác `100%` mọi lỗi mạng và chia cắt cụm qua từng nhịp tick. |
+| **Kiểm thử Sự cố & Thời gian** | Phụ thuộc nhiều vào `usleep`/`clock_gettime`, làm bộ kiểm thử đồng thuận chậm chạp và hay sai lệch trên máy CI. | Hay dùng `time.Sleep` hoặc goroutine thật tạo kiểm thử bất định khó gỡ lỗi khi bị deadlock. | **Nhịp tick logic `step_tick()` + hàng đợi `VecDeque<RaftMessage>`**: tiêm lỗi chia cắt, lặp gói, sập nút trong `0 ms` hoàn toàn tất định. |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Dùng bộ đếm `votes_received: usize` thay vì tập hợp ID nút `HashSet<u64>`**:
+   - ❌ **Đối mẫu**: Tăng `self.votes_received += 1` mỗi khi nhận `vote_granted = true`. Trên mạng thật luôn có khả năng phát lặp gói tin, một Candidate nhận hai bản sao của cùng một lá phiếu từ duy nhất một Follower sẽ đắc cử trái phép ngay trong nhánh thiểu số!
+   - ✅ **Chuẩn mực**: Lưu `votes_received: HashSet<u64>` và kiểm tra `votes_received.len() >= quorum(total_nodes)`. Thao tác `.insert(voter_id)` có tính lũy đẳng tự nhiên, miễn nhiễm tuyệt đối với gói tin trùng lặp.
+2. **Gọi `log.truncate(prev_index)` vô điều kiện trong `AppendEntries`**:
+   - ❌ **Đối mẫu**: Cắt cụt nhật ký ngay tại `prev_log_index` trước khi nối `entries`. Một thông điệp `AppendEntries` cũ đến trễ chứa ít bản ghi hơn sẽ âm thầm xóa sạch các bản ghi mới hơn thậm chí đã được cam kết trên Follower đó.
+   - ✅ **Chuẩn mực**: Duyệt từng phần tử mới đối chiếu với nhật ký hiện có qua `self.term_at(entry.index)`. Nếu `Some(t)` khớp `entry.term` thì giữ nguyên; chỉ gọi `self.log.truncate(entry.index as usize - 1)` tại đúng bản ghi đầu tiên xuất hiện xung đột khác `term`.
+3. **Nâng `commit_index` cho bản ghi thuộc nhiệm kỳ cũ chỉ bằng đếm bản sao**:
+   - ❌ **Đối mẫu**: Quét mọi chỉ số `n` trong nhật ký và cam kết ngay khi thấy quá bán `match_index >= n`, bỏ qua bước kiểm tra `term_at(n) == Some(self.current_term)`. Hệ quả là rơi thẳng vào kịch bản mất dữ liệu ở Hình 8 của Raft.
+   - ✅ **Chuẩn mực**: Chỉ nâng `commit_index` khi chính bản ghi tại `n` mang đúng `self.current_term` đã nằm trên đa số, kết hợp tự động chèn bản ghi `NOOP` ngay lúc `become_leader` để cam kết gián tiếp an toàn mọi bản ghi còn lại từ nhiệm kỳ trước.
+4. **Phục vụ đọc trực tiếp khi thấy `role == RaftRole::Leader` mà không kiểm tra `ReadIndex`**:
+   - ❌ **Đối mẫu**: Đọc thẳng từ `state_machine` cục bộ ngay khi `role == Leader`. Khi mạng chia cắt cô lập Leader cũ sang nhánh thiểu số, Leader cũ vẫn giữ cờ `Leader` trên RAM và trả về dữ liệu lỗi thời suốt thời gian bị cắt mạng.
+   - ✅ **Chuẩn mực**: Thực thi hàng rào `start_read_barrier()` (bắt buộc Leader đã cam kết ít nhất một bản ghi trong nhiệm kỳ hiện tại, phát một vòng heartbeat `read_seq` xác nhận đủ `quorum` phản hồi, rồi mới trả dữ liệu từ `read_linearizable()`).
+5. **Dùng `std::thread::sleep` và `HashMap` ngẫu nhiên để kiểm thử cụm Raft**:
+   - ❌ **Đối mẫu**: Sinh `5` luồng OS kèm `thread::sleep(Duration::from_millis(150))` cho mỗi cuộc bầu cử; bộ kiểm thử chạy mất nhiều giây và thường xuyên lỗi ngẫu nhiên khi máy CI bị chậm CPU.
+   - ✅ **Chuẩn mực**: Mô hình hóa thời gian qua nhịp tick logic `step_tick()`, chọn `BTreeMap`/`BTreeSet` cho trạng thái cụm, và chuyển phát thông điệp qua hàng đợi `VecDeque<RaftMessage>` để chạy toàn bộ kịch bản chia cắt, lặp gói và sập nút với tốc độ `0 ms` tất định.
+
+---
+
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
+
+Trước khi khảo sát toàn bộ cấu trúc bốn mô-đun của crate `ch53`, bạn có thể biên dịch và chạy lần lượt `5` thí nghiệm độc lập dưới đây bằng `rustc --edition 2024` (không cần phụ thuộc ngoài) để nắm vững từng mảnh ghép từ đồng hồ logic, CAP/PACELC cho tới toàn bộ máy trạng thái Raft:
+
+### Thí nghiệm 1: Đồng hồ Lamport, Đồng hồ Vector & Hình học Quorum Quá bán
+
+Thí nghiệm này chứng minh cách `VectorClock` phân biệt chính xác quan hệ nhân–quả (`Before`) với xung đột đồng thời (`Concurrent`) trong khi đồng hồ Lamport không phân biệt được, đồng thời kiểm chứng phép giao nhau quá bán $\lvert Q_1 \rvert + \lvert Q_2 \rvert > N$ và nghịch lý cụm số nút chẵn `N = 4`.
+
+```rust
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, PartialEq, Eq)]
+enum Order { Before, After, Equal, Concurrent }
+
+#[derive(Clone, Default)]
+struct VClock(BTreeMap<u64, u64>);
+
+impl VClock {
+    fn inc(&mut self, id: u64) { *self.0.entry(id).or_insert(0) += 1; }
+    fn cmp(&self, other: &Self) -> Order {
+        let keys: BTreeSet<u64> = self.0.keys().chain(other.0.keys()).copied().collect();
+        let (mut le, mut ge) = (true, true);
+        for k in keys {
+            let a = self.0.get(&k).copied().unwrap_or(0);
+            let b = other.0.get(&k).copied().unwrap_or(0);
+            if a > b { le = false; }
+            if a < b { ge = false; }
+        }
+        match (le, ge) {
+            (true, true) => Order::Equal,
+            (true, false) => Order::Before,
+            (false, true) => Order::After,
+            (false, false) => Order::Concurrent,
+        }
+    }
+}
+
+fn quorum(n: usize) -> usize { n / 2 + 1 }
+fn max_faults(n: usize) -> usize { n.saturating_sub(1) / 2 }
+
+fn main() {
+    let mut base = VClock::default();
+    base.inc(1); // sự kiện gốc ở nút 1: {1: 1}
+
+    let mut branch_a = base.clone();
+    branch_a.inc(1); // {1: 2} (xảy ra sau base)
+    assert_eq!(base.cmp(&branch_a), Order::Before);
+
+    let mut branch_b = base.clone();
+    branch_b.inc(2); // {1: 1, 2: 1} (độc lập với branch_a khi đứt mạng!)
+    assert_eq!(branch_a.cmp(&branch_b), Order::Concurrent);
+
+    // Hình học Quorum: cụm 4 nút không chịu lỗi tốt hơn cụm 3 nút!
+    assert_eq!((quorum(3), max_faults(3)), (2, 1));
+    assert_eq!((quorum(4), max_faults(4)), (3, 1));
+    assert!(quorum(5) + quorum(5) > 5);
+    println!("Thi nghiem 1 OK: VectorClock phat hien xung dot & Quorum giao nhau chuan xac.");
+}
+```
+
+### Thí nghiệm 2: Đánh đổi CAP (`CP` vs `AP`) & PACELC Dưới Đứt gãy Mạng
+
+Thí nghiệm này đặt hai cụm `CP` và `AP` trước cùng một sự cố cắt đôi mạng `{1, 2}` và `{3, 4, 5}`: cụm `CP` chịu độ trễ cao hơn khi bình thường (`EC`) và từ chối ghi ở nhánh thiểu số để giữ nguyên vẹn chân lý (`PC`), còn cụm `AP` ghi cục bộ tức thì (`EL`) và tiếp tục phục vụ ở cả hai phía khi chia cắt (`PA`), kéo theo hai bản ghi phân kỳ cần hòa giải.
+
+```rust
+use std::collections::BTreeMap;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode { Cp, Ap }
+
+struct MiniCap {
+    mode: Mode,
+    data: BTreeMap<u64, (u64, &'static str)>, // node_id -> (ts, val)
+    split: bool,
+}
+
+impl MiniCap {
+    fn new(mode: Mode) -> Self {
+        Self { mode, data: (1..=5).map(|id| (id, (0, "init"))).collect(), split: false }
+    }
+    fn reachable(&self, id: u64) -> Vec<u64> {
+        if !self.split { return (1..=5).collect(); }
+        if id <= 2 { vec![1, 2] } else { vec![3, 4, 5] }
+    }
+    fn write(&mut self, coord: u64, ts: u64, val: &'static str) -> Result<u64, &'static str> {
+        let peers = self.reachable(coord);
+        if self.mode == Mode::Cp {
+            if peers.len() < 3 { return Err("PartitionUnavailable"); }
+            for p in &peers { self.data.insert(*p, (ts, val)); }
+            return Ok(20); // PACELC (EC): chịu trễ RTT để đồng bộ đa số
+        }
+        for p in &peers { self.data.insert(*p, (ts, val)); }
+        Ok(1) // PACELC (EL/PA): phản hồi ngay ở nút cục bộ
+    }
+}
+
+fn main() {
+    let mut cp = MiniCap::new(Mode::Cp);
+    let mut ap = MiniCap::new(Mode::Ap);
+    assert_eq!(cp.write(1, 1, "v1"), Ok(20));
+    assert_eq!(ap.write(1, 1, "v1"), Ok(1));
+
+    cp.split = true;
+    ap.split = true;
+    assert_eq!(cp.write(1, 2, "minority_bad"), Err("PartitionUnavailable"));
+    assert_eq!(cp.write(3, 2, "majority_ok"), Ok(20));
+
+    // AP cho cả hai phía ghi: dữ liệu hai bên lệch nhau!
+    assert_eq!(ap.write(1, 2, "cart_A"), Ok(1));
+    assert_eq!(ap.write(3, 2, "cart_B"), Ok(1));
+    assert_ne!(ap.data[&1].1, ap.data[&3].1);
+    println!("Thi nghiem 2 OK: CP bao ve nhat quan thieu so, AP uu tien san sang 100%.");
+}
+```
+
+### Thí nghiệm 3: Bầu cử Raft, Hạn chế Nhật ký & Phòng vệ Lặp Phiếu Bầu
+
+Thí nghiệm này mô phỏng trực tiếp hai chốt an toàn của giai đoạn bầu cử: (a) bộ theo dõi `HashSet<u64>` khiến gói tin bầu lặp từ cùng một nút không bao giờ làm ứng viên đắc cử gian lận ở nhánh thiểu số, và (b) quy tắc so sánh `(last_log_term, last_log_index)` từ chối ứng viên có nhật ký dài hơn nhưng nhiệm kỳ cuối cũ hơn.
+
+```rust
+use std::collections::HashSet;
+
+#[derive(Debug, PartialEq, Eq)]
+enum Role { Follower, Candidate, Leader }
+
+struct Voter {
+    id: u64,
+    term: u64,
+    voted_for: Option<u64>,
+    role: Role,
+    last_idx: u64,
+    last_term: u64,
+    votes: HashSet<u64>,
+}
+
+impl Voter {
+    fn new(id: u64, last_idx: u64, last_term: u64) -> Self {
+        Self { id, term: last_term, voted_for: None, role: Role::Follower, last_idx, last_term, votes: HashSet::new() }
+    }
+    fn start_election(&mut self) {
+        self.role = Role::Candidate;
+        self.term += 1;
+        self.voted_for = Some(self.id);
+        self.votes = HashSet::from([self.id]);
+    }
+    fn receive_vote(&mut self, from: u64, granted: bool, total: usize) {
+        if self.role == Role::Candidate && granted {
+            self.votes.insert(from);
+            if self.votes.len() >= total / 2 + 1 { self.role = Role::Leader; }
+        }
+    }
+    fn request_vote(&mut self, cid: u64, cterm: u64, c_idx: u64, c_term: u64) -> bool {
+        if cterm < self.term { return false; }
+        if cterm > self.term { self.term = cterm; self.role = Role::Follower; self.voted_for = None; }
+        let up_to_date = (c_term, c_idx) >= (self.last_term, self.last_idx);
+        if up_to_date && (self.voted_for.is_none() || self.voted_for == Some(cid)) {
+            self.voted_for = Some(cid);
+            true
+        } else { false }
+    }
+}
+
+fn main() {
+    let mut cand = Voter::new(1, 2, 2);
+    cand.start_election();
+    // Mạng lặp gói bầu từ Node 2 hai lần -> chỉ được tính 1 phiếu (tổng 2/5, chưa thắng!)
+    cand.receive_vote(2, true, 5);
+    cand.receive_vote(2, true, 5);
+    assert_eq!(cand.role, Role::Candidate);
+    cand.receive_vote(3, true, 5);
+    assert_eq!(cand.role, Role::Leader);
+
+    // Hạn chế bầu cử: ứng viên có nhật ký dài (idx=10) nhưng term=1 vẫn thua cử tri có (idx=2, term=2)
+    let mut voter = Voter::new(4, 2, 2);
+    assert!(!voter.request_vote(5, 9, 10, 1));
+    assert!(voter.request_vote(1, 9, 2, 2));
+    println!("Thi nghiem 3 OK: Chong lap phieu bang HashSet & Han che bau cu §5.4.1.");
+}
+```
+
+### Thí nghiệm 4: Cắt Xung đột Chọn lọc, Quay lui Nhanh & Quy tắc Hình 8
+
+Thí nghiệm này kiểm chứng cả ba bất biến sao chép nhật ký Raft: (1) gói tin cũ đến trễ không xóa bản ghi mới hơn trên Follower, (2) khi lệch ở vị trí khác `term`, Follower báo `conflict_index` để Leader nhảy qua cả nhiệm kỳ rác trong một bước, và (3) Leader mới không cam kết bản ghi của nhiệm kỳ cũ bằng đếm bản sao cho tới khi có một bản ghi thuộc nhiệm kỳ hiện tại đạt quá bán.
+
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Entry { term: u64, index: u64, cmd: &'static str }
+
+fn append_entries_selective(log: &mut Vec<Entry>, prev_idx: u64, prev_term: u64, entries: &[Entry]) -> Result<(), u64> {
+    if prev_idx > 0 && log.get(prev_idx as usize - 1).map(|e| e.term) != Some(prev_term) {
+        let bad = log.get(prev_idx as usize - 1).map(|e| e.term);
+        let mut first = prev_idx.min(log.len() as u64 + 1);
+        while first > 1 && log.get(first as usize - 2).map(|e| e.term) == bad { first -= 1; }
+        return Err(first); // Gợi ý conflict_index để Leader nhảy qua cả term xung đột!
+    }
+    for e in entries {
+        match log.get(e.index as usize - 1).map(|x| x.term) {
+            Some(t) if t == e.term => continue, // Giữ nguyên nếu đã khớp!
+            Some(_) => { log.truncate(e.index as usize - 1); log.push(e.clone()); }
+            None => log.push(e.clone()),
+        }
+    }
+    Ok(())
+}
+
+fn commit_rule_fig8(log: &[Entry], cur_term: u64, replicas_for_n: &[usize], quorum: usize) -> u64 {
+    for idx in (1..=log.len() as u64).rev() {
+        if log[idx as usize - 1].term == cur_term && replicas_for_n[idx as usize - 1] >= quorum {
+            return idx;
+        }
+    }
+    0
+}
+
+fn main() {
+    // 1. Gói tin cũ không cắt bản ghi mới hơn đã có trên Follower
+    let mut follower = vec![Entry { term: 1, index: 1, cmd: "a" }, Entry { term: 1, index: 2, cmd: "b" }];
+    append_entries_selective(&mut follower, 0, 0, &[Entry { term: 1, index: 1, cmd: "a" }]).unwrap();
+    assert_eq!(follower.len(), 2);
+
+    // 2. Quay lui nhanh nhảy qua cụm xung đột term=2 (index 2, 3, 4)
+    let mut diverged = vec![
+        Entry { term: 1, index: 1, cmd: "a" },
+        Entry { term: 2, index: 2, cmd: "x" },
+        Entry { term: 2, index: 3, cmd: "y" },
+        Entry { term: 2, index: 4, cmd: "z" },
+    ];
+    let err_idx = append_entries_selective(&mut diverged, 4, 4, &[]).unwrap_err();
+    assert_eq!(err_idx, 2); // Nhảy thẳng từ 4 về đầu term 2 tại index 2!
+
+    // 3. Quy tắc Hình 8: Leader term 4 không được cam kết bản ghi term 2 dù đã nằm trên 2/3 nút
+    let log = vec![Entry { term: 1, index: 1, cmd: "a" }, Entry { term: 2, index: 2, cmd: "b" }];
+    assert_eq!(commit_rule_fig8(&log, 4, &[2, 2], 2), 0);
+    let mut log2 = log;
+    log2.push(Entry { term: 4, index: 3, cmd: "NOOP" });
+    assert_eq!(commit_rule_fig8(&log2, 4, &[2, 2, 2], 2), 3); // Cam kết gián tiếp cả 1, 2!
+    println!("Thi nghiem 4 OK: Cat xung dot chon loc, Quay lui nhanh & Luat Hinh 8.");
+}
+```
+
+### Thí nghiệm 5: Hàng rào Đọc Tuyến tính `ReadIndex` Chặn Stale Read Khi Bị Cô lập
+
+Thí nghiệm cuối mô phỏng một Leader vừa bị chia cắt khỏi đa số vẫn giữ vai trò `Leader` trong bộ nhớ, nhưng khi nhận yêu cầu đọc phải phát một vòng heartbeat `read_seq` xác nhận đa số: thiếu phản hồi quá bán, lệnh đọc bị từ chối sạch sẽ để tránh trả về dữ liệu cũ.
+
+```rust
+use std::collections::HashSet;
+
+struct PartitionedLeader {
+    id: u64,
+    is_leader: bool,
+    committed_cur_term: bool,
+    read_seq: u64,
+    acks: HashSet<u64>,
+    val: &'static str,
+}
+
+impl PartitionedLeader {
+    fn begin_read(&mut self) -> u64 {
+        self.read_seq += 1;
+        self.acks = HashSet::from([self.id]);
+        self.read_seq
+    }
+    fn on_ack(&mut self, peer: u64, seq: u64) {
+        if seq == self.read_seq { self.acks.insert(peer); }
+    }
+    fn complete_read(&self, quorum: usize) -> Result<&'static str, &'static str> {
+        if !self.is_leader || !self.committed_cur_term { return Err("NotReadyLeader"); }
+        if self.acks.len() < quorum { return Err("ReadQuorumNotVerified"); }
+        Ok(self.val)
+    }
+}
+
+fn main() {
+    let mut leader = PartitionedLeader {
+        id: 1, is_leader: true, committed_cur_term: true, read_seq: 0, acks: HashSet::new(), val: "1000",
+    };
+    // Khi bị cô lập cùng Node 2 (chỉ 2/5 nút nghe thấy nhau), ReadIndex chặn đọc cũ!
+    let seq1 = leader.begin_read();
+    leader.on_ack(2, seq1);
+    assert_eq!(leader.complete_read(3), Err("ReadQuorumNotVerified"));
+
+    // Khi nối lại mạng và nhận thêm ACK từ Node 3 (đủ 3/5), đọc thành công!
+    let seq2 = leader.begin_read();
+    leader.on_ack(2, seq2);
+    leader.on_ack(3, seq2);
+    assert_eq!(leader.complete_read(3), Ok("1000"));
+    println!("Thi nghiem 5 OK: ReadIndex chan stale read o nhanh thieu so.");
+}
+```
+
+> **Mã nguồn chuẩn thực hành đầy đủ ([`code/ch53/src/main.rs`](./code/ch53/src/main.rs))**: Hiện thực hóa trọn vẹn hệ thống bốn mô-đun `clock`, `cap`, `raft` và `cluster` bằng **100% Rust 2024 thuần `std` (`#![forbid(unsafe_code)]`, `0` `#[allow(dead_code)]`, `0` cảnh báo biên dịch, chạy tất định ở `0 ms` không `thread::sleep`)** kèm **26 unit tests** kiểm chứng toàn bộ bất biến an toàn.
+
+---
+
+### Giải phẫu Kiến trúc Crate `ch53` & các Bất biến Thiết kế
+
+Toàn bộ mã nguồn [`code/ch53/src/main.rs`](./code/ch53/src/main.rs) được tổ chức thành bốn mô-đun có ranh giới trách nhiệm rành mạch (đồng thời tái xuất `RaftRole`, `LogEntry`, `RaftNode`, `quorum` và `max_crash_faults` ở gốc crate để giữ giao diện trực tiếp gọn gàng):
+
+1. **Mô-đun `clock` (`LamportClock`, `VectorClock`, `CausalOrder`)**:
+   - Đóng vai trò nền tảng thứ tự logic phi vật lý. `LamportClock` bảo đảm bất biến $a \rightarrow b \implies L(a) < L(b)$, trong khi `VectorClock` dùng `BTreeMap<u64, u64>` so sánh từng thành phần trên hợp khóa hai phía để phân tách bốn quan hệ `Before`, `After`, `Equal` và `Concurrent` (`lamport_and_vector_clock_detect_causality_and_concurrency`).
+2. **Mô-đun `cap` (`ConsistencyMode`, `CapCluster`, `CapError`, `VersionedValue`, `ReadOutcome`, `WriteReceipt`)**:
+   - Đối chiếu trực tiếp mô hình **CAP** và **PACELC** trên cùng một kịch bản cụm nhiều bản sao (`cap_cp_mode_rejects_minority_writes_and_preserves_consistency`, `cap_ap_mode_accepts_minority_writes_and_exposes_divergent_siblings`, `pacelc_tradeoff_shows_lower_latency_in_ap_when_unpartitioned`).
+   - Hỗ trợ cắt đứt và hàn gắn mạng có chủ đích, theo dõi anh em xung đột đồng thời qua `detect_concurrent_siblings` và hợp nhất bằng `reconcile_lww` dựa trên bộ khóa `(lamport_ts, writer_id)` có gộp `VectorClock`.
+   - Cung cấp công thức `quorum` và `max_crash_faults` chứng minh đặc tính giao nhau quá bán và lý do cụm số chẵn `N = 4` không tăng khả năng chịu lỗi so với `N = 3` (`quorum_and_even_cluster_fault_tolerance_bounds`).
+3. **Mô-đun `raft` (`RaftNode`, `RaftRole`, `LogEntry`, `PersistentState`, `KvStateMachine`, `RaftError`, các kiểu RPC `RequestVote*`/`AppendEntries*`, `RaftMessage`)**:
+   - Hiện thực hóa đầy đủ trạng thái Hình 2 của Raft, tách rành mạch `PersistentState` (`current_term`, `voted_for`, `log`) khỏi phần khả biến và hỗ trợ phục hồi nút qua `RaftNode::restore` (`crash_and_restart_preserves_voted_for_and_replays_kv_state_machine`).
+   - Tích hợp `votes_received: HashSet<u64>` chặn đếm trùng phiếu bầu lặp trên mạng (`duplicate_vote_response_does_not_double_count_toward_quorum`), hạn chế bầu cử §5.4.1 (`election_rejects_candidate_with_stale_log_term_or_shorter_log`, `election_grants_vote_to_higher_last_log_term_even_if_shorter`), từ chối Leader lỗi thời (`stale_leader_with_lower_term_is_rejected`, `heartbeat_from_newer_term_clears_old_vote_and_demotes_candidate`).
+   - Triển khai cắt xung đột chọn lọc tránh xóa nhầm bởi gói tin cũ (`stale_append_entries_does_not_truncate_committed_entries`, `conflicting_suffix_is_replaced_on_term_mismatch`), quay lui nhanh §5.3 qua `conflict_term`/`conflict_index` (`fast_log_backtracking_jumps_over_entire_conflicting_term`), quy tắc cam kết Hình 8 chỉ đếm bản sao thuộc nhiệm kỳ hiện tại (`commits_per_index_not_whole_log`, `figure_8_old_term_entry_not_committed_by_counting_replicas`), tự chèn `NOOP` khi thắng cử, và đọc tuyến tính qua hàng rào `ReadIndex` (`start_read_barrier` / `read_linearizable`, `deposed_partitioned_leader_cannot_serve_stale_linearizable_reads`).
+4. **Mô-đun `cluster` (`SimulatedCluster`)**:
+   - Điều phối toàn bộ nút trong `BTreeMap<u64, RaftNode>` và hàng đợi thông điệp tất định `VecDeque<RaftMessage>`, hỗ trợ tiêm sự cố chia cắt mạng (`partition` / `heal_partition`), nhân bản gói tin (`duplicate_next_message`), sập và khởi động lại nút (`crash_node` / `restart_node`).
+   - Cung cấp bộ kiểm tra `check_invariants()` kiểm chứng đồng thời cả năm bất biến cốt lõi (**Election Safety**, **Log Bounds**, **Log Matching**, **State Machine Safety**, và **Leader Completeness**) qua hàng loạt sự cố dây chuyền (`cluster_elects_single_leader_and_replicates_kv_commands`, `split_brain_partition_blocks_minority_and_allows_majority_progress`, `cluster_heals_divergent_minority_and_converges_state_machine`, `invariants_hold_across_cascading_leader_failovers`, cùng bài kiểm thử đa luồng cô lập cho Unix `unix_threaded_cluster_observer_maintains_raft_invariants`).
+
+---
+
+## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
+
+Khi cài đặt các bộ mô phỏng hệ phân tán, máy trạng thái Raft và bộ nhớ đệm nhật ký bằng Rust 2024, năm mã lỗi `rustc` dưới đây xuất hiện thường xuyên nhất do ràng buộc sở hữu (*Ownership*) và mượn độc quyền (*Aliasing XOR Mutability*):
+
+| Mã lỗi `rustc` | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi | Cách khắc phục chuẩn mực |
+|---|---|---|---|
+| **E0506** | ``cannot assign to `node.current_term` because it is borrowed`` | Giữ tham chiếu bất biến trả về từ phương thức `&self` (mượn **toàn bộ** `RaftNode`) rồi cố gán vào một trường khác như `node.current_term += 1`. | Sao chép hoặc clone dữ liệu cần dùng ra biến cục bộ để kết thúc thời gian sống của tham chiếu trước khi ghi `current_term`. |
+| **E0499** | ``cannot borrow `*nodes` as mutable more than once at a time`` | Mượn khả biến `nodes.get_mut(&leader_id)` và `nodes.get_mut(&peer_id)` đồng thời trên cùng một `BTreeMap` để truyền tin trực tiếp giữa hai nút. | Tách pha: bước 1 chỉ mượn Leader sinh thông điệp rồi nhả mượn; bước 2 mượn Follower xử lý; bước 3 mượn lại Leader nhận phản hồi (hoặc dùng hàng đợi `VecDeque`). |
+| **E0382** | ``use of moved value: `entry` `` | Đẩy `entry: LogEntry` (không cài `Copy`) vào `log.push(entry)` rồi tiếp tục đọc `entry.index` ở dòng sau. | Đọc và lưu `let idx = entry.index;` (vì `u64` có `Copy`) trước khi di chuyển `entry` vào `log`, hoặc truyền `entry.clone()`. |
+| **E0502** | ``cannot borrow `*log` as mutable because it is also borrowed as immutable`` | Vừa duyệt qua `for entry in log.iter()` (mượn bất biến `&Vec`) vừa gọi `log.truncate(cut)` (mượn khả biến `&mut Vec`) ở trong thân vòng lặp. | Quét tìm chỉ số cắt `conflict_idx: Option<usize>` trong vòng lặp bất biến, kết thúc vòng lặp rồi mới gọi `log.truncate(...)`. |
+| **E0507** | ``cannot move out of `batch.entries` which is behind a shared reference`` | Nhận tham chiếu mượn `&AppendBatch` rồi cố di chuyển trường `batch.entries` (`Vec<LogEntry>`) sang một `Vec` đích khác. | Hoặc nhận `batch: AppendBatch` theo giá trị sở hữu toàn phần, hoặc gọi `target.extend_from_slice(&batch.entries)` / `.cloned()`. |
+
+### Chẩn đoán Thực tế từ `rustc --edition 2024` Cho 5 Lỗi Kinh điển
+
+Đoạn mã dưới đây (đặt trong khối ```` ```rust,ignore ```` vì cố tình chứa cả năm vi phạm để tái tạo chẩn đoán thực tế của trình biên dịch) mô phỏng lại chính xác các thao tác dễ vướng nhất khi viết động cơ đồng thuận Raft bằng Rust:
+
+```rust,ignore
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug)]
 pub struct LogEntry {
     pub term: u64,
     pub index: u64,
     pub command: String,
 }
 
-/// Thực thể một nút mạng trong cụm Raft (Raft Cluster Node)
-pub struct RaftNode {
-    pub node_id: u64,
+pub struct RaftDemoNode {
     pub current_term: u64,
-    pub voted_for: Option<u64>,
-    pub role: RaftRole,
     pub log: Vec<LogEntry>,
-    pub commit_index: u64,
-    pub votes_received: usize,
-    /// (Chỉ Leader dùng) chỉ số bản ghi cao nhất đã biết là khớp trên từng Follower
-    pub match_index: HashMap<u64, u64>,
 }
 
-/// Ngưỡng quá bán của CẢ CỤM (tính cả Leader): floor(N/2) + 1
-pub fn quorum(total_nodes: usize) -> usize {
-    total_nodes / 2 + 1
+impl RaftDemoNode {
+    pub fn last_command(&self) -> Option<&String> {
+        self.log.last().map(|e| &e.command)
+    }
 }
 
-impl RaftNode {
-    pub fn new(node_id: u64) -> Self {
-        Self {
-            node_id,
-            current_term: 0,
-            voted_for: None,
-            role: RaftRole::Follower,
-            log: Vec::new(),
-            commit_index: 0,
-            votes_received: 0,
-            match_index: HashMap::new(),
-        }
-    }
+// 1. E0506: Phương thức `&self` mượn toàn bộ struct -> chặn sửa `current_term`
+pub fn step_term_broken(node: &mut RaftDemoNode) {
+    let last_cmd = node.last_command();
+    node.current_term += 1;
+    println!("Lệnh cuối: {:?}", last_cmd);
+}
 
-    pub fn last_log_index(&self) -> u64 {
-        self.log.len() as u64
-    }
+// 2. E0499: Mượn khả biến `nodes` hai lần cùng lúc khi chuyển phát RPC giữa Leader và Follower
+pub fn deliver_broken(nodes: &mut BTreeMap<u64, RaftDemoNode>, leader_id: u64, peer_id: u64) {
+    let leader = nodes.get_mut(&leader_id).unwrap();
+    let follower = nodes.get_mut(&peer_id).unwrap();
+    follower.current_term = leader.current_term;
+}
 
-    pub fn last_log_term(&self) -> u64 {
-        self.log.last().map_or(0, |e| e.term)
-    }
+// 3. E0382: Đọc trường của `entry` sau khi đã Move vào `log.push`
+pub fn append_and_log_broken(log: &mut Vec<LogEntry>, entry: LogEntry) -> u64 {
+    log.push(entry);
+    entry.index
+}
 
-    /// Term của bản ghi tại `index` (index 0 = "trước bản ghi đầu tiên", term 0)
-    fn term_at(&self, index: u64) -> Option<u64> {
-        if index == 0 {
-            Some(0)
-        } else {
-            self.log.get(index as usize - 1).map(|e| e.term)
-        }
-    }
-
-    /// Kích hoạt khi hết thời gian chờ bầu cử (Election Timeout)
-    pub fn handle_election_timeout(&mut self, total_cluster_nodes: usize) {
-        self.role = RaftRole::Candidate;
-        self.current_term += 1;
-        self.voted_for = Some(self.node_id); // Tự bỏ 1 phiếu cho chính mình
-        self.votes_received = 1;
-
-        println!(
-            "    [Node {}] Hết hạn chờ! Chuyển thành CANDIDATE ở Nhiệm kỳ (Term) #{}",
-            self.node_id, self.current_term
-        );
-
-        // Cụm 1 nút: phiếu của chính mình đã đủ quá bán
-        if self.votes_received >= quorum(total_cluster_nodes) {
-            self.become_leader();
-        }
-    }
-
-    /// Ứng viên nhận thêm một phiếu; đủ quá bán thì đắc cử
-    pub fn receive_vote(&mut self, granted: bool, total_cluster_nodes: usize) {
-        if self.role != RaftRole::Candidate || !granted {
-            return;
-        }
-        self.votes_received += 1;
-        if self.votes_received >= quorum(total_cluster_nodes) {
-            println!(
-                "    [Node {}] Nhận đủ {}/{} phiếu quá bán: ĐẮC CỬ LÀM LEADER của Term {}!",
-                self.node_id, self.votes_received, total_cluster_nodes, self.current_term
-            );
-            self.become_leader();
-        }
-    }
-
-    fn become_leader(&mut self) {
-        self.role = RaftRole::Leader;
-        self.match_index.clear();
-    }
-
-    /// Xử lý yêu cầu xin phiếu bầu từ một ứng viên khác (RequestVote RPC)
-    pub fn handle_request_vote(
-        &mut self,
-        candidate_id: u64,
-        candidate_term: u64,
-        candidate_last_log_index: u64,
-        candidate_last_log_term: u64,
-    ) -> bool {
-        // 1. Nếu nhiệm kỳ của ứng viên thấp hơn nhiệm kỳ hiện tại: Từ chối ngay
-        if candidate_term < self.current_term {
-            println!(
-                "    [Node {}] Từ chối bầu cho Node {}: Term {} < Term hiện tại {}",
-                self.node_id, candidate_id, candidate_term, self.current_term
-            );
-            return false;
-        }
-
-        // 2. Nếu nhiệm kỳ của ứng viên cao hơn: Cập nhật nhiệm kỳ và quay về làm Follower
-        if candidate_term > self.current_term {
-            self.current_term = candidate_term;
-            self.role = RaftRole::Follower;
-            self.voted_for = None;
-        }
-
-        // 3. HẠN CHẾ BẦU CỬ (Election Restriction): chỉ bầu cho ứng viên có nhật ký
-        //    "mới ít nhất bằng" của mình — so term bản ghi cuối trước, rồi tới độ dài.
-        //    Nhờ vậy Leader mới luôn chứa mọi bản ghi đã được cam kết.
-        let candidate_up_to_date = (candidate_last_log_term, candidate_last_log_index)
-            >= (self.last_log_term(), self.last_log_index());
-        if !candidate_up_to_date {
-            println!(
-                "    [Node {}] Từ chối bầu cho Node {}: nhật ký của ứng viên cũ hơn (term cuối {}, index cuối {})",
-                self.node_id, candidate_id, candidate_last_log_term, candidate_last_log_index
-            );
-            return false;
-        }
-
-        // 4. Nếu chưa bỏ phiếu cho ai trong nhiệm kỳ này: Đồng ý bỏ phiếu!
-        if self.voted_for.is_none() || self.voted_for == Some(candidate_id) {
-            self.voted_for = Some(candidate_id);
-            println!(
-                "    [Node {}] ĐÃ BỎ PHIẾU ĐỒNG Ý cho Ứng viên Node {} ở Term {}",
-                self.node_id, candidate_id, self.current_term
-            );
-            true
-        } else {
-            false
-        }
-    }
-
-    /// Tiếp nhận lệnh ghi từ Client (Chỉ Leader mới có quyền tiếp nhận)
-    pub fn append_client_command(&mut self, command: &str) -> Result<u64, &'static str> {
-        if self.role != RaftRole::Leader {
-            return Err("Nút này không phải Leader: Từ chối tiếp nhận lệnh ghi!");
-        }
-
-        let new_index = self.last_log_index() + 1;
-        let entry = LogEntry {
-            term: self.current_term,
-            index: new_index,
-            command: command.to_string(),
-        };
-
-        self.log.push(entry);
-        println!(
-            "    [Leader Node {}] Đã thêm lệnh mới vào Log ở index #{}: '{}'",
-            self.node_id, new_index, command
-        );
-
-        Ok(new_index)
-    }
-
-    /// Follower xử lý AppendEntries RPC. Trả `true` nếu nhận thành công.
-    pub fn handle_append_entries(
-        &mut self,
-        leader_term: u64,
-        prev_log_index: u64,
-        prev_log_term: u64,
-        entries: &[LogEntry],
-        leader_commit: u64,
-    ) -> bool {
-        if leader_term < self.current_term {
-            return false; // Leader cũ đã bị lật đổ
-        }
-        if leader_term > self.current_term {
-            // Sang term mới: lá phiếu của term cũ hết hiệu lực. Không xoá thì nút có thể
-            // từ chối nhầm ứng viên hợp lệ ở term mới (hại tính sống, dù vẫn an toàn).
-            self.current_term = leader_term;
-            self.voted_for = None;
-        }
-        self.role = RaftRole::Follower;
-
-        // Kiểm tra tính nhất quán: phải có bản ghi prev_log_index với đúng term
-        if self.term_at(prev_log_index) != Some(prev_log_term) {
-            return false; // Leader sẽ lùi prev_log_index và thử lại
-        }
-
-        // CHỈ cắt nhật ký khi gặp XUNG ĐỘT (cùng index, khác term). Bản ghi đã có và
-        // khớp thì bỏ qua — nếu cắt vô điều kiện, một AppendEntries cũ/đến trễ sẽ xóa
-        // mất các bản ghi phía sau, kể cả bản ghi đã được cam kết.
-        for entry in entries {
-            match self.term_at(entry.index) {
-                Some(term) if term == entry.term => continue,
-                Some(_) => {
-                    self.log.truncate(entry.index as usize - 1);
-                    self.log.push(entry.clone());
-                }
-                None => self.log.push(entry.clone()),
-            }
-        }
-
-        // Cập nhật commit_index theo Leader (không vượt quá bản ghi mới nhất vừa nhận)
-        let last_new_index = prev_log_index + entries.len() as u64;
-        if leader_commit > self.commit_index {
-            self.commit_index = leader_commit.min(last_new_index);
-        }
-        true
-    }
-
-    /// Leader ghi nhận một Follower đã khớp nhật ký tới `match_index`
-    pub fn record_replication(&mut self, follower_id: u64, match_index: u64) {
-        let current = self.match_index.entry(follower_id).or_insert(0);
-        *current = (*current).max(match_index);
-    }
-
-    /// Leader nâng commit_index tới chỉ số N CAO NHẤT thỏa:
-    ///   (a) N đã nằm trên đa số CẢ CỤM (tính cả Leader), và
-    ///   (b) bản ghi N thuộc term HIỆN TẠI của Leader.
-    /// Bản ghi của term cũ không được cam kết bằng cách đếm bản sao (xem Hình 8 trong
-    /// bài báo Raft); chúng được cam kết gián tiếp khi một bản ghi phía sau thuộc term
-    /// hiện tại được cam kết.
-    pub fn advance_commit_index(&mut self, total_nodes: usize) {
-        if self.role != RaftRole::Leader {
-            return;
-        }
-        for n in (self.commit_index + 1..=self.last_log_index()).rev() {
-            if self.term_at(n) != Some(self.current_term) {
-                continue;
-            }
-            let replicas = 1 + self.match_index.values().filter(|&&m| m >= n).count();
-            if replicas >= quorum(total_nodes) {
-                self.commit_index = n;
-                println!(
-                    "    [Leader Node {}] Index #{} có trên {}/{} nút: CAM KẾT tới index #{}!",
-                    self.node_id, n, replicas, total_nodes, n
-                );
-                return;
-            }
+// 4. E0502: Vừa mượn bất biến `&log` để quét xung đột vừa gọi `log.truncate`
+pub fn truncate_conflict_broken(log: &mut Vec<LogEntry>, leader_term: u64) {
+    for entry in log.iter() {
+        if entry.term != leader_term {
+            let cut = entry.index as usize - 1;
+            log.truncate(cut);
         }
     }
 }
 
-fn main() {
-    println!("==================================================================");
-    println!("   ĐỒNG THUẬN PHÂN TÁN RAFT & CAP THEOREM SIMULATION TRONG RUST   ");
-    println!("==================================================================");
-
-    // 1. Khởi tạo một cụm gồm 3 nút mạng phân tán (Node 1, Node 2, Node 3)
-    let total_nodes = 3;
-    let mut node1 = RaftNode::new(1);
-    let mut node2 = RaftNode::new(2);
-    let mut node3 = RaftNode::new(3);
-
-    println!("\n[1] Khởi tạo cụm 3 nút mạng (Tất cả đều là Follower ban đầu):");
-    for node in [&node1, &node2, &node3] {
-        println!(
-            "    - Node {} Role: {:?} | Term: {}",
-            node.node_id, node.role, node.current_term
-        );
-    }
-
-    // 2. Mô phỏng Node 1 bị hết hạn chờ (Election Timeout) và phát động tranh cử
-    println!("\n[2] Node 1 bị Timeout và khởi động tranh cử lãnh đạo (Election):");
-    node1.handle_election_timeout(total_nodes);
-    let (term, last_idx, last_term) = (
-        node1.current_term,
-        node1.last_log_index(),
-        node1.last_log_term(),
-    );
-    let vote_from_2 = node2.handle_request_vote(1, term, last_idx, last_term);
-    node1.receive_vote(vote_from_2, total_nodes);
-    let vote_from_3 = node3.handle_request_vote(1, term, last_idx, last_term);
-    node1.receive_vote(vote_from_3, total_nodes); // đã là Leader: phiếu thừa bị bỏ qua
-    assert_eq!(node1.role, RaftRole::Leader);
-
-    // 3. Client gửi lệnh ghi; Leader sao chép sang Node 2 (Node 3 tạm mất mạng)
-    println!("\n[3] Client gửi giao dịch 'CHUYEN_TIEN_ALICE_TO_BOB_100K' tới Leader:");
-    let log_idx = node1
-        .append_client_command("CHUYEN_TIEN_ALICE_TO_BOB_100K")
-        .unwrap();
-    let entry = node1.log[log_idx as usize - 1].clone();
-    println!("    - Leader Node 1 gửi AppendEntries sang Node 2 (Node 3 mất kết nối)...");
-    let ok = node2.handle_append_entries(node1.current_term, 0, 0, &[entry], node1.commit_index);
-    if ok {
-        node1.record_replication(2, log_idx);
-    }
-
-    // Leader kiểm tra Quorum để quyết định Commit (Node 1 + Node 2 = 2/3)
-    node1.advance_commit_index(total_nodes);
-    assert_eq!(node1.commit_index, log_idx);
-
-    // 4. Node 3 (nhật ký rỗng, tụt hậu) hết hạn chờ và đòi làm Leader của Term 2
-    println!("\n[4] Node 3 (nhật ký rỗng) tranh cử — Hạn chế bầu cử phải chặn nó:");
-    node3.handle_election_timeout(total_nodes);
-    let vote = node2.handle_request_vote(
-        3,
-        node3.current_term,
-        node3.last_log_index(),
-        node3.last_log_term(),
-    );
-    assert!(
-        !vote,
-        "Node 2 giữ bản ghi đã cam kết, không được bầu cho Node 3"
-    );
-    println!("    => Node 3 không thể đắc cử, bản ghi đã cam kết không bị mất.");
-
-    println!("\n==================================================================");
-    println!("   XÁC NHẬN: BẦU CỬ, SAO CHÉP VÀ CAM KẾT ĐÚNG QUY TẮC AN TOÀN RAFT ");
-    println!("==================================================================");
+// 5. E0507: Di chuyển `Vec<LogEntry>` ra khỏi tham chiếu mượn `&AppendBatch`
+pub struct AppendBatch {
+    pub entries: Vec<LogEntry>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(term: u64, index: u64) -> LogEntry {
-        LogEntry {
-            term,
-            index,
-            command: format!("cmd{index}"),
-        }
-    }
-
-    fn leader_with_log(terms: &[u64], current_term: u64) -> RaftNode {
-        let mut node = RaftNode::new(1);
-        node.log = terms
-            .iter()
-            .enumerate()
-            .map(|(i, &t)| entry(t, i as u64 + 1))
-            .collect();
-        node.current_term = current_term;
-        node.role = RaftRole::Leader;
-        node
-    }
-
-    #[test]
-    fn rejects_candidate_with_stale_log() {
-        let mut voter = RaftNode::new(2);
-        voter.log = vec![entry(1, 1), entry(2, 2)];
-        voter.current_term = 2;
-        // Term ứng viên cao hơn nhưng nhật ký thiếu bản ghi term 2
-        assert!(!voter.handle_request_vote(3, 3, 1, 1));
-        // Nhật ký dài bằng nhưng term cuối thấp hơn cũng bị từ chối
-        assert!(!voter.handle_request_vote(3, 3, 5, 1));
-    }
-
-    #[test]
-    fn heartbeat_from_newer_term_clears_old_vote() {
-        let mut node = RaftNode::new(2);
-        // Term 1: đã bầu cho nút 1
-        assert!(node.handle_request_vote(1, 1, 0, 0));
-        // Leader term 2 (không phải nút ta đã bầu) gửi nhịp tim
-        assert!(node.handle_append_entries(2, 0, 0, &[], 0));
-        // Term 3: nút 3 ứng cử — lá phiếu term 1 không được chặn lá phiếu term 3
-        assert!(node.handle_request_vote(3, 3, 0, 0));
-    }
-
-    #[test]
-    fn grants_vote_to_more_up_to_date_candidate() {
-        let mut voter = RaftNode::new(2);
-        voter.log = vec![entry(1, 1), entry(1, 2), entry(1, 3)];
-        // Ngắn hơn nhưng term cuối cao hơn -> mới hơn
-        assert!(voter.handle_request_vote(3, 4, 2, 2));
-    }
-
-    #[test]
-    fn commits_per_index_not_whole_log() {
-        let mut leader = leader_with_log(&[1, 1, 1], 1);
-        leader.record_replication(2, 1); // Follower 2 mới chỉ có index 1
-        leader.advance_commit_index(3);
-        // Bản cũ đặt commit_index = log.len() = 3 dù index 2, 3 chỉ có trên Leader
-        assert_eq!(leader.commit_index, 1);
-        leader.record_replication(3, 3);
-        leader.advance_commit_index(3);
-        assert_eq!(leader.commit_index, 3);
-    }
-
-    #[test]
-    fn old_term_entry_not_committed_by_counting_replicas() {
-        // Leader term 4 mang bản ghi index 2 từ term 2 (Hình 8 bài báo Raft)
-        let mut leader = leader_with_log(&[1, 2], 4);
-        leader.record_replication(2, 2);
-        leader.advance_commit_index(3);
-        assert_eq!(leader.commit_index, 0, "không được cam kết bản ghi term cũ");
-        // Khi một bản ghi term 4 được sao chép quá bán, mọi thứ trước nó cũng cam kết
-        leader.append_client_command("new").unwrap();
-        leader.record_replication(2, 3);
-        leader.advance_commit_index(3);
-        assert_eq!(leader.commit_index, 3);
-    }
-
-    #[test]
-    fn stale_append_entries_does_not_truncate_committed_entries() {
-        let mut follower = RaftNode::new(2);
-        let log = vec![entry(1, 1), entry(1, 2), entry(1, 3)];
-        assert!(follower.handle_append_entries(1, 0, 0, &log, 3));
-        assert_eq!(follower.commit_index, 3);
-        // Một AppendEntries cũ đến trễ chỉ chứa bản ghi 1
-        assert!(follower.handle_append_entries(1, 0, 0, &log[..1], 1));
-        assert_eq!(follower.log.len(), 3);
-        assert_eq!(follower.commit_index, 3);
-    }
-
-    #[test]
-    fn conflicting_suffix_is_replaced() {
-        let mut follower = RaftNode::new(2);
-        follower.log = vec![entry(1, 1), entry(2, 2), entry(2, 3)]; // từ Leader cũ term 2
-        follower.current_term = 2;
-        let fresh = [entry(3, 2)];
-        assert!(follower.handle_append_entries(3, 1, 1, &fresh, 0));
-        assert_eq!(follower.log, vec![entry(1, 1), entry(3, 2)]);
-    }
-
-    #[test]
-    fn rejects_when_prev_entry_missing() {
-        let mut follower = RaftNode::new(2);
-        assert!(!follower.handle_append_entries(1, 5, 1, &[entry(1, 6)], 0));
-        assert!(follower.log.is_empty());
-    }
+pub fn take_entries_broken(batch: &AppendBatch, target: &mut Vec<LogEntry>) {
+    target.extend(batch.entries);
 }
 ```
 
----
+Khi chạy `rustc --edition 2024 --crate-type lib ch53_diag.rs`, trình biên dịch xuất ra nguyên văn thông báo chẩn đoán sau:
 
-## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
+```text
+error[E0506]: cannot assign to `node.current_term` because it is borrowed
+  --> ch53_diag.rs:24:5
+   |
+23 |     let last_cmd = node.last_command();
+   |                    ---- `node.current_term` is borrowed here
+24 |     node.current_term += 1;
+   |     ^^^^^^^^^^^^^^^^^^^^^^ `node.current_term` is assigned to here but it was already borrowed
+25 |     println!("Lệnh cuối: {:?}", last_cmd);
+   |                                 -------- borrow later used here
 
-Dưới đây là các lỗi biên dịch thường gặp nhất khi lập trình các thuật toán đồng thuận và quản lý trạng thái phân tán trong Rust:
+error[E0499]: cannot borrow `*nodes` as mutable more than once at a time
+  --> ch53_diag.rs:31:20
+   |
+30 |     let leader = nodes.get_mut(&leader_id).unwrap();
+   |                  ----- first mutable borrow occurs here
+31 |     let follower = nodes.get_mut(&peer_id).unwrap();
+   |                    ^^^^^ second mutable borrow occurs here
+32 |     follower.current_term = leader.current_term;
+   |                             ------------------- first borrow later used here
 
-| Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
-|---|---|---|---|
-| **E0506** | `` cannot assign to `node.term` because it is borrowed `` | Cố gắng thay đổi một trường trong khi tham chiếu trả về từ một *phương thức* `&self` vẫn còn sống — phương thức mượn *cả* struct. (Mượn trực tiếp hai trường khác nhau `node.log` và `node.term` thì lại hợp lệ: borrow checker tách được từng trường.) | Sao chép/clone giá trị cần dùng ra biến cục bộ trước, hoặc thu hẹp phạm vi sống của tham chiếu. |
-| **E0382** | `` borrow of moved value: `node1` `` | Di chuyển quyền sở hữu (ownership) của nút mạng vào luồng khác mà không dùng con trỏ đếm tham chiếu đa luồng. | Sử dụng con trỏ thông minh (smart pointer) `Arc<Mutex<RaftNode>>` khi chia sẻ một Node qua nhiều luồng mạng. |
-| **E0599** | `` the method `clone` exists for struct `Vec<LogEntry>`, but its trait bounds were not satisfied `` | Cố gắng nhân bản danh sách nhật ký `log.clone()` mà struct chưa triển khai trait `Clone`. | Bổ sung derive tự động: `#[derive(Clone, Debug, PartialEq, Eq)]` lên trên định nghĩa `LogEntry`. |
-| **E0599** | `no method named 'len' found for struct 'LogEntry'` | Gọi nhầm phương thức `.len()` trên một phần tử đơn lẻ thay vì trên mảng vector `self.log`. | Kiểm tra lại cú pháp: Dùng `self.log.len()` để đếm số lượng bản ghi nhật ký. |
+error[E0382]: use of moved value: `entry`
+  --> ch53_diag.rs:38:5
+   |
+36 | pub fn append_and_log_broken(log: &mut Vec<LogEntry>, entry: LogEntry) -...
+   |                                                       ----- move occurs because `entry` has type `LogEntry`, which does not implement the `Copy` trait
+37 |     log.push(entry);
+   |              ----- value moved here
+38 |     entry.index
+   |     ^^^^^^^^^^^ value used here after move
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+37 |     log.push(entry.clone());
+   |                   ++++++++
 
-### Ví dụ phân tích lỗi `E0506` khi vừa giữ tham chiếu vào log vừa thay đổi term:
+error[E0502]: cannot borrow `*log` as mutable because it is also borrowed as immutable
+  --> ch53_diag.rs:46:13
+   |
+43 |       for entry in log.iter() {
+   |       -            ----------
+   |       |            |
+   |       |            immutable borrow occurs here
+   |  _____|            immutable borrow later used here
+   | |
+44 | |         if entry.term != leader_term {
+45 | |             let cut = entry.index as usize - 1;
+46 | |             log.truncate(cut);
+   | |             ^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+47 | |         }
+48 | |     }
+   | |_____- this for loop borrows `*log` immutably, preventing mutation within its body
+   |
+   = help: consider using an index-based loop instead, or collecting modifications into a separate collection
+
+error[E0507]: cannot move out of `batch.entries` which is behind a shared reference
+  --> ch53_diag.rs:57:19
+   |
+57 |     target.extend(batch.entries);
+   |                   ^^^^^^^^^^^^^ move occurs because `batch.entries` has type `Vec<LogEntry>`, which does not implement the `Copy` trait
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+57 |     target.extend(batch.entries.clone());
+   |                                ++++++++
+
+error: aborting due to 5 previous errors
+
+Some errors have detailed explanations: E0382, E0499, E0502, E0506, E0507.
+For more information about an error, try `rustc --explain E0382`.
+```
+
+Phiên bản đã sửa trọn vẹn cả năm lỗi trên theo chuẩn Rust 2024 biên dịch sạch sẽ không một cảnh báo:
 
 ```rust
-struct DemoNode {
-    term: u64,
-    log: Vec<String>,
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug)]
+pub struct LogEntry {
+    pub term: u64,
+    pub index: u64,
+    pub command: String,
 }
 
-impl DemoNode {
-    // Phương thức nhận &self: tham chiếu trả về mượn CẢ node, không chỉ node.log
-    fn first_command(&self) -> Option<&String> {
-        self.log.first()
+pub struct RaftDemoNode {
+    pub current_term: u64,
+    pub log: Vec<LogEntry>,
+}
+
+impl RaftDemoNode {
+    pub fn last_command(&self) -> Option<&String> {
+        self.log.last().map(|e| &e.command)
     }
 }
 
-// Đoạn mã lỗi minh họa E0506:
-fn update_broken(node: &mut DemoNode) {
-    // let first_cmd = node.first_command(); // Mượn bất biến CẢ node
-    // node.term += 1;                       // LỖI E0506: cannot assign to `node.term` because it is borrowed
-    // println!("Lệnh: {:?}", first_cmd);
-    //
-    // (Viết `node.log.first()` trực tiếp thì KHÔNG lỗi: mượn node.log và sửa
-    //  node.term là hai trường tách biệt, borrow checker cho phép.)
+// 1. Khắc phục E0506: clone dữ liệu ra biến riêng để giải phóng mượn `&node`
+pub fn step_term_fixed(node: &mut RaftDemoNode) {
+    let last_cmd = node.last_command().cloned();
+    node.current_term += 1;
+    let _ = last_cmd;
 }
 
-// Cách sửa chữa đúng chuẩn: Sao chép dữ liệu hoặc thu hẹp phạm vi mượn
-fn update_correct(node: &mut DemoNode) {
-    let first_cmd = node.first_command().cloned(); // Sao chép giá trị ra biến riêng
-    node.term += 1;                                // Tham chiếu đã hết hạn: sửa term an toàn
-    println!("Lệnh đã trích xuất: {:?}", first_cmd);
+// 2. Khắc phục E0499: đọc giá trị cần truyền ra trước, rồi mới mượn nút nhận
+pub fn deliver_fixed(nodes: &mut BTreeMap<u64, RaftDemoNode>, leader_id: u64, peer_id: u64) {
+    let leader_term = match nodes.get(&leader_id) {
+        Some(leader) => leader.current_term,
+        None => return,
+    };
+    if let Some(follower) = nodes.get_mut(&peer_id) {
+        follower.current_term = leader_term;
+    }
+}
+
+// 3. Khắc phục E0382: sao chép trường `u64` (Copy) trước khi di chuyển `entry` vào Vec
+pub fn append_and_log_fixed(log: &mut Vec<LogEntry>, entry: LogEntry) -> u64 {
+    let idx = entry.index;
+    log.push(entry);
+    idx
+}
+
+// 4. Khắc phục E0502: tách bước tìm chỉ số cắt khỏi bước sửa `log.truncate`
+pub fn truncate_conflict_fixed(log: &mut Vec<LogEntry>, leader_term: u64) {
+    let cut_pos = log
+        .iter()
+        .position(|entry| entry.term != leader_term);
+    if let Some(pos) = cut_pos {
+        log.truncate(pos);
+    }
+}
+
+// 5. Khắc phục E0507: mượn lát cắt `&[LogEntry]` kết hợp `.cloned()` thay vì Move qua `&`
+pub struct AppendBatch {
+    pub entries: Vec<LogEntry>,
+}
+
+pub fn take_entries_fixed(batch: &AppendBatch, target: &mut Vec<LogEntry>) {
+    target.extend(batch.entries.iter().cloned());
 }
 ```
 
@@ -604,19 +931,33 @@ fn update_correct(node: &mut DemoNode) {
 
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ:
-1. **Định lý CAP không thể phá vỡ**: Khi mạng bị phân tách (Partition), hệ thống phân tán bắt buộc phải lựa chọn giữa Tính Nhất quán (CP) hoặc Tính Sẵn sàng (AP).
-2. **Quy tắc Quá bán Quorum**: Bất kỳ quyết định bầu cử hay cam kết dữ liệu nào trong Raft cũng đòi hỏi sự đồng thuận của hơn một nửa số nút của cả cụm ($\lfloor N/2 \rfloor + 1$), nên mỗi term có tối đa một Leader và phía thiểu số khi chia cắt mạng không thể cam kết gì — ngăn não đôi (Split-Brain). Kết hợp với hạn chế bầu cử, Leader mới luôn giữ mọi bản ghi đã cam kết.
-3. **Sao chép Sổ nhật ký (Log Replication)**: Dữ liệu chỉ được cam kết chính thức vào máy trạng thái khi đã được ghi nhận trên đa số các nút trong cụm (theo từng chỉ số, và chỉ đếm bản sao cho bản ghi của term hiện tại); Follower chỉ cắt nhật ký khi gặp bản ghi xung đột.
-4. **Độ an toàn Nhất quán trong Rust**: Sự phối hợp giữa quyền sở hữu (ownership), mượn (borrow), thời gian sống (lifetime), con trỏ thông minh (smart pointer) và bộ nhớ đệm (buffer) giúp mô phỏng và vận hành cỗ máy đồng thuận Raft mà không bao giờ gặp lỗi rò rỉ dữ liệu hay xung đột luồng.
+### 5 Điểm cốt lõi cần ghi nhớ
 
-### Bài tập rèn luyện tự giải:
-1. **Bài tập 1 (Mô phỏng Phân chia Não đôi - Split-Brain Prevention)**:  
-   Tạo một cụm 5 nút mạng. Giả lập tình huống mạng bị chia cắt thành 2 cụm con: Cụm A gồm 2 nút (Node 1, 2) và Cụm B gồm 3 nút (Node 3, 4, 5). Chứng minh bằng mã nguồn rằng Cụm A sẽ không bao giờ có thể bầu được Leader mới vì không thể đạt đủ 3 phiếu Quorum ($5/2 + 1 = 3$).
-2. **Bài tập 2 (Phục hồi Đồng bộ Nhật ký khi Node sống lại)**:  
-   Giả sử Node 3 bị sập nguồn trong 1 tiếng và bị thiếu mất 10 bản ghi nhật ký. Hãy viết hàm `sync_follower_log` cho phép Leader tự động phát hiện vị trí bản ghi không khớp và gửi lại các bản ghi còn thiếu để đưa Node 3 về trạng thái nhất quán với toàn cụm.
-3. **Bài tập 3 (Suy ngẫm kiến trúc: Tại sao Raft lại thay thế Paxos?)**:  
-   Trước khi Raft ra đời vào năm 2014, Paxos là thuật toán đồng thuận thống trị thế giới. Tại sao tác giả Diego Ongaro lại sáng tạo ra Raft với mục tiêu hàng đầu là "Tính dễ hiểu (Understandability)"? Hãy phân tích sự khác biệt giữa cấu trúc có Leader độc tôn của Raft so với Multi-Paxos — vốn cũng dùng một leader ổn định nhưng được đặc tả rời rạc, thiếu nhiều chi tiết.
+1. **Vật lý Mạng, Đồng hồ Logic & FLP**: Không thể dùng đồng hồ vật lý `NTP` để sắp thứ tự giao dịch vì hiện tượng trôi lệch và bước nhảy ngược; `LamportClock` bảo toàn quan hệ nhân–quả còn `VectorClock` phát hiện rành mạch các bản ghi xung đột đồng thời (`Concurrent`). Do định lý bất khả thi FLP, mọi thuật toán đồng thuận thực tế giữ tuyệt đối **Tính An toàn (`Safety`)** dưới mạng bất đồng bộ và dựa vào đồng bộ từng phần cộng thời gian chờ lệch pha để đạt **Tính Sống (`Liveness`)**.
+2. **Định lý CAP, PACELC & Toán học Quorum**: Khi mạng đứt gãy (`P`), hệ phân tán phải chọn bảo toàn **Nhất quán tuyến tính (`CP`)** hoặc **Sẵn sàng (`AP`)**; khi mạng bình thường (`E`), hệ tiếp tục đánh đổi giữa **Độ trễ (`L`)** và **Nhất quán (`C`)**. Nhờ tính giao nhau quá bán $\lvert Q_1 \rvert + \lvert Q_2 \rvert > N$, mọi cụm Raft đều dùng số nút lẻ (`3`, `5`, `7`) để tránh lãng phí nút thứ tư hoặc bế tắc chia đôi đối xứng.
+3. **Bầu cử Raft, Lưu bền vững & Hạn chế Nhật ký**: Phải lưu bền vững `current_term`, `voted_for` và `log` trước khi trả lời RPC; phải dùng `HashSet<u64>` chống đếm trùng phiếu bầu lặp; và phải so sánh `(last_log_term, last_log_index)` ở `RequestVote` để bảo đảm mọi Leader mới đắc cử đều giữ toàn bộ bản ghi đã cam kết.
+4. **Sao chép Nhật ký, Quay lui nhanh & Luật Hình 8**: Chỉ cắt nhật ký trên Follower tại vị trí có xung đột khác `term` (tuyệt đối không cắt mù quáng trước khi kiểm tra); dùng `(conflict_term, conflict_index)` để nhảy qua cả nhiệm kỳ lệch chỉ trong một lượt RTT; và **chỉ nâng `commit_index` bằng đếm bản sao cho bản ghi thuộc nhiệm kỳ hiện tại** (nhờ chèn `NOOP` khi nhậm chức).
+5. **Đọc Tuyến tính `ReadIndex` & Kiến trúc Rust An toàn**: Leader bị cô lập sang nhánh thiểu số vẫn giữ cờ `Leader` trên RAM — bắt buộc phải vượt qua vòng xác nhận đa số heartbeat `ReadIndex` mới được trả lời `GET`. Thiết kế máy trạng thái thuần túy kết hợp hàng đợi thông điệp `VecDeque` trên `BTreeMap` giúp kiểm thử toàn bộ sự cố phân tách, lặp gói và sập nút tất định trong `0 ms` với `#![forbid(unsafe_code)]`.
+
+### Bài tập rèn luyện tự giải
+
+1. **Bài tập 1 (Cơ bản — Phân tích Hình học Quorum & Chặn Não đôi `SplitBrainGuard`)**:
+   Sử dụng `quorum`, `max_crash_faults`, `raft::{RaftNode, RaftRole}` của crate `ch53` để xây dựng hàm phân tích và mô phỏng chia cắt cụm:
+   - Viết struct `pub struct SplitBrainReport { pub total_nodes: usize, pub quorum_size: usize, pub max_faults: usize, pub group_a_has_quorum: bool, pub group_b_has_quorum: bool }` và hàm `pub fn analyze_partition_split(total_nodes: usize, group_a_size: usize, group_b_size: usize) -> Result<SplitBrainReport, &'static str>` kiểm chứng điều kiện biên `total_nodes > 0 && group_a_size + group_b_size == total_nodes`.
+   - Viết hàm `pub fn elect_within_subcluster(all_ids: &[u64], subcluster_ids: &[u64]) -> Option<u64>` tạo các `RaftNode::with_cluster`, cho nút đầu tiên trong `subcluster_ids` gọi `start_election()`, chỉ cho các nút nằm trong `subcluster_ids` bỏ phiếu qua `step_request_vote` và trả về `Some(leader_id)` nếu nó đắc cử thành `RaftRole::Leader`, ngược lại trả về `None`.
+   - Viết `#[test]` kiểm chứng cả ba trường hợp: (a) cụm `5` nút cắt thành `{1, 2}` và `{3, 4, 5}` thì chỉ `{3, 4, 5}` bầu được Leader; (b) cụm `4` nút cắt đôi `{1, 2}` và `{3, 4}` thì **cả hai phía đều thất bại** (`None`); (c) không bao giờ tồn tại hai nhánh cùng có `has_quorum == true`.
+
+2. **Bài tập 2 (Trung bình — Bộ đồng bộ Nhật ký Chịu gói Trễ `sync_follower_safely`)**:
+   Xây dựng hàm đồng bộ nhật ký giữa một `RaftNode` Leader và một `RaftNode` Follower bằng chính API của `raft` trong crate `ch53`:
+   - Viết hàm `pub fn find_match_prefix_len(leader_log: &[raft::LogEntry], follower_log: &[raft::LogEntry]) -> usize` xác định độ dài tiền tố chung dài nhất mà hai nhật ký khớp từng `(index, term)` liên tiếp nhau từ đầu.
+   - Viết hàm `pub fn sync_follower_once(leader: &mut raft::RaftNode, follower: &mut raft::RaftNode) -> bool` dùng `find_match_prefix_len` để tính `(prev_log_index, prev_log_term, entries)`, gọi `follower.handle_append_entries(...)` và cập nhật `leader.record_replication(follower.node_id, follower.last_log_index())` cùng `leader.advance_commit_index(leader.total_nodes)` khi thành công.
+   - Viết `#[test]` chứng minh đồng thời ba tính chất: (a) Follower thiếu bản ghi bắt kịp toàn bộ nhật ký và máy trạng thái của Leader; (b) Follower mang nhánh rác ở nhiệm kỳ cũ khác `term` tự động cắt bỏ phần xung đột và hội tụ về Leader; (c) một lời gọi `follower.handle_append_entries(...)` muộn màng từ gói tin cũ ít bản ghi hơn **không được phép** làm mất các bản ghi mới hơn đã cam kết.
+
+3. **Bài tập 3 (Nâng cao — Bộ định tuyến KV Tuyến tính Chống Đọc Cũ `LinearizableKvRouter`)**:
+   Kết hợp mô-đun `cluster::SimulatedCluster` và `raft::RaftError` của crate `ch53` để xây dựng một cổng truy cập KV tuyến tính:
+   - Định nghĩa `pub struct LinearizableKvRouter { cluster: cluster::SimulatedCluster }`.
+   - Cài đặt `pub fn new(node_ids: &[u64]) -> Result<Self, raft::RaftError>` khởi tạo cụm và chạy `tick` cho tới khi có Leader ổn định; `pub fn put(&mut self, key: &str, value: &str) -> Result<(u64, u64), raft::RaftError>`, `pub fn delete(&mut self, key: &str) -> Result<(u64, u64), raft::RaftError>`, `pub fn get_linearizable(&mut self, node_id: u64, key: &str) -> Result<Option<String>, raft::RaftError>` (gọi `verify_linearizable_read`), và `pub fn cluster(&self) -> &cluster::SimulatedCluster` / `pub fn cluster_mut(&mut self) -> &mut cluster::SimulatedCluster`.
+   - Viết `#[test]` thực hiện kịch bản sản xuất trọn vẹn: ghi `SET alice 1000`, xác nhận đọc tuyến tính thành công qua Leader `L1`; cô lập `L1` cùng `1` nút khác vào nhánh thiểu số `2/5`; chứng minh `get_linearizable(L1, "alice")` trả về `Err(RaftError::ReadQuorumNotVerified { .. })` (chặn đọc cũ!); chạy `tick` để nhánh đa số `3/5` bầu `L2` mới, ghi `SET alice 2500` và `DEL temp`; hàn gắn mạng, kiểm tra `get_linearizable(L2, "alice") == Ok(Some("2500"))` và `cluster().check_invariants().is_ok()` trên toàn cụm.
 
 ---
 
@@ -625,157 +966,291 @@ fn update_correct(node: &mut DemoNode) {
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Quorum = quá bán: với 5 nút cần floor(5/2)+1 = 3 phiếu để bầu Leader. Cụm A chỉ có 2 nút -> tối đa 2 phiếu -> không bao giờ đủ. Đây là cách Raft chặn 'não đôi'.
+Dùng `quorum(total_nodes)` và `max_crash_faults(total_nodes)` của gốc crate `ch53`. Trong `elect_within_subcluster`, khởi tạo `BTreeMap<u64, raft::RaftNode>` qua `raft::RaftNode::with_cluster(id, all_ids)`, lấy thông điệp từ `start_election()`, chỉ chuyển tiếp tới các nút thuộc `subcluster_ids`, gom `step_request_vote_response` rồi kiểm tra `role == raft::RaftRole::Leader`.
 </details>
 
-<details>
-<summary><b>Bài tập 1 — Lời giải</b></summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-/// Kiểm một cụm con có đủ quorum để bầu Leader không.
-/// Quorum của cụm n nút = n/2 + 1 (quá bán).
-fn has_quorum(votes: usize, cluster_size: usize) -> bool {
-    votes >= cluster_size / 2 + 1
+use std::collections::BTreeMap;
+
+/// Báo cáo phân tích khả năng bầu cử của hai phân mảnh sau sự cố đứt mạng.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SplitBrainReport {
+    pub total_nodes: usize,
+    pub quorum_size: usize,
+    pub max_faults: usize,
+    pub group_a_has_quorum: bool,
+    pub group_b_has_quorum: bool,
 }
 
-/// Mô phỏng: cụm 5 nút bị chia thành A (2 nút) và B (3 nút).
-/// Chứng minh chỉ cụm B bầu được Leader.
+pub fn analyze_partition_split(
+    total_nodes: usize,
+    group_a_size: usize,
+    group_b_size: usize,
+) -> Result<SplitBrainReport, &'static str> {
+    if total_nodes == 0 || group_a_size + group_b_size != total_nodes {
+        return Err("Kích thước các phân mảnh phải cộng lại đúng bằng tổng số nút");
+    }
+    let q = quorum(total_nodes);
+    Ok(SplitBrainReport {
+        total_nodes,
+        quorum_size: q,
+        max_faults: max_crash_faults(total_nodes),
+        group_a_has_quorum: group_a_size >= q,
+        group_b_has_quorum: group_b_size >= q,
+    })
+}
+
+pub fn elect_within_subcluster(all_ids: &[u64], subcluster_ids: &[u64]) -> Option<u64> {
+    let candidate_id = *subcluster_ids.first()?;
+    let mut nodes: BTreeMap<u64, raft::RaftNode> = all_ids
+        .iter()
+        .map(|&id| (id, raft::RaftNode::with_cluster(id, all_ids).unwrap()))
+        .collect();
+
+    let out_msgs = nodes.get_mut(&candidate_id)?.start_election();
+    for msg in out_msgs {
+        if let raft::RaftMessage::RequestVote { to, req, .. } = msg
+            && subcluster_ids.contains(&to)
+        {
+            let resp = nodes.get_mut(&to).unwrap().step_request_vote(req);
+            let _ = nodes
+                .get_mut(&candidate_id)
+                .unwrap()
+                .step_request_vote_response(resp);
+        }
+    }
+
+    let cand = &nodes[&candidate_id];
+    (cand.role == raft::RaftRole::Leader).then_some(candidate_id)
+}
+
 #[test]
-fn prevents_split_brain() {
-    let total = 5;
-    let quorum_needed = total / 2 + 1; // = 3
-    assert_eq!(quorum_needed, 3);
+fn partition_split_never_produces_two_leaders() {
+    // 1. Cụm 5 nút cắt thành 2 + 3: chỉ nhánh đa số 3 nút đạt quorum
+    let r5 = analyze_partition_split(5, 2, 3).unwrap();
+    assert_eq!((r5.quorum_size, r5.max_faults), (3, 2));
+    assert!(!r5.group_a_has_quorum);
+    assert!(r5.group_b_has_quorum);
+    assert_eq!(elect_within_subcluster(&[1, 2, 3, 4, 5], &[1, 2]), None);
+    assert_eq!(elect_within_subcluster(&[1, 2, 3, 4, 5], &[3, 4, 5]), Some(3));
 
-    // Cụm A: Node 1, 2 -> tối đa 2 phiếu (tự bầu cho nhau).
-    let votes_group_a = 2;
-    assert!(!has_quorum(votes_group_a, total),
-        "Cụm A chỉ 2 phiếu < 3 -> KHÔNG được bầu Leader");
-
-    // Cụm B: Node 3, 4, 5 -> 3 phiếu.
-    let votes_group_b = 3;
-    assert!(has_quorum(votes_group_b, total),
-        "Cụm B đủ 3 phiếu >= 3 -> ĐƯỢC bầu Leader");
-
-    // Điểm mấu chốt: hai cụm KHÔNG THỂ cùng đạt quorum.
-    // Vì nếu cả hai cùng đủ quá bán thì tổng phiếu > tổng nút — vô lý.
-    assert!(!(has_quorum(votes_group_a, total) && has_quorum(votes_group_b, total)),
-        "Không bao giờ có HAI Leader cùng lúc");
+    // 2. Cụm số chẵn 4 nút cắt đôi 2 + 2: cả hai nhánh đều mất quyền bầu!
+    let r4 = analyze_partition_split(4, 2, 2).unwrap();
+    assert_eq!((r4.quorum_size, r4.max_faults), (3, 1));
+    assert!(!r4.group_a_has_quorum);
+    assert!(!r4.group_b_has_quorum);
+    assert_eq!(elect_within_subcluster(&[1, 2, 3, 4], &[1, 2]), None);
+    assert_eq!(elect_within_subcluster(&[1, 2, 3, 4], &[3, 4]), None);
 }
 ```
 
-**"Não đôi" (split-brain)** là ác mộng của hệ phân tán: mạng bị chia cắt, mỗi phía tưởng phía kia đã chết và **tự bầu Leader riêng** — giờ có *hai* Leader cùng nhận lệnh ghi, dữ liệu phân kỳ không thể hòa giải. Raft chặn triệt để bằng luật quorum quá bán: một Leader chỉ hợp lệ khi được **hơn một nửa toàn cụm** bầu. Chứng minh toán học vì sao điều này an toàn: nếu cụm A và cụm B *cùng* đạt quá bán, thì tổng số phiếu >= (n/2+1) × 2 > n — nhưng mỗi nút chỉ bầu một lần, nên tổng phiếu <= n. Mâu thuẫn. Do đó **tối đa một cụm con đạt quorum** — phía thiểu số (cụm A) tự động mất khả năng bầu Leader và chỉ chờ, còn phía đa số (cụm B) tiếp tục hoạt động. Đây là lý do các cụm đồng thuận luôn dùng **số nút lẻ** (3, 5, 7): để một lần chia cắt luôn tạo ra một phía đa số rõ ràng.
+Đoạn mã trên chứng minh cả về mặt tổ hợp lẫn hành vi thực tế của `RaftNode`: do $\lfloor N/2 \rfloor + 1$ đòi hỏi nhiều hơn một nửa tổng số nút toàn cụm, không bao giờ có hai tập rời nhau cùng đạt `quorum` (*không bao giờ xảy ra Split-Brain*). Đồng thời, trường hợp cụm `N = 4` cắt `2 + 2` minh họa lý do thực tế các hệ thống phân tán chuẩn mực luôn ưu tiên số nút lẻ (`3, 5, 7`) thay vì số nút chẵn.
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-Leader so nhật ký của mình với follower, lùi dần tìm điểm bắt đầu khớp, rồi gửi lại mọi bản ghi từ đó trở đi. Follower cắt bỏ phần lệch và nối phần Leader gửi.
+Trong `find_match_prefix_len`, dùng vòng lặp kiểm tra `leader_log[i].index == follower_log[i].index && leader_log[i].term == follower_log[i].term`. Trong `sync_follower_once`, tính `prev_idx = match_len as u64`, `prev_term = if prev_idx == 0 { 0 } else { leader.log[match_len - 1].term }`, rồi truyền `&leader.log[match_len..]` vào `follower.handle_append_entries(...)`.
 </details>
 
-<details>
-<summary><b>Bài tập 2 — Lời giải</b></summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
-#[derive(Clone, PartialEq, Debug)]
-pub struct LogEntry { pub term: u64, pub command: String }
-
-/// Leader tìm điểm khớp cuối với follower (log matching: hai nhật ký có bản ghi
-/// cùng index và cùng term thì giống hệt nhau từ đầu tới đó) và trả về
-/// (prev_index, các bản ghi cần gửi từ prev_index + 1 trở đi).
-/// Raft thật lùi `next_index` từng bước qua các lần AppendEntries bị từ chối;
-/// ở đây quét trực tiếp cho gọn.
-pub fn sync_follower_log(leader_log: &[LogEntry], follower_log: &[LogEntry]) -> (usize, Vec<LogEntry>) {
-    let mut match_len = 0;
-    while match_len < leader_log.len()
-        && match_len < follower_log.len()
-        && leader_log[match_len].term == follower_log[match_len].term
+/// Tìm độ dài tiền tố dài nhất khớp nhau cả `index` lẫn `term` giữa Leader và Follower.
+pub fn find_match_prefix_len(
+    leader_log: &[raft::LogEntry],
+    follower_log: &[raft::LogEntry],
+) -> usize {
+    let mut matched = 0;
+    while matched < leader_log.len()
+        && matched < follower_log.len()
+        && leader_log[matched].index == follower_log[matched].index
+        && leader_log[matched].term == follower_log[matched].term
     {
-        match_len += 1;
+        matched += 1;
     }
-    (match_len, leader_log[match_len..].to_vec())
+    matched
 }
 
-/// Follower áp bản vá theo đúng luật AppendEntries: bản ghi đã có và KHỚP term thì
-/// giữ nguyên; chỉ khi gặp XUNG ĐỘT (cùng vị trí, khác term) mới cắt từ đó trở đi.
-/// Không cắt vô điều kiện: nếu bản vá đến trễ (follower đã nhận thêm bản ghi mới hơn,
-/// có thể đã được cam kết), `truncate(prev_index)` mù quáng sẽ xóa mất chúng.
-pub fn apply_sync(follower_log: &mut Vec<LogEntry>, prev_index: usize, entries: &[LogEntry]) {
-    for (offset, entry) in entries.iter().enumerate() {
-        let pos = prev_index + offset;
-        match follower_log.get(pos) {
-            Some(existing) if existing.term == entry.term => continue, // đã có, khớp
-            Some(_) => {
-                follower_log.truncate(pos); // xung đột -> bỏ phần lệch
-                follower_log.push(entry.clone());
-            }
-            None => follower_log.push(entry.clone()),
-        }
+/// Đồng bộ nhật ký từ `leader` sang `follower`, cập nhật `match_index` và `commit_index`.
+pub fn sync_follower_once(
+    leader: &mut raft::RaftNode,
+    follower: &mut raft::RaftNode,
+) -> bool {
+    let prefix = find_match_prefix_len(&leader.log, &follower.log);
+    let prev_idx = prefix as u64;
+    let prev_term = if prefix == 0 {
+        0
+    } else {
+        leader.log[prefix - 1].term
+    };
+    let tail = &leader.log[prefix..];
+    let ok = follower.handle_append_entries(
+        leader.current_term,
+        prev_idx,
+        prev_term,
+        tail,
+        leader.commit_index,
+    );
+    if ok {
+        leader.record_replication(follower.node_id, follower.last_log_index());
+        leader.advance_commit_index(leader.total_nodes);
+        leader.apply_committed();
     }
+    ok
 }
 
 #[test]
-fn syncs_lagging_follower() {
-    let e = |t, c: &str| LogEntry { term: t, command: c.to_string() };
-    // Leader có 5 bản ghi; follower (Node 3) mới có 2 -> thiếu 3 cái cuối.
-    let leader = vec![e(1,"a"), e(1,"b"), e(2,"c"), e(2,"d"), e(3,"e")];
-    let mut follower = vec![e(1,"a"), e(1,"b")];
+fn sync_follower_heals_lag_conflict_and_ignores_stale_patch() {
+    let mut leader = raft::RaftNode::with_cluster(1, &[1, 2, 3]).unwrap();
+    leader.handle_election_timeout(3);
+    leader.receive_vote(2, true, 3);
+    assert_eq!(leader.role, raft::RaftRole::Leader);
+    let _ = leader.append_client_command("SET x 10").unwrap();
+    let _ = leader.append_client_command("SET y 20").unwrap();
 
-    let (prev, patch) = sync_follower_log(&leader, &follower);
-    assert_eq!((prev, patch.len()), (2, 3)); // c, d, e
-    apply_sync(&mut follower, prev, &patch);
-    assert_eq!(follower, leader); // đã nhất quán với Leader
+    // Follower 2 có 1 bản ghi khớp + 2 bản ghi xung đột ở nhiệm kỳ cũ
+    let mut follower = raft::RaftNode::with_cluster(2, &[1, 2, 3]).unwrap();
+    follower.log = vec![
+        leader.log[0].clone(),
+        raft::LogEntry { term: 9, index: 2, command: "SET x 999".to_string() },
+    ];
 
-    // Follower có bản ghi LỆCH (term sai) phải bị cắt bỏ, không giữ lại.
-    let mut diverged = vec![e(1,"a"), e(1,"b"), e(9,"X")]; // "X" ở term 9 là rác cần bỏ
-    let (prev2, patch2) = sync_follower_log(&leader, &diverged);
-    apply_sync(&mut diverged, prev2, &patch2);
-    assert_eq!(diverged, leader);
-}
+    assert!(sync_follower_once(&mut leader, &mut follower));
+    // Sau một lượt đồng bộ nữa để lan truyền `leader_commit` mới nhất:
+    assert!(sync_follower_once(&mut leader, &mut follower));
+    assert_eq!(follower.log, leader.log);
+    assert_eq!(follower.state_machine.get("x"), Some("10"));
+    assert_eq!(follower.state_machine.get("y"), Some("20"));
 
-#[test]
-fn late_patch_does_not_drop_newer_entries() {
-    let e = |t, c: &str| LogEntry { term: t, command: c.to_string() };
-    let leader = vec![e(1,"a"), e(1,"b"), e(2,"c")];
-    let mut follower = vec![e(1,"a")];
-    // Bản vá tính lúc follower chỉ có 1 bản ghi: gửi b
-    let (prev, old_patch) = (1, vec![e(1,"b")]);
-    // ...nhưng trước khi nó tới, follower đã nhận đủ (c có thể đã được cam kết)
-    let (p, full) = sync_follower_log(&leader, &follower);
-    apply_sync(&mut follower, p, &full);
-    // Bản vá cũ đến trễ KHÔNG được cắt mất "c"
-    apply_sync(&mut follower, prev, &old_patch);
-    assert_eq!(follower, leader);
+    // Một gói tin trễ chỉ chứa bản ghi đầu không được xóa mất bản ghi sau
+    let committed_before = follower.commit_index;
+    assert!(follower.handle_append_entries(
+        leader.current_term,
+        0,
+        0,
+        &leader.log[..1],
+        1,
+    ));
+    assert_eq!(follower.log.len(), leader.log.len());
+    assert_eq!(follower.commit_index, committed_before);
 }
 ```
 
-Đây là trái tim của cơ chế **nhất quán nhật ký (log matching)** trong Raft. Nguyên tắc: Leader là **nguồn chân lý duy nhất** — mọi follower phải khớp nhật ký của Leader tới từng bản ghi. Khi một nút sống lại sau sự cố và bị thiếu (hoặc tệ hơn, có bản ghi *lệch* do từng nhận lệnh từ một Leader cũ đã bị lật đổ), Leader **lùi dần tìm điểm khớp cuối cùng**, rồi gửi lại mọi bản ghi từ đó; follower **chỉ cắt bỏ từ bản ghi xung đột đầu tiên** và chép lại từ Leader (bản ghi đã có và khớp term thì giữ nguyên — cắt vô điều kiện sẽ khiến một bản vá đến trễ xóa mất bản ghi mới hơn, kể cả bản ghi đã cam kết; xem test `late_patch_does_not_drop_newer_entries`). Chi tiết an toàn quan trọng: follower *không* được giữ lại bản ghi lệch của mình (bản ghi `X` ở term 9 trong test) — nó phải bị ghi đè, vì chỉ nhật ký của Leader mới được thừa nhận. Nhờ luật này, sau đồng bộ mọi nút hội tụ về *đúng một* lịch sử thống nhất, dù trước đó chúng phân kỳ thế nào.
+Nhờ kết hợp kiểm tra điểm neo `(prev_log_index, prev_log_term)` với cơ chế cắt chọn lọc chỉ khi phát hiện `existing.term != entry.term` bên trong `RaftNode::handle_append_entries`, Follower vừa tự động sửa được phần đuôi lệch của Leader cũ vừa tuyệt đối miễn nhiễm trước các gói tin cũ bay trễ qua mạng không theo thứ tự.
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-Raft và Paxos giải cùng bài toán đồng thuận, nhưng Raft đặt 'tính dễ hiểu' làm mục tiêu số một. Khác biệt cốt lõi: Raft có một Leader độc tôn dẫn dắt, Paxos đối xứng và phi tập trung hơn.
+Bên trong `LinearizableKvRouter::new`, gọi `SimulatedCluster::new(node_ids)?` rồi lặp `cluster.tick(1)` tối đa vài chục nhịp tới khi `cluster.current_leader().is_some()`. Các phương thức `put`/`delete` gọi `self.cluster.submit_command(&format!(...))`, rồi xác nhận `check_invariants()`. Trong `get_linearizable`, gọi trực tiếp `self.cluster.verify_linearizable_read(node_id, key)`.
 </details>
 
-<details>
-<summary><b>Bài tập 3 — Lời giải</b></summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
-**Vì sao Diego Ongaro tạo Raft (2014) với mục tiêu hàng đầu là *tính dễ hiểu* — dù Paxos đã tồn tại và được chứng minh đúng:**
+```rust
+/// Bộ định tuyến đọc/ghi KV tuyến tính có bảo vệ ReadIndex chống đọc cũ.
+pub struct LinearizableKvRouter {
+    cluster: cluster::SimulatedCluster,
+}
 
-Câu trả lời nằm ở một sự thật phũ phàng của ngành: **Paxos đúng về mặt toán học nhưng nổi tiếng là khó hiểu và khó cài đặt đúng.** Chính Leslie Lamport (tác giả Paxos) viết bài báo gốc dưới dạng một truyện ngụ ngôn về nghị viện Hy Lạp khiến nó càng khó nắm. Hệ quả thực tế: các kỹ sư đọc Paxos, gật gù rằng nó đúng, rồi *không cài nổi* — và những bản cài "Paxos" ngoài đời thường là các biến thể chắp vá (Multi-Paxos) mà không ai chắc còn đúng không. Ongaro lập luận: **một thuật toán đồng thuận mà con người không hiểu nổi thì không thể cài đúng, không thể vận hành, không thể dạy** — nên *tính dễ hiểu* tự nó là một mục tiêu kỹ thuật chính đáng, ngang hàng với tính đúng đắn.
+impl LinearizableKvRouter {
+    pub fn new(node_ids: &[u64]) -> Result<Self, raft::RaftError> {
+        let mut cluster = cluster::SimulatedCluster::new(node_ids)?;
+        for _ in 0..40 {
+            if cluster.current_leader().is_some() {
+                break;
+            }
+            cluster.tick(1);
+        }
+        if cluster.current_leader().is_none() {
+            return Err(raft::RaftError::NotLeader { leader_hint: None });
+        }
+        Ok(Self { cluster })
+    }
 
-**Khác biệt cấu trúc cốt lõi — Raft đặc tả trọn vẹn so với Multi-Paxos đặc tả rời rạc:**
+    pub fn put(&mut self, key: &str, value: &str) -> Result<(u64, u64), raft::RaftError> {
+        let res = self.cluster.submit_command(&format!("SET {key} {value}"))?;
+        Ok(res)
+    }
 
-Lưu ý: chỉ Paxos đơn quyết định (Basic Paxos) mới thật sự đối xứng — nút nào cũng có thể đề xuất. Multi-Paxos trong thực tế *cũng* bầu một leader ổn định (distinguished proposer); khác biệt nằm ở chỗ bài báo gốc không đặc tả đầy đủ cách bầu leader, cách thay thành viên, cách xử lý lỗ hổng nhật ký — mỗi bản cài tự lấp chỗ trống theo một kiểu.
+    pub fn delete(&mut self, key: &str) -> Result<(u64, u64), raft::RaftError> {
+        let res = self.cluster.submit_command(&format!("DEL {key}"))?;
+        Ok(res)
+    }
 
-| | Raft | Multi-Paxos |
-|---|---|---|
-| **Vai trò** | Leader độc tôn rõ ràng; mọi ghi đi qua Leader | Có leader ổn định, nhưng cách chọn và chuyển giao leader không được đặc tả — mỗi bản cài một kiểu |
-| **Luồng dữ liệu** | Một chiều: Leader -> follower; nhật ký luôn liền mạch | Mỗi ô nhật ký là một lần đồng thuận riêng; nhật ký có thể có lỗ hổng phải lấp sau |
-| **Cách hiểu** | Tách thành 3 bài toán con rời: bầu Leader, sao chép nhật ký, an toàn | Trộn lẫn, khó tách để suy luận từng phần |
-| **Khi Leader chết** | Bầu lại rõ ràng theo term tăng dần | Có thể có nhiều đề xuất cạnh tranh, phức tạp hơn |
+    pub fn get_linearizable(
+        &mut self,
+        node_id: u64,
+        key: &str,
+    ) -> Result<Option<String>, raft::RaftError> {
+        self.cluster.verify_linearizable_read(node_id, key)
+    }
 
-**Raft đơn giản hóa bằng cách *áp đặt cấu trúc*:** thay vì để mỗi bản cài tự quyết cách chọn leader và lấp lỗ hổng nhật ký (như Multi-Paxos), Raft **bầu ra một Leader độc tôn** và quy định *mọi* thay đổi phải đi qua Leader theo một chiều. Điều này thu hẹp không gian trạng thái phải suy luận: bạn chỉ cần hiểu "Leader nói, follower nghe theo và khớp nhật ký". Ongaro còn cố ý **chia Raft thành ba bài toán con độc lập** — (1) bầu Leader, (2) sao chép nhật ký, (3) đảm bảo an toàn — để người học nắm từng mảnh riêng rồi ghép lại, thay vì nuốt cả khối như Paxos.
+    pub fn cluster(&self) -> &cluster::SimulatedCluster {
+        &self.cluster
+    }
 
-Cái giá của sự đơn giản: Leader độc tôn là **điểm nghẽn** (mọi ghi qua một nút) và tạo một khoảng ngừng khi Leader chết (phải bầu lại). Basic Paxos đối xứng về lý thuyết mềm dẻo hơn. Nhưng Ongaro đặt cược đúng: **với đa số hệ thống thực tế, một thuật toán *dễ hiểu và cài đúng* giá trị hơn một thuật toán *tối ưu lý thuyết nhưng không ai cài nổi*.** Kết quả lịch sử chứng minh điều đó — Raft nay là nền tảng của etcd, Consul, TiKV, CockroachDB và vô số hệ thống production, trong khi các bản cài Paxos (Chubby, Spanner, Megastore) phần lớn là mã nội bộ khó tái sử dụng.
+    pub fn cluster_mut(&mut self) -> &mut cluster::SimulatedCluster {
+        &mut self.cluster
+    }
+}
+
+#[test]
+fn linearizable_router_blocks_stale_reads_and_converges_after_partition() {
+    let ids = [1, 2, 3, 4, 5];
+    let mut router = LinearizableKvRouter::new(&ids).unwrap();
+    let (l1, _) = router.put("alice", "1000").unwrap();
+    let _ = router.put("temp", "draft").unwrap();
+    assert_eq!(
+        router.get_linearizable(l1, "alice").unwrap(),
+        Some("1000".to_string())
+    );
+
+    // Đẩy Leader cũ L1 cùng một bạn đồng hành vào nhánh thiểu số 2/5
+    let partner = ids.iter().copied().find(|&id| id != l1).unwrap();
+    let minority = [l1, partner];
+    let majority: Vec<u64> = ids
+        .iter()
+        .copied()
+        .filter(|id| !minority.contains(id))
+        .collect();
+    router.cluster_mut().partition(&minority, &majority);
+
+    // L1 bị cô lập dù vẫn mang cờ Leader cũng BẮT BUỘC bị từ chối khi đọc
+    assert!(matches!(
+        router.get_linearizable(l1, "alice"),
+        Err(raft::RaftError::ReadQuorumNotVerified {
+            acks: 2,
+            required: 3
+        })
+    ));
+
+    // Nhánh đa số 3/5 bầu Leader mới L2 và cập nhật dữ liệu mới
+    router.cluster_mut().tick(25);
+    let (l2, _) = router.put("alice", "2500").unwrap();
+    assert_ne!(l1, l2);
+    assert!(majority.contains(&l2));
+    let _ = router.delete("temp").unwrap();
+    assert_eq!(
+        router.get_linearizable(l2, "alice").unwrap(),
+        Some("2500".to_string())
+    );
+    assert_eq!(router.get_linearizable(l2, "temp").unwrap(), None);
+
+    // Nối lại mạng -> toàn bộ 5 nút đồng bộ hoàn toàn và đạt 5 bất biến an toàn
+    router.cluster_mut().heal_partition();
+    router.cluster_mut().tick(10);
+    router.cluster().check_invariants().unwrap();
+    for id in ids {
+        let sm = &router.cluster().node(id).unwrap().state_machine;
+        assert_eq!(sm.get("alice"), Some("2500"));
+        assert_eq!(sm.get("temp"), None);
+    }
+}
+```
+
+Bộ định tuyến `LinearizableKvRouter` hợp nhất đầy đủ tính năng cốt lõi của một kho lưu trữ khóa–giá trị chuẩn `CP/EC` xây dựng trên Raft: mọi lệnh ghi chỉ hoàn tất sau khi sao chép quá bán và cam kết theo đúng quy tắc Hình 8, trong khi mọi lệnh đọc tuyến tính phải đi qua hàng rào heartbeat `ReadIndex` để đóng kín cửa sổ đọc cũ khi mạng chia cắt Leader cũ sang nhánh thiểu số.
 </details>

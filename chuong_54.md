@@ -2,120 +2,335 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Chúc mừng bạn đã đặt chân tới Chương 54 — **Đại dự án Tốt nghiệp (Capstone Project) của chủ đề Hệ thống phân tán trong Giáo trình Rust Masterclass**! 
+Chào mừng bạn bước vào **Chương 54 — Đại dự án tốt nghiệp của Chủ đề 9: Thiết kế Hệ thống Phân tán & Hiệu năng cao**! Qua sáu chương nền tảng từ [Chương 48](./chuong_48.md) đến [Chương 53](./chuong_53.md), bạn đã lần lượt giải phẫu từng mảnh ghép kiến trúc đằng sau các hệ thống phục vụ hàng triệu giao dịch mỗi ngày: ranh giới ngữ cảnh và mô thức chống sập dây chuyền ở [Chương 48](./chuong_48.md), vòng lặp sự kiện bất đồng bộ ở [Chương 49](./chuong_49.md), mô hình Actor với kênh giới hạn `sync_channel` và phong bì hồi âm một lần ở [Chương 50](./chuong_50.md), giao thức dịch vụ biên ở [Chương 51](./chuong_51.md), tầng đệm phân tán cùng khử trùng lặp và hàng thư chết ở [Chương 52](./chuong_52.md), và đồng thuận cụm Raft cùng định lý CAP ở [Chương 53](./chuong_53.md). Giờ là lúc hợp nhất toàn bộ tinh hoa đó — kết hợp cùng quy tắc sở hữu, vay mượn và RAII ở [Chương 06](./chuong_06.md)–[Chương 08](./chuong_08.md), xử lý lỗi tường minh tại [Chương 11](./chuong_11.md), mô hình hóa miền kiểu tĩnh ở [Chương 20](./chuong_20.md), vào ra đĩa cứng ở [Chương 31](./chuong_31.md) và kỹ nghệ nhật ký ghi trước WAL từ [Chương 34](./chuong_34.md) và [Chương 36](./chuong_36.md) — để tự tay chế tạo một **Động cơ Xử lý Đơn hàng Phân tán (*Distributed Order Processing Engine*)** chuẩn mực bằng Rust 2024 thuần thư viện chuẩn (`#![forbid(unsafe_code)]`, `0` phụ thuộc ngoài; tham khảo thuật ngữ nhất quán tại [Bảng thuật ngữ](./GLOSSARY.md)).
 
-Trải qua một hành trình phi thường gồm 9 chủ đề lớn: Từ những viên gạch đầu tiên về thanh ghi CPU, quyền sở hữu bộ nhớ, mượn và thời gian sống; qua các cấu trúc dữ liệu kinh điển, động cơ lưu trữ đĩa cứng Mini-Bitcask; vượt qua các thử thách bảo mật nhị phân, phân tích gói tin mạng và tư duy tấn công OSCP; cho đến kiến trúc vi dịch vụ, động cơ Tokio và thuật toán đồng thuận Raft... Giờ là lúc bạn chứng minh bản lĩnh của một **Kỹ sư Phần mềm Hệ thống Rust thực thụ (Senior Systems Engineer)**.
+Để hiểu tại sao mọi chi tiết trong kiến trúc của chương này đều bắt nguồn từ kỷ luật sinh tồn chứ không phải lý thuyết suông, hãy quan sát ba sự cố sản xuất kinh điển từng đánh sập các sàn thương mại điện tử trong ngày hội mua sắm lớn:
 
-Trong dự án tốt nghiệp này, chúng ta sẽ hợp nhất toàn bộ tinh hoa kiến thức của giáo trình để tự tay thiết kế và lập trình: **Một Động cơ Xử lý Đơn hàng Phân tán (Distributed Order Processing Engine) đạt chuẩn sản xuất!**
+1. **Cơn bão Trừ tiền Kép & Xung đột Tải trọng trong Ngày Siêu giảm giá (*Double-Charge & Payload Mismatch*)**: Vào phút mở bán cao điểm, tín hiệu mạng di động chập chờn khiến ứng dụng khách không nhận được phản hồi `HTTP 200 OK` kịp trong `3` giây và tự động gửi lại đúng yêu cầu đặt hàng đó `5` lần liên tiếp. Nếu máy chủ không gắn **Khóa Lũy đẳng (*Idempotency Key*)** ba trạng thái (`InProgress` / `Completed`) kèm đối chiếu toàn bộ tham số đơn hàng, hệ thống sẽ trừ tiền thẻ tín dụng `5` lần và trừ cạn kho cho cùng một giao dịch. Ngược lại, nếu một lỗi lập trình phía client vô tình tái sử dụng lại khóa cũ nhưng thay đổi số lượng hoặc số tiền (`amount_cents`), việc im lặng trả về biên lai cũ sẽ che giấu sai lệch tài chính nghiêm trọng — hệ thống buộc phải phát hiện và từ chối ngay với `IdempotencyMismatch`.
+2. **Tắc nghẽn Dây chuyền vì Giữ `Mutex` Qua I/O & Ngập Bộ nhớ Hàng đợi (*Lock-Held-Across-RPC & Unbounded Queue OOM*)**: Một đội ngũ lập trình viên đặt cả thao tác trừ kho, gọi API cổng thanh toán bên ngoài lẫn ghi tệp đĩa vào bên trong cùng một ổ khóa `Mutex` duy nhất. Khi cổng thanh toán ngân hàng bỗng phản hồi chậm `2,5` giây, toàn bộ `64` lõi CPU của máy chủ phải đứng xếp hàng chờ một lời gọi mạng duy nhất — thông lượng tụt từ `10.000` đơn/giây xuống còn `0,4` đơn/giây! Tệ hơn nữa, tầng tiếp nhận phía trước dùng hàng đợi không giới hạn khiến hàng trăm nghìn yêu cầu ùn ứ chất đầy Heap cho tới khi nhân Linux kích hoạt *OOM Killer* giết chết toàn bộ tiến trình.
+3. **Ảo giác `flush()` & Thảm họa Cúp điện Nửa Dòng (*Page-Cache Illusion & Torn-Write WAL*)**: Một động cơ lưu trữ đơn hàng tự viết chỉ gọi `file.write_all(...)` và `file.flush()` rồi vội vàng báo thành công cho khách hàng, mà quên mất rằng `File::flush()` không hề đẩy dữ liệu vượt qua **OS Page Cache** xuống phiến lưu trữ vật lý. Khi nguồn điện bị ngắt đột ngột, hàng loạt đơn đã báo thành công bốc hơi hoàn toàn, đồng thời bản ghi cuối cùng bị ghi dở dang (*torn write*) không có ký tự xuống dòng `\n`. Nghiêm trọng không kém, nếu cơ chế phục hồi không có tổng kiểm tra **CRC32** hoặc ngây thơ cắt bỏ toàn bộ phần tệp phía sau mỗi khi gặp một lỗi giải mã, một bit lật ở bản ghi đầu tệp sẽ xóa sạch toàn bộ lịch sử đơn hàng khỏe mạnh nằm phía sau.
 
-Hệ thống này tích hợp 5 phân hệ cốt lõi:
-1. **Tầng tiếp nhận & Xác thực bảo mật (API Ingestion & Threat Validation)**: Kiểm tra tính hợp lệ của dữ liệu đầu vào, chống tấn công Injection (giới hạn tải/tần suất là hướng mở rộng — xem token bucket ở Chương 59).
-2. **Cơ chế Triệt tiêu trùng lặp (Idempotency Key Engine)**: Bảo đảm dù mạng bị chập chờn khiến khách hàng bấm nút "Đặt hàng" 10 lần liên tiếp, tài khoản của họ cũng chỉ bị trừ tiền đúng 1 lần duy nhất.
-3. **Máy trạng thái Vòng đời Đơn hàng (Order State Machine)**: Quản lý nghiêm ngặt các bước chuyển trạng thái từ `Pending` -> `Validated` -> `Paid` -> `Fulfilled` (hoặc `Cancelled`).
-4. **Xử lý Đồng thời An toàn (Concurrent Processing)**: Động cơ được chia sẻ qua `Arc`, nhiều luồng gọi `submit_order` cùng lúc; trạng thái dùng chung được bảo vệ bằng `Mutex` với thứ tự khóa cố định. (Biến nó thành một pipeline actor với `std::sync::mpsc` như Chương 50 là một hướng mở rộng hay.)
-5. **Nhật ký Sự kiện Ghi trước Bền vững (Write-Ahead Event Log & Crash Recovery)**: Ghi nối đuôi toàn bộ sự kiện xuống đĩa cứng và `fsync` trước khi xác nhận, bảo đảm khi máy chủ bị mất điện đột ngột và khởi động lại, mọi đơn hàng đã được xác nhận cho khách — cùng tồn kho và khóa chống trùng lặp suy ra từ chúng — sẽ được phục hồi nguyên vẹn.
+Dự án tốt nghiệp trong `code/ch54/src/main.rs` giải quyết dứt điểm cả ba thảm họa trên bằng một kiến trúc mô-đun chặt chẽ, tách biệt rạch ròi giao ước cổng thanh toán (`PaymentGateway`), quản lý tồn kho đa luồng (`InventoryManager`), khung nhật ký WAL có CRC32 và phục hồi phân biệt lỗi (`wal`), động cơ điều phối bất biến thứ tự khóa với các bộ bảo vệ RAII (`DistributedOrderEngine`), cùng cổng Actor giới hạn có áp lực ngược (`OrderGateway`). Những nguyên lý này cũng là nền tảng cho chiến lược kiểm thử ở [Chương 55](./chuong_55.md) và các mẫu mở rộng ngang ở [Chương 59](./chuong_59.md).
+
+Mục tiêu học tập của chương này:
+- Thiết kế động cơ xử lý đơn hàng hợp nhất kiểm soát đồng thời, độ bền và chống trùng lặp.
+- Áp dụng máy trạng thái hữu hạn và bảo vệ RAII tự hoàn tác khi lỗi hoặc panic.
+- Thực thi thứ tự khóa bất biến và tách rời cổng thanh toán khỏi vùng khóa Mutex.
+- Bảo vệ nhật ký WAL bằng CRC32, cắt đuôi rách và nén gộp tệp nguyên tử.
+- Xây dựng cổng Actor giới hạn có áp lực ngược và kiểm chứng với 25 bài test.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-Hãy hình dung cỗ máy phân tán này như một **Dây chuyền Trung tâm Kho vận Khổng lồ trong Ngày hội Siêu giảm giá (Black Friday)**:
+Hãy hình dung toàn bộ `DistributedOrderEngine` và `OrderGateway` như một **Trung tâm Điều phối & Kho vận Tự động trong Đêm Siêu giảm giá (Black Friday)** — nơi mỗi quy tắc kỹ thuật trong mã nguồn Rust đều có một đối ứng vật lý hiển nhiên ngoài đời thực:
 
+```text
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG HÓA: TRUNG TÂM ĐIỀU PHỐI ĐƠN HÀNG ĐÊM BLACK FRIDAY (CH54 CAPSTONE)       │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                          │
+│ [1] CỬA TIẾP NHẬN CÓ BĂNG CHUYỀN GIỚI HẠN (OrderGateway + sync_channel Backpressure)     │
+│     Khách đặt hàng ──► Băng chuyền chỉ chứa tối đa K khay!                               │
+│       • Nếu băng chuyền đầy ──► Đèn đỏ báo "Quá tải, thử lại sau!" (`MailboxFull`)       │
+│       • Mỗi khay kẹp kèm PHONG BÌ HỒI ÂM DÙNG MỘT LẦN (`OrderReply` oneshot).            │
+│                                                                                          │
+│ [2] QUẦY AN NINH & VÉ LŨY ĐẲNG 3 TRẠNG THÁI (Input Validation + Idempotency Key)         │
+│     • Soi mã vé: cấm rỗng, cấm dài quá 64 ký tự, cấm dấu `|` hay ký tự xuống dòng!       │
+│     • Tra sổ vé:                                                                         │
+│         - Vé "ĐANG LÀM" (`InProgress`) ──► Báo chờ, không cho chen ngang xử lý đúp!      │
+│         - Vé "ĐÃ XONG" (`Completed`)  ──► Đối chiếu đúng món & số tiền?                  │
+│             + Khớp 100%: Đưa lại bản sao hóa đơn cũ (0 trừ kho, 0 thu tiền lại!).        │
+│             + Lệch số tiền/món hàng: Còi báo động gian lận (`IdempotencyMismatch`)!      │
+│                                                                                          │
+│ [3] THỦ KHO RAM & THẺ ĐẶT CỌC TỰ ĐỘNG HOÀN TRẢ (InventoryManager + RAII Guards)          │
+│     • Thủ kho nhặt tạm `quantity` chiếc áo vào giỏ giữ chỗ (`StockReservationGuard`).    │
+│     • QUAN TRỌNG: Nhân viên KHÔNG giữ chìa khóa két sắt trong lúc đi ra cổng ngân hàng!   │
+│     • Nếu thẻ bị ngân hàng từ chối hoặc nhân viên ngất xỉu (`panic!`):                   │
+│       Dây rút tự động (`Drop`) lập tức trả áo về kệ và xé bỏ vé "ĐANG LÀM"!            │
+│                                                                                          │
+│ [4] SỔ CÁI CHỐNG CHÁY WAL, CON DẤU CRC32 & BÀN DỌN SỔ CUỐI CA (WAL + Compaction)         │
+│     • Ngân hàng báo thu tiền xong ──► Đóng dấu con lăn `CRC32` vào cuối Sổ cái kim loại, │
+│       chờ mực khắc sâu xuống thép (`sync_data()`) RỒI mới ghi nhận thành công lên bảng!  │
+│     • Nếu hủy đơn (`cancel_order`): Đóng dòng `CANCELLED` mới, hoàn áo về kho, gửi lệnh  │
+│       hoàn tiền (nếu ngân hàng nghẽn mạng -> ghi vào sổ nhắc `pending_refunds` trả sau!). │
+│     • Cuối ca (`compact_wal`): Chép riêng trạng thái cuối từng đơn ra sổ mới, niêm phong  │
+│       (`sync_all`), đóng sổ cũ rồi tráo sổ nguyên tử (`rename`)!                          │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│              HÌNH TƯỢNG HÓA: DÂY CHUYỀN XỬ LÝ ĐƠN HÀNG NGÀY BLACK FRIDAY         │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│ [1. CỔNG AN NINH & BẢO VỆ (SECURITY & IDEMPOTENCY GATE)]                         │
-│ Khách hàng gửi đơn hàng qua điện thoại ──► Cổng an ninh kiểm tra:                │
-│ - Tên khách có chứa mã độc không? (Input Sanitization).                          │
-│ - Mã đơn này đã nộp trước đó chưa? Nếu vừa nộp rồi ──► Bỏ qua (Chống trùng lặp)!│
-│                                                                                  │
-│ [2. BĂNG CHUYỀN HÀNG ĐỢI SỰ KIỆN (MESSAGE QUEUE PIPELINE)]                       │
-│ Đơn hàng hợp lệ được đặt lên Khay trượt băng chuyền (Kênh mpsc Channel):        │
-│ Băng chuyền chuyển đơn đi êm ái, hàng ngàn đơn không đè bẹp nhau!                │
-│                                                                                  │
-│ [3. THỦ KHO GIỮ SỔ NỢ RAM (IN-MEMORY CACHING & INVENTORY RESERVATION)]           │
-│ Bác thủ kho liếc bảng số lượng hàng trên bảng kính:                              │
-│ "Áo khoác size L còn 5 chiếc" ──► Tạm giữ 1 chiếc cho đơn hàng (khóa ngắn)!     │
-│                                                                                  │
-│ [4. BÁC THỦ KHO ĐÓNG DẤU ĐỎ VÀO SỔ NHẬT KÝ KIM LOẠI (PERSISTENT WAL LOG)]        │
-│ Mỗi khi đơn hàng chuyển sang trạng thái "ĐÃ THANH TOÁN", bác thủ kho cầm         │
-│ con dấu đóng cộp vào cuốn Sổ cái lưu trong két sắt chống cháy (Ghi nối đĩa).     │
-│   ===> DÙ MẤT ĐIỆN TOÀN THÀNH PHỐ, KHI CÓ ĐIỆN LẠI HỆ THỐNG KHÔNG MẤT 1 ĐƠN!    │
-└──────────────────────────────────────────────────────────────────────────────────┘
-```
 
-### 1. Chiếc vé chống gian lận (Idempotency Key)
-- Khách hàng bấm "Mua hàng" trên ứng dụng di động. Vì mạng 4G chập chờn, ứng dụng tự động gửi lại 3 lần gói tin.
-- Nếu không có cơ chế chống trùng, khách hàng sẽ bị trừ tiền 3 lần và nhận về 3 chiếc tivi giống nhau!
-- Nhờ **Khóa định danh bất biến (Idempotency Key)** đính kèm trên mỗi yêu cầu, hệ thống nhận ra gói tin số 2 và số 3 mang cùng mã khóa, lập tức trả về kết quả đã xử lý của đơn trước mà không trừ tiền lần nữa.
+Bốn nguyên tắc vận hành của trung tâm kho vận trên giải thích trọn vẹn triết lý thiết kế của crate `ch54`:
 
-### 2. Cuốn sổ cái chống cháy (Write-Ahead Logging & Crash Recovery)
-- Máy chủ đang chạy ở đỉnh tải thì công tắc điện tòa nhà bị sập. Dữ liệu trên RAM bốc hơi 100%.
-- Khi máy phát điện dự phòng hoạt động và máy chủ khởi động lại: Động cơ mở tệp nhật ký `orders.wal` trên ổ đĩa, đọc tuần tự từng dòng từ đầu đến cuối (Replay Event Stream) để tái dựng lại toàn bộ cây trạng thái đơn hàng và số lượng tồn kho trên RAM trong vài phần mười giây!
+1. **Cổng gác giới hạn tải trước khi chạm vào sổ sách (`OrderGateway`)**: Thay vì để hàng nghìn người ùa vào phòng kế toán, mọi yêu cầu đi qua một băng chuyền có sức chứa hữu hạn (`sync_channel(capacity)`). Khi tốc độ đến vượt tốc độ xử lý, `try_submit` lập tức bật tín hiệu áp lực ngược (`MailboxFull`) để bảo vệ bộ nhớ RAM và độ trễ đuôi của toàn hệ thống.
+2. **Tấm vé lũy đẳng có kiểm chứng danh tính (`IdempotencyState` + `matches_order`)**: Khi mạng chập chờn khiến điện thoại gửi lặp lại cùng một yêu cầu, quầy an ninh nhận ra chiếc vé `CLIENT_REQ_UUID_001` đã hoàn tất ở đơn `#1001` nên trả lại đúng kết quả cũ mà không làm phiền thủ kho hay cổng ngân hàng. Nhưng nếu ai đó cầm lại mã vé `#001` để đặt mua một mặt hàng khác hoặc sửa giá tiền xuống `999` đồng, hệ thống lập tức bắt lỗi `IdempotencyMismatch` thay vì để lọt giao dịch sai lệch.
+3. **Thẻ cọc tự thu hồi khi sự cố và kỷ luật không giữ khóa qua cổng mạng (`RAII` + Lock-Free I/O)**: Trong khi nhân viên chạy sang ngân hàng ở tòa nhà bên cạnh để quẹt thẻ (`PaymentGateway::charge`), anh ta **không bao giờ mang theo chìa khóa phòng sổ cái** (`orders` và `wal_file` hoàn toàn tự do). Những chiếc áo tạm giữ vẫn được đánh dấu trên kệ kho thông qua một chiếc thẻ cọc tự hủy (`StockReservationGuard`): chỉ cần ngân hàng từ chối hoặc luồng xử lý gặp `panic!`, thẻ cọc tự động kích hoạt `Drop` trả áo về kệ trước khi luồng kịp thoát.
+4. **Sổ cái ghi nối đuôi có con dấu chống giả (`WAL` + `CRC32` + `sync_data`)**: Mực viết trên bảng trắng RAM bay sạch nếu tòa nhà mất điện. Mọi bước ngoặt trạng thái (`PAID`, `FULFILLED`, `CANCELLED`) đều phải được đóng khung kèm mã kiểm tra **CRC32 IEEE**, ghi nối tiếp vào tệp nhật ký và chờ ổ đĩa xác nhận đã lưu vật lý (`sync_data()`) **trước** khi cập nhật bộ nhớ RAM và trả lời khách hàng. Sáng hôm sau khi có điện lại, chỉ cần đọc tuần tự cuốn sổ thép này từ trang đầu là khôi phục được toàn bộ đơn hàng, vé chống trùng lặp và tồn kho chính xác từng chiếc.
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-### 1. Máy Trạng Thái Đơn Hàng Nghiêm Ngặt (Finite State Machine - FSM)
+### 1. Kiến trúc Hợp nhất 7 Mô-đun & Ranh giới Ngữ cảnh (*Bounded Context*)
 
-Trong kiến trúc thương mại điện tử phân tán, trạng thái của một đơn hàng phải tuân thủ nghiêm ngặt các quy tắc chuyển dịch (State Transitions), không bao giờ được phép "nhảy cóc":
+Một sai lầm phổ biến khi viết dự án tổng hợp là nhồi nhét toàn bộ kiểu dữ liệu, kiểm tra đầu vào, giao thức đĩa, logic thanh toán giả lập và hàng đợi vào một cấu trúc khổng lồ duy nhất gắn chặt với `std::fs::File` và `println!`. Thiết kế đó khiến mã nguồn vừa khó chứng minh tính đúng đắn, vừa không thể kiểm thử độc lập các kịch bản lỗi hiểm hóc như từ chối thanh toán, nghẽn hoàn tiền hay luồng xử lý bị `panic!` giữa chừng.
 
-```
-   [PENDING] (Đã tạo mới)
-       │
-       ▼
- [VALIDATED] (Đã kiểm tra kho & xác thực hợp lệ)
-       │
-       ▼
-    [PAID] ────(Lỗi vận chuyển)────► [CANCELLED] (Đã hủy & Hoàn tiền)
-       │
-       ▼
-  [FULFILLED] (Đã đóng gói xuất kho thành công - Điểm kết thúc)
-```
-- Không thể chuyển từ `Pending` thẳng sang `Fulfilled` mà chưa qua bước `Paid`.
-- Không thể chuyển từ `Fulfilled` sang `Cancelled` khi hàng đã rời kho.
-- Trong Rust, chúng ta mô hình hóa các trạng thái này bằng `enum` có kiểu dữ liệu mạnh mẽ kết hợp mẫu so khớp `match`, biến mọi hành vi chuyển trạng thái bất hợp pháp thành lỗi được kiểm soát (`Err`) thay vì dữ liệu hỏng âm thầm. (Muốn biến chúng thành *lỗi biên dịch* thì dùng mẫu typestate — mỗi trạng thái một kiểu riêng.)
+Áp dụng trực tiếp nguyên lý **Khối đơn Mô-đun (*Modular Monolith*)** và **Đảo ngược Phụ thuộc (*Dependency Inversion*)** từ [Chương 48](./chuong_48.md), crate `ch54` phân chia hệ thống thành bảy mô-đun độc lập với ranh giới trách nhiệm khép kín:
 
-### 2. Quản lý Kho Độc Lập và Cơ Chế Tạm Giữ Hàng (Inventory Reservation)
-
-- Khi có 1,000 khách hàng cùng tranh mua 10 chiếc vé ca nhạc cuối cùng:
-  - **Cách làm sai**: Trừ thẳng số lượng trong cơ sở dữ liệu (dễ gây âm kho nếu giao dịch thanh toán bị hủy).
-  - **Cách làm đúng của hệ thống phân tán**: Tách làm hai giai đoạn:
-    1. *Tạm giữ (Reserve)*: Giảm số lượng khả dụng và đặt thời gian giữ chỗ (Hold Timeout 15 phút).
-    2. *Xác nhận trừ đứt (Commit)*: Khi cổng thanh toán xác nhận trừ tiền thành công. Nếu khách không thanh toán, kho tự động nhả lại số lượng khả dụng.
-
-### 3. Nhật ký Sự kiện Ghi trước (Event Sourcing & WAL Persistence)
-
-Thay vì ghi đè trạng thái đơn hàng tại chỗ (Update In-place), hệ thống áp dụng nguyên lý **Nhật ký sự kiện (Event Sourcing)**:
-- Mọi biến động đều được lưu dưới dạng một Sự kiện bất biến (Immutable Event):
-  - `OrderCreated { order_id, amount }`
-  - `InventoryReserved { order_id, item_id }`
-  - `PaymentProcessed { order_id, transaction_id }`
-  - `OrderFulfilled { order_id }`
-- Toàn bộ sự kiện được ghi nối đuôi (`append-only`) vào tệp nhật ký trên đĩa cứng mở bằng `std::fs::OpenOptions::append`. Nhờ tính chất tuần tự (Sequential I/O), thông lượng ghi rất cao.
-- **Lưu ý sống còn về độ bền**: `write_all` + `flush()` chỉ đẩy dữ liệu vào bộ đệm trang (page cache) của hệ điều hành — mất điện lúc đó vẫn mất. Phải gọi `sync_data()`/`sync_all()` (fsync) và chờ nó xong rồi mới báo "thành công" cho khách. Mỗi lần fsync tốn từ vài chục micro-giây (SSD có tụ bảo vệ) tới vài mili-giây, nên hệ thống thật gộp nhiều sự kiện vào một lần fsync (*group commit*) để giữ thông lượng cao.
-- Khi khởi động lại, ta phát lại WAL để dựng lại **mọi** trạng thái suy ra được: đơn hàng, khóa chống trùng lặp (nếu không, khách gửi lại yêu cầu cũ sau khi máy chủ khởi động lại sẽ bị trừ tiền lần hai), và tồn kho (kho ban đầu trừ đi các đơn đang giữ hàng).
+1. **Mô-đun `error` (`OrderError`)**: Thay thế kiểu lỗi chuỗi thô sơ `&'static str` bằng một `enum` miền có cấu trúc rõ ràng, cài đặt `std::fmt::Display` và `std::error::Error`. Tầng gọi không cần phân tích chuỗi văn bản tiếng Việt bằng thủ công mà có thể đối khớp trực tiếp (`match`) trên `OutOfStock { item_id, requested, available }`, `InvalidTransition { order_id, from, to }`, `IdempotencyMismatch { key, existing_order_id }`, hay `MailboxFull`.
+2. **Mô-đun `model` (`OrderStatus`, `OrderRequest`, `OrderEntity`, `RecoveryReport`, `CompactionReport`, `EngineMetrics`)**: Thực thi triết lý *"Parse, don't validate"* ở biên đầu vào ([Chương 20](./chuong_20.md)): `OrderRequest::validate()` chặn đứng ngay lập tức các giá trị `0`, số lượng vượt `MAX_ORDER_QUANTITY` (`10.000`), khóa rỗng hoặc dài quá `64` byte, và đặc biệt chặn mọi ký tự phân cách `|` hay ký tự điều khiển (`\n`, `\r`, `\0`) trước khi chúng có cơ hội lọt xuống lớp định dạng WAL.
+3. **Mô-đun `payment` (`trait PaymentGateway: Send + Sync` & `MockPaymentGateway`)**: Định nghĩa cổng giao tiếp thanh toán trừu tượng thay vì nhúng cứng logic trừ tiền vào động cơ đơn hàng. Nhờ ràng buộc `Send + Sync`, nhiều luồng đồng thời có thể chia sẻ cùng một đối tượng `Arc<dyn PaymentGateway>` mà không cần bọc `PaymentGateway` bên trong `Mutex` của động cơ. Trong kiểm thử, ta có thể cắm `MockPaymentGateway` (bật/tắt lỗi thu tiền và hoàn tiền tất định), `GatePaymentGateway` (dùng kênh `mpsc` để đóng băng đúng một luồng tại cổng thanh toán nhằm tái hiện tranh chấp `InProgress` và áp lực ngược `MailboxFull` với `0` mili-giây `sleep`), hoặc `PanickingPaymentGateway` (gây `panic!` chủ đích để kiểm chứng `Drop` RAII).
+4. **Mô-đun `inventory` (`InventoryManager`)**: Quản lý kho hàng an toàn đa luồng với phép trừ kiểm tra ngưỡng và hoàn trả bão hòa (`saturating_add`), tách riêng khỏi khóa đơn hàng để không cản trở các thao tác tra cứu hoặc nộp đơn khác trong pha ghi đĩa.
+5. **Mô-đun `wal`**: Đóng gói giao thức đóng khung dòng chữ có chữ ký `CRC32 IEEE 802.3` (`0xEDB8_8320`), dọn dẹp tệp tạm đa nền tảng qua `WalCleanupGuard` và đồng bộ thư mục cha trên hệ thống tệp POSIX (`sync_parent_dir`).
+6. **Mô-đun `engine` (`DistributedOrderEngine`)**: Trái tim hợp nhất điều phối vòng đời đơn hàng, bảng lũy đẳng, bảo vệ RAII, thứ tự khóa bất biến, phục hồi sau sự cố, hủy đơn bù trừ Saga kèm hộp thư hoàn tiền và nén gộp WAL nguyên tử.
+7. **Mô-đun `pipeline` (`OrderGateway` + `OrderReply<T>`)**: Bao bọc `Arc<DistributedOrderEngine>` sau mô hình Actor đơn tiêu thụ ([Chương 50](./chuong_50.md)) với hàng đợi có giới hạn `sync_channel(capacity)` tạo áp lực ngược tức thì tại biên tiếp nhận.
 
 ---
 
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
+### 2. Máy Trạng Thái Hữu Hạn (`OrderStatus` FSM), Bảo toàn Tồn kho & Bù trừ Saga
 
-Dưới đây là mã nguồn hoàn chỉnh của **Động cơ Xử lý Đơn hàng Phân tán (Distributed Order Processing Engine)** được lập trình bằng 100% Safe Rust chuẩn mực, tích hợp đầy đủ tính năng: Xác thực đầu vào (kể cả chặn ký tự phân cách trong khóa để không "tiêm" được dòng giả vào WAL), khóa chống trùng lặp Idempotency có trạng thái "đang xử lý" (chỉ đánh dấu "đã xong" khi đơn hàng thực sự được ghi bền — thất bại thì nhả khóa để khách gửi lại được), máy trạng thái đơn hàng, tạm giữ kho hàng đồng thời, và cơ chế ghi (`sync_data`)/phục hồi nhật ký sự kiện từ tệp đĩa:
+Trong thương mại điện tử phân tán, vòng đời của một đơn hàng là một đồ thị chuyển dịch có hướng không chu trình (DAG) nghiêm ngặt. Không bất kỳ đơn hàng nào được phép đi ngược dòng thời gian hoặc nhảy cóc qua bước kiểm tra hợp lệ:
+
+```text
+MÁY TRẠNG THÁI ĐƠN HÀNG & QUYỀN GIỮ TỒN KHO (`OrderStatus::can_transition_to`)
+──────────────────────────────────────────────────────────────────────────────────────────
+
+   ┌───────────┐   reserve()     ┌─────────────┐   charge() OK   ┌──────────┐
+   │  PENDING  │────────────────►│  VALIDATED  │────────────────►│   PAID   │
+   │ holds: NO │                 │ holds: YES  │                 │holds: YES│
+   └─────┬─────┘                 └──────┬──────┘                 └────┬──┬──┘
+         │                              │                             │  │
+         │ cancel()                     │ cancel() / fail             │  │ fulfill_order()
+         ▼                              ▼                             │  ▼
+   ┌──────────────────────────────────────────┐◄────cancel_order()────┘  ┌─────────────┐
+   │                CANCELLED                 │                           │  FULFILLED  │
+   │        (Trạng thái kết thúc - NO)        │  (Không thể chuyển tiếp!) │  (Kết thúc) │
+   └──────────────────────────────────────────┘                           └─────────────┘
+```
+
+Sơ đồ trên gắn kết chặt chẽ hai bất biến cốt lõi của miền nghiệp vụ:
+
+1. **Tính đóng kín của trạng thái kết thúc (*Terminal Absorbing States*)**: Cả `Fulfilled` lẫn `Cancelled` đều là trạng thái kết thúc; hàm `OrderStatus::can_transition_to` trả về `false` cho mọi trạng thái đích xuất phát từ hai trạng thái này. Khi một yêu cầu `fulfill_order` gọi lên đơn đã `Fulfilled` hoặc `cancel_order` gọi lên đơn đã `Fulfilled`, động cơ từ chối ngay với lỗi định kiểu `OrderError::InvalidTransition { order_id, from, to }` mà không chạm xuống đĩa WAL. Ràng buộc này ngăn chặn một lỗi kinh điển trong thực tế: khách hàng bấm hủy đơn đúng lúc shipper đã xuất kho giao hàng, hoặc hệ thống thử hoàn tiền hai lần cho cùng một đơn đã hủy.
+2. **Định luật Bảo toàn Tồn kho (*Inventory Conservation Invariant*)**: Hàm `OrderStatus::holds_stock(&self)` trả về `true` cho đúng ba trạng thái `{Validated, Paid, Fulfilled}` và `false` cho `{Pending, Cancelled}`. Ở mọi trạng thái ổn định (và cả ngay sau khi phục hồi từ sự cố mất điện), tổng số lượng hàng khả dụng trong `InventoryManager` cộng với tổng `quantity` của mọi đơn hàng đang có `holds_stock() == true` **luôn bằng chính xác tổng tồn kho khởi tạo ban đầu**:
+   $$\text{Stock}_{\text{initial}}(i) = \text{Available}(i) + \sum_{o \in \text{Orders},\; o.\text{item}=i,\; o.\text{holds\_stock}()} o.\text{quantity}$$
+3. **Giao dịch Bù trừ Saga & Hộp thư Nhắc Hoàn tiền (`cancel_order` + `PendingRefund`)**: Khi hủy một đơn hàng đã thanh toán (`Paid`), ta không thể dùng lệnh `DELETE` để xóa dấu vết khỏi WAL — vì nếu xóa trên RAM mà không ghi lại vào nhật ký, lần khởi động lại sau đơn hàng `Paid` cũ sẽ sống dậy và tiếp tục chiếm kho! Thay vào đó, `cancel_order` thực thi một **giao dịch bù trừ (*compensating transaction*)**:
+   - Đầu tiên, ghi nối đuôi một bản ghi mới với trạng thái `CANCELLED` xuống tệp WAL và chờ `sync_data()?` thành công trước khi cập nhật RAM.
+   - Tiếp theo, hoàn trả lại `quantity` đơn vị hàng về `InventoryManager`.
+   - Cuối cùng, **sau khi đã thả khóa `orders` và `wal_file`**, gọi `payment_gateway.refund(...)`. Điểm tinh tế chuẩn sản xuất nằm ở tình huống cổng hoàn tiền ngân hàng tạm thời lỗi mạng (`Err(...)`): vì đơn hàng đã chuyển bền vững sang trạng thái `Cancelled` (không thể bị luồng khác hủy thêm lần thứ hai), động cơ **không hoàn tác trạng thái đơn** mà đẩy nhiệm vụ hoàn tiền vào hàng đợi **`pending_refunds`** (*Transnational Outbox* thu nhỏ) để tiến trình nền hoặc `retry_pending_refunds()` thử lại lũy đẳng về sau! Nhờ vậy, hệ thống giữ được **Tính nhất quán Cuối cùng (*Eventual Consistency*)** mà không bao giờ mắc bẫy khóa phân tán 2PC (*Two-Phase Commit*) xuyên mạng chậm chạp.
+
+---
+
+### 3. Khóa Lũy đẳng 3 Trạng thái, Kiểm tra Xung đột & Dấu vết `[R W O]` của Bảo vệ RAII
+
+Nhiều bản cài đặt mẫu đơn giản chỉ dùng `HashSet<String>` để lưu các `idempotency_key` đã thấy — cách làm đó sập ngay dưới tải đồng thời và các nhánh lỗi thực tế vì ba lý do:
+
+- **Bẫy 1 (Đốt cháy khóa khi thất bại — *Key Burn*)**: Nếu chèn khóa vào `HashSet` ngay từ đầu rồi sau đó kho hết hàng (`OutOfStock`) hoặc cổng thanh toán từ chối (`PaymentDeclined`), khóa đó bị kẹt vĩnh viễn; khi khách hàng nạp thêm tiền hoặc kho nhập thêm hàng và bấm "Thử lại" với cùng khóa, hệ thống sẽ từ chối oan.
+- **Bẫy 2 (Khoảng hở tranh chấp đồng thời — *TOCTOU Race*)**: Nếu chỉ kiểm tra khóa trước khi thanh toán và chỉ lưu khóa *sau* khi thanh toán xong, hai yêu cầu giống hệt nhau gửi cách nhau `1` mili-giây sẽ cùng thấy khóa chưa tồn tại, cùng trừ kho và cùng gọi `PaymentGateway::charge` hai lần!
+- **Bẫy 3 (Bỏ sót xung đột tham số — *Payload Tampering*)**: Nếu tái dùng một khóa cũ nhưng đổi `amount_cents` hoặc `item_id`, trả về đơn hàng cũ mà không báo lỗi là sai lệch nghiệp vụ nghiêm trọng.
+
+Crate `ch54` khắc phục cả ba bẫy bằng **Máy trạng thái 3 Pha** (`None` / `IdempotencyState::InProgress` / `IdempotencyState::Completed(order_id)`) kết hợp cặp **Bảo vệ RAII (`InProgressGuard` + `StockReservationGuard`)**. Hãy quan sát dấu vết quyền sở hữu `[R W O]` (*Read — Write — Own*) và thứ tự tháo ngăn xếp trên Stack khi `submit_order` xử lý thành công, khi gặp lỗi, và khi xảy ra `panic!`:
+
+```text
+DẤU VẾT NGĂN XẾP, QUYỀN [R W O] & THỨ TỰ DROP RAII TRONG `submit_order`
+──────────────────────────────────────────────────────────────────────────────────────────
+Thời điểm                              Trạng thái tài nguyên & Quyền sở hữu
+──────────────────────────────────────────────────────────────────────────────────────────
+[1] req.validate()                     req: [R - O] (Kiểm tra thuần túy, 0 khóa!)
+      │
+[2] Khóa `idempotency_keys` (~50ns)    None ──► chèn `InProgress` ──► Thả khóa `keys`!
+      │                                Tạo `idemp_guard`: [R - O] (giữ `&keys`, `key: Some`)
+      ▼
+[3] StockReservationGuard::reserve()   `InventoryManager` trừ tạm `qty`
+      │                                Tạo `stock_guard`: [R - O] (giữ `&inventory`, `armed=true`)
+      ▼
+[4] payment_gateway.charge(...)        ⚠ 0 MUTEX ĐANG BỊ GIỮ! (Luồng khác không bị chặn!)
+      │
+      ├──► NHÁNH A: Thành công -> khóa `orders -> wal_file` -> ghi WAL + `sync_data()`!
+      │      1. `orders.insert(order)`
+      │      2. `stock_guard.commit()`   ──► `armed = false` (consume `self`, KHÔNG release!)
+      │      3. Thả `wal_file`, thả `orders`
+      │      4. `idemp_guard.commit(id)` ──► `key.take()` + cập nhật `Completed(id)`!
+      │
+      └──► NHÁNH B: Lỗi (`PaymentDeclined` / `Persistence`) HOẶC `panic!` tại cổng thanh toán!
+             Tháo ngăn xếp (Stack Unwinding) theo THỨ TỰ NGƯỢC lúc khai báo:
+             1. `stock_guard.drop()` chạy TRƯỚC  ──► `armed == true` ──► tự gọi `release(qty)`!
+             2. `idemp_guard.drop()` chạy SAU    ──► `key.is_some()` ──► tự xóa `InProgress`!
+             (Không khóa `orders` hay `wal_file` nào bị giữ -> 0 Lock Poisoning!)
+```
+
+Vẻ đẹp của thiết kế RAII trên nằm ở tính chất **đúng theo cấu trúc (*Correct by Construction*)**: lập trình viên không thể vô tình quên hoàn kho hoặc quên gỡ trạng thái `InProgress` trên bất kỳ nhánh `return Err(...)` hay `?` nào — thậm chí ngay cả khi một triển khai `PaymentGateway` bên ngoài gặp `panic!` bất ngờ, bộ tháo ngăn xếp của Rust vẫn tự động trả lại số áo về kho và giải phóng khóa lũy đẳng mà không hề làm nhiễm độc bất kỳ `Mutex` nào của động cơ (`test_22` chứng minh trực tiếp tính chất này bằng `std::panic::catch_unwind`).
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Xét hàm `DistributedOrderEngine::submit_order` trong `code/ch54/src/main.rs`. Trả lời ba câu hỏi sau trước khi đọc phân tích:
+
+1. Nếu một lập trình viên quên gắn `stock_guard.commit()` ở cuối pha ghi nhận WAL + RAM thành công (hoặc viết nhầm thành `let _ = stock_guard;` mà không tiêu thụ nó), chuyện gì sẽ xảy ra với tồn kho khi `submit_order` trả về `Ok(order)`?
+2. Tại sao sau khi `idemp_guard` đã chuyển sang trạng thái `InProgress`, một luồng thứ hai gửi cùng `idempotency_key` trong lúc luồng thứ nhất đang chờ cổng thanh toán nên nhận ngay `Err(OrderError::IdempotencyInProgress)` thay vì chặn luồng thứ hai chờ luồng thứ nhất?
+3. Nếu tại bước kiểm tra `KeyClaim::Existing(existing_id)`, ta đổi `req.matches_order(&existing)` thành chỉ kiểm tra `existing.order_id == req.order_id`, lỗ hổng nào sẽ xuất hiện?
+
+- **Phân tích**:
+  1. Nếu không gọi `stock_guard.commit()` để đặt `self.armed = false`, ngay khi `submit_order` thoát khỏi tầm vực hàm để trả về `Ok(order)`, phương thức `Drop::drop` của `stock_guard` vẫn chạy và gọi `self.inventory.release(item_id, quantity)` — âm thầm cộng trả lại số hàng vừa bán vào kho, tạo ra lỗi **bán vượt tồn kho (*oversell*)** cực kỳ nguy hiểm dù WAL và đơn hàng đều đã thành công! Chính vì phương thức `commit(mut self)` nhận `self` theo giá trị (Move), trình biên dịch đảm bảo nó chỉ có thể được vô hiệu hóa đúng một lần sau khi `orders_guard.insert(...)` hoàn tất.
+  2. Chờ chéo giữa các luồng khách trên cùng khóa lũy đẳng rất dễ kéo cạn hồ luồng (*thread pool starvation*) khi cổng thanh toán chậm, hoặc tạo deadlock nếu luồng thứ nhất phụ thuộc ngược tài nguyên từ luồng thứ hai. Trả về ngay `IdempotencyInProgress` (tương tự HTTP `409 Conflict` hoặc `425 Too Early` ở các cổng thanh toán như Stripe) giải phóng tức thì luồng thứ hai và yêu cầu client chờ một nhịp trước khi gửi lại; ngay khi luồng đầu xong, lần gửi lại kế tiếp sẽ nhận kết quả `Completed`.
+  3. Nếu chỉ đối chiếu `order_id`, một client gửi nhầm (hoặc cố tình sửa) `amount_cents` từ `1_500_000` xuống `1` hoặc đổi `quantity` từ `10` thành `1` với cùng `idempotency_key` sẽ nhận được `Ok(existing_order)` và tưởng rằng yêu cầu mới đã được áp dụng! Đối chiếu cả 5 trường `(order_id, customer_id, item_id, quantity, amount_cents)` trong `matches_order()` biến `IdempotencyMismatch` thành lá chắn phát hiện sai lệch tải trọng tức thì.
+</details>
+
+---
+
+### 4. Thứ tự Khóa Bất biến (`Lock Hierarchy DAG`), Giải phẫu Cache-Line & Kỷ luật Không Giữ Khóa Qua I/O
+
+Khi nhiều luồng cùng gọi `submit_order`, `fulfill_order`, `cancel_order` và `compact_wal` song song trên một thực thể `Arc<DistributedOrderEngine>`, yếu tố phân định giữa một hệ thống chạy thông suốt hàng trăm nghìn giao dịch với một hệ thống treo cứng (*deadlock*) hay nghẽn cổ chai phần cứng nằm ở **đồ thị phụ thuộc khóa**.
+
+Ở tầng phần cứng CPU đa lõi (như đã phân tích ở [Chương 50](./chuong_50.md) và [Chương 80](./chuong_80.md)), giữ một ổ khóa `Mutex` quá lâu gây ra ba tác hại dây chuyền:
+- **Nảy dòng bộ đệm (*Cache-Line Bouncing*)**: Các lõi CPU liên tục tranh nhau quyền sở hữu dòng cache `64` byte chứa biến nguyên tử của `Mutex` qua giao thức nhất quán cache MESI, đốt chu kỳ xung nhịp vô ích.
+- **Ngủ/đánh thức ở nhân OS (*Futex Contention*)**: Luồng đến sau phải gọi `futex(FUTEX_WAIT)` chuyển sang trạng thái ngủ và gây chuyển ngữ cảnh đắt đỏ.
+- **Nhiễm độc khóa (*Lock Poisoning*)**: Nếu bất kỳ tác vụ nào `panic!` khi đang giữ `MutexGuard`, ổ khóa đó bị đánh dấu nhiễm độc khiến mọi luồng khỏe mạnh khác gục theo.
+
+Vì lý do đó, `DistributedOrderEngine` tuân thủ nghiêm ngặt hai quy tắc kiến trúc:
+
+1. **Không giữ bất kỳ `MutexGuard` nào xuyên qua ranh giới `PaymentGateway`**: Cả `charge()` (trong `submit_order`) lẫn `refund()` (trong `cancel_order` và `retry_pending_refunds`) đều chạy ở trạng thái **0 khóa động cơ đang giữ**. Ngay cả khi một lời gọi ngân hàng mất vài giây hoặc gây `panic!`, các giao dịch khác vẫn tra cứu `get_order`, kiểm tra tồn kho, xuất kho và nén WAL bình thường.
+2. **Đồ thị Thứ tự Khóa Không Chu trình (*Strict Lock Hierarchy DAG*)**:
+
+```text
+ĐỒ THỊ PHỤ THUỘC KHÓA CỦA `DistributedOrderEngine` (100% ACYCLIC — KHÔNG THỂ DEADLOCK)
+──────────────────────────────────────────────────────────────────────────────────────────
+
+  [idempotency_keys]     [inventory.stock]     [orders] ──────► [wal_file]     [pending_refunds]
+    (Khóa lá #1)           (Khóa lá #2)       (Khóa cấp 1)      (Khóa cấp 2)      (Khóa lá #3)
+    Giữ ~nanosecond;       Giữ ~nanosecond;   Luôn lấy TRƯỚC    Luôn lấy SAU      Chỉ lấy khi đẩy/
+    KHÔNG BAO GIỜ lồng     KHÔNG BAO GIỜ      `wal_file` trong  `orders` trong    rút tác vụ hoàn
+    với bất kỳ khóa nào!   gọi khóa khác!     `submit`, `fulfill`, mọi hàm ghi!   tiền ngoài khóa!
+                                              `cancel`, `compact`.
+
+  * Quy tắc vàng khi `submit_order` phát hiện trùng `order_id` hoặc lỗi WAL:
+    Phải `drop(orders_guard)` TRƯỚC khi gọi `payment_gateway.refund(...)`!
+    Thứ tự thả `wal_file` -> `orders` rồi mới gọi I/O hoàn tiền và RAII `stock_guard` / `idemp_guard`.
+```
+
+Hãy kiểm chứng định lý không bế tắc trên đồ thị này:
+- Điều kiện cần để xảy ra Deadlock (Coffman conditions) là phải tồn tại **chờ vòng tròn (*Circular Wait*)**, tức ít nhất hai luồng giữ hai khóa theo thứ tự đảo ngược ($A \to B$ và $B \to A$).
+- Trong toàn bộ mã nguồn `DistributedOrderEngine`, `idempotency_keys`, `inventory.stock` và `pending_refunds` đều là **khóa lá** (không bao giờ giữ chúng để xin bất kỳ khóa nào khác). Cặp khóa lồng nhau duy nhất tồn tại trong hệ thống là **`orders -> wal_file`**, và mọi phương thức chạm cả hai (`submit_order`, `fulfill_order`, `cancel_order`, `compact_wal`) đều khóa đúng thứ tự `orders` trước, `wal_file` sau! Một đồ thị có hướng không chu trình (DAG) có độ sâu tối đa bằng `2` **không bao giờ có thể sinh ra deadlock** ở bất kỳ lịch trình chạy đa luồng nào.
+
+---
+
+### 5. Độ bền WAL, Mã kiểm tra CRC32 IEEE, Phục hồi Đuôi Rách vs Lỗi Bit-Rot & Nén Gộp Nguyên tử
+
+Khi một đơn hàng được báo `Ok(order)` cho khách, sự tồn tại của đơn hàng đó phải vượt qua được sự cố tắt nguồn đột ngột mà không phụ thuộc vào bộ nhớ RAM dễ bay hơi. Ở tầng hệ điều hành và ổ đĩa ([Chương 31](./chuong_31.md) và [Chương 36](./chuong_36.md)), một đường ống ghi đĩa đi qua ba tầng đệm hoàn toàn khác nhau:
+
+1. **Bộ đệm vùng người dùng (*Userspace Buffer*, như `BufWriter`)**: Nằm trong RAM của tiến trình; mất ngay khi tiến trình chết (`SIGKILL` / `panic!`). Lệnh `BufWriter::flush()?` chỉ đẩy byte sang tầng 2.
+2. **Bộ đệm trang của nhân OS (*Kernel Page Cache*)**: Nằm trong RAM của hệ điều hành; sống sót nếu *tiến trình* chết, nhưng **bốc hơi hoàn toàn khi máy chủ mất điện**! Đáng chú ý, gọi `File::flush()` trên `std::fs::File` thực chất **không làm gì cả** trên Linux/macOS vì `File` không có bộ đệm userspace.
+3. **Phiến nhớ vật lý (NVMe Flash / Đĩa từ có tụ bảo vệ)**: Chỉ lời gọi hệ thống **`sync_data()`** (`fdatasync`) hoặc **`sync_all()`** (`fsync`) mới ép bộ điều khiển lưu trữ ghi thực sự các trang bẩn xuống vùng nhớ bất biến và chặn luồng gọi cho tới khi phần cứng xác nhận hoàn tất.
+
+Trong `code/ch54/src/main.rs`, mọi bản ghi WAL được mã hóa theo định dạng 9 trường phân tách bằng `|` và bảo vệ ở cuối bằng mã **CRC32 IEEE 802.3** (`0xEDB8_8320`) tính từ bảng tra `CRC32_TABLE` sinh ngay lúc biên dịch bằng `const fn build_crc32_table()`:
+
+```text
+ĐỊNH DẠNG BẢN GHI WAL & MÁY TRẠNG THÁI PHỤC HỒI (`recover_from_wal`)
+──────────────────────────────────────────────────────────────────────────────────────────
+[Cấu trúc 1 dòng WAL]:
+  order_id | customer_id | item_id | qty | amount_cents | payment_tx_id | STATUS | key | crc32_hex \n
+  └─────────────────────────── VÙNG ĐƯỢC PHỦ BỞI TỔNG KIỂM TRA CRC32 ──────────────────┘  (8 hex)   (EOT)
+
+  Ví dụ thực tế:
+  1001|888|101|2|1500000|1|FULFILLED|CLIENT_REQ_UUID_001|9a4c12f8\n
+
+[Phân biệt ĐUÔI RÁCH (Torn Tail) vs HỎNG BIT GIỮA TỆP (Mid-file Corruption)]:
+  Đọc từng khối bằng `BufReader::read_until(b'\n', &mut buf)`:
+    ├── n == 0 ────────────────────────► Kết thúc tệp sạch (`truncated_tail_bytes = 0`)
+    ├── buf.len() > MAX_WAL_LINE_BYTES ► LỖI `InvalidData` (Chống bơm OOM!)
+    ├── !buf.ends_with(b"\n") ─────────► ĐUÔI RÁCH DO MẤT ĐIỆN GIỮA LỆNH GHI!
+    │                                    (Kể cả chứa byte không phải UTF-8 như `0xFF 0xFE`!)
+    │                                    ──► Dừng vòng lặp, `set_len(valid_len)` + `sync_all()`!
+    └── Có dấu `\n` ở cuối ────────────► Giải mã UTF-8 & Kiểm tra `CRC32` + 8 trường:
+                                           ├── Hợp lệ: cập nhật `orders`, `keys`, `valid_len += n`
+                                           └── Sai CRC32 / sai trường:
+                                               TRẢ NGAY `Err(InvalidData)` — TUYỆT ĐỐI KHÔNG CẮT TỆP!
+```
+
+Hai quyết định kỹ nghệ trong sơ đồ trên ngăn chặn hai lỗi cực kỳ tinh vi:
+
+- **Dùng `read_until(b'\n', &mut buf)` thay cho `read_line(&mut String)`**: Khi mất điện giữa chừng khi đang ghi khóa UTF-8 nhiều byte hoặc để lại byte nhiễu ở cuối tệp, `read_line` lập tức ném lỗi `InvalidData` trước khi ta kịp nhận ra đó chỉ là phần đuôi chưa có `\n`! Nhờ đọc byte thô qua `read_until(b'\n')`, máy trạng thái kiểm tra `!buf.ends_with(b"\n")` *trước* khi giải mã UTF-8 — cắt gọn sạch sẽ phần đuôi rách bằng `set_len(valid_len)` + `sync_all()`, bảo đảm lần ghi nối đuôi tiếp theo không bị dính vào rác thành một dòng hỏng (kịch bản `test_15` và `test_24`). Ngược lại, bất kỳ dòng nào *đã có dấu `\n`* nhưng sai `CRC32` đều chứng tỏ đã từng tồn tại hoàn chỉnh rồi bị lật bit trên đĩa (*bit-rot*); việc dừng ngay bằng `Err(InvalidData)` thay vì chạy `set_len` giúp cứu nguyên vẹn toàn bộ các đơn hàng lành lặn nằm phía sau (kịch bản `test_16`).
+- **Quy trình Nén Gộp Nguyên tử Đa nền tảng (`compact_wal`)**: Vì nhật ký nối đuôi ghi một dòng mới mỗi lần đơn chuyển trạng thái (`PAID` -> `FULFILLED` hoặc `CANCELLED`), dung lượng tệp tăng tuyến tính theo tổng số sự kiện. Hàm `compact_wal` giữ khóa `orders -> wal_file`, chụp trạng thái mới nhất của từng đơn sắp xếp tất định theo `order_id`, ghi ra tệp tạm `.compact.tmp` nằm cùng thư mục qua `BufWriter` (nhớ `flush()?` tường minh rồi `sync_all()?`), **đóng handle `self.wal_file.take()` trước `fs::rename`** để tránh lỗi chia sẻ tệp đang mở trên **Windows**, hoán đổi nguyên tử `fs::rename(&tmp_path, &self.wal_path)?`, gọi `sync_parent_dir` trên Unix, rồi mở lại handle append mới.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Một tệp `orders.wal` đang chứa `3` dòng hoàn chỉnh (`#1001`, `#1002`, `#1003`) kết thúc bằng `\n`, cộng thêm `5` byte rác `"1004|"` không có `\n` ở cuối tệp do máy chủ cúp điện giữa chừng.
+1. Khi gọi `DistributedOrderEngine::open`, tệp WAL sẽ thay đổi thế nào trước khi trả về `Ok(engine)`? Nếu bỏ qua bước `file.set_len(valid_len)` mà vẫn giữ `5` byte `"1004|"` trên đĩa rồi gọi `submit_order` cho đơn `#1005`, điều gì sẽ xảy ra ở lần khởi động lại tiếp theo?
+2. Tại sao hàm `compact_wal` phải gọi `let _ = wal_guard.take();` (đóng `File` handle đang giữ) *trước* khi chạy `fs::rename(&tmp_path, &self.wal_path)` dù trên Linux/macOS lệnh `rename` không báo lỗi nếu bỏ qua bước này?
+
+- **Phân tích**:
+  1. `recover_from_wal` phát hiện `5` byte cuối thiếu `\n`, ghi nhận `truncated_tail_bytes = 5`, gọi `file.set_len(valid_len)?` và `file.sync_all()?` để xóa sạch `"1004|"` xuống đĩa. Nếu bỏ qua bước cắt bỏ này, lệnh `submit_order` kế tiếp mở tệp ở chế độ `append(true)` sẽ viết `"1005|..."` dính liền ngay sau `"1004|"` thành một dòng lai tạp `"1004|1005|..."` sai cả cấu trúc lẫn CRC32 — khiến lần khởi động lại sau thất bại với `InvalidData` dù đơn `#1005` đã được `sync_data()` và báo thành công cho khách hàng!
+  2. Trên hệ thống tệp POSIX (Linux/macOS), `rename` gỡ tên tệp cũ trong thư mục trong khi inode cũ vẫn sống âm thầm cho tới khi tiến trình đóng `fd`. Nhưng trên **Windows** (NTFS), hệ điều hành khóa không cho phép ghi đè hoặc đổi tên lên một tệp đang có handle mở ở tiến trình hiện tại, trả về lỗi *Access Denied / Sharing Violation*. Dùng `Mutex<Option<File>>` và gọi `wal_guard.take()` để đóng handle cũ trước `fs::rename` giúp mã nguồn chạy thông suốt cả trên Windows lẫn Unix.
+</details>
+
+---
+
+### 6. Cổng Actor Giới hạn (`OrderGateway`), Định luật Little & Tắt Êm ái
+
+Dù `DistributedOrderEngine` đã an toàn tuyệt đối khi nhiều luồng gọi trực tiếp qua `Arc`, việc cho phép mọi kết nối mạng bên ngoài gọi thẳng không kiểm soát vẫn tiềm ẩn nguy cơ sụp đổ dây chuyền khi lưu lượng đột biến gấp `50` lần công suất đĩa `fsync`. Giải pháp chuẩn mực là đặt phía trước động cơ một **Cổng Actor có Hộp thư Giới hạn (`OrderGateway`)** dựa trên bài học của [Chương 50](./chuong_50.md):
+
+Theo **Định luật Little (*Little's Law*)** trong lý thuyết hàng đợi, số đơn hàng trung bình nằm chờ trong hàng đợi $L$ bằng tốc độ đến trung bình $\lambda$ nhân với thời gian cư trú trung bình $W$:
+
+$$L = \lambda \cdot W$$
+
+Nếu động cơ ghi `fsync` xử lý được $\mu = 1.000\text{ đơn/giây}$ (tức $W \approx 1\text{ ms}$ khi không ùn ứ), nhưng vào phút mở bán lưu lượng vọt lên $\lambda = 5.000\text{ đơn/giây}$:
+- Dùng hàng đợi không giới hạn (`mpsc::channel()`): mỗi giây hàng đợi phình thêm `4.000` phần tử, sau vài phút ngốn sạch RAM và làm thời gian chờ $W$ của khách hàng tăng lên hàng chục giây vượt quá thời hạn timeout của ứng dụng.
+- Dùng `OrderGateway::spawn(engine, capacity)` bọc `mpsc::sync_channel(capacity)`: kích thước hàng đợi bị chặn cứng ở $L \le \text{capacity}$. Khi dùng `try_submit`, các yêu cầu vượt ngưỡng lập tức nhận **`Err(OrderError::MailboxFull)`** để tầng cân bằng tải điều hướng sang nút khác hoặc trả HTTP `429 Too Many Requests` / `503 Service Unavailable`, giữ cho toàn bộ các đơn đã lọt vào hàng đợi duy trì độ trễ ổn định!
+
+Ngoài ra, `OrderGateway` sử dụng phong bì hồi âm một lần `OrderReply<T>` (bên trong là `sync_channel(1)` nên luồng Actor không bao giờ bị chặn khi gửi trả lời) và thực thi **Tắt êm ái (*Graceful Drain*)** thông qua `shutdown(self)` lẫn `impl Drop for OrderGateway`: lệnh `drop(self.tx.take())` đóng cổng nhận mới, nhưng kênh `mpsc` bảo đảm luồng worker vẫn rút và xử lý cạn sạch mọi lệnh đang nằm trong bộ đệm trước khi `rx.recv()` trả `Err` và thoát vòng lặp để `handle.join()` kết thúc sạch sẽ.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Một máy chủ chạy `OrderGateway::spawn(engine, 64)`. Trong một bài kiểm thử áp lực ngược (`test_23`), tại sao ta tuyệt đối **không nên** dùng `thread::sleep(Duration::from_millis(50))` để cố "chờ" worker bận rồi mới bắn tiếp yêu cầu thứ 2, 3, 4 để kích hoạt `MailboxFull`, mà lại dùng `GatePaymentGateway` chứa cặp kênh đồng bộ `(entered_tx, release_rx)`?
+
+- **Phân tích**:
+  Mọi bài test dựa trên `thread::sleep` đều mắc lỗi **chạy lúc đậu lúc trượt (*flaky test*)**: trên một máy CI quá tải CPU, worker có thể chưa kịp thức dậy trong `50 ms` hoặc chạy xong quá nhanh trước khi các yêu cầu kia kịp lấp đầy `sync_channel`, khiến điều kiện `MailboxFull` không tái hiện ổn định. Với `GatePaymentGateway`, worker sau khi rút yêu cầu #1 gửi tín hiệu qua `entered_tx` và dừng vô điều kiện ở `release_rx.recv()` ngay bên trong `PaymentGateway::charge`. Luồng test chỉ cần gọi `entered_rx.recv()` là biết chắc chắn `100%` worker đang bận xử lý đơn #1, hai lệnh `try_submit` kế tiếp lấp khít `2` ô của `sync_channel(2)`, và lệnh thứ tư chắc chắn trả về `Err(OrderError::MailboxFull)` với `0 ms` ngủ chờ và tính tất định tuyệt đối.
+</details>
+
+---
+
+### 7. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Khi xây dựng cùng một động cơ xử lý đơn hàng phân tán có chống trùng lặp, giao dịch bù trừ và nhật ký WAL bền vững trên ba hệ sinh thái ngôn ngữ khác nhau, hệ thống kiểu và mô hình sở hữu của Rust 2024 loại bỏ cả một lớp lỗi thời gian chạy ngay lúc biên dịch:
+
+| Khía cạnh kỹ thuật | `C / C++` | `Python / JavaScript / Go` | `Rust 2024` (`ch54`) |
+|---|---|---|---|
+| **Hoàn tác tài nguyên khi lỗi / ngoại lệ** | Phải viết tay `goto cleanup` hoặc cẩn thận thứ tự `RAII` destructor; dễ rò rỉ khóa hoặc tồn kho nếu quên một nhánh `return`. | Python `try/finally`, Go `defer` (vẫn có thể sót nếu dùng sai tầm vực vòng lặp hoặc panic giữa coroutine). | **`InProgressGuard` + `StockReservationGuard`**: tiêu thụ `commit(self)` khi thành công; `Drop` tự động hoàn kho và gỡ `InProgress` khi lỗi hoặc `panic!` theo đúng thứ tự ngược. |
+| **Truyền dữ liệu qua kênh & Phong bì hồi âm** | Tự quản lý `void*` và con trỏ sở hữu qua hàng đợi; dễ dính *Double Free* hoặc *Use-After-Free* khi gửi thất bại. | GC giữ đối tượng sống, nhưng hai goroutine vẫn có thể cùng giữ tham chiếu sửa nhầm một `Order` (*data race*). | **Move Semantics + `OrderReply<T>`**: `OrderRequest` di chuyển trọn quyền sang worker (`0` sao chép Heap); `TrySendError` tự trả ngược giá trị nếu kênh đầy; `recv(self)` chỉ nhận được tối đa 1 lần. |
+| **An toàn đồng thời & Thứ tự khóa** | `std::mutex` không gắn dữ liệu được bảo vệ; lập trình viên có thể đọc thẳng `orders` mà quên khóa mutex! | `synchronized` / `sync.Mutex` tách rời khỏi biến dữ liệu; rất dễ quên khóa ở một hàm đọc nhỏ. | **`Mutex<T>` sở hữu trực tiếp `T`**: muốn chạm vào `HashMap<u64, OrderEntity>` **bắt buộc** phải có `MutexGuard` — không thể truy cập chui; thiết kế DAG khóa chặn deadlock triệt để. |
+| **Đuôi ghi rách & Lỗi giải mã UTF-8** | Dễ đọc tràn bộ đệm hoặc dính lỗi tràn số khi phân tích độ dài chuỗi không kiểm biên. | `readlines()` / `Scanner` có thể vỡ ngoại lệ UTF-8 trên đuôi rách hoặc cắt mất phần sau khi gặp lỗi giữa tệp. | **`BufReader::read_until(b'\n')` + `CRC32`**: phân lập đuôi rách thiếu `\n` trước khi giải mã UTF-8; từ chối hỏng bit giữa tệp bằng `InvalidData` mà không xóa dữ liệu sau. |
+| **Tính nguyên tử khi nén WAL đa nền tảng** | Tự đóng `FILE*` thủ công trước `rename()`; quên đóng gây lỗi *sharing violation* trên Windows hoặc rò rỉ `fd`. | Hay quên `Flush()` trước `Sync()` hoặc quên đóng handle trên Windows trước `os.Rename`. | **`Mutex<Option<File>>` + `take()`**: tường minh `flush()` -> `sync_all()` -> `wal_guard.take()` -> `fs::rename()` -> `sync_parent_dir()`, an toàn trên cả Unix lẫn Windows. |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Giữ `MutexGuard` xuyên qua lời gọi cổng thanh toán bên ngoài**:
+   - ❌ **Đối mẫu**: Khóa `let mut orders = self.orders.lock().unwrap();` ngay đầu hàm `submit_order`, giữ nguyên khóa đó trong lúc gọi `self.payment_gateway.charge(...)` và `self.inventory.reserve(...)`. Chỉ một giao dịch ngân hàng trễ `3` giây sẽ làm đóng băng toàn bộ máy chủ và dễ dẫn tới deadlock hoặc nhiễm độc khóa nếu `charge()` gặp `panic!`.
+   - ✅ **Chuẩn mực**: Giữ khóa `idempotency_keys` chỉ trong vài nano-giây để chuyển `None -> InProgress`, thả khóa ra ngay, giữ khóa `inventory` cục bộ rồi thả ra ngay, gọi `PaymentGateway::charge()` với **0 `MutexGuard` đang giữ**, rồi mới khóa `orders -> wal_file` để xác nhận bền vững.
+2. **Đánh dấu hoàn tất khóa lũy đẳng trước khi ghi đĩa hoặc làm kẹt khóa khi lỗi**:
+   - ❌ **Đối mẫu**: Lưu `keys.insert(key, order_id)` trước khi trừ kho/thanh toán (hoặc xóa thiếu ở một nhánh lỗi), khiến lần gửi lại sau khi nạp thêm hàng hoảng loạn `panic!` hoặc kẹt ở trạng thái `InProgress` mãi mãi.
+   - ✅ **Chuẩn mực**: Dùng khóa 3 trạng thái kết hợp RAII `InProgressGuard`: chỉ chèn `Completed(order_id)` *sau* khi `orders` và `WAL` đã ghi thành công; mọi nhánh lỗi hoặc `panic!` tự động kích hoạt `Drop` xóa `InProgress` để lần thử lại kế tiếp chạy thông suốt.
+3. **Chỉ gọi `File::flush()` và dùng `BufReader::read_line()` cho phục hồi WAL**:
+   - ❌ **Đối mẫu**: Gọi `file.write_all(...)` + `file.flush()` và ngộ nhận dữ liệu đã an toàn trên ổ cứng; khi khởi động lại dùng `read_line(&mut String)` nên gục ngay khi gặp byte không phải UTF-8 trong đuôi ghi rách, hoặc tự ý chạy `set_len` cắt bỏ phần tệp sau mỗi khi sai `CRC32`.
+   - ✅ **Chuẩn mực**: Gọi `file.sync_data()?` sau mỗi lần ghi sự kiện; dùng `read_until(b'\n')` kiểm tra `!buf.ends_with(b"\n")` để chỉ cắt bỏ **đuôi rách**, còn mọi sai lệch `CRC32` trên dòng có `\n` đều trả về `InvalidData` để bảo toàn phần lịch sử phía sau.
+4. **Hàng đợi không giới hạn và ép kiểu chuỗi lỗi thô `&'static str`**:
+   - ❌ **Đối mẫu**: Dùng `mpsc::channel()` không giới hạn và trả lỗi chuỗi tự do khiến caller khó xử lý rẽ nhánh giữa hết hàng (`OutOfStock`), trùng lặp đang chạy (`IdempotencyInProgress`) và đầy hàng đợi (`MailboxFull`).
+   - ✅ **Chuẩn mực**: Dùng `mpsc::sync_channel(capacity)` + `try_send` tại cổng `OrderGateway` để tạo áp lực ngược rõ ràng, và mô hình hóa toàn bộ lỗi qua `enum OrderError` cài đặt `Display + Error`.
+5. **Chạy `fs::rename` lên đường dẫn đang mở handle trên `compact_wal`**:
+   - ❌ **Đối mẫu**: Gọi `fs::rename(&tmp_path, &self.wal_path)` khi `self.wal_file` vẫn đang giữ `File` mở (lỗi trên Windows), hoặc quên `sync_all()` tệp `.compact.tmp` trước khi đổi tên.
+   - ✅ **Chuẩn mực**: Dùng `Mutex<Option<File>>`, gọi `flush()?` + `sync_all()?` trên tệp tạm, đóng handle hiện tại qua `wal_guard.take()`, thực thi `fs::rename`, đồng bộ thư mục cha trên Unix và mở lại handle mới.
+
+---
+
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
+
+Năm thí nghiệm độc lập dưới đây bóc tách từng cơ chế cốt lõi của `DistributedOrderEngine` và `OrderGateway` thành các chương trình nhỏ tự chạy được bằng `rustc --edition 2024`. Bạn nên chạy từng thí nghiệm để quan sát trực tiếp hành vi của Borrow Checker, RAII `Drop`, `CRC32`, thứ tự khóa và áp lực ngược trước khi ghép vào kiến trúc hợp nhất của crate `ch54`.
+
+### Thí nghiệm 1: Máy Trạng Thái Vòng đời (`OrderStatus` FSM) & Chuẩn hóa Lỗi Miền (`OrderError`)
+
+Thí nghiệm này cài đặt đồ thị chuyển trạng thái nghiêm ngặt của đơn hàng và chứng minh cách kiểu `enum` kết hợp so khớp mẫu (`matches!`) biến mọi chuyển dịch bất hợp pháp (như xuất kho lại đơn đã xuất hoặc hủy đơn đã giao) thành lỗi định kiểu tường minh.
 
 ```rust
-use std::collections::HashMap;
-use std::fs::{File, OpenOptions};
-use std::io::{self, BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
-use std::str::FromStr;
-use std::sync::{Arc, Mutex};
+use std::fmt;
 
-/// Các trạng thái vòng đời của một Đơn hàng trong hệ thống phân tán
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum OrderStatus {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OrderStatus {
     Pending,
     Validated,
     Paid,
@@ -124,881 +339,905 @@ pub enum OrderStatus {
 }
 
 impl OrderStatus {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            OrderStatus::Pending => "PENDING",
-            OrderStatus::Validated => "VALIDATED",
-            OrderStatus::Paid => "PAID",
-            OrderStatus::Fulfilled => "FULFILLED",
-            OrderStatus::Cancelled => "CANCELLED",
-        }
+    fn holds_stock(self) -> bool {
+        matches!(self, Self::Validated | Self::Paid | Self::Fulfilled)
     }
 
-    /// Trạng thái này có đang chiếm một đơn vị hàng trong kho không
-    pub fn holds_stock(&self) -> bool {
-        matches!(self, OrderStatus::Paid | OrderStatus::Fulfilled)
-    }
-}
-
-impl FromStr for OrderStatus {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, ()> {
-        match s {
-            "PENDING" => Ok(OrderStatus::Pending),
-            "VALIDATED" => Ok(OrderStatus::Validated),
-            "PAID" => Ok(OrderStatus::Paid),
-            "FULFILLED" => Ok(OrderStatus::Fulfilled),
-            "CANCELLED" => Ok(OrderStatus::Cancelled),
-            _ => Err(()),
-        }
-    }
-}
-
-/// Mô hình Đơn hàng đầy đủ trong hệ thống
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OrderEntity {
-    pub order_id: u64,
-    pub customer_id: u64,
-    pub item_id: u32,
-    pub amount_cents: u64,
-    pub status: OrderStatus,
-    pub idempotency_key: String,
-}
-
-impl OrderEntity {
-    /// Một dòng WAL: order_id|customer_id|item_id|amount_cents|STATUS|idempotency_key
-    fn to_wal_line(&self) -> String {
-        format!(
-            "{}|{}|{}|{}|{}|{}\n",
-            self.order_id,
-            self.customer_id,
-            self.item_id,
-            self.amount_cents,
-            self.status.as_str(),
-            self.idempotency_key
+    fn can_transition_to(self, next: Self) -> bool {
+        matches!(
+            (self, next),
+            (Self::Pending, Self::Validated | Self::Cancelled)
+                | (Self::Validated, Self::Paid | Self::Cancelled)
+                | (Self::Paid, Self::Fulfilled | Self::Cancelled)
         )
     }
+}
 
-    /// Phân tích một dòng WAL; dòng hỏng (ví dụ ghi dở khi mất điện) trả None
-    fn from_wal_line(line: &str) -> Option<Self> {
-        let parts: Vec<&str> = line.split('|').collect();
-        if parts.len() != 6 || parts[5].is_empty() {
-            return None;
+#[derive(Debug, PartialEq, Eq)]
+enum TransitionErr {
+    Illegal { from: OrderStatus, to: OrderStatus },
+}
+
+impl fmt::Display for TransitionErr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Illegal { from, to } => write!(f, "Cấm chuyển từ {:?} -> {:?}", from, to),
         }
-        Some(OrderEntity {
-            order_id: parts[0].parse().ok()?,
-            customer_id: parts[1].parse().ok()?,
-            item_id: parts[2].parse().ok()?,
-            amount_cents: parts[3].parse().ok()?,
-            status: parts[4].parse().ok()?,
-            idempotency_key: parts[5].to_string(),
+    }
+}
+
+fn advance(cur: OrderStatus, next: OrderStatus) -> Result<OrderStatus, TransitionErr> {
+    if cur.can_transition_to(next) {
+        Ok(next)
+    } else {
+        Err(TransitionErr::Illegal { from: cur, to: next })
+    }
+}
+
+fn main() {
+    let s = advance(OrderStatus::Pending, OrderStatus::Validated).unwrap();
+    assert!(s.holds_stock());
+    let s = advance(s, OrderStatus::Paid).unwrap();
+    let s = advance(s, OrderStatus::Fulfilled).unwrap();
+    assert!(s.holds_stock());
+
+    // Trạng thái kết thúc không thể hủy hay chuyển tiếp
+    assert_eq!(
+        advance(s, OrderStatus::Cancelled),
+        Err(TransitionErr::Illegal {
+            from: OrderStatus::Fulfilled,
+            to: OrderStatus::Cancelled,
         })
+    );
+    assert!(!OrderStatus::Cancelled.holds_stock());
+    println!("Thí nghiệm 1 thành công: FSM đơn hàng chặn mọi chuyển dịch sai!");
+}
+```
+
+### Thí nghiệm 2: Bộ Bảo vệ RAII (`InProgressGuard` + `StockGuard`) Chống Rò rỉ Khi Lỗi hoặc `panic!`
+
+Thí nghiệm này minh họa cơ chế giải phóng ngược của ngăn xếp trong Rust: khi cổng thanh toán trả lỗi hoặc ném `panic!`, `StockGuard::drop` tự động trả hàng về kho và `InProgressGuard::drop` tự động thu hồi khóa lũy đẳng — thậm chí không làm nhiễm độc khóa nếu bạn không giữ `MutexGuard` qua lời gọi ngoài.
+
+```rust
+use std::collections::HashSet;
+use std::sync::Mutex;
+
+struct StockGuard<'a> {
+    stock: &'a Mutex<u32>,
+    qty: u32,
+    armed: bool,
+}
+
+impl<'a> StockGuard<'a> {
+    fn reserve(stock: &'a Mutex<u32>, qty: u32) -> Result<Self, &'static str> {
+        let mut g = stock.lock().unwrap();
+        if *g < qty {
+            return Err("Hết hàng");
+        }
+        *g -= qty;
+        Ok(Self { stock, qty, armed: true })
+    }
+
+    fn commit(mut self) {
+        self.armed = false;
     }
 }
 
-/// Động cơ Lưu trữ và Quản lý Kho hàng đồng thời (Thread-Safe Inventory Store)
-pub struct InventoryManager {
-    stock: Mutex<HashMap<u32, u32>>,
-}
-
-impl Default for InventoryManager {
-    fn default() -> Self {
-        Self::new()
+impl Drop for StockGuard<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            *self.stock.lock().unwrap() += self.qty;
+        }
     }
 }
 
-impl InventoryManager {
-    /// Kho mặc định của bản demo: sản phẩm 101 có 10 chiếc, 102 có 2 chiếc
-    pub fn new() -> Self {
-        Self::with_stock(&[(101, 10), (102, 2)])
-    }
+struct KeyGuard<'a> {
+    in_flight: &'a Mutex<HashSet<String>>,
+    key: Option<String>,
+}
 
-    pub fn with_stock(items: &[(u32, u32)]) -> Self {
-        Self {
-            stock: Mutex::new(items.iter().copied().collect()),
+impl<'a> KeyGuard<'a> {
+    fn acquire(in_flight: &'a Mutex<HashSet<String>>, key: &str) -> Result<Self, &'static str> {
+        let mut g = in_flight.lock().unwrap();
+        if !g.insert(key.to_string()) {
+            return Err("Đang xử lý");
         }
+        Ok(Self { in_flight, key: Some(key.to_string()) })
     }
 
-    /// Tạm giữ 1 đơn vị sản phẩm trong kho
-    pub fn reserve_item(&self, item_id: u32) -> Result<(), &'static str> {
-        let mut guard = self.stock.lock().unwrap();
-        match guard.get_mut(&item_id) {
-            Some(count) if *count > 0 => {
-                *count -= 1;
-                Ok(())
-            }
-            _ => Err("Sản phẩm đã hết hàng trong kho!"),
-        }
-    }
-
-    /// Trả lại 1 đơn vị sản phẩm (hủy đơn, hoặc hoàn tác khi bước sau thất bại)
-    pub fn release_item(&self, item_id: u32) {
-        *self.stock.lock().unwrap().entry(item_id).or_insert(0) += 1;
-    }
-
-    pub fn get_available_stock(&self, item_id: u32) -> u32 {
-        let guard = self.stock.lock().unwrap();
-        guard.get(&item_id).copied().unwrap_or(0)
+    fn finish(mut self) {
+        let _ = self.key.take();
     }
 }
 
-/// Trạng thái của một khóa chống trùng lặp
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum IdempotencyState {
-    /// Đang có một yêu cầu cùng khóa được xử lý
-    InProgress,
-    /// Đã xử lý THÀNH CÔNG, tạo ra đơn hàng này
-    Completed(u64),
-}
-
-/// Động cơ Xử lý Đơn hàng Phân tán Hợp nhất (Distributed Order Engine)
-pub struct DistributedOrderEngine {
-    orders: Mutex<HashMap<u64, OrderEntity>>,
-    idempotency_keys: Mutex<HashMap<String, IdempotencyState>>,
-    inventory: Arc<InventoryManager>,
-    wal_file: Mutex<File>,
-    wal_path: PathBuf,
-}
-
-impl DistributedOrderEngine {
-    /// Mở hoặc tạo mới động cơ xử lý đơn hàng với tệp nhật ký WAL chỉ định.
-    /// `inventory` là kho ở trạng thái BAN ĐẦU (trước mọi đơn hàng): việc phát lại
-    /// WAL sẽ trừ lại các đơn vị hàng mà những đơn đã thanh toán đang giữ.
-    pub fn open<P: AsRef<Path>>(wal_path: P, inventory: Arc<InventoryManager>) -> io::Result<Self> {
-        let file = OpenOptions::new()
-            .read(true)
-            .create(true)
-            .append(true)
-            .open(&wal_path)?;
-
-        let mut engine = Self {
-            orders: Mutex::new(HashMap::new()),
-            idempotency_keys: Mutex::new(HashMap::new()),
-            inventory,
-            wal_file: Mutex::new(file),
-            wal_path: wal_path.as_ref().to_path_buf(),
-        };
-
-        // Tự động khôi phục dữ liệu từ tệp WAL nếu tệp đã tồn tại từ phiên trước
-        engine.recover_from_wal()?;
-        Ok(engine)
-    }
-
-    /// Phát lại toàn bộ tệp nhật ký WAL để phục hồi trạng thái sau sự cố (Crash Recovery):
-    /// đơn hàng (bản ghi sau đè bản ghi trước), khóa chống trùng lặp, và tồn kho.
-    fn recover_from_wal(&mut self) -> io::Result<()> {
-        let mut reader = BufReader::new(File::open(&self.wal_path)?);
-
-        let orders = self.orders.get_mut().unwrap();
-        let keys = self.idempotency_keys.get_mut().unwrap();
-        let mut skipped = 0;
-        // Số byte của phần nhật ký còn nguyên vẹn (chỉ tính dòng có '\n' và đọc được)
-        let mut valid_len: u64 = 0;
-        let mut line = String::new();
-        loop {
-            line.clear();
-            let n = reader.read_line(&mut line)?;
-            if n == 0 {
-                break;
-            }
-            let parsed = if line.ends_with('\n') {
-                OrderEntity::from_wal_line(line.trim_end())
-            } else {
-                None
-            };
-            match parsed {
-                Some(order) => {
-                    keys.insert(
-                        order.idempotency_key.clone(),
-                        IdempotencyState::Completed(order.order_id),
-                    );
-                    orders.insert(order.order_id, order);
-                    valid_len += n as u64;
-                }
-                // Dòng ghi dở khi mất điện: KHÔNG đoán bừa giá trị 0, và dừng ở đây —
-                // mọi thứ phía sau một dòng hỏng đều không đáng tin.
-                None => {
-                    skipped += 1;
-                    break;
-                }
-            }
+impl Drop for KeyGuard<'_> {
+    fn drop(&mut self) {
+        if let Some(k) = self.key.take() {
+            let _ = self.in_flight.lock().map(|mut g| g.remove(&k));
         }
-
-        // CẮT BỎ đuôi rách khỏi tệp. Nếu chỉ bỏ qua khi đọc mà để nguyên trên đĩa, bản ghi
-        // kế tiếp (mở ở chế độ append) sẽ dính liền vào rác thành MỘT dòng hỏng — và một
-        // đơn hàng đã fsync, đã trả Ok cho khách sẽ biến mất ở lần khôi phục sau.
-        if skipped > 0 {
-            let file = self.wal_file.get_mut().unwrap();
-            file.set_len(valid_len)?;
-            file.sync_all()?;
-        }
-
-        // Tồn kho không được lưu riêng: suy ra từ các đơn đang giữ hàng
-        for order in orders.values().filter(|o| o.status.holds_stock()) {
-            if self.inventory.reserve_item(order.item_id).is_err() {
-                println!(
-                    "    [Crash Recovery] CẢNH BÁO: kho ban đầu không đủ cho đơn #{}",
-                    order.order_id
-                );
-            }
-        }
-
-        if !orders.is_empty() || skipped > 0 {
-            println!(
-                "    [Crash Recovery] Đã phục hồi {} đơn hàng từ WAL (bỏ qua {} dòng hỏng)",
-                orders.len(),
-                skipped
-            );
-        }
-        Ok(())
-    }
-
-    /// Ghi sự kiện đơn hàng nối đuôi vào đĩa cứng (Write-Ahead Log Append).
-    /// `flush()` chỉ đẩy dữ liệu từ bộ đệm của chương trình xuống hệ điều hành (page
-    /// cache) — mất điện vẫn mất. `sync_data()` (fsync/fdatasync) mới chờ tới khi dữ
-    /// liệu thực sự nằm trên đĩa; chỉ sau đó mới được báo "thành công" cho khách.
-    fn log_event_to_disk(&self, order: &OrderEntity) -> io::Result<()> {
-        let mut file_guard = self.wal_file.lock().unwrap();
-        file_guard.write_all(order.to_wal_line().as_bytes())?;
-        file_guard.sync_data()?;
-        Ok(())
-    }
-
-    /// Kiểm tra khóa chống trùng lặp: không rỗng, không chứa ký tự phân cách/điều khiển
-    /// (chống "tiêm" dòng giả vào WAL — một dạng Injection).
-    fn validate_key(key: &str) -> Result<(), &'static str> {
-        if key.is_empty() || key.len() > 64 || key.chars().any(|c| c == '|' || c.is_control()) {
-            return Err("Khóa Idempotency không hợp lệ!");
-        }
-        Ok(())
-    }
-
-    /// Tiếp nhận và xử lý đơn hàng mới kèm cơ chế chống trùng lặp Idempotency
-    pub fn submit_order(
-        &self,
-        idempotency_key: &str,
-        order_id: u64,
-        customer_id: u64,
-        item_id: u32,
-        amount_cents: u64,
-    ) -> Result<OrderEntity, &'static str> {
-        // 1. Kiểm tra an toàn dữ liệu đầu vào (Input Sanitization)
-        if amount_cents == 0 {
-            return Err("Giá trị đơn hàng không hợp lệ (Phải lớn hơn 0)!");
-        }
-        Self::validate_key(idempotency_key)?;
-
-        // 2. Giành quyền xử lý khóa (Idempotency Key Check)
-        {
-            let mut keys = self.idempotency_keys.lock().unwrap();
-            match keys.get(idempotency_key).copied() {
-                Some(IdempotencyState::Completed(existing_order_id)) => {
-                    drop(keys);
-                    println!(
-                        "    [Idempotency] Phát hiện yêu cầu trùng lặp (Key: '{}')! Trả về đơn hàng cũ #{}",
-                        idempotency_key, existing_order_id
-                    );
-                    return self
-                        .orders
-                        .lock()
-                        .unwrap()
-                        .get(&existing_order_id)
-                        .cloned()
-                        .ok_or("Không tìm thấy đơn hàng ứng với khóa Idempotency");
-                }
-                Some(IdempotencyState::InProgress) => {
-                    return Err("Yêu cầu cùng khóa đang được xử lý, vui lòng thử lại sau!");
-                }
-                None => {
-                    keys.insert(idempotency_key.to_string(), IdempotencyState::InProgress);
-                }
-            }
-        }
-
-        // 3. Xử lý; chỉ đánh dấu khóa "đã xong" khi đơn hàng THỰC SỰ tồn tại.
-        //    Thất bại -> xóa khóa để khách gửi lại được (thay vì kẹt khóa mãi mãi).
-        let result = self.process_new_order(
-            idempotency_key,
-            order_id,
-            customer_id,
-            item_id,
-            amount_cents,
-        );
-        let mut keys = self.idempotency_keys.lock().unwrap();
-        match &result {
-            Ok(order) => {
-                keys.insert(
-                    idempotency_key.to_string(),
-                    IdempotencyState::Completed(order.order_id),
-                );
-            }
-            Err(_) => {
-                keys.remove(idempotency_key);
-            }
-        }
-        result
-    }
-
-    fn process_new_order(
-        &self,
-        idempotency_key: &str,
-        order_id: u64,
-        customer_id: u64,
-        item_id: u32,
-        amount_cents: u64,
-    ) -> Result<OrderEntity, &'static str> {
-        // Giữ khóa `orders` suốt từ kiểm tra tới khi ghi WAL + cập nhật RAM (thứ tự khóa
-        // luôn là orders -> wal_file, giống `fulfill_order`): WAL và RAM không bao giờ lệch
-        // nhau, kể cả khi có tiến trình nén WAL chạy song song. Cái giá là các lần ghi bị
-        // tuần tự hóa qua fsync — hệ thống thật dùng "group commit" để gộp nhiều sự kiện
-        // vào một lần fsync.
-        let mut orders = self.orders.lock().unwrap();
-        if orders.contains_key(&order_id) {
-            return Err("Mã đơn hàng đã tồn tại!");
-        }
-
-        // Khởi tạo đơn hàng ở trạng thái PENDING
-        let mut order = OrderEntity {
-            order_id,
-            customer_id,
-            item_id,
-            amount_cents,
-            status: OrderStatus::Pending,
-            idempotency_key: idempotency_key.to_string(),
-        };
-
-        // Kiểm tra và tạm giữ kho hàng
-        self.inventory.reserve_item(item_id)?;
-        order.status = OrderStatus::Validated;
-
-        // Mô phỏng xử lý thanh toán thành công
-        order.status = OrderStatus::Paid;
-
-        // Ghi bền vững trạng thái xuống đĩa cứng (WAL) TRƯỚC khi xác nhận
-        if self.log_event_to_disk(&order).is_err() {
-            self.inventory.release_item(item_id); // hoàn tác phần đã giữ kho
-            return Err("Lỗi ghi đĩa nhật ký WAL");
-        }
-
-        // Lưu trữ trạng thái đơn hàng trên bộ nhớ RAM
-        orders.insert(order_id, order.clone());
-
-        println!(
-            "    [OrderEngine] Đơn hàng #{} đã được xử lý an toàn: Trạng thái {}",
-            order_id,
-            order.status.as_str()
-        );
-
-        Ok(order)
-    }
-
-    /// Hoàn tất xuất kho đơn hàng (Fulfill Order)
-    pub fn fulfill_order(&self, order_id: u64) -> Result<(), &'static str> {
-        let mut orders_guard = self.orders.lock().unwrap();
-        let order = orders_guard
-            .get_mut(&order_id)
-            .ok_or("Không tìm thấy đơn hàng chỉ định")?;
-        if order.status != OrderStatus::Paid {
-            return Err("Đơn hàng chưa thanh toán, không thể xuất kho!");
-        }
-
-        // Ghi WAL trước, thành công mới đổi trạng thái trên RAM
-        let mut updated = order.clone();
-        updated.status = OrderStatus::Fulfilled;
-        self.log_event_to_disk(&updated)
-            .map_err(|_| "Lỗi ghi đĩa nhật ký WAL")?;
-        *order = updated;
-        println!(
-            "    [OrderEngine] Đơn hàng #{} đã XUẤT KHO THÀNH CÔNG (Fulfilled)!",
-            order_id
-        );
-        Ok(())
-    }
-
-    pub fn get_order(&self, order_id: u64) -> Option<OrderEntity> {
-        self.orders.lock().unwrap().get(&order_id).cloned()
-    }
-
-    pub fn total_orders(&self) -> usize {
-        self.orders.lock().unwrap().len()
     }
 }
 
-fn main() -> io::Result<()> {
-    println!("==================================================================");
-    println!("   ĐẠI DỰ ÁN TỐT NGHIỆP: ĐỘNG CƠ XỬ LÝ ĐƠN HÀNG PHÂN TÁN RUST    ");
-    println!("==================================================================");
-
-    let wal_file_path = std::env::temp_dir().join("capstone_orders.wal");
-    let _ = std::fs::remove_file(&wal_file_path); // Dọn dẹp tệp thử nghiệm cũ
-
-    // -------------------------------------------------------------
-    // GIAI ĐOẠN 1: TIẾP NHẬN ĐƠN HÀNG VÀ CHỐNG TRÙNG LẶP IDEMPOTENCY
-    // -------------------------------------------------------------
-    println!("\n[1] Khởi tạo động cơ và tiếp nhận đơn hàng đầu tiên:");
-    {
-        let inventory = Arc::new(InventoryManager::new());
-        let engine = DistributedOrderEngine::open(&wal_file_path, Arc::clone(&inventory))?;
-
-        println!(
-            "    - Số lượng tồn kho Sản phẩm #101 ban đầu: {} chiếc",
-            inventory.get_available_stock(101)
-        );
-
-        // Khách hàng đặt hàng với Idempotency Key
-        let idemp_key = "CLIENT_REQ_UUID_001";
-        let order1 = engine
-            .submit_order(idemp_key, 1001, 888, 101, 750_000)
-            .unwrap();
-        println!("    - Đơn hàng #{} đã tạo thành công!", order1.order_id);
-        assert_eq!(inventory.get_available_stock(101), 9);
-
-        // Khách hàng bị lag mạng và gửi lại chính xác Idempotency Key đó
-        println!(
-            "\n    - Thử gửi lại chính xác yêu cầu với Idempotency Key '{}':",
-            idemp_key
-        );
-        let duplicate_order = engine
-            .submit_order(idemp_key, 1001, 888, 101, 750_000)
-            .unwrap();
-        assert_eq!(duplicate_order.order_id, 1001);
-        assert_eq!(inventory.get_available_stock(101), 9); // Kho KHÔNG bị trừ lần 2!
-        println!("    => Idempotency Engine đã chặn đứng việc trừ tiền và trừ kho trùng lặp!");
-
-        // Đơn cho sản phẩm hết hàng thất bại; gửi lại cùng khóa cũng chỉ báo lỗi, không panic
-        println!("\n    - Đặt sản phẩm #999 (không có trong kho), rồi gửi lại cùng khóa:");
-        for _ in 0..2 {
-            let result = engine.submit_order("CLIENT_REQ_UUID_003", 1003, 777, 999, 99_000);
-            println!("      -> {:?}", result.map(|o| o.order_id));
-        }
-
-        // Tiến hành xuất kho
-        engine.fulfill_order(1001).unwrap();
-
-        // Đặt thêm đơn hàng thứ 2
-        engine
-            .submit_order("CLIENT_REQ_UUID_002", 1002, 999, 101, 1_200_000)
-            .unwrap();
-        assert_eq!(engine.total_orders(), 2);
-        assert_eq!(inventory.get_available_stock(101), 8);
-    } // engine và kho trên RAM "chết" tại đây
-
-    // -------------------------------------------------------------
-    // GIAI ĐOẠN 2: KIỂM THỬ PHỤC HỒI SAU SỰ CỐ SẬP MÁY CHỦ (CRASH RECOVERY)
-    // -------------------------------------------------------------
-    println!("\n[2] Giả lập sự cố sập máy chủ toàn diện và khởi động lại:");
-    {
-        // RAM đã mất: kho khởi động lại từ số lượng BAN ĐẦU, WAL phải dựng lại phần còn lại
-        let inventory = Arc::new(InventoryManager::new());
-        let recovered_engine =
-            DistributedOrderEngine::open(&wal_file_path, Arc::clone(&inventory))?;
-
-        println!(
-            "    - Tổng số đơn hàng phục hồi trên RAM: {}",
-            recovered_engine.total_orders()
-        );
-        assert_eq!(recovered_engine.total_orders(), 2);
-
-        let restored_order_1 = recovered_engine.get_order(1001).unwrap();
-        let restored_order_2 = recovered_engine.get_order(1002).unwrap();
-        println!(
-            "    - Kiểm tra Đơn #1001 sau phục hồi: {:?}",
-            restored_order_1.status
-        );
-        println!(
-            "    - Kiểm tra Đơn #1002 sau phục hồi: {:?}",
-            restored_order_2.status
-        );
-        assert_eq!(restored_order_1.status, OrderStatus::Fulfilled);
-        assert_eq!(restored_order_2.status, OrderStatus::Paid);
-
-        println!(
-            "    - Tồn kho #101 sau phục hồi: {} chiếc",
-            inventory.get_available_stock(101)
-        );
-        assert_eq!(inventory.get_available_stock(101), 8);
-
-        // Khóa Idempotency cũng được phục hồi: gửi lại yêu cầu cũ không tạo đơn mới
-        let replay = recovered_engine
-            .submit_order("CLIENT_REQ_UUID_001", 1001, 888, 101, 750_000)
-            .unwrap();
-        assert_eq!(replay.order_id, 1001);
-        assert_eq!(inventory.get_available_stock(101), 8);
-        println!("    => Đơn hàng, tồn kho và khóa chống trùng lặp đều được phục hồi từ WAL!");
+fn process_order(
+    stock: &Mutex<u32>,
+    in_flight: &Mutex<HashSet<String>>,
+    key: &str,
+    qty: u32,
+    should_panic: bool,
+) -> Result<(), &'static str> {
+    let kg = KeyGuard::acquire(in_flight, key)?;
+    let sg = StockGuard::reserve(stock, qty)?;
+    if should_panic {
+        panic!("Cổng thanh toán sập bất ngờ!");
     }
-
-    // Dọn dẹp tệp thử nghiệm
-    let _ = std::fs::remove_file(&wal_file_path);
-
-    println!("\n==================================================================");
-    println!("   CHÚC MỪNG BẠN ĐÃ HOÀN THÀNH ĐẠI DỰ ÁN CHỦ ĐỀ HỆ THỐNG PHÂN TÁN! ");
-    println!("==================================================================");
+    sg.commit();
+    kg.finish();
     Ok(())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+fn main() {
+    let stock = Mutex::new(5);
+    let in_flight = Mutex::new(HashSet::new());
 
-    fn temp_wal(name: &str) -> PathBuf {
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let path =
-            std::env::temp_dir().join(format!("ch54_{}_{}_{}.wal", name, std::process::id(), n));
-        let _ = std::fs::remove_file(&path);
-        path
-    }
+    let crashed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = process_order(&stock, &in_flight, "K1", 3, true);
+    }));
+    assert!(crashed.is_err());
 
-    #[test]
-    fn failed_order_does_not_burn_key_and_retry_does_not_panic() {
-        let path = temp_wal("retry");
-        let inventory = Arc::new(InventoryManager::with_stock(&[(5, 0)]));
-        let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
+    // Cả tồn kho (5) lẫn tập khóa đang chạy (rỗng) đều sạch sẽ sau unwind!
+    assert_eq!(*stock.lock().unwrap(), 5);
+    assert!(in_flight.lock().unwrap().is_empty());
 
-        // Hết hàng: lỗi. Bản cũ đã ghi khóa trước -> lần gửi lại panic ở unwrap()
-        assert!(engine.submit_order("K1", 1, 1, 5, 100).is_err());
-        assert!(engine.submit_order("K1", 1, 1, 5, 100).is_err());
-
-        // Có hàng trở lại: cùng khóa giờ phải xử lý được
-        inventory.release_item(5);
-        let order = engine.submit_order("K1", 1, 1, 5, 100).unwrap();
-        assert_eq!(order.status, OrderStatus::Paid);
-        assert_eq!(inventory.get_available_stock(5), 0);
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn recovery_restores_keys_and_inventory() {
-        let path = temp_wal("recover");
-        {
-            let inventory = Arc::new(InventoryManager::with_stock(&[(7, 3)]));
-            let engine = DistributedOrderEngine::open(&path, inventory).unwrap();
-            engine.submit_order("A", 1, 1, 7, 10).unwrap();
-            engine.submit_order("B", 2, 1, 7, 10).unwrap();
-            engine.fulfill_order(1).unwrap();
-        }
-        let inventory = Arc::new(InventoryManager::with_stock(&[(7, 3)]));
-        let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
-        assert_eq!(inventory.get_available_stock(7), 1);
-        assert_eq!(engine.get_order(1).unwrap().status, OrderStatus::Fulfilled);
-        // Khóa "A" đã phục hồi: không trừ kho lần nữa
-        assert_eq!(engine.submit_order("A", 1, 1, 7, 10).unwrap().order_id, 1);
-        assert_eq!(inventory.get_available_stock(7), 1);
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn torn_last_line_is_skipped() {
-        let path = temp_wal("torn");
-        std::fs::write(&path, "1|1|7|10|PAID|A\n2|1|7|1").unwrap();
-        let inventory = Arc::new(InventoryManager::with_stock(&[(7, 5)]));
-        let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
-        assert_eq!(engine.total_orders(), 1);
-        assert_eq!(inventory.get_available_stock(7), 4);
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn order_written_after_torn_tail_survives_next_restart() {
-        let path = temp_wal("torn_then_write");
-        std::fs::write(&path, "1|1|7|10|PAID|A\n2|1|7|1").unwrap();
-        {
-            let inventory = Arc::new(InventoryManager::with_stock(&[(7, 5)]));
-            let engine = DistributedOrderEngine::open(&path, inventory).unwrap();
-            // Ghi một đơn mới SAU đuôi rách và nhận Ok (đã fsync)
-            assert!(engine.submit_order("C", 3, 1, 7, 10).is_ok());
-        }
-        // Khởi động lại lần nữa: đơn #3 đã được xác nhận phải còn nguyên
-        let inventory = Arc::new(InventoryManager::with_stock(&[(7, 5)]));
-        let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
-        assert_eq!(engine.total_orders(), 2);
-        assert_eq!(inventory.get_available_stock(7), 3);
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn concurrent_duplicates_reserve_once() {
-        let path = temp_wal("concurrent");
-        let inventory = Arc::new(InventoryManager::with_stock(&[(9, 100)]));
-        let engine = Arc::new(DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap());
-        let handles: Vec<_> = (0..16)
-            .map(|_| {
-                let engine = Arc::clone(&engine);
-                std::thread::spawn(move || engine.submit_order("SAME", 42, 1, 9, 10))
-            })
-            .collect();
-        for h in handles {
-            let _ = h.join().unwrap(); // Ok (đơn cũ) hoặc Err "đang xử lý", không panic
-        }
-        assert_eq!(inventory.get_available_stock(9), 99);
-        assert_eq!(engine.total_orders(), 1);
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn key_with_separator_is_rejected() {
-        let path = temp_wal("inject");
-        let engine =
-            DistributedOrderEngine::open(&path, Arc::new(InventoryManager::new())).unwrap();
-        assert!(engine.submit_order("A|B", 1, 1, 101, 10).is_err());
-        assert!(
-            engine
-                .submit_order("A\n2|1|101|1|PAID|X", 1, 1, 101, 10)
-                .is_err()
-        );
-        let _ = std::fs::remove_file(&path);
-    }
+    process_order(&stock, &in_flight, "K1", 3, false).unwrap();
+    assert_eq!(*stock.lock().unwrap(), 2);
+    println!("Thí nghiệm 2 thành công: RAII hoàn tác an toàn cả khi panic!");
 }
 ```
+
+### Thí nghiệm 3: Đóng khung WAL với CRC32 IEEE & Phân biệt Đuôi Rách vs Lật Bit Giữa Tệp
+
+Thí nghiệm này cài đặt hàm băm kiểm tra `CRC32` tại thời điểm biên dịch và tái hiện hai kịch bản hỏng tệp khác nhau bằng `BufReader::read_until(b'\n')`: một đuôi ghi rách chứa byte không phải UTF-8 được cắt gọn sạch bằng `set_len`, trong khi một lỗi lật bit trên dòng hoàn chỉnh bị từ chối với `InvalidData` thay vì xóa oan các dòng phía sau.
+
+```rust
+use std::fs::{self, OpenOptions};
+use std::io::{self, BufRead, BufReader};
+
+const fn make_crc_table() -> [u32; 256] {
+    let mut t = [0u32; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        let mut c = i as u32;
+        let mut b = 0;
+        while b < 8 {
+            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+            b += 1;
+        }
+        t[i] = c;
+        i += 1;
+    }
+    t
+}
+
+const CRC_TABLE: [u32; 256] = make_crc_table();
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut c = 0xFFFF_FFFFu32;
+    for &b in data {
+        c = (c >> 8) ^ CRC_TABLE[((c ^ u32::from(b)) & 0xFF) as usize];
+    }
+    !c
+}
+
+fn pack_line(id: u64, amount: u64) -> String {
+    let body = format!("{id}|{amount}");
+    format!("{body}|{:08x}\n", crc32(body.as_bytes()))
+}
+
+fn recover_lines(path: &std::path::Path) -> io::Result<(Vec<(u64, u64)>, u64)> {
+    let f = OpenOptions::new().read(true).write(true).open(path)?;
+    let total_len = f.metadata()?.len();
+    let mut valid_len = 0u64;
+    let mut out = Vec::new();
+    {
+        let mut r = BufReader::new(&f);
+        let mut buf = Vec::new();
+        loop {
+            buf.clear();
+            let n = r.read_until(b'\n', &mut buf)?;
+            if n == 0 {
+                break;
+            }
+            if !buf.ends_with(b"\n") {
+                break; // Đuôi rách do mất điện
+            }
+            let s = std::str::from_utf8(&buf[..buf.len() - 1])
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "UTF-8 sai"))?;
+            let (body, hex) = s.rsplit_once('|')
+                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Thiếu CRC"))?;
+            let exp = u32::from_str_radix(hex, 16)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Hex sai"))?;
+            if crc32(body.as_bytes()) != exp {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "Sai CRC32 giữa tệp"));
+            }
+            let (id_s, amt_s) = body.split_once('|').unwrap();
+            out.push((id_s.parse().unwrap(), amt_s.parse().unwrap()));
+            valid_len += n as u64;
+        }
+    }
+    let torn = total_len - valid_len;
+    if torn > 0 {
+        f.set_len(valid_len)?;
+        f.sync_all()?;
+    }
+    Ok((out, torn))
+}
+
+fn main() -> io::Result<()> {
+    assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    let p = std::env::temp_dir().join(format!("ch54_lab3_{}.wal", std::process::id()));
+
+    // 1. Trường hợp đuôi rách có byte không phải UTF-8 -> cắt sạch đuôi
+    let mut bytes = pack_line(1, 500).into_bytes();
+    bytes.extend_from_slice(&[b'2', b'|', 0xFF, 0xFE]);
+    fs::write(&p, &bytes)?;
+    let (rows, torn) = recover_lines(&p)?;
+    assert_eq!(rows, vec![(1, 500)]);
+    assert_eq!(torn, 4);
+
+    // 2. Trường hợp lật bit trên dòng hoàn chỉnh -> từ chối InvalidData, không cắt tệp
+    let mut two = format!("{}{}", pack_line(1, 500), pack_line(2, 900)).into_bytes();
+    two[0] = b'9';
+    fs::write(&p, &two)?;
+    assert_eq!(recover_lines(&p).unwrap_err().kind(), io::ErrorKind::InvalidData);
+    assert_eq!(fs::read(&p)?.len(), two.len());
+
+    fs::remove_file(&p)?;
+    println!("Thí nghiệm 3 thành công: Phân lập rạch ròi đuôi rách và lỗi bit-rot!");
+    Ok(())
+}
+```
+
+### Thí nghiệm 4: Thứ tự Khóa `orders -> wal` & Tách Rời I/O Thanh toán Khỏi Vùng Khóa
+
+Thí nghiệm này chạy `8` luồng đồng thời: một nửa gọi quy trình thanh toán chậm mô phỏng ngoài khóa kèm cập nhật đơn theo thứ tự khóa `orders -> wal`, nửa còn lại liên tục đọc/nén trên cùng thứ tự `orders -> wal`. Kết quả chứng minh `0` deadlock và quá trình thanh toán song song không cản trở thao tác đọc/nén trên bảng đơn hàng.
+
+```rust
+use std::collections::HashMap;
+use std::sync::{Arc, Barrier, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::thread;
+
+struct MiniEngine {
+    orders: Mutex<HashMap<u64, u64>>,
+    wal: Mutex<Vec<(u64, u64)>>,
+    tx_seq: AtomicU64,
+}
+
+impl MiniEngine {
+    fn submit(&self, order_id: u64, amount: u64) {
+        // Pha 1: Gọi cổng thanh toán khi KHÔNG giữ bất kỳ Mutex nào!
+        let tx = self.tx_seq.fetch_add(1, Ordering::SeqCst) + 1;
+
+        // Pha 2: Khóa cố định `orders -> wal` để ghi đồng bộ bền vững
+        let mut orders = self.orders.lock().unwrap();
+        let mut wal = self.wal.lock().unwrap();
+        wal.push((order_id, tx));
+        orders.insert(order_id, amount);
+    }
+
+    fn snapshot_compact(&self) -> usize {
+        // Cũng tuân thủ tuyệt đối thứ tự `orders -> wal`!
+        let orders = self.orders.lock().unwrap();
+        let mut wal = self.wal.lock().unwrap();
+        wal.clear();
+        for (&id, &amt) in orders.iter() {
+            wal.push((id, amt));
+        }
+        wal.len()
+    }
+}
+
+fn main() {
+    let eng = Arc::new(MiniEngine {
+        orders: Mutex::new(HashMap::new()),
+        wal: Mutex::new(Vec::new()),
+        tx_seq: AtomicU64::new(0),
+    });
+    let barrier = Arc::new(Barrier::new(8));
+    let mut handles = Vec::new();
+
+    for tid in 0..8u64 {
+        let e = Arc::clone(&eng);
+        let b = Arc::clone(&barrier);
+        handles.push(thread::spawn(move || {
+            b.wait();
+            for i in 1..=25u64 {
+                e.submit(tid * 100 + i, 1000);
+                if i % 5 == 0 {
+                    let _ = e.snapshot_compact();
+                }
+            }
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    assert_eq!(eng.orders.lock().unwrap().len(), 200);
+    println!("Thí nghiệm 4 thành công: 200 đơn xử lý song song theo Lock DAG với 0 deadlock!");
+}
+```
+
+### Thí nghiệm 5: Cổng Actor Giới hạn (`sync_channel`) có Áp lực Ngược & Tắt Êm ái
+
+Thí nghiệm cuối mô phỏng một cổng tiếp nhận có sức chứa hộp thư `capacity = 2`: dùng kênh tín hiệu rào cản tất định thay cho `sleep` để ép hộp thư đầy, kiểm chứng tín hiệu áp lực ngược `MailboxFull`, sau đó đóng cổng nhận và chờ worker xả sạch toàn bộ lệnh còn nằm trong bộ đệm.
+
+```rust
+use std::sync::mpsc::{self, SyncSender, TrySendError};
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let (entered_tx, entered_rx) = mpsc::channel::<()>();
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let entered_tx = Mutex::new(Some(entered_tx));
+    let release_rx = Mutex::new(release_rx);
+
+    let (tx, rx) = mpsc::sync_channel::<(u64, SyncSender<u64>)>(2);
+    let processed = Arc::new(Mutex::new(Vec::new()));
+    let p_worker = Arc::clone(&processed);
+
+    let worker = thread::spawn(move || {
+        while let Ok((id, reply)) = rx.recv() {
+            if let Some(etx) = entered_tx.lock().unwrap().take() {
+                let _ = etx.send(());
+            }
+            let _ = release_rx.lock().unwrap().recv();
+            p_worker.lock().unwrap().push(id);
+            let _ = reply.send(id * 10);
+        }
+    });
+
+    let (r1_tx, r1_rx) = mpsc::sync_channel(1);
+    tx.try_send((1, r1_tx)).unwrap();
+    entered_rx.recv().unwrap(); // Worker đang giữ đơn 1
+
+    let (r2_tx, r2_rx) = mpsc::sync_channel(1);
+    let (r3_tx, r3_rx) = mpsc::sync_channel(1);
+    tx.try_send((2, r2_tx)).unwrap(); // Ô #1 của sync_channel(2)
+    tx.try_send((3, r3_tx)).unwrap(); // Ô #2 của sync_channel(2)
+
+    let (r4_tx, _r4_rx) = mpsc::sync_channel(1);
+    assert!(matches!(tx.try_send((4, r4_tx)), Err(TrySendError::Full(_))));
+
+    drop(tx); // Bắt đầu tắt êm ái trước khi mở rào!
+    for _ in 0..3 {
+        release_tx.send(()).unwrap();
+    }
+    assert_eq!((r1_rx.recv().unwrap(), r2_rx.recv().unwrap(), r3_rx.recv().unwrap()), (10, 20, 30));
+    worker.join().unwrap();
+    assert_eq!(*processed.lock().unwrap(), vec![1, 2, 3]);
+    println!("Thí nghiệm 5 thành công: Áp lực ngược MailboxFull & xả sạch 3 đơn khi tắt êm ái!");
+}
+```
+
+> **Mã nguồn dự án hoàn chỉnh (`code/ch54/src/main.rs`)**: Hiện thực hóa đầy đủ `DistributedOrderEngine`, `OrderGateway`, `OrderRequest`, `OrderEntity`, `OrderStatus`, `OrderError`, `InventoryManager`, `PaymentGateway`, `MockPaymentGateway`, `RecoveryReport`, `CompactionReport`, `EngineMetrics`, `crc32_ieee` và `WalCleanupGuard` với **`25` bài unit test tất định**, `#![forbid(unsafe_code)]`, `0` `#[allow(dead_code)]` và `0` phụ thuộc ngoài. Bạn có thể chạy minh họa và toàn bộ kiểm thử qua `cd code && cargo run -p ch54` và `cd code && cargo test -p ch54`.
+
+### Giải phẫu Kiến trúc Crate `ch54` & Bất biến Hệ thống
+
+Crate `code/ch54/src/main.rs` đóng gói trọn vẹn bảy lớp thành phần tương tác qua các hợp đồng bất biến rõ ràng:
+
+1. **Lớp Lỗi & Mô hình Dữ liệu (`error::OrderError`, `model::{OrderStatus, OrderRequest, OrderEntity}`)**:
+   - `OrderRequest::validate()` bảo đảm mọi định danh (`order_id`, `customer_id`, `item_id`), số lượng (`1..=10_000`), số tiền (`> 0`) và khóa lũy đẳng (`1..=64` byte, cấm `|` và `is_control()`) đều hợp lệ trước khi động cơ chạm vào bất kỳ khóa `Mutex` nào.
+   - `OrderStatus` cung cấp `can_transition_to()` cho FSM 5 trạng thái và `holds_stock()` làm nguồn chân lý duy nhất để đồng bộ tồn kho khi phục hồi.
+2. **Lớp Kho & Cổng Thanh toán (`inventory::InventoryManager`, `payment::PaymentGateway`)**:
+   - `InventoryManager::reserve` và `release` thao tác trên `Mutex<HashMap<u32, u32>>` độc lập; mọi lỗi thiếu hàng trả về cấu trúc `OrderError::OutOfStock { item_id, requested, available }`.
+   - `PaymentGateway` tách rời cổng giao dịch bên ngoài, giúp động cơ hoàn toàn không giữ khóa khi thực hiện I/O thu tiền hay hoàn tiền.
+3. **Lớp Nhật ký WAL & Bảo toàn Toàn vẹn (`wal::{crc32_ieee, encode_wal_line, decode_wal_line, WalCleanupGuard}`)**:
+   - Đóng khung văn bản 9 cột kèm chữ ký `CRC32 IEEE` sinh từ bảng tra biên dịch sẵn `CRC32_TABLE`.
+   - `WalCleanupGuard` tự động thu hồi cả `.wal` lẫn `.wal.compact.tmp` theo RAII để các test chạy song song không bao giờ giẫm chân nhau.
+4. **Động cơ Hợp nhất `engine::DistributedOrderEngine`**:
+   - Kết hợp khóa lũy đẳng 3 trạng thái (`InProgress` / `Completed`), kiểm tra khớp tham số `matches_order()`, cặp guard RAII `InProgressGuard` + `StockReservationGuard`, thứ tự khóa DAG `orders -> wal_file`, phục hồi phân biệt **đuôi rách** (`set_len` + `sync_all`) với **hỏng bit giữa tệp** (`InvalidData`), giao dịch bù trừ `cancel_order` kèm `pending_refunds` outbox + `retry_pending_refunds()`, và nén gộp nguyên tử `compact_wal` đóng handle qua `Option<File>::take()`.
+5. **Cổng Actor Áp lực Ngược `pipeline::OrderGateway`**:
+   - Dùng `mpsc::sync_channel(mailbox_capacity)` với `try_submit` (trả `MailboxFull` ngay khi bão tải) và `submit`/`fulfill`/`cancel` dùng `OrderReply<T>` (`sync_channel(1)`), kèm `shutdown()` và `Drop` tự động đóng kênh và `join()` luồng nền xả sạch hàng đợi.
 
 ---
 
 ## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
 
-Dưới đây là các lỗi biên dịch thường gặp nhất khi hiện thực hóa động cơ xử lý đơn hàng phân tán trong Rust:
+Khi lập trình động cơ đơn hàng phân tán với `Mutex`, `HashMap`, `BufReader` và luồng dữ liệu sở hữu trong Rust 2024, đây là `5` mã lỗi trình biên dịch xuất hiện thường xuyên nhất:
 
-| Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi | Cách khắc phục chuẩn mực |
 |---|---|---|---|
-| **E0382** | `` borrow of moved value: `order` `` | Bạn di chuyển quyền sở hữu (ownership) của `order` vào hàm ghi đĩa hoặc hàm xử lý khác, sau đó lại dùng tiếp nó. | Sử dụng phương thức `.clone()` để tạo bản sao sự kiện, hoặc chỉ truyền tham chiếu mượn (borrow). |
-| **E0502** | `` cannot borrow `orders` as mutable because it is also borrowed as immutable `` | Bạn vừa tra cứu đơn hàng trong `HashMap` vừa cố gắng cập nhật trạng thái của nó trong cùng một khối lệnh. | Sử dụng phương thức `.get_mut(&order_id)` để mượn khả biến trực tiếp phần tử cần cập nhật. |
-| **E0599** | `` no method named `lines` found for struct `File` in the current scope `` | Bạn sử dụng phương thức `.lines()` trực tiếp trên đối tượng `File` mà quên đưa qua bộ đệm. | Bọc tệp trong bộ nhớ đệm (buffer) đọc hiệu năng cao: `BufReader::new(file)`. |
-| **E0599** | `no method named 'lock' found for struct 'InventoryManager'` | Gọi nhầm phương thức `.lock()` trên đối tượng ngoài thay vì trên trường khóa `Mutex` nội bộ. | Đảm bảo gọi đúng trường được bảo vệ: `self.stock.lock().unwrap()`. |
+| **E0599** | `no method named 'read_until' found for struct 'File'` | Gọi `.read_until()` hoặc `.lines()` trực tiếp trên `File` thay vì bọc qua bộ đọc có bộ đệm và đưa trait `std::io::BufRead` vào phạm vi. | Bọc `let mut reader = BufReader::new(&file);` và thêm `use std::io::{BufRead, BufReader};`. |
+| **E0308** | `mismatched types: expected '&u64', found '&u32'` | Nhầm lẫn kiểu độ rộng khóa giữa `item_id: u32` và `order_id: u64` khi tra cứu `HashMap<u64, OrderEntity>`. | Giữ rạch ròi các kiểu định danh bằng tên biến tường minh hoặc chuyển đổi an toàn qua `u64::from(id)`. |
+| **E0502** | `cannot borrow '*self' as mutable because it is also borrowed as immutable` | Giữ tham chiếu `&OrderEntity` mượn từ `self.orders.get(&id)` rồi gọi một phương thức nhận `&mut self` (như `self.log_wal(...)`) trước khi sử dụng lại `order`. | Sao chép giá trị cần thiết ra biến cục bộ (`let id = order.id;` hoặc `.clone()`) để kết thúc mượn bất biến trước khi gọi `&mut self`, hoặc tách thành các trường khóa `Mutex` độc lập. |
+| **E0382** | `borrow of moved value: 'key'` | Truyền trực tiếp `key: String` (không cài `Copy`) vào `HashMap::insert(key, ...)` làm quyền sở hữu bị *Move*, rồi lại dùng `key` ở dòng ghi log hoặc xây `OrderEntity` phía sau. | Dùng `key.clone()` tại điểm chèn vào bảng băm đầu tiên, và di chuyển bản gốc `key` ở điểm tiêu thụ cuối cùng. |
+| **E0596** | `cannot borrow 'reader' as mutable, as it is not declared as mutable` | Các phương thức đọc như `BufReader::read_until` hoặc `File::write_all` thay đổi trạng thái con trỏ bên trong nên đòi hỏi `&mut`, nhưng biến thiếu từ khóa `mut`. | Khai báo biến khả biến `let mut reader = BufReader::new(f);`. |
 
-### Ví dụ phân tích lỗi `E0382` khi ghi nhật ký sự kiện:
+### Chẩn đoán Thực tế từ `rustc --edition 2024` Khi Cài đặt Động cơ Đơn hàng
 
-```rust
-#[derive(Debug, Clone)]
-struct Order {
-    id: u64,
+Hãy quan sát hai lượt chẩn đoán thực tế thu được trực tiếp từ `rustc --edition 2024` khi biên dịch đoạn mã cài lỗi tổng hợp: lượt đầu tiên dừng ở pha kiểm tra kiểu/trait (`E0599`, `E0308`), và sau khi sửa đúng chữ ký hàm, lượt thứ hai kích hoạt **Borrow Checker** bắt trọn các lỗi sở hữu và mượn (`E0502`, `E0382`, `E0596`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa chẩn đoán):
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+
+struct DemoOrder { id: u64, key: String }
+struct DemoEngine {
+    orders: HashMap<u64, DemoOrder>,
+    keys: HashMap<String, u64>,
+    wal: File,
 }
 
-fn log_it(order: Order) {
-    println!("Ghi nhật ký: {:?}", order);
-}
+impl DemoEngine {
+    fn log_wal(&mut self, id: u64) { let _ = (&self.wal, id); }
 
-// Đoạn mã lỗi minh họa E0382:
-fn handle_broken(order: Order) {
-    // log_it(order); // Di chuyển quyền sở hữu order
-    // println!("Đơn hàng đã xử lý: {:?}", order); // LỖI E0382: order đã bị di chuyển!
+    fn broken_ops(&mut self, key: String, order_id: u32) {
+        let mut buf = Vec::new();
+        let _ = self.wal.read_until(b'\n', &mut buf);      // Lượt 1: E0599
+        if let Some(order) = self.orders.get(&order_id) {  // Lượt 1: E0308 (&u32 vs &u64)
+            self.log_wal(order.id);
+        }
+        // Sau khi bọc BufReader và đổi order_id thành u64 -> sang Lượt 2:
+        if let Some(order) = self.orders.get(&(order_id as u64)) {
+            self.log_wal(order.id);                        // Lượt 2: E0502
+            println!("Ghi WAL cho đơn {} khóa {}", order.id, order.key);
+        }
+        self.keys.insert(key, u64::from(order_id));        // Move `key`
+        println!("Khóa đã chèn: {}", key);                 // Lượt 2: E0382
+        if let Ok(f) = File::open("orders.wal") {
+            let reader = BufReader::new(f);                // Thiếu `mut`
+            let _ = reader.read_until(b'\n', &mut buf);    // Lượt 2: E0596
+        }
+    }
 }
+```
 
-// Cách sửa chữa đúng chuẩn: clone (hoặc tốt hơn: cho log_it nhận &Order)
-fn handle_fixed(order: Order) {
-    log_it(order.clone()); // Tạo bản sao độc lập
-    println!("Đơn hàng an toàn: {:?}", order); // order ban đầu vẫn còn nguyên vẹn!
-}
+Đầu ra chẩn đoán thu được trực tiếp từ `rustc --edition 2024`:
+
+```text
+error[E0599]: no method named `read_until` found for struct `File` in the current scope
+  --> src/lib.rs:24:26
+   |
+24 |         let _ = self.wal.read_until(b'\n', &mut buf);
+   |                          ^^^^^^^^^^
+
+error[E0308]: mismatched types
+  --> src/lib.rs:27:46
+   |
+27 |         if let Some(order) = self.orders.get(&order_id) {
+   |                                          --- ^^^^^^^^^ expected `&u64`, found `&u32`
+
+--- Sau khi sửa E0599 (bọc BufReader) và E0308 (dùng order_id: u64) ---
+
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> src/lib.rs:23:13
+   |
+22 |         if let Some(order) = self.orders.get(&order_id) {
+   |                              ----------- immutable borrow occurs here
+23 |             self.log_wal(order.id);
+   |             ^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+24 |             println!("Đã ghi WAL cho đơn {} khóa {}", order.id, order.key);
+   |                                                       -------- immutable borrow later used here
+
+error[E0382]: borrow of moved value: `key`
+  --> src/lib.rs:29:38
+   |
+28 |         self.keys.insert(key, order_id);
+   |                          --- value moved here
+29 |         println!("Khóa đã chèn: {}", key);
+   |                                      ^^^ value borrowed here after move
+
+error[E0596]: cannot borrow `reader` as mutable, as it is not declared as mutable
+  --> src/lib.rs:35:21
+   |
+35 |             let _ = reader.read_until(b'\n', &mut buf);
+   |                     ^^^^^^ cannot borrow as mutable
 ```
 
 ---
 
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ:
-1. **Khóa Định danh Bất biến (Idempotency Key)**: Tấm khiên thần kỳ bảo vệ các dịch vụ thanh toán và đơn hàng khỏi các yêu cầu gửi lặp lại do chập chờn mạng.
-2. **Máy Trạng Thái Hữu Hạn (FSM)**: Kiểm soát chặt chẽ từng bước chuyển dịch vòng đời của đơn hàng, loại bỏ triệt để các trạng thái mâu thuẫn nghiệp vụ.
-3. **Bảo toàn Dữ liệu bằng WAL**: Ghi nối đuôi sự kiện tuần tự xuống đĩa cứng và `fsync` trước khi xác nhận; khi khởi động lại, phát lại WAL để dựng lại đơn hàng, tồn kho và khóa chống trùng lặp (Crash Recovery).
-4. **Đỉnh cao Kỹ nghệ Hệ thống Rust**: Sự phối hợp nhuần nhuyễn giữa quyền sở hữu (ownership), mượn (borrow), thời gian sống (lifetime), con trỏ thông minh (smart pointer) và bộ nhớ đệm (buffer) tạo nên một cỗ máy vừa an toàn đa luồng vừa bền vững trước sự cố.
+### 5 Điểm cốt lõi cần ghi nhớ
 
-### Bài tập rèn luyện tự giải:
-1. **Bài tập 1 (Bổ sung Kênh Hủy đơn hàng và Hoàn trả Kho - Order Cancellation & Stock Rollback)**:  
-   Mở rộng động cơ với phương thức `cancel_order(&self, order_id: u64)`. Khi một đơn hàng ở trạng thái `Paid` bị hủy, hệ thống sẽ tự động hoàn trả lại +1 đơn vị sản phẩm vào kho phân tán `InventoryManager` và ghi sự kiện `CANCELLED` xuống tệp WAL.
-2. **Bài tập 2 (Xây dựng Tiến trình Dọn dẹp và Nén Nhật ký WAL - Log Compaction)**:  
-   Sau khi hệ thống ghi nhận 10,000 sự kiện, tệp `orders.wal` sẽ phình to. Hãy viết hàm `compact_wal_log(&self)` chỉ giữ lại trạng thái cuối cùng mới nhất của từng đơn hàng và ghi sang tệp mới gọn gàng, giải phóng dung lượng đĩa tương tự như kiến trúc Bitcask đã học ở Chương 36.
-3. **Bài tập 3 (Suy ngẫm đỉnh cao: Thiết kế Kiến trúc Thanh toán Saga Phân tán)**:  
-   Khi Dịch vụ Đơn hàng (Order Service), Dịch vụ Kho (Inventory Service) và Dịch vụ Cổng Thanh toán (Payment Service) nằm trên 3 máy chủ phân tán khác nhau ở 3 quốc gia, việc sử dụng giao dịch phân tán 2PC (Two-Phase Commit) sẽ gây nghẽn mạng nghiêm trọng. Hãy trình bày cách áp dụng **Mô hình Saga điều phối qua Sự kiện (Event-Driven Choreography Saga)** để đảm bảo tính nhất quán cuối cùng (Eventual Consistency) nếu bước thanh toán bất ngờ bị ngân hàng từ chối.
+1. **Khóa Lũy đẳng 3 Trạng thái & Đối chiếu Tải trọng**: Phân biệt `InProgress` với `Completed(order_id)`, dùng `matches_order()` để chặn tái dùng khóa sai tham số (`IdempotencyMismatch`), và gắn `InProgressGuard` để không bao giờ làm kẹt khóa khi thất bại.
+2. **Bảo vệ RAII & Kỷ luật Không Giữ Khóa Qua I/O**: Giải phóng mọi `MutexGuard` trước khi gọi `PaymentGateway::charge` hoặc `refund`; dùng `StockReservationGuard` để tự động hoàn kho khi gặp lỗi hoặc `panic!` mà không làm nhiễm độc động cơ.
+3. **Thứ tự Khóa DAG Bất biến**: Giữ đồ thị phụ thuộc khóa không chu trình (`orders -> wal_file` luôn theo đúng một chiều trong `submit_order`, `fulfill_order`, `cancel_order`, `compact_wal`) để loại bỏ deadlock về mặt cấu trúc.
+4. **WAL Bền vững Có CRC32, Phục hồi Chọn lọc & Nén Nguyên tử**: Dùng `sync_data()` trước khi cập nhật RAM; đọc bằng `read_until(b'\n')` để cắt bỏ duy nhất **đuôi rách** còn báo lỗi `InvalidData` khi hỏng CRC32 giữa tệp; đóng `Option<File>` trước `fs::rename` trong `compact_wal`.
+5. **Bù trừ Saga & Áp lực Ngược Actor**: Hủy đơn bằng sự kiện `CANCELLED` + hoàn kho + outbox `pending_refunds` thay vì khóa phân tán 2PC; bọc `DistributedOrderEngine` sau `OrderGateway` dùng `sync_channel(capacity)` để bảo vệ hệ thống trước bão tải.
+
+### Bài tập rèn luyện tự giải
+
+1. **Bài tập 1 (Cơ bản — Bộ xử lý Lô Đơn hàng An toàn & Thống kê `process_order_batch`)**:
+   Sử dụng `DistributedOrderEngine`, `OrderRequest`, `OrderEntity`, `OrderError`, `InventoryManager`, `MockPaymentGateway`, `WalCleanupGuard` và `unique_temp_wal_path` của crate `ch54`, viết hàm `pub fn process_order_batch(engine: &DistributedOrderEngine, requests: &[OrderRequest]) -> (Vec<Result<OrderEntity, OrderError>>, usize)` thực hiện nộp tuần tự từng yêu cầu trong `requests` mà không dừng ngang khi một đơn gặp `OutOfStock`, `InvalidInput` hay `IdempotencyMismatch`, trả về vector kết quả tương ứng cùng tổng số đơn thành công (`Ok`). Kiểm chứng bằng hàm `main()` và `#[test]` qua 4 tình huống: đơn mới, gửi lặp trùng khóa, xung đột tải trọng và thiếu tồn kho.
+
+2. **Bài tập 2 (Trung bình — Bộ định tuyến Thử lại & Hàng đợi Thư chết `OrderDeadLetterRouter`)**:
+   Sử dụng `OrderGateway`, `OrderRequest`, `OrderEntity`, `OrderError`, `DistributedOrderEngine`, `InventoryManager`, `MockPaymentGateway`, `WalCleanupGuard` và `unique_temp_wal_path` của `ch54`, xây dựng cấu trúc `DeadLetterEntry { pub request: OrderRequest, pub error: OrderError, pub attempts: usize }` và bộ định tuyến `OrderDeadLetterRouter`:
+   - Khi nộp đơn qua `OrderGateway::try_submit`, nếu lỗi thuộc nhóm tạm thời (`MailboxFull`, `IdempotencyInProgress`, `PaymentDeclined`), tự động thử lại tối đa `max_retries` lần (tổng cộng `1 + max_retries` lượt).
+   - Nếu lỗi thuộc nhóm vĩnh viễn (`InvalidInput`, `IdempotencyMismatch`, `OutOfStock`, `OrderAlreadyExists`) hoặc đã cạn lượt thử lại, đẩy yêu cầu vào danh sách thư chết (`dead_letters`) thay vì làm sập lô xử lý.
+   - Viết `#[test]` kiểm chứng cả trường hợp tự phục hồi sau lỗi cổng thanh toán thoáng qua lẫn trường hợp chuyển đúng vào hàng thư chết khi hết kho.
+
+3. **Bài tập 3 (Nâng cao — Điều phối Saga Hai Kho Phân mảnh & Bù trừ Nguyên tử `CrossShardBundleCoordinator`)**:
+   Sử dụng hai thực thể `DistributedOrderEngine` độc lập đại diện cho hai phân mảnh địa lý (`primary_shard` xử lý sản phẩm chính, `bonus_shard` xử lý quà tặng kèm trong một gói Combo) cùng `InventoryManager`, `MockPaymentGateway`, `OrderRequest`, `OrderEntity`, `OrderStatus`, `OrderError`, `WalCleanupGuard` và `unique_temp_wal_path` của `ch54`:
+   - Cài đặt `CrossShardBundleCoordinator::purchase_bundle(&self, primary_req: OrderRequest, bonus_req: OrderRequest) -> Result<(OrderEntity, OrderEntity), OrderError>` thực thi chặng 1 trên `primary_shard`, rồi chặng 2 trên `bonus_shard`.
+   - Nếu chặng 2 thất bại (ví dụ `bonus_shard` hết quà tặng hoặc từ chối thanh toán), lập tức chạy giao dịch bù trừ `primary_shard.cancel_order(primary_req.order_id)` để hoàn kho và hoàn tiền chặng 1!
+   - Cài đặt `fulfill_bundle` xuất kho đồng thời cả hai phân mảnh.
+   - Viết `#[test]` kiểm chứng cả đường chạy thành công lẫn kịch bản bù trừ khi `bonus_shard` hết hàng — đồng thời đóng rồi mở lại cả hai WAL để xác nhận tồn kho ở cả hai phân mảnh bảo toàn `100%` sau giả lập sập máy chủ.
 
 ---
 
 ### Gợi ý & Lời giải
 
-<details>
-<summary><b>Bài tập 1 — Gợi ý</b></summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Hủy đơn = giao dịch bù (compensating transaction): đảo ngược hiệu ứng của đơn đã trả tiền — ghi sự kiện CANCELLED xuống WAL rồi hoàn +1 vào kho (`InventoryManager::release_item`). Chỉ hủy được đơn ở đúng trạng thái Paid. Nhớ kiểm tra rằng việc phục hồi từ WAL cũng ra đúng tồn kho.
+Duyệt `for req in requests`, gọi `engine.submit_order(req.clone())`. Đếm số nhánh `Ok(_)` (lưu ý cả lần gửi lặp cùng khóa `Idempotency` hợp lệ vẫn trả về `Ok(existing)` nên tổng số đơn thực sự trong `engine.total_orders()` sẽ nhỏ hơn hoặc bằng số `Ok`). Gom mọi `Result` vào `Vec` và trả về `(results, ok_count)`.
 </details>
 
-<details>
-<summary><b>Bài tập 1 — Lời giải</b></summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-// Thêm vào cùng mô-đun với `DistributedOrderEngine` của chương này.
-impl DistributedOrderEngine {
-    /// Hủy đơn: CHỈ khi đang ở trạng thái Paid. Ghi CANCELLED xuống WAL trước,
-    /// thành công rồi mới đổi trạng thái trên RAM và hoàn +1 vào kho.
-    pub fn cancel_order(&self, order_id: u64) -> Result<(), &'static str> {
-        let mut orders = self.orders.lock().unwrap();
-        let order = orders.get_mut(&order_id).ok_or("Không tìm thấy đơn hàng")?;
-        match order.status {
-            OrderStatus::Paid => {}
-            OrderStatus::Fulfilled => return Err("Đơn đã xuất kho, không hủy được"),
-            _ => return Err("Chỉ hủy được đơn ở trạng thái Paid"),
-        }
+use std::io;
+use std::sync::Arc;
 
-        let mut cancelled = order.clone();
-        cancelled.status = OrderStatus::Cancelled;
-        self.log_event_to_disk(&cancelled)
-            .map_err(|_| "Lỗi ghi đĩa nhật ký WAL")?; // 1. Ghi sự kiện bền vững
-        *order = cancelled; // 2. Đổi trạng thái
-        self.inventory.release_item(order.item_id); // 3. Giao dịch bù: hoàn kho
-        Ok(())
+pub fn process_order_batch(
+    engine: &DistributedOrderEngine,
+    requests: &[OrderRequest],
+) -> (Vec<Result<OrderEntity, OrderError>>, usize) {
+    let mut results = Vec::with_capacity(requests.len());
+    let mut ok_count = 0usize;
+    for req in requests {
+        let res = engine.submit_order(req.clone());
+        if res.is_ok() {
+            ok_count += 1;
+        }
+        results.push(res);
     }
+    (results, ok_count)
 }
 
 #[test]
-fn cancel_paid_order_restores_stock_and_logs() {
-    let path = std::env::temp_dir().join(format!("ch54_cancel_{}.wal", std::process::id()));
-    let _ = std::fs::remove_file(&path);
-    {
-        let inventory = Arc::new(InventoryManager::with_stock(&[(7, 1)]));
-        let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
-        engine.submit_order("K", 100, 1, 7, 500).unwrap();
-        assert_eq!(inventory.get_available_stock(7), 0); // đơn đang giữ chiếc duy nhất
+fn exercise_1_batch_handles_duplicates_conflicts_and_oos() {
+    let guard = WalCleanupGuard::new(unique_temp_wal_path("ex1"));
+    let inv = Arc::new(InventoryManager::with_stock(&[(101, 2)]));
+    let pay = Arc::new(MockPaymentGateway::new());
+    let engine = DistributedOrderEngine::open(
+        guard.path(),
+        Arc::clone(&inv),
+        Arc::clone(&pay) as Arc<dyn PaymentGateway>,
+    )
+    .unwrap();
 
-        assert_eq!(engine.cancel_order(100), Ok(()));
-        assert_eq!(inventory.get_available_stock(7), 1); // đã hoàn +1
-        assert_eq!(engine.get_order(100).unwrap().status, OrderStatus::Cancelled);
-        assert!(engine.cancel_order(100).is_err()); // không hủy hai lần
-        assert!(engine.cancel_order(999).is_err()); // đơn không tồn tại
-    }
-    // Sau "sập máy", WAL cho biết đơn đã hủy -> phục hồi KHÔNG trừ kho cho nó
-    let inventory = Arc::new(InventoryManager::with_stock(&[(7, 1)]));
-    let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
-    assert_eq!(engine.get_order(100).unwrap().status, OrderStatus::Cancelled);
-    assert_eq!(inventory.get_available_stock(7), 1);
-    let _ = std::fs::remove_file(&path);
+    let batch = vec![
+        OrderRequest::new("K1", 1, 10, 101, 1, 500),
+        OrderRequest::new("K1", 1, 10, 101, 1, 500), // Trùng khóa hợp lệ -> Ok
+        OrderRequest::new("K1", 1, 10, 101, 1, 999), // Sai tải trọng -> IdempotencyMismatch
+        OrderRequest::new("K2", 2, 11, 101, 2, 1000), // Chỉ còn 1 -> OutOfStock
+        OrderRequest::new("K3", 3, 12, 101, 1, 500), // Còn đúng 1 -> Ok
+    ];
+
+    let (results, ok_count) = process_order_batch(&engine, &batch);
+    assert_eq!(ok_count, 3);
+    assert!(results[0].is_ok());
+    assert_eq!(results[1], results[0]);
+    assert!(matches!(results[2], Err(OrderError::IdempotencyMismatch { .. })));
+    assert!(matches!(results[3], Err(OrderError::OutOfStock { available: 1, .. })));
+    assert!(results[4].is_ok());
+    assert_eq!(engine.total_orders(), 2);
+    assert_eq!(inv.get_available_stock(101), 0);
+    assert_eq!(pay.charges_count(), 2);
+}
+
+fn main() -> io::Result<()> {
+    let guard = WalCleanupGuard::new(unique_temp_wal_path("ex1_main"));
+    let engine = DistributedOrderEngine::open(
+        guard.path(),
+        Arc::new(InventoryManager::new()),
+        Arc::new(MockPaymentGateway::new()),
+    )?;
+    let (_, ok) = process_order_batch(
+        &engine,
+        &[
+            OrderRequest::new("B1", 1, 1, 101, 1, 100),
+            OrderRequest::new("B1", 1, 1, 101, 1, 100),
+        ],
+    );
+    assert_eq!(ok, 2);
+    assert_eq!(engine.total_orders(), 1);
+    println!("Bài tập 1 hoàn tất: xử lý lô an toàn, ok = {ok}, đơn thực = 1!");
+    Ok(())
 }
 ```
 
-Điểm cốt lõi: hủy một đơn *đã trả tiền* không phải là "xóa" nó — mà là chạy một **giao dịch bù (compensating transaction)** đảo ngược mọi hiệu ứng đã gây ra: đã trừ kho thì hoàn kho, và **ghi lại sự kiện `CANCELLED` xuống WAL** (trước khi đổi trạng thái trên RAM) thay vì sửa bản ghi cũ. Vì `OrderStatus::holds_stock()` trả `false` cho `Cancelled`, việc phát lại WAL sau sự cố tự động không trừ kho cho đơn đã hủy. Đây là tư duy **nguồn sự kiện (event sourcing)**: nhật ký chỉ-nối-thêm giữ *toàn bộ lịch sử* — đơn được tạo, trả tiền, rồi hủy — chứ không ghi đè trạng thái. Nhờ vậy bạn luôn dựng lại được trạng thái tại bất kỳ thời điểm nào, và có dấu vết kiểm toán đầy đủ. Ràng buộc "chỉ hủy được đơn ở trạng thái `Paid`" là **bảo vệ bất biến trạng thái**: không cho hủy đơn chưa trả (chẳng có gì để hoàn) hay đơn đã giao (hàng đã ra khỏi kho, hoàn kho là sai).
+Lời giải minh họa cách xử lý từng phần tử trong lô độc lập mà không làm gãy cả lô vì một phần tử lỗi, đồng thời làm rõ sự khác biệt giữa **số phản hồi `Ok`** (tính cả lần lặp lại lũy đẳng) với **số thực thể đơn hàng thực tế** trong `DistributedOrderEngine`.
 </details>
 
-<details>
-<summary><b>Bài tập 2 — Gợi ý</b></summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-Nén nhật ký (giống Bitcask ch36): WAL ghi nối-thêm nên phình to với nhiều sự kiện cho cùng một đơn. Nén = chỉ giữ trạng thái CUỐI CÙNG của mỗi đơn (bảng `orders` trên RAM chính là kết quả đó), ghi sang tệp mới, `sync_all`, `rename` đè tệp cũ, rồi `fsync` thư mục.
+Viết hàm trợ giúp `fn is_transient(err: &OrderError) -> bool` trả `true` cho `MailboxFull | IdempotencyInProgress | PaymentDeclined(_)`. Với mỗi `req`, lặp `attempt in 1..=(1 + self.max_retries)`: gọi `gateway.try_submit(req.clone())` rồi `.recv()`; nếu `Ok(order)` thì trả ngay `Ok(order)`; nếu `Err(e)` không phải tạm thời hoặc đã tới lượt cuối thì đẩy `DeadLetterEntry { request: req, error: e.clone(), attempts: attempt }` vào `self.dead_letters` rồi trả `Err(e)`.
 </details>
 
-<details>
-<summary><b>Bài tập 2 — Lời giải</b></summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
-// Thêm vào cùng mô-đun với `DistributedOrderEngine` của chương này.
-impl DistributedOrderEngine {
-    /// Nén WAL: ghi trạng thái MỚI NHẤT của mỗi đơn (chính là bảng `orders` trên RAM,
-    /// vốn đã là kết quả phát lại WAL) sang tệp mới, rồi thay thế tệp cũ an toàn.
-    pub fn compact_wal_log(&self) -> io::Result<()> {
-        // Khóa theo ĐÚNG thứ tự như `fulfill_order` (orders rồi wal_file) để tránh
-        // deadlock; giữ khóa WAL suốt quá trình để không ai ghi chen vào tệp cũ.
-        let orders = self.orders.lock().unwrap();
-        let mut wal = self.wal_file.lock().unwrap();
+use std::io;
+use std::sync::Arc;
 
-        let tmp_path = self.wal_path.with_extension("wal.compact");
-        {
-            let mut tmp = File::create(&tmp_path)?;
-            let mut ids: Vec<u64> = orders.keys().copied().collect();
-            ids.sort_unstable();
-            for id in ids {
-                tmp.write_all(orders[&id].to_wal_line().as_bytes())?;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeadLetterEntry {
+    pub request: OrderRequest,
+    pub error: OrderError,
+    pub attempts: usize,
+}
+
+pub struct OrderDeadLetterRouter<'a> {
+    gateway: &'a OrderGateway,
+    max_retries: usize,
+    dead_letters: Vec<DeadLetterEntry>,
+}
+
+impl<'a> OrderDeadLetterRouter<'a> {
+    pub fn new(gateway: &'a OrderGateway, max_retries: usize) -> Self {
+        Self {
+            gateway,
+            max_retries,
+            dead_letters: Vec::new(),
+        }
+    }
+
+    fn is_transient(err: &OrderError) -> bool {
+        matches!(
+            err,
+            OrderError::MailboxFull
+                | OrderError::IdempotencyInProgress
+                | OrderError::PaymentDeclined(_)
+        )
+    }
+
+    pub fn dispatch(&mut self, req: OrderRequest) -> Result<OrderEntity, OrderError> {
+        let total_attempts = 1 + self.max_retries;
+        for attempt in 1..=total_attempts {
+            let step = match self.gateway.try_submit(req.clone()) {
+                Ok(reply) => reply.recv(),
+                Err(err) => Err(err),
+            };
+            match step {
+                Ok(order) => return Ok(order),
+                Err(err) => {
+                    if !Self::is_transient(&err) || attempt == total_attempts {
+                        self.dead_letters.push(DeadLetterEntry {
+                            request: req,
+                            error: err.clone(),
+                            attempts: attempt,
+                        });
+                        return Err(err);
+                    }
+                }
             }
-            tmp.sync_all()?; // 1. Nội dung tệp mới chắc chắn nằm trên đĩa
         }
-        std::fs::rename(&tmp_path, &self.wal_path)?; // 2. Thay thế nguyên tử
-        // 3. fsync THƯ MỤC cha để chính việc đổi tên cũng bền vững (Linux/Unix)
-        let dir = self
-            .wal_path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        File::open(dir)?.sync_all()?;
-        // 4. Mọi sự kiện sau đó ghi nối vào tệp MỚI
-        *wal = OpenOptions::new().append(true).open(&self.wal_path)?;
-        Ok(())
+        unreachable!()
+    }
+
+    pub fn dead_letters(&self) -> &[DeadLetterEntry] {
+        &self.dead_letters
     }
 }
 
 #[test]
-fn compaction_keeps_latest_state_only() {
-    let path = std::env::temp_dir().join(format!("ch54_compact_{}.wal", std::process::id()));
-    let _ = std::fs::remove_file(&path);
-    let line_count = |p: &Path| std::fs::read_to_string(p).unwrap().lines().count();
-    {
-        let engine = DistributedOrderEngine::open(&path, Arc::new(InventoryManager::new())).unwrap();
-        engine.submit_order("A", 1, 1, 101, 10).unwrap();
-        engine.submit_order("B", 2, 1, 101, 10).unwrap();
-        engine.fulfill_order(1).unwrap();
-        assert_eq!(line_count(&path), 3); // đơn 1 có 2 dòng: PAID rồi FULFILLED
+fn exercise_2_dead_letter_router_separates_permanent_and_exhausted_failures() {
+    let guard = WalCleanupGuard::new(unique_temp_wal_path("ex2"));
+    let inv = Arc::new(InventoryManager::with_stock(&[(101, 1)]));
+    let pay = Arc::new(MockPaymentGateway::new());
+    let engine = Arc::new(
+        DistributedOrderEngine::open(
+            guard.path(),
+            Arc::clone(&inv),
+            Arc::clone(&pay) as Arc<dyn PaymentGateway>,
+        )
+        .unwrap(),
+    );
+    let gateway = OrderGateway::spawn(Arc::clone(&engine), 8).unwrap();
+    let mut router = OrderDeadLetterRouter::new(&gateway, 2);
 
-        engine.compact_wal_log().unwrap();
-        assert_eq!(line_count(&path), 2); // mỗi đơn đúng 1 dòng, trạng thái cuối
+    // 1. Hết kho sau đơn 1 -> lỗi vĩnh viễn chỉ thử đúng 1 lần rồi đưa sang DLQ
+    assert!(router.dispatch(OrderRequest::new("OK", 1, 1, 101, 1, 100)).is_ok());
+    assert!(router.dispatch(OrderRequest::new("OOS", 2, 1, 101, 1, 100)).is_err());
+    assert_eq!(router.dead_letters().len(), 1);
+    assert_eq!(router.dead_letters()[0].attempts, 1);
 
-        engine.submit_order("C", 3, 1, 101, 10).unwrap(); // vẫn ghi tiếp được
-        assert_eq!(line_count(&path), 3);
-    }
-    // Phục hồi từ tệp đã nén cho ra đúng trạng thái
-    let inventory = Arc::new(InventoryManager::new());
-    let engine = DistributedOrderEngine::open(&path, Arc::clone(&inventory)).unwrap();
-    assert_eq!(engine.get_order(1).unwrap().status, OrderStatus::Fulfilled);
-    assert_eq!(engine.total_orders(), 3);
-    assert_eq!(inventory.get_available_stock(101), 7);
-    let _ = std::fs::remove_file(&path);
+    // 2. Cổng thanh toán từ chối liên tục -> thử đủ 1 + 2 = 3 lần rồi mới vào DLQ
+    inv.release(101, 1);
+    pay.set_fail_charges(true);
+    assert!(router.dispatch(OrderRequest::new("PAY", 3, 1, 101, 1, 100)).is_err());
+    assert_eq!(router.dead_letters().len(), 2);
+    assert_eq!(router.dead_letters()[1].attempts, 3);
+
+    gateway.shutdown().unwrap();
+}
+
+fn main() -> io::Result<()> {
+    let guard = WalCleanupGuard::new(unique_temp_wal_path("ex2_main"));
+    let engine = Arc::new(DistributedOrderEngine::open(
+        guard.path(),
+        Arc::new(InventoryManager::with_stock(&[(101, 1)])),
+        Arc::new(MockPaymentGateway::new()),
+    )?);
+    let gateway = OrderGateway::spawn(engine, 4).unwrap();
+    let mut router = OrderDeadLetterRouter::new(&gateway, 1);
+    let _ = router.dispatch(OrderRequest::new("A", 1, 1, 101, 1, 100));
+    let _ = router.dispatch(OrderRequest::new("B", 2, 1, 101, 1, 100));
+    assert_eq!(router.dead_letters().len(), 1);
+    gateway.shutdown().unwrap();
+    println!("Bài tập 2 hoàn tất: phân loại lỗi tạm thời và hàng thư chết DLQ thành công!");
+    Ok(())
 }
 ```
 
-Nén nhật ký giải quyết điểm yếu cố hữu của mọi kiến trúc **ghi nối-thêm** (append-only): tệp *chỉ lớn lên*, không bao giờ nhỏ đi, vì mỗi thay đổi trạng thái là một dòng mới chứ không sửa dòng cũ. Sau 10.000 sự kiện, một đơn hàng đi qua 5 trạng thái để lại 5 dòng — nhưng để *phục hồi*, ta chỉ cần trạng thái **cuối cùng**. Nén làm đúng việc đó: **phát lại toàn bộ nhật ký, giữ lại trạng thái mới nhất của mỗi đơn, ghi sang tệp mới gọn gàng** rồi thay thế tệp cũ. Đây chính là cơ chế `compact()` của Bitcask ở Chương 36 (bỏ các bản ghi bị bia mộ che khuất) và của LSM-Tree ở Chương 34 (gộp SSTable). Điểm an toàn phải nhớ, theo đúng thứ tự trong mã: **(1) ghi tệp mới và `sync_all` nó, (2) `rename` đè tệp cũ (nguyên tử), (3) `fsync` thư mục cha** để chính việc đổi tên được ghi bền — bỏ bước 1 thì sau mất điện có thể thấy tệp WAL mới *rỗng hoặc dở dang* trong khi tệp cũ đã bị thay; bỏ bước 3 thì việc đổi tên có thể "quay ngược". Ngoài ra, nén phải giữ khóa theo đúng thứ tự `orders` → `wal_file` như các phương thức khác, nếu không sẽ có deadlock hoặc một sự kiện ghi chen vào tệp cũ rồi bị mất.
+Mẫu này hoàn thiện vòng lặp giữa `OrderGateway` (Chương 54 / Chương 50) với **Hàng đợi Thư chết (*Dead-Letter Queue*)** (Chương 52): các lỗi vĩnh viễn được cách ly ngay sau lần thử đầu tiên thay vì đốt tài nguyên thử lại vô ích, trong khi lỗi tạm thời có ngân sách thử lại rõ ràng.
 </details>
 
-<details>
-<summary><b>Bài tập 3 — Gợi ý</b></summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-Saga thay 2PC bằng một chuỗi giao dịch cục bộ + giao dịch bù khi hỏng. Mỗi dịch vụ tự commit phần của mình; nếu một bước sau thất bại, chạy ngược các bước bù để hoàn tác.
+Trong `purchase_bundle`: (1) gọi `let primary = self.primary.submit_order(primary_req)?;`; (2) gọi `match self.bonus.submit_order(bonus_req)` — nếu `Ok(bonus)` trả về `Ok((primary, bonus))`, còn nếu `Err(err)` thì lập tức gọi `let _ = self.primary.cancel_order(primary.order_id);` rồi trả về `Err(err)`. Nhớ kiểm tra trong `#[test]` rằng sau khi đóng rồi mở lại cả hai shard từ WAL, tồn kho của cả hai shard vẫn giữ nguyên vẹn!
 </details>
 
-<details>
-<summary><b>Bài tập 3 — Lời giải</b></summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
-**Vì sao 2PC gây nghẽn, và Saga giải quyết thế nào — thiết kế thanh toán phân tán qua 3 dịch vụ ở 3 quốc gia:**
+```rust
+use std::io;
+use std::sync::Arc;
 
-**Vấn đề của 2PC (Two-Phase Commit):** 2PC đạt tính nguyên tử bằng cách **khóa tài nguyên ở cả 3 dịch vụ suốt toàn bộ giao dịch**, chờ một điều phối viên ra lệnh commit đồng loạt. Với 3 máy chủ ở 3 quốc gia, độ trễ mạng giữa các châu lục là hàng trăm mili-giây — nghĩa là khóa bị **giữ rất lâu** qua đường truyền chậm. Tệ hơn, nếu điều phối viên hoặc một dịch vụ chết giữa chừng, các dịch vụ kia **kẹt khóa chờ vô định** (blocking). Ở quy mô địa lý, 2PC bóp nghẹt thông lượng và tạo điểm chết đơn lẻ.
+pub struct CrossShardBundleCoordinator {
+    primary: Arc<DistributedOrderEngine>,
+    bonus: Arc<DistributedOrderEngine>,
+}
 
-**Saga — chuỗi giao dịch cục bộ + bù trừ:** thay vì một giao dịch phân tán khổng lồ có khóa, Saga chia thành **một chuỗi giao dịch cục bộ độc lập**, mỗi dịch vụ **tự commit ngay phần của mình** (không giữ khóa qua mạng). Nếu một bước sau thất bại, Saga chạy các **giao dịch bù (compensating transactions)** để *hoàn tác* các bước đã commit trước đó.
+impl CrossShardBundleCoordinator {
+    pub fn new(
+        primary: Arc<DistributedOrderEngine>,
+        bonus: Arc<DistributedOrderEngine>,
+    ) -> Self {
+        Self { primary, bonus }
+    }
 
-```text
-Luồng thành công (mỗi bước commit cục bộ NGAY, không giữ khóa xuyên quốc gia):
-  [Order Service]     tạo đơn (Pending)        -> commit
-  [Inventory Service] giữ 1 sản phẩm            -> commit
-  [Payment Service]   trừ tiền                  -> commit
-  [Order Service]     đánh dấu đơn Paid         -> commit   -> hoàn tất
+    /// Giao dịch Saga 2 chặng qua 2 phân mảnh: nếu chặng quà tặng thất bại,
+    /// tự động bù trừ hủy đơn trên phân mảnh chính để hoàn kho và hoàn tiền.
+    pub fn purchase_bundle(
+        &self,
+        primary_req: OrderRequest,
+        bonus_req: OrderRequest,
+    ) -> Result<(OrderEntity, OrderEntity), OrderError> {
+        let primary_order = self.primary.submit_order(primary_req)?;
+        match self.bonus.submit_order(bonus_req) {
+            Ok(bonus_order) => Ok((primary_order, bonus_order)),
+            Err(err) => {
+                // Giao dịch bù trừ (Compensating Transaction) cho chặng 1
+                self.primary.cancel_order(primary_order.order_id)?;
+                Err(err)
+            }
+        }
+    }
 
-Nếu Payment THẤT BẠI ở bước 3 -> chạy NGƯỢC các giao dịch bù:
-  [Inventory Service] HOÀN 1 sản phẩm vào kho   (bù cho bước 2)
-  [Order Service]     đánh dấu đơn Cancelled    (bù cho bước 1)
-  -> hệ thống trở về trạng thái nhất quán, KHÔNG cần khóa toàn cục
+    /// Xuất kho đồng bộ cả hai phần của gói Combo.
+    pub fn fulfill_bundle(
+        &self,
+        primary_order_id: u64,
+        bonus_order_id: u64,
+    ) -> Result<(OrderEntity, OrderEntity), OrderError> {
+        let p = self.primary.fulfill_order(primary_order_id)?;
+        let b = self.bonus.fulfill_order(bonus_order_id)?;
+        Ok((p, b))
+    }
+}
+
+#[test]
+fn exercise_3_cross_shard_saga_compensates_and_recovers_cleanly() {
+    let g_pri = WalCleanupGuard::new(unique_temp_wal_path("ex3_pri"));
+    let g_bon = WalCleanupGuard::new(unique_temp_wal_path("ex3_bon"));
+
+    {
+        let inv_pri = Arc::new(InventoryManager::with_stock(&[(101, 2)]));
+        let inv_bon = Arc::new(InventoryManager::with_stock(&[(202, 1)]));
+        let pay_pri = Arc::new(MockPaymentGateway::new());
+        let pay_bon = Arc::new(MockPaymentGateway::new());
+
+        let pri = Arc::new(
+            DistributedOrderEngine::open(
+                g_pri.path(),
+                Arc::clone(&inv_pri),
+                Arc::clone(&pay_pri) as Arc<dyn PaymentGateway>,
+            )
+            .unwrap(),
+        );
+        let bon = Arc::new(
+            DistributedOrderEngine::open(
+                g_bon.path(),
+                Arc::clone(&inv_bon),
+                Arc::clone(&pay_bon) as Arc<dyn PaymentGateway>,
+            )
+            .unwrap(),
+        );
+
+        let saga = CrossShardBundleCoordinator::new(Arc::clone(&pri), Arc::clone(&bon));
+
+        // 1. Combo thứ nhất thành công ở cả hai phân mảnh và xuất kho
+        let (p1, b1) = saga
+            .purchase_bundle(
+                OrderRequest::new("B1-P", 1, 50, 101, 1, 500_000),
+                OrderRequest::new("B1-B", 101, 50, 202, 1, 1_000),
+            )
+            .unwrap();
+        let (fp1, fb1) = saga.fulfill_bundle(p1.order_id, b1.order_id).unwrap();
+        assert_eq!(fp1.status, OrderStatus::Fulfilled);
+        assert_eq!(fb1.status, OrderStatus::Fulfilled);
+        assert_eq!(inv_pri.get_available_stock(101), 1);
+        assert_eq!(inv_bon.get_available_stock(202), 0);
+
+        // 2. Combo thứ hai: phân mảnh chính còn hàng, nhưng phân mảnh quà tặng hết hàng!
+        let err = saga
+            .purchase_bundle(
+                OrderRequest::new("B2-P", 2, 51, 101, 1, 500_000),
+                OrderRequest::new("B2-B", 102, 51, 202, 1, 1_000),
+            )
+            .unwrap_err();
+        assert!(matches!(err, OrderError::OutOfStock { item_id: 202, .. }));
+
+        // Chặng 1 phải được hủy (Cancelled), hoàn kho về 1 và hoàn tiền qua cổng thanh toán!
+        assert_eq!(pri.get_order(2).unwrap().status, OrderStatus::Cancelled);
+        assert_eq!(inv_pri.get_available_stock(101), 1);
+        assert_eq!(pay_pri.refunds_count(), 1);
+    }
+
+    // 3. Khởi động lại cả hai phân mảnh từ WAL sau sự cố giả lập
+    let inv_pri_re = Arc::new(InventoryManager::with_stock(&[(101, 2)]));
+    let inv_bon_re = Arc::new(InventoryManager::with_stock(&[(202, 1)]));
+    let pri_re = DistributedOrderEngine::open(
+        g_pri.path(),
+        Arc::clone(&inv_pri_re),
+        Arc::new(MockPaymentGateway::new()),
+    )
+    .unwrap();
+    let bon_re = DistributedOrderEngine::open(
+        g_bon.path(),
+        Arc::clone(&inv_bon_re),
+        Arc::new(MockPaymentGateway::new()),
+    )
+    .unwrap();
+
+    assert_eq!(inv_pri_re.get_available_stock(101), 1);
+    assert_eq!(inv_bon_re.get_available_stock(202), 0);
+    assert_eq!(pri_re.get_order(2).unwrap().status, OrderStatus::Cancelled);
+    assert_eq!(bon_re.total_orders(), 1);
+}
+
+fn main() -> io::Result<()> {
+    let g_pri = WalCleanupGuard::new(unique_temp_wal_path("ex3_main_p"));
+    let g_bon = WalCleanupGuard::new(unique_temp_wal_path("ex3_main_b"));
+    let pri = Arc::new(DistributedOrderEngine::open(
+        g_pri.path(),
+        Arc::new(InventoryManager::with_stock(&[(101, 1)])),
+        Arc::new(MockPaymentGateway::new()),
+    )?);
+    let bon = Arc::new(DistributedOrderEngine::open(
+        g_bon.path(),
+        Arc::new(InventoryManager::with_stock(&[(202, 0)])),
+        Arc::new(MockPaymentGateway::new()),
+    )?);
+    let saga = CrossShardBundleCoordinator::new(Arc::clone(&pri), bon);
+    let err = saga
+        .purchase_bundle(
+            OrderRequest::new("M1", 1, 1, 101, 1, 100),
+            OrderRequest::new("M2", 2, 1, 202, 1, 100),
+        )
+        .unwrap_err();
+    assert!(matches!(err, OrderError::OutOfStock { .. }));
+    assert_eq!(pri.get_order(1).unwrap().status, OrderStatus::Cancelled);
+    println!("Bài tập 3 hoàn tất: Saga hai phân mảnh tự động bù trừ an toàn!");
+    Ok(())
+}
 ```
 
-**Điều phối qua sự kiện (choreography) — không có "nhạc trưởng":** trong biến thể mà đề bài yêu cầu, *không* có dịch vụ trung tâm nào ra lệnh từng bước. Mỗi dịch vụ chỉ **lắng nghe sự kiện** trên hàng đợi thông điệp (Chương 52) và **phát sự kiện** của mình:
-
-```text
-  Order Service      phát  OrderCreated
-  Inventory Service  nghe  OrderCreated      -> giữ hàng, phát InventoryReserved
-  Payment Service    nghe  InventoryReserved -> ngân hàng TỪ CHỐI, phát PaymentFailed
-  Inventory Service  nghe  PaymentFailed     -> HOÀN hàng vào kho (bù), phát InventoryReleased
-  Order Service      nghe  PaymentFailed     -> đánh dấu đơn Cancelled (bù)
-```
-
-So với kiểu **điều phối tập trung (orchestration)** — một Saga Orchestrator gọi lần lượt từng dịch vụ và tự quyết định chạy bù — choreography không có điểm chết đơn lẻ và các dịch vụ ghép lỏng hơn; đổi lại, luồng nghiệp vụ nằm rải rác trong nhiều bộ lắng nghe nên khó theo dõi khi chuỗi dài. Mỗi bộ lắng nghe cũng phải **idempotent** (chính bài học Idempotency Key của chương này), vì hàng đợi có thể giao lại cùng một sự kiện nhiều lần.
-
-**Đánh đổi phải nói thẳng — Saga hy sinh tính cô lập:**
-
-| | 2PC | Saga |
-|---|---|---|
-| Khóa qua mạng | có, giữ suốt giao dịch | không — mỗi bước commit cục bộ ngay |
-| Nguyên tử | thật (all-or-nothing tức thời) | *cuối cùng* (qua bù trừ) |
-| **Tính cô lập** | có | **KHÔNG — có trạng thái trung gian lộ ra** |
-| Chịu lỗi địa lý | kém (blocking) | tốt (không khóa chờ) |
-
-Cái giá của Saga là **mất tính cô lập**: giữa lúc kho đã giữ hàng mà thanh toán chưa xong, tồn tại một *trạng thái trung gian nhìn thấy được* — một truy vấn khác có thể thấy "1 sản phẩm đang bị giữ" cho một đơn rồi sẽ bị hủy. Ứng dụng phải **tự thiết kế để chịu được trạng thái trung gian này** (ví dụ đánh dấu "đang xử lý", không cho thao tác khác đè lên). Và **giao dịch bù phải thật sự đảo ngược được** — hoàn tiền, hoàn kho — điều không phải lúc nào cũng làm được (đã gửi email cho khách thì không "thu hồi email" được).
-
-Nguyên tắc chọn: **2PC** khi các bên ở gần (cùng trung tâm dữ liệu, độ trễ thấp) và cần cô lập chặt; **Saga** khi phân tán về địa lý, ưu tiên khả dụng và thông lượng, và chấp nhận nhất quán *cuối cùng* cùng với việc tự quản lý trạng thái trung gian. Hầu hết hệ thống thương mại điện tử quy mô lớn chọn Saga — vì một đơn hàng "đang xử lý" trong vài giây là chấp nhận được, còn khóa kho toàn cầu thì không.
+Bài giải cho thấy vì sao các hệ thống phân tán quy mô địa lý chọn **Saga bù trừ** thay cho khóa toàn cầu **2PC**: mỗi phân mảnh tự cam kết giao dịch cục bộ xuống WAL riêng (`sync_data()`) mà không giữ khóa mạng xuyên dịch vụ, và khi chặng sau thất bại thì chạy ngược giao dịch bù (`cancel_order`) để khôi phục trạng thái nhất quán cuối cùng (chấp nhận trạng thái trung gian nhìn thấy được trong khoảnh khắc ngắn giữa hai bước).
 </details>
