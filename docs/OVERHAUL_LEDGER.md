@@ -69,6 +69,7 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 | **T29** | `ch106`–`ch112` | `[ABBBBBB]` thiếu walkthrough từng bước trong Markdown | `[x]` Hoàn thành SOTA v2 (`ch106`–`ch112` hạng A) |
 | **T30** | `ch113`–`ch120` | `[AAABABBB]` thiếu walkthrough từng bước trong Markdown | `[x]` Hoàn thành SOTA v2 (`ch113`–`ch120` hạng A) |
 | **T31** | `ch121`–`ch124` | `[BCCC]` prose ~1.546w; `THIN_PROSE:4`, `NO_WALKTHROUGH:3` | `[x]` Hoàn thành SOTA v2 (`ch121`–`ch124` + Phụ lục A hạng A) |
+| **Wave 9** | `GLOSSARY.md` + `Tracks A–H` + Đồng bộ CI & Web | `120 chương`, 79 ô 3-cột trống, 18 EN trùng, 31 chương chưa gắn Track | `[x]` Hoàn thành toàn bộ sách (`124/124` + Phụ lục A hạng A) |
 
 ---
 
@@ -112,3 +113,8 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 - **Wave 8B — Chủ đề 28b–30 (`T28b`: `ch102`–`ch105`, `T29`: `ch106`–`ch112`, `T30`: `ch113`–`ch120`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`19/19` chương)**:
   - **`ch102`** (`9.726w`, `44t`), **`ch103`** (`12.973w`, `44t`), **`ch104`** (`8.729w`, `54t`), **`ch105`** (`12.093w`, `54t`), **`ch106`** (`8.830w`, `33t`), **`ch107`** (`8.813w`, `41t`), **`ch108`** (`7.376w`, `41t`), **`ch109`** (`7.779w`, `51t`), **`ch110`** (`9.151w`, `56t`), **`ch111`** (`7.868w`, `46t`), **`ch112`** (`8.416w`, `46t`), **`ch113`** (`7.016w`, `45t`), **`ch114`** (`6.465w`, `44t`), **`ch115`** (`6.520w`, `46t`), **`ch116`** (`7.297w`, `45t`), **`ch117`** (`6.167w`, `50t`), **`ch118`** (`7.895w`, `48t`), **`ch119`** (`7.168w`, `46t`), **`ch120`** (`7.065w`, `50t`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `120` khối mã, `101` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
   - **Workspace Cargo sau Wave 8B**: **`4.015 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
+- **Wave 9 — Hạ tầng liên chương (`GLOSSARY.md`, `Tracks A–H`, `README.md`, `ROADMAP.md`, `llms.txt`) & Kiểm chứng CI Toàn tập**:
+  - **[GLOSSARY.md](file:///Users/mike/Downloads/learn-rs/GLOSSARY.md)**: cập nhật `"120 chương"` → `"124 chương"`, điền đầy đủ toàn bộ `79` ô ghi chú trống ở các bảng 3 cột, chuẩn hóa bảng §24 và khử `18` thuật ngữ EN trùng lặp → **`713` thuật ngữ duy nhất** (`0` trùng, `0` ô 3-cột trống).
+  - **Lộ trình Web (`Tracks A–H`)**: gắn đủ `31` chương còn thiếu trong [web/src/lib/curriculum/meta.ts](file:///Users/mike/Downloads/learn-rs/web/src/lib/curriculum/meta.ts) → phủ kín **`125/125`** chương & Phụ lục A (`100%`).
+  - **Sửa lỗi mdBook HTML & đồng bộ số liệu**: bọc backtick `` `Bits<W>` `` ở `chuong_67.md`, bỏ `|` trong bảng ở `chuong_122.md` để `scripts/build-book.sh` (`mdbook build`) thoát `0` sạch cảnh báo thẻ HTML; cập nhật `4.015` bài kiểm thử, `129/129` crate, `713` thuật ngữ, `72` mã lỗi `rustc` đồng bộ trên `README.md`, `ROADMAP.md`, `web/scripts/build-content.mjs` và `web/public/llms.txt`.
+  - **Toàn bộ giáo trình đạt chuẩn SOTA Open-Textbook v2 (`125/125` tài liệu)**: văn xuôi thuần `4.040–12.973` từ (trung bình `8.501` từ/chương), `20–56` unit tests/chương trên `129/129` crate, `0` `allow(dead_code)`, `0` lỗi KaTeX/STE100/mdBook/check-book-code (`844` khối mã, `432` nhóm lời giải).

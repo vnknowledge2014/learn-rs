@@ -1258,7 +1258,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 2756,
+    testsCount: 4015,
   },
   topics,
   chapters: chapterMetaOut,

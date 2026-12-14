@@ -1,6 +1,6 @@
 # learn-rs — SOTA Interactive Rust 2024 Curriculum
 
-> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI & agent harness curriculum (124 chapters + Appendix A, 31 topics, 129 pure-std Cargo crates, 2756 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 732 glossary terms).
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI & agent harness curriculum (124 chapters + Appendix A, 31 topics, 129 pure-std Cargo crates, 4015 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 713 glossary terms).
 
 ## Core Entrypoints
 - Home & Reader: https://vnknowledge2014.github.io/learn-rs/

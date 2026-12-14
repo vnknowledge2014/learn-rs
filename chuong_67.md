@@ -17,7 +17,7 @@ Chương này xây dựng lại tư duy thiết kế phần cứng số từ ngu
 Mục tiêu học tập của chương này:
 - Phân tích kiến trúc vật lý của FPGA gồm LUT, flip-flop, mạng nối và chu trình từ HDL tới bitstream.
 - Áp dụng logic bốn trạng thái 0, 1, X, Z để dò xung đột bus và kiểm soát giá trị điều khiển.
-- Tổng hợp mạch tổ hợp bằng bảng tra cứu LUT-4, LUT-6 và bảo vệ chiều rộng bus với kiểu Bits<W>.
+- Tổng hợp mạch tổ hợp bằng bảng tra cứu LUT-4, LUT-6 và bảo vệ chiều rộng bus với kiểu `Bits<W>`.
 - Đánh giá đánh đổi diện tích với tốc độ giữa bộ cộng nhớ nối tiếp và cây tiền tố Kogge–Stone.
 - Mô phỏng mạch tuần tự đồng bộ, máy trạng thái an toàn và bộ đồng bộ hai tầng qua miền xung nhịp.
 - Phân biệt độ trễ với thông lượng, cài bắt tay Valid/Ready và xuất mã Verilog sau phân tích STA.

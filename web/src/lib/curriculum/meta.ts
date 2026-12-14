@@ -96,7 +96,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Engine lưu trữ, Tokio bất đồng bộ, Actor channel, Axum/gRPC, đồng thuận Raft, HĐH.',
     },
     prerequisites: { en: 'Chapters 01–30 (mandatory sequential)', vi: 'Chương 01–30 (tuần tự)' },
-    chapterIds: [...rangeIds(31, 36), ...rangeIds(48, 55), 'ch59', 'ch61', 'ch62', 'ch63', 'ch64', 'ch65'],
+    chapterIds: [...rangeIds(1, 12), ...rangeIds(21, 36), ...rangeIds(48, 55), 'ch58', 'ch59', 'ch61', 'ch62', 'ch63', 'ch64', 'ch65'],
     capstoneId: 'ch54',
     starterCmd: 'cargo run -p ch54',
     caveat: {
@@ -113,7 +113,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Sổ lệnh, vòng Disruptor, phát lại phiên, cổng RiskGate, Black-Scholes, Kalman, FPGA/SIMD.',
     },
     prerequisites: { en: 'Chapters 01–30 + 26', vi: 'Chương 01–30 và 26' },
-    chapterIds: ['ch26', 'ch69', 'ch74', 'ch75', 'ch76', 'ch77', 'ch78', 'ch85', 'ch82', 'ch83', 'ch84', 'ch79', 'ch80', 'ch81'],
+    chapterIds: ['ch25', 'ch26', 'ch58', 'ch60', 'ch69', 'ch74', 'ch75', 'ch76', 'ch77', 'ch78', 'ch85', 'ch82', 'ch83', 'ch84', 'ch79', 'ch80', 'ch81'],
     capstoneId: 'ch85',
     starterCmd: 'cargo run -p ch85',
     caveat: {
@@ -147,7 +147,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Bố cục bộ nhớ, CPU cache/SIMD (LeetCPU), GPU SIMT (LeetGPU), no_std MMIO, FPGA.',
     },
     prerequisites: { en: 'Chapters 01–30 + 74', vi: 'Chương 01–30 và 74' },
-    chapterIds: ['ch74', 'ch80', 'ch81', 'ch66', 'ch67', 'ch79'],
+    chapterIds: ['ch68', 'ch74', 'ch80', 'ch81', 'ch66', 'ch67', 'ch79'],
     capstoneId: 'ch79',
     starterCmd: 'cargo run -p ch80',
     caveat: {
@@ -164,7 +164,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Vòng lặp SSE, KV-cache, SKILL.md, WAL/Saga, MCP/A2A và Bộ khung Agent Harness 15 mô-đun thuần std.',
     },
     prerequisites: { en: 'Chapters 01–30 + 34–35 + 48–50 + 55–57', vi: 'Chương 01–30, 34–35, 48–50, 55–57' },
-    chapterIds: ['ch34', 'ch35', 'ch48', 'ch49', 'ch50', 'ch54', 'ch55', 'ch56', 'ch57', 'ch59', 'ch70', 'ch76', 'ch77', 'ch86', 'ch87', 'ch88', 'ch89', 'ch90', 'ch91', ...rangeIds(121, 124)],
+    chapterIds: ['ch34', 'ch35', ...rangeIds(43, 50), 'ch54', 'ch55', 'ch56', 'ch57', 'ch59', 'ch70', 'ch76', 'ch77', ...rangeIds(86, 91), ...rangeIds(121, 124)],
     capstoneId: 'ch124',
     starterCmd: 'cargo run -p ch124',
     caveat: {
@@ -215,7 +215,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Dựng lại OpenCode, OMO, Rune, Pi, OMP, OpenSEO, OpenDesign thành một Lõi Thuần Hàm thống nhất.',
     },
     prerequisites: { en: 'Chapters 01–30 (esp. 13–20 & App. A) + 86–91', vi: 'Chương 01–30 (13–20 & Phụ lục A) + 86–91' },
-    chapterIds: ['ch13', 'ch18', 'ch19', 'ch20', 'phu-luc-a', 'ch86', 'ch89', ...rangeIds(113, 120)],
+    chapterIds: [...rangeIds(13, 20), 'phu-luc-a', 'ch86', 'ch89', ...rangeIds(113, 120)],
     capstoneId: 'ch120',
     starterCmd: 'cargo run -p ch120',
     caveat: {
