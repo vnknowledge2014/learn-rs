@@ -2,7 +2,9 @@
 
 > **Phạm vi hợp pháp và giới hạn bắt buộc:** chương này phục vụ học OSCP/Active Directory security trong lab riêng có ủy quyền. `MockADAttacks` chỉ xử lý fixture tổng hợp trong bộ nhớ. Không có credential dump, password/hash/ticket thật, process injection, token manipulation, replication RPC, LDAP/SMB/Kerberos network call, socket hay lệnh hệ điều hành. Không có lệnh tấn công vận hành được. `SYNTHETIC-NOT-A-REAL-HASH`, `SYNTHETIC-CANDIDATE-*`, ticket label và mọi identity `.example` đều không dùng được ngoài mô hình. Đây là clean-room state machine cho precondition, evidence, detection và remediation, không phải công cụ tấn công AD.
 
-## 1. Từ chuỗi cửa trong tòa nhà tới precondition graph
+## 1. Giới thiệu & Mục tiêu học tập
+
+### 1.1 Từ chuỗi cửa trong tòa nhà tới precondition graph
 
 Hãy tưởng tượng một tòa nhà có phòng lễ tân, phòng máy chủ và kho hồ sơ. Một người có thể:
 
@@ -34,17 +36,30 @@ Active Directory cũng vậy: một attack path là chuỗi hành động có **
 
 Sau chương này, bạn có thể:
 
-- Giải thích Kerberoasting và AS-REP roasting mà không trộn “có roastable material” với “đã chiếm account”.
+- Giải thích Kerberoasting và AS-REP roasting mà không trộn "có roastable material" với "đã chiếm account".
 - Phân biệt unconstrained, constrained và resource-based constrained delegation; kiểm tra target allowlist và chiều của RBCD.
 - Mô hình `GenericAll`, `WriteDacl`, `WriteOwner`, `ForceChangePassword` và replication rights bằng typed actions.
 - Chứng minh mọi ACL mutation giả đều có snapshot trước/sau, rollback và cleanup evidence.
 - Giải thích vì sao DCSync cần đồng thời `ReplicationGetChanges` và `ReplicationGetChangesAll` trên domain object.
-- Phân biệt Pass-the-Hash (PtH) với Overpass-the-Hash (OPtH) ở mức identity/ticket state transition.
+- Phân biệt Pass-the-Hash (PtH) với Overpass-the-Hash (OPtH) ở mức identity và ticket state transition.
 - Ghép attack path chỉ khi mọi edge có evidence, đúng scope và thỏa toàn bộ precondition.
 - Đọc typed telemetry, thiết kế remediation và retest bằng cùng attempt sau khi control được áp dụng.
-- Xử lý wrong candidate, dữ liệu malformed, unknown evidence, chu trình, path rời rạc và giới hạn depth bằng lỗi tường minh.
+- Xử lý wrong candidate, dữ liệu malformed, unknown evidence, chu trình, path rời rạc và giới hạn depth.
 
 Nên đọc Chương 25–30 cho graph, Chương 101 cho Kerberos/mật mã và Chương 107 cho AD object, ACL, evidence và typed graph. Crate `ch108` dùng Rust 2024, thuần `std`, `#![forbid(unsafe_code)]`, không dependency ngoài.
+
+### 1.2 Ma trận 8 bất biến kiến trúc (41 unit tests)
+
+| Mã | Bất biến bắt buộc | Cơ chế bảo đảm trong `MockADAttacks` | Kiểm chứng tự động |
+|---|---|---|---|
+| **INV-01** | **Issuance Snapshot chống tự phát hành** | Tách `issued_credentials`, `issued_tickets`, `issued_evidence` khỏi map public; chỉ `usable` được thu hồi | `caller_inserted_*`, `malformed_registered_evidence_*` |
+| **INV-02** | **Scope-First Validation Gate** | Kiểm tra `engagement`, `technique`, `actor`, `target` trước mọi precondition để chống suy diễn ngoài phạm vi | `engagement_id_technique_actor_and_target_scope_are_enforced` |
+| **INV-03** | **Evidence Type Allowlist & Binding** | Từ chối thiếu, giả, sai loại hoặc chứng cứ không liên quan; rule/grant gắn đúng `evidence_id` | `missing_unknown_and_unrelated_*`, `configuration_evidence_*` |
+| **INV-04** | **Roasting Non-Escalation** | `RoastableMaterial` và `OfflineDictionaryMatch` đều giữ `CompromiseStatus::NotEstablished` | `roastable_material_*`, `kerberoasting_offline_*` |
+| **INV-05** | **Directional Delegation & Allowlist** | Constrained ép `allowed_targets`; RBCD ép `rule.resource == target`; ticket gắn đúng `principal` | `constrained_delegation_*`, `rbcd_rule_*` |
+| **INV-06** | **Transactional ACL Rollback & No-Op Guard** | Lưu `before`/`after` đầy đủ, phục hồi `acl`, chặn trạng thái trùng bằng `NoStateChange` | `generic_all_*`, `acl_noop_*`, `password_reset_rejects_*` |
+| **INV-07** | **Dual-Right DCSync & Sequence Sessions** | Bắt buộc đồng thời `ReplicationGetChanges` + `ReplicationGetChangesAll` trên domain; session đánh số theo `events.len()` | `dcsync_*`, `identity_sessions_are_unique_*` |
+| **INV-08** | **Cycle-Free Path & Baseline Remediation** | Chặn `PathCycle` trước khi gọi `attempt`; `remediate_and_retest` chỉ chấp nhận `MissingPrecondition` sau baseline xanh | `composed_path_*`, `remediation_retest_*`, `repeated_runs_*` |
 
 ---
 
@@ -97,6 +112,25 @@ Các hằng số công khai gồm `EVIDENCE_KERBEROS`, `EVIDENCE_ASREP`, `EVIDEN
 
 `offline_verifier` chỉ là chuỗi để test so khớp exact. Không có password, salt, hash computation, encryption, key derivation hay mật mã thật trong crate. Một match giả không cung cấp credential mới cho edge kế tiếp.
 
+Tổng quát, hàm xác thực `validate_attempt(a)` chỉ trả về `Ok(())` khi đồng thời thỏa mãn năm mệnh đề liên hợp theo đúng thứ tự ưu tiên:
+
+$$
+V(a) \iff \mathrm{InScope}(a) \land \mathrm{KnownIds}(a) \land \mathrm{AllowedEv}(a) \land \mathrm{IssuedMatch}(a) \land P_{\mathrm{tech}}(a)
+$$
+
+Dấu vết (state trace) qua các cổng kiểm tra khi chạy `attempt(&a)`:
+
+```text
+Gate 1: scope (engagement, technique, actor, target)  ──fail──► OutOfScope + TelemetryKind::ScopeEnforcement
+Gate 2: accounts.contains_key(actor & target)         ──fail──► UnknownIdentity
+Gate 3: evidence_ids != ∅ & in issued_evidence        ──fail──► MissingEvidence / UnknownEvidence
+Gate 4: id ∈ technique.allowed_evidence() & required  ──fail──► UnrelatedEvidence / WrongEvidence
+Gate 5: issued_credentials / issued_tickets snapshot  ──fail──► UnknownCredential / UnknownTicket
+Gate 6: technique preconditions P_tech(a)             ──fail──► MissingPrecondition
+```
+
+Vì Gate 1 chạy trước Gate 2–6, việc thử nhắm vào `outside.example` hay một tên miền không thuộc `EngagementScope` sẽ bị chặn trước khi đọc bất kỳ SPN, cờ pre-auth hay ACL grant nào của mục tiêu.
+
 ---
 
 ## 3. Kerberoasting: service ticket và offline hypothesis
@@ -144,6 +178,46 @@ Fixture dùng `legacy@lab.example`. Bật pre-authentication cho account này l�
 - **Remediation:** bật lại pre-authentication, xóa ngoại lệ legacy không còn lý do, review account tương tự. Mock đặt `preauthentication_required=true` và revoke AS-REP verifier.
 - **Retest:** attempt cũ phải fail vì precondition, không phải chỉ vì wrong candidate.
 
+### 4.1 Dấu vết trạng thái (State Trace): Kerberoasting và AS-REP Roasting
+
+Bảng dưới đây đối chiếu trực tiếp ba kết quả của nhánh roasting trên `svc-web@lab.example` khi `service_ticket_available = true` và `cred-kerb-web` khớp `issued_credentials`:
+
+```text
+Trường hợp A: dictionary = []
+  validate_attempt ──► Ok
+  record(ServiceTicket, Observed)
+  └──► Ok(AttackFinding { outcome: RoastableMaterial, compromise: NotEstablished, detection: [1 event] })
+
+Trường hợp B: dictionary = ["SYNTHETIC-CANDIDATE-WRONG"]
+  validate_attempt ──► Ok
+  record(ServiceTicket, Observed)
+  check offline_verifier != "SYNTHETIC-CANDIDATE-WRONG"
+  record(OfflineDictionary, Rejected)
+  └──► Err(AttackError::WrongSyntheticCandidate)   // không có AttackFinding
+
+Trường hợp C: dictionary = ["SYNTHETIC-CANDIDATE-WEB"]
+  validate_attempt ──► Ok
+  record(ServiceTicket, Observed)
+  record(OfflineDictionary, Matched)
+  └──► Ok(AttackFinding { outcome: OfflineDictionaryMatch, compromise: NotEstablished, detection: [2 events] })
+```
+
+Điểm mấu chốt trong quy trình OSCP là **cổng tắt trước bước từ điển**: ngay khi `apply_remediation(AsRepRoasting)` đặt `preauthentication_required = true` cho `legacy@lab.example`, dù caller truyền `dictionary = ["SYNTHETIC-CANDIDATE-LEGACY"]`, engine dừng ngay tại Gate 6 với `Err(AttackError::MissingPrecondition)` và không bao giờ chạy tới phép so sánh từ điển.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng kiến thức về ranh giới Scope, Issuance Snapshot và Roasting qua ba tình huống sau:
+
+1. Một học viên chạy `Kerberoasting` trên `svc-web@lab.example` với `dictionary = ["SYNTHETIC-CANDIDATE-WEB"]` và nhận về `FindingOutcome::OfflineDictionaryMatch`. Học viên kết luận *"đã chiếm được `svc-web@lab.example`, có thể tự suy ra hash để chạy Pass-the-Hash bước kế tiếp"*. Kết luận này sai ở đâu theo mô hình `MockADAttacks` và giao thức Kerberos?
+2. Giả sử caller chèn trực tiếp một `SyntheticCredential` mới tên `"cred-caller"` (có `artifact = SYNTHETIC_HASH`, `evidence_id = EVIDENCE_KERBEROS`) vào `lab.credentials` rồi gọi `attempt`. Tại sao validator vẫn từ chối bằng `UnknownCredential("cred-caller")`? Và nếu caller đổi `offline_verifier` của `"cred-kerb-web"` thay vì chèn mới thì chuyện gì xảy ra?
+3. Trong trao đổi TGS của Kerberos, thành phần `PA-TGS-REQ` chứa cấu trúc gì? Tại sao khi phân tích luồng Kerberoasting và AS-REP roasting ta không được gọi phần dữ liệu trong `PA-TGS-REQ` là `AS-REP`, và thứ tự kiểm tra `scope` trước `technique` bảo vệ điều gì?
+
+- **Phân tích**:
+  1. `OfflineDictionaryMatch` chỉ chứng minh một chuỗi giả khớp `offline_verifier` trong fixture; `finding.compromise` vẫn là `CompromiseStatus::NotEstablished` và `synthetic_secret` là `None`. Trên hệ thống thật lẫn trong `ch108`, từ điển khớp offline chưa chứng minh tài khoản chưa bị vô hiệu hoá, bị giới hạn logon, đòi MFA hay dùng khóa tách biệt; trong `compose_path`, bước PtH tiếp theo bắt buộc phải có `cred-pth-web` độc lập.
+  2. Engine giữ bản chụp phát hành riêng tư (`issued_credentials`) ngay trong `MockADAttacks::standard()`. Hàm `registered_credential` đối chiếu mọi trường bất biến (`id`, `account`, `intended_use`, `artifact`, `offline_verifier`, `evidence_id`) của bản ghi trong `self.credentials` với `self.issued_credentials` — chỉ riêng cờ `usable` được phép chuyển sang `false` khi remediation thu hồi. Chèn khóa mới không có trong `issued_credentials` hay sửa `offline_verifier` của khóa có sẵn đều trả `Err(AttackError::UnknownCredential(..))`.
+  3. Theo RFC 4120, `PA-TGS-REQ` trong `TGS-REQ` chứa **`AP-REQ`** (bao gồm TGT và authenticator), tuyệt đối không phải `AS-REP`. Kiểm tra `EngagementScope` ở Gate 1 trước mọi precondition đảm bảo caller không thể thăm dò SPN, trạng thái `preauthentication_required` hay grant ACL của đối tượng nằm ngoài phạm vi (như `outside.example`) thông qua thông báo lỗi kỹ thuật.
+</details>
+
 ---
 
 ## 5. Delegation: ủy quyền không phải “đi đâu cũng được”
@@ -161,6 +235,25 @@ Với RBCD, chiều rất quan trọng: không phải principal tự khai báo �
 `SyntheticTicket` có `id`, `kind`, `realm`, `client`, `service`, `label` và `evidence_id`. Không có bytes ticket, session key hay mã hóa. Ngoài binding với issuance snapshot, validator từ chối label không bắt đầu `SYNTHETIC-TICKET-`, client trùng actor, realm khác `LAB.EXAMPLE`, TGT/service kind sai và service binding sai.
 
 Fixture `svc-front@lab.example` có ba rule riêng để test độc lập. Constrained allowlist chỉ chứa `server01.lab.example`, nên attempt tới `ws01.lab.example` bị từ chối dù có cùng ticket và evidence.
+
+Dấu vết kiểm tra chiều và binding trong `validate_delegation`:
+
+```text
+Unconstrained (svc-front -> server01):
+  rule.kind == Unconstrained && rule.resource == None && allowed_targets.is_empty()
+  ticket-tgt-bob: kind == Tgt && service == "krbtgt/lab.example" && client ("bob") != actor
+  ──► Ok(DelegationApproved)
+
+Constrained (svc-front -> ws01):
+  rule.kind == Constrained && rule.allowed_targets == {"server01.lab.example"}
+  allowed_targets.contains("ws01.lab.example") == false
+  ──► Err(MissingPrecondition: "target không nằm trong constrained allowlist")
+
+RBCD (svc-front -> server01):
+  rule.kind == ResourceBasedConstrained && rule.resource == Some("server01.lab.example")
+  ticket-service-bob: kind == Service && service == "svc-front@lab.example"
+  ──► Ok(DelegationApproved)
+```
 
 ### 5.2 Giới hạn mô hình
 
@@ -210,6 +303,25 @@ clone before ──► mutate state ──► clone after
 `AclMutation` giữ toàn bộ `before` và `after`; vì vậy test không chỉ tin một cờ tự khai báo. Test kiểm tra `before != after`, mutation đúng loại, `rolled_back`, `CleanupRecord`, rồi so `lab.acl == before` về grants, owners, controlled objects và reset markers. Nếu thiếu exact grant, không có mutation hay cleanup record giả được tạo.
 
 Nếu target đã ở đúng trạng thái đích — ví dụ đã có controlled marker, owner đã là actor hoặc grant kết quả đã tồn tại — thì `before == after`. Engine trả `AttackError::NoStateChange`, ghi rejection telemetry và **không** tạo `AclMutation`, `CleanupRecord` hay finding `AclActionRolledBack`. Một no-op không được phép giả vờ là thay đổi đã được rollback.
+
+So sánh hai dấu vết giao dịch trên `bob@lab.example`:
+
+```text
+Kịch bản 1 — WriteDacl hợp lệ (helpdesk -> bob, chưa có GenericAll của helpdesk):
+  before.grants.len() = 6
+  mutate: chèn AclGrant(helpdesk, bob, GenericAll) ──► after.grants.len() = 7 (before != after)
+  record(DirectoryMutation, Observed)
+  push AclMutation { id: "SYNTHETIC-ACL-001", rolled_back: false }
+  self.acl = before                                  ──► lab.acl.grants.len() = 6
+  mutation.rolled_back = true; push CleanupRecord { restored: true }
+  record(DirectoryMutation, RolledBack)
+  ──► Ok(AclActionRolledBack)
+
+Kịch bản 2 — No-op (helpdesk đã sở hữu sẵn grant kết quả hoặc đã là owner):
+  before == after
+  record(DirectoryMutation, Rejected)
+  ──► Err(AttackError::NoStateChange)                ──► mutations = [], cleanup = []
+```
 
 Rollback tự động là quy ước của lab để mỗi bài test độc lập. Nó không phải lời hứa rằng một thay đổi directory thật có thể hoàn nguyên an toàn mà không điều tra phiên, replication và hệ quả phụ.
 
@@ -264,6 +376,32 @@ Không có LSASS access, credential dumping, process injection, token manipulati
 - **Remediation:** revoke material trong fixture, áp dụng credential hygiene, tiering, least privilege, giảm reuse và bảo vệ service account theo chính sách lab. Ngoài mock, credential protection và rotate sau khi có bằng chứng lộ phải theo quy trình ủy quyền.
 - **Retest:** credential trở thành `usable=false`; cùng attempt fail và `sessions` không có transition mới. PtH và OPtH dùng cùng loại credential giả nên control revoke ảnh hưởng cả hai, nhưng mỗi retest vẫn chạy riêng.
 
+### 8.3 Dấu vết trạng thái phiên theo thứ tự logic
+
+Khi chạy nối tiếp `PassTheHash` (tới `server01`), `OverPassTheHash` (tới `server01`) và `OverPassTheHash` (tới `ws01`) cùng actor `svc-web@lab.example`, bảng `sessions()` bảo toàn đủ ba chuyển đổi nhờ khóa đánh số bằng `self.events.len()`:
+
+```text
+events.len() sau record(1) = 1 ──► key "SYNTHETIC-SESSION-001" -> server01 (ticket: None)
+events.len() sau record(2) = 2 ──► key "SYNTHETIC-SESSION-002" -> server01 (ticket: Some(Tgt "SYNTHETIC-TICKET-OPTH"))
+events.len() sau record(3) = 3 ──► key "SYNTHETIC-SESSION-003" -> ws01     (ticket: Some(Tgt "SYNTHETIC-TICKET-OPTH"))
+```
+
+Nhờ tách khóa phiên khỏi chuỗi `actor`, hệ thống không bao giờ ghi đè dấu vết kiểm toán của bước trước bằng bước sau và giữ nguyên thứ tự tất định trên `BTreeMap`.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Kiểm tra khả năng phân tích Delegation, ACL Transaction, DCSync và PtH/OPtH qua ba câu hỏi sau:
+
+1. Một rule `ResourceBasedConstrained` có `principal = "svc-front@lab.example"`, `resource = Some("ws01.lab.example")`, `evidence_id = EVIDENCE_ACL`. Nếu caller gửi attempt `ResourceBasedConstrainedDelegation` từ `svc-front@lab.example` tới `server01.lab.example`, kèm `EVIDENCE_DELEGATION`, `EVIDENCE_TICKET` và `EVIDENCE_ACL`, engine trả về lỗi nào đầu tiên, và vì sao ngay cả khi sửa `evidence_id` về `EVIDENCE_DELEGATION` attempt vẫn thất bại?
+2. Trước khi chạy `WriteOwner` từ `helpdesk@lab.example` lên `bob@lab.example`, `lab.acl.owners["bob@lab.example"]` đã là `"helpdesk@lab.example"`. Giao dịch sẽ sinh ra bao nhiêu `AclMutation` và `CleanupRecord`? Ngoài ra, nếu thêm grant `ForceChangePassword` cho `helpdesk@lab.example` trên domain root `lab.example`, tại sao engine vẫn từ chối?
+3. Trong một bài kiểm tra DCSync, tài khoản `svc-backup@lab.example` thuộc nhóm tên `"Backup-Admins"` và đã được cấp `ReplicationGetChanges` trên `lab.example`, cộng thêm `ReplicationGetChangesAll` trên `bob@lab.example`. Vì sao `MockADAttacks` vẫn báo `MissingPrecondition`, và sau khi `apply_remediation(DcSync)` chạy xong, điều gì thay đổi trong `lab.acl.grants`?
+
+- **Phân tích**:
+  1. Engine bắt lỗi `AttackError::UnrelatedEvidence("ev-acl")` ngay ở Gate 4 (`allowed_evidence()` của delegation chỉ nhận `ev-delegation` và `ev-ticket`). Nếu bỏ `ev-acl` đi thì `validate_delegation` phát hiện `rule.evidence_id != EVIDENCE_DELEGATION` nên trả `WrongEvidence { expected: "ev-delegation" }`. Và ngay cả khi khôi phục `rule.evidence_id = EVIDENCE_DELEGATION`, rule đặt trên `ws01.lab.example` không cấp quyền RBCD cho `server01.lab.example` (`rule.resource != Some(attempt.target)`), nên tiếp tục fail ở kiểm tra chiều RBCD.
+  2. Vì `owners["bob@lab.example"]` đã mang giá trị `"helpdesk@lab.example"`, phép chèn vào `BTreeMap` tạo `after == before`. Engine đi vào nhánh no-op, ghi telemetry `Rejected`, trả `Err(AttackError::NoStateChange)` và **tạo 0 `AclMutation`, 0 `CleanupRecord`**. Với `ForceChangePassword` trên `lab.example`, `validate_acl` ép target phải thuộc `User | ServiceAccount | Computer`; một `AccountKind::Domain` không phải đối tượng có mật khẩu người dùng/máy để reset.
+  3. Tên nhóm không bao giờ suy ra quyền trong `MockADAttacks`; DCSync bắt buộc **đồng thời** cả `ReplicationGetChanges` và `ReplicationGetChangesAll` gắn trên **cùng một target là domain root** (`AccountKind::Domain`, tức `lab.example`) và đều mang `EVIDENCE_REPLICATION`. Có quyền `ReplicationGetChangesAll` trên user `bob@lab.example` là vô nghĩa. Khi `apply_remediation(DcSync)` chạy, nó giữ lại toàn bộ grant khác và xóa cả hai replication rights khỏi `lab.acl.grants`.
+</details>
+
 ---
 
 ## 9. Attack-path composition: nối điều kiện, không nối mũi tên
@@ -295,6 +433,30 @@ server01.lab.example
 Hai edge trên nối được trong fixture vì cả hai attempt độc lập đều hợp lệ. **Không** có suy diễn “roasting match nên tự có `cred-pth-web`”. Nếu xóa credential này, `compose_path` dừng ở step 2 với `PathFailed`, dù hai node vẫn kề nhau trên hình.
 
 Một path không được dùng output roast làm input credential thật. Đây là điểm khác với nhiều graph chỉ vẽ quan hệ tiềm năng: `ComposedPath` chứa các `AttackFinding` đã qua engine, không chứa chuỗi tên node tự tuyên bố thành công.
+
+Về mặt hình thức, điều kiện tồn tại đường đi từ $s$ tới $g$ qua dãy cạnh $[e_1, \dots, e_k]$ được viết như sau:
+
+$$
+\mathrm{ValidPath}(s, g, [e_1,\dots,e_k]) \iff 1 \le k \le 8 \;\land\; \mathrm{actor}(e_1)=s \;\land\; \mathrm{target}(e_k)=g \;\land\; \forall i,\; \big(\mathrm{target}(e_i)=\mathrm{actor}(e_{i+1}) \land \text{phi chu trình} \land V(e_i)\big)
+$$
+
+Dấu vết thực thi của `compose_path` trên ba tình huống kiểm thử chuẩn:
+
+```text
+1. Hợp lệ (analyst -> svc-web -> server01):
+   step 1: Kerberoasting + SYN-CANDIDATE-WEB ──► OfflineDictionaryMatch (compromise=NotEstablished)
+   step 2: PassTheHash   + cred-pth-web      ──► IdentityStateChanged   (SYNTHETIC-SESSION-001)
+   └──► Ok(ComposedPath { start: analyst, goal: server01, findings: 2 })
+
+2. Thiếu precondition ở bước 2 (xóa "cred-pth-web" khỏi lab.credentials):
+   step 1 chạy Ok, step 2 gọi attempt ──► Err(UnknownCredential("cred-pth-web"))
+   └──► Err(AttackError::PathFailed { step: 2, error: UnknownCredential(..) })
+
+3. Chu trình (analyst -> svc-web -> analyst):
+   step 1 chạy Ok, visited = {analyst, svc-web}
+   step 2 kiểm tra !visited.insert("analyst") TRƯỚC khi gọi attempt
+   └──► Err(AttackError::PathCycle { step: 2, identity: "analyst@lab.example" })  // sessions() vẫn rỗng
+```
 
 ### 9.2 Lỗi không được gộp thành “không có path”
 
@@ -354,13 +516,103 @@ Detection tốt không phải “có 4769 là tấn công”. Cần baseline d�
 
 `Remediation` trong crate là mô tả actions/retest và thay đổi fixture tương ứng. Nó không phát PowerShell, không sửa AD, không rotate password thật và không tự xác nhận hệ quả ngoài mock.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự đánh giá hiểu biết về Attack-Path Composition, Typed Telemetry và Detection Engineering qua ba câu hỏi:
+
+1. Trong `MockADAttacks::compose_path`, tại sao kiểm tra `PathDisconnected` và `visited.insert(attempt.target)` **phải nằm trước** lời gọi `self.attempt(attempt)`? Điều gì xảy ra với `lab.sessions()` hoặc `lab.events()` nếu ta đẩy hai kiểm tra đó xuống sau `self.attempt(attempt)` trong kịch bản chu trình `analyst -> svc-web -> analyst`?
+2. Một kỹ sư chỉ giữ `ComposedPath` do bên ngoài dựng sẵn và gọi `path.validate() == true`, sau đó báo cáo rằng đường tấn công từ `analyst` tới `server01` chắc chắn tồn tại trên hạ tầng hiện tại. Vì sao `ComposedPath::validate()` **không thể thay thế** `MockADAttacks::compose_path`?
+3. Trên hệ thống SIEM, một rule cảnh báo được viết đơn giản là *"bất kỳ Event ID 4769 hoặc 4662 nào xuất hiện là báo động Kerberoasting/DCSync mức Critical"*. Theo mục 10.2–10.3, rule này mắc hai lỗ hổng vận hành nào (cả ở chiều dương tính giả lẫn âm tính giả)?
+
+- **Phân tích**:
+  1. Nếu đặt kiểm tra chu trình sau `self.attempt(attempt)`, cạnh quay lại `analyst@lab.example` ở step 2 vẫn kịp thực thi side-effect (như ghi `DetectionEvent` hoặc chèn một `IdentityStateTransition` vào `self.sessions`) rồi mới bị hủy ở cuối vòng lặp — để lại trạng thái ô nhiễm. Đặt `!visited.insert(...)` trước `self.attempt` bảo đảm toàn bộ `sessions()` giữ nguyên trạng thái sạch trước bước vi phạm.
+  2. `ComposedPath::validate()` là hàm thuần trên dữ liệu công khai: nó chỉ kiểm tra `findings` không rỗng, độ dài không vượt quá 8, đầu–cuối nối tiếp nhau, không lặp đỉnh và mỗi finding có mảng `evidence` khác rỗng. Nó **không có quyền truy cập vào trạng thái sống** (`accounts`, `credentials`, `acl`, `delegations`, `issued_*`) để kiểm chứng từng precondition hay phát hiện bằng chứng đã bị chỉnh sửa sau thời điểm ghi nhận.
+  3. Ở chiều dương tính giả, `4769` xảy ra liên tục khi người dùng yêu cầu service ticket hợp lệ còn `4662` có thể phát sinh từ các dịch vụ đồng bộ hợp pháp; thiếu baseline theo service account, encryption type (ví dụ RC4 lịch sử so với AES), nguồn IP và cửa sổ thời gian sẽ gây bão cảnh báo. Ở chiều âm tính giả, nếu SACL trên object chưa cấu hình hoặc audit policy AD DS chưa bật, hành vi truy vấn thực tế sẽ sinh **0 event** — sự im lặng của log không chứng minh hệ thống an toàn.
+</details>
+
 ---
 
-## 11. Crate, demo và lỗi biên dịch thường gặp
+## 11. Đối chiếu Kiến trúc, Rust 2024 & Crate thực hành
 
-### 11.1 Public API và bất biến
+### 11.1 Đối chiếu Liên Ngôn ngữ & Kiến trúc
 
-Mã đầy đủ nằm tại [`code/ch108/src/main.rs`](code/ch108/src/main.rs), manifest tại [`code/ch108/Cargo.toml`](code/ch108/Cargo.toml). Các type trung tâm:
+Khi mô hình hóa đồ thị tấn công Active Directory kèm kiểm chứng điều kiện tiên quyết và biên bản phòng thủ, kiến trúc **Rust 2024 thuần `std`** của `ch108` khác biệt rõ rệt so với các công cụ phổ biến trong hệ sinh thái AD/Red Team:
+
+| Khía cạnh kiến trúc | `BloodHound / SharpHound` (C# / Cypher) | `Impacket / NetExec` (Python) | Công cụ AD bằng `Go` (`net` / `ldap`) | `Rust 2024` (`ch108` `MockADAttacks` thuần `std`) |
+|---|---|---|---|---|
+| **Kiểm chứng cạnh đồ thị (Edge Precondition)** | Truy vấn Neo4j tìm `shortestPath` trên cạnh tĩnh; dễ suy diễn path dù credential hay điều kiện chạy đã hết hạn | Thực thi trực tiếp từng lệnh từ điển/module riêng lẻ; thiếu động cơ ghép chuỗi và kiểm tra bất biến toàn cục | Tách các package rời; dễ thiếu đồng bộ giữa kiểm tra quyền và trạng thái ticket thực thi | `compose_path` ép mọi cạnh chạy lại toàn bộ 6 cổng của `attempt` trên live state trước khi công nhận `ComposedPath` |
+| **Chống giả mạo dữ liệu đầu vào** | Tin hoàn toàn vào file JSON collector nạp vào cơ sở dữ liệu đồ thị | `dict` và object động cho phép caller chèn trực tiếp hash/ticket giả vào flow | Struct có field public cho phép ghi đè không kiểm soát nếu thiếu lớp bao bọc | Tách snapshot riêng tư (`issued_credentials`, `issued_tickets`, `issued_evidence`); từ chối mọi artifact do caller tự chèn hoặc rebind |
+| **An toàn biến đổi ACL & Rollback** | Chỉ đọc snapshot (collector); các script tấn công ACL rời bên ngoài có thể để lại ACE rác trên AD thật | Thay đổi trực tiếp DACL/Owner qua RPC/LDAP; phụ thuộc kỷ luật người vận hành để hoàn nguyên | Dễ quên khôi phục khi hàm trả lỗi giữa chừng nếu không dùng `defer` cẩn thận cho từng trạng thái | Giao dịch trong bộ nhớ `before -> mutate -> after != before -> restore`, chặn no-op bằng `NoStateChange`, bắt buộc có `CleanupRecord` |
+| **Tính tất định của Audit & Telemetry** | Thứ tự bản ghi Cypher hoặc timestamp thời gian thực thay đổi giữa các lần quét | `set` và seed ngẫu nhiên toàn cục hoặc timestamp wall-clock làm nhật ký khó tái lập bit-for-bit | Duyệt `map` trong Go **cố ý ngẫu nhiên hóa thứ tự** mỗi lần chạy | Dùng `BTreeMap`/`BTreeSet` và bộ đếm logic `sequence = events.len() + 1` — 0 RNG, 0 wall-clock, tái lập 100% |
+| **Biên giới an toàn & tính di động** | Cần .NET runtime + Neo4j; phụ thuộc API Windows/LDAP khi thu thập | Cần Python `venv` + OpenSSL/C extensions; luôn kèm mã mạng/RPC thật | Một tệp nhị phân nhưng thiếu `enum` kín kiểm tra exhaustiveness ở tầng kiểu | 0 dependencies, `#![forbid(unsafe_code)]`, 0 socket/OS/RPC, chạy sạch trên Linux/macOS/Windows |
+
+### 11.2 Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+Năm cặp đối mẫu dưới đây rút trực tiếp từ các bất biến cốt lõi của `code/ch108/src/main.rs`:
+
+1. **Đọc trực tiếp map public mà không đối chiếu Issuance Snapshot**:
+   - ❌ **Đối mẫu**: Để `attempt` tin mọi phần tử trong `self.credentials` hoặc `self.evidence` mà không có `issued_*` snapshot — caller tự `insert` một `SyntheticCredential` hoặc đổi `offline_verifier` là qua mặt validator.
+   - ✅ **Chuẩn mực**: Khai báo `issued_credentials`, `issued_tickets`, `issued_evidence` là trường **riêng tư** của `MockADAttacks`; trong `registered_credential`, đối chiếu mọi trường bất biến và chỉ cho phép cờ `usable` thay đổi phục vụ revocation.
+
+2. **Dùng `HashMap` / `HashSet` hoặc `SystemTime::now()` trong Audit Trail**:
+
+```rust,ignore
+// ❌ ĐỐI MẪU: HashMap ngẫu nhiên hóa thứ tự duyệt và timestamp phá vỡ kiểm thử tất định
+use std::collections::HashMap;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+struct BadAudit {
+    sessions: HashMap<String, String>,
+}
+fn record_bad(audit: &mut BadAudit, actor: &str, target: &str) -> u128 {
+    audit.sessions.insert(actor.to_string(), target.to_string()); // ghi đè nếu cùng actor!
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis()
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: BTreeMap sắp thứ tự ổn định + khóa từ logical event sequence
+use std::collections::BTreeMap;
+
+fn record_deterministic_session(
+    sessions: &mut BTreeMap<String, String>,
+    event_count: usize,
+    actor: &str,
+    resource: &str,
+) -> String {
+    let key = format!("SYNTHETIC-SESSION-{:03}", event_count);
+    sessions.insert(key.clone(), format!("{actor}@{resource}"));
+    key
+}
+```
+
+3. **Ghi `AclMutation` và `CleanupRecord` cho thao tác No-Op**:
+   - ❌ **Đối mẫu**: Thấy actor có exact grant `WriteOwner` liền đẩy `AclMutation { rolled_back: true }` vào lịch sử dù `owners[target]` vốn đã mang tên `actor`.
+   - ✅ **Chuẩn mực**: Clone `before = self.acl.clone()`, thực hiện thay đổi thử, kiểm tra `if before == after { return self.reject(attempt, AttackError::NoStateChange { .. }); }` rồi mới ghi `AclMutation` và `CleanupRecord`.
+
+4. **Kiểm tra chu trình sau khi thực thi cạnh trong `compose_path`**:
+   - ❌ **Đối mẫu**: Gọi `self.attempt(attempt)?` trước rồi mới kiểm tra `visited.insert(target)` — cạnh quay vòng vẫn kịp ghi `IdentityStateTransition` vào `sessions()` trước khi báo lỗi.
+   - ✅ **Chuẩn mực**: Kiểm tra `PathDisconnected` và `!visited.insert(attempt.target.clone())` **trước** `self.attempt(attempt)`, giữ chuỗi nguyên nhân lỗi qua `Error::source()`.
+
+5. **Kết luận `remediate_and_retest` thành công khi baseline vốn lỗi**:
+   - ❌ **Đối mẫu**: Bỏ qua bước chạy baseline, gọi thẳng `apply_remediation` rồi thấy `attempt` trả `Err` (kể cả `OutOfScope` hay `UnknownCredential`) vẫn trả `Ok(Remediation)`.
+   - ✅ **Chuẩn mực**: Bắt buộc `self.attempt(attempt)?;` xanh trước, sau khi áp dụng control chỉ chấp nhận `Err(AttackError::MissingPrecondition { .. })` là retest đạt yêu cầu, mọi nhánh khác trả lỗi rõ ràng.
+
+### 11.3 Bản đồ mã nguồn & Public API của `code/ch108/src/main.rs`
+
+Mã đầy đủ nằm tại [`code/ch108/src/main.rs`](code/ch108/src/main.rs) (`2.825` dòng, `0` thuộc tính `#[allow(dead_code)]`, `41` unit tests tất định, `0` crate ngoài), manifest tại [`code/ch108/Cargo.toml`](code/ch108/Cargo.toml). Bảy phân khu logic trong tệp nguồn được tổ chức tuần tự:
+
+| Phân khu (`code/ch108/src/main.rs`) | Khoảng dòng | Thành phần cốt lõi | Nhiệm vụ kiến trúc |
+|---|---|---|---|
+| **1. Evidence, Scope & Kỹ thuật** | `L22–L143` | `Evidence`, `AttackTechnique`, `EngagementScope` | Định nghĩa 12 kỹ thuật, mapping allowlist chứng cứ, `TelemetryKind` và event ID tham chiếu |
+| **2. Object, Artifact & Delegation** | `L145–L256` | `Account`, `SyntheticCredential`, `SyntheticTicket`, `DelegationRule` | Kiểu hóa đối tượng AD, nhãn verifier tổng hợp và 3 loại delegation (kèm `allowed_targets` / `resource`) |
+| **3. Attempt, Finding & Telemetry** | `L258–L395` | `AttackAttempt`, `FindingOutcome`, `CompromiseStatus`, `DetectionEvent`, `Remediation` | Builder yêu cầu mô phỏng và cấu trúc kết quả luôn kèm bằng chứng, telemetry và remediation |
+| **4. ACL Transaction & Composed Path** | `L397–L563` | `AclRight`, `AclState`, `AclMutation`, `CleanupRecord`, `ComposedPath`, `AttackError` | Giao dịch rollback ACL, validator cấu trúc đường đi và hệ thống 17 biến thể lỗi tường minh |
+| **5. Mock Engine & Validators** | `L565–L1808` | `MockADAttacks::standard`, `validate_attempt`, `attempt`, `compose_path`, `remediate_and_retest` | Snapshot phát hành chống giả mạo, 6 cổng xác thực, giao dịch rollback và mô phỏng điều khiển phòng thủ |
+| **6. Demo tái lập** | `L1810–L1899` | `main()` | Chạy trình tự 8 kịch bản tiêu biểu từ Kerberoasting tới `compose_path` với output cố định |
+| **7. Bộ kiểm thử 41 unit tests** | `L1901–L2825` | `mod tests` | Phủ đường thành công, từ chối, malformed, rebind, boundary, rollback, no-op và determinism |
+
+Các type trung tâm trong Public API:
 
 | API | Vai trò |
 |---|---|
@@ -376,7 +628,7 @@ BTreeMap/BTreeSet giữ iteration ổn định. Không có HashMap iteration, RN
 
 `attempt_template` chỉ là cách lấy attempt hợp lệ của fixture để demo/test ngắn gọn. Nó không bypass validator; caller có thể sửa public fields để mô phỏng malformed data, nhưng `attempt` vẫn kiểm tra lại toàn bộ. Các map public giúp test thay đổi trạng thái phòng thủ, không phải API để đăng ký artifact mới: issuance snapshot vẫn giữ riêng và không thể ghi đè từ caller.
 
-### 11.2 Chạy demo và kiểm thử
+### 11.4 Chạy demo và kiểm thử
 
 ```bash
 cd code
@@ -403,19 +655,107 @@ Telemetry events: 11; ACL cleanup records: 1
 
 Crate hiện có 41 unit test: positive/negative cho mọi technique, wrong candidate, missing/unknown/malformed/replaced/unrelated evidence, rebind rule/grant evidence, caller-inserted/rebound credential và ticket, malformed SPN, target allowlist, từng replication right, domain-root reset rejection, bốn rollback và bốn no-op ACL, unique identity sessions, path liên tiếp/cycle/disconnected/depth/unknown evidence, detection, invalid remediation baseline và determinism. Test không chỉ kiểm tra `success=true`: chúng so state snapshots, exact error, event outcome, owner/use binding và từng finding.
 
-### 11.3 Bảng tra cứu compiler error
+### 11.5 Bảng tra cứu compiler error & Phòng thí nghiệm chẩn đoán `rustc --edition 2024`
 
 | Lỗi | Ví dụ nguyên nhân trong bài tập | Cách sửa |
 |---|---|---|
-| `E0382` — use of moved value | Dùng lại `finding.state_transition` sau khi `and_then` đã move field | Clone/kiểm tra bằng reference, hoặc destructure một lần rồi dùng giá trị đó |
-| `E0502` — conflicting borrows | Giữ mutable borrow tới `lab.credentials` rồi gọi `lab.attempt` cần `&mut lab` | Kết thúc borrow trong block riêng trước khi attempt |
-| `E0308` — mismatched types | Truyền `&String` nơi builder nhận `&str`, hoặc quên `Some` cho `Option` | Dùng `as_str()`/string literal; gói giá trị đúng `Option` |
-| `E0599` — no variant/method | Gọi `CredentialUse::ServiceTicketVerifier` nhưng nhầm enum `AttackTechnique` | Đọc signature; technique và credential use là hai enum khác nhau |
+| `E0382` — use of moved value | Dùng lại `finding.state_transition` sau khi `and_then` đã move field | Dùng `.as_ref()` / `.clone()` hoặc destructure một lần rồi dùng lại giá trị đó |
+| `E0502` — conflicting borrows | Giữ immutable/mutable borrow tới `lab.credentials` rồi gọi `lab.attempt` cần `&mut lab` | Kết thúc borrow trong block riêng trước khi gọi `attempt` |
+| `E0308` — mismatched types | Truyền `&[&str; 1]` nơi hàm nhận `BTreeSet<String>`, hoặc quên `Some` cho `Option` | Chuyển qua `BTreeSet::from([...])` / `as_str()`; gói giá trị đúng `Option` |
+| `E0599` — no variant/method | Gọi `AttackTechnique::ServiceTicketVerifier` nhưng nhầm với `CredentialUse` | Đọc signature; `AttackTechnique` và `CredentialUse` là hai enum khác nhau |
 | `E0277` — `?` không convert được | Hàm bài tập trả `Result<(), AttackError>` nhưng dùng nhiều loại lỗi | Trả `Result<(), Box<dyn std::error::Error>>` hoặc map lỗi tường minh |
-| `E0603`/`E0624` — private access | Đọc trực tiếp `events`, `mutations`, `cleanup`, `sessions` từ module ngoài | Dùng `events()`, `acl_mutations()`, `cleanup_records()`, `sessions()` |
+| `E0616`/`E0624` — private access | Đọc trực tiếp field `lab.events` (`E0616`) hoặc gọi `lab.validate_attempt(...)` (`E0624`) từ ngoài module | Dùng API công khai `events()`, `acl_mutations()`, `cleanup_records()`, `sessions()` |
 | `E0061` — wrong argument count | Gọi `DelegationRule::constrained` thiếu allowlist/evidence | Truyền principal, `BTreeSet<String>` targets và evidence ID |
 | `E0716` — temporary dropped | Giữ reference tới `attempt_template(...)` hoặc `with_dictionary(...)` trong statement tạm | Tạo binding `let attempt = ...;` rồi truyền `&attempt` |
 | Borrow của `Vec` sau `clone` | Tưởng `attempt.with_dictionary(...)` mutate tại chỗ | Builder nhận `self` và trả `Self`; gán `let attempt = attempt.with_dictionary(...)` |
+
+#### Phòng thí nghiệm chẩn đoán `rustc --edition 2024`
+
+Hai đoạn mã tối giản dưới đây (đánh dấu `rust,ignore` để minh họa lỗi kiểm tra kiểu và kiểm tra mượn) tái hiện trực tiếp năm lỗi thường gặp nhất khi viết bài tập mở rộng trên `MockADAttacks`:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ A — Lỗi kiểm tra kiểu & đóng gói (E0599, E0308, E0616):
+use std::collections::BTreeSet;
+
+enum AttackTechnique { Kerberoasting }
+mod inner {
+    pub struct LabAudit { events: Vec<String> }
+    impl LabAudit {
+        pub fn new() -> Self { Self { events: vec!["4769".into()] } }
+        pub fn events(&self) -> &[String] { &self.events }
+    }
+}
+fn check_allowed(_targets: BTreeSet<String>) {}
+
+fn main() {
+    let _tech = AttackTechnique::ServiceTicketVerifier; // E0599
+    check_allowed(&["server01.lab.example"]);          // E0308
+    let audit = inner::LabAudit::new();
+    let _n = audit.events.len();                        // E0616
+}
+```
+
+Đầu ra chẩn đoán từ `rustc --edition 2024`:
+
+```text
+error[E0599]: no variant, associated function, or constant named `ServiceTicketVerifier` found for enum `AttackTechnique` in the current scope
+  --> /tmp/wf_ch108_err.rs:60:34
+   |
+60 |     let _tech = AttackTechnique::ServiceTicketVerifier;
+   |                                  ^^^^^^^^^^^^^^^^^^^^^ variant, associated function, or constant not found in `AttackTechnique`
+
+error[E0308]: mismatched types
+  --> /tmp/wf_ch108_err.rs:63:19
+   |
+63 |     check_allowed(&["server01.lab.example"]);
+   |     ------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `BTreeSet<String>`, found `&[&str; 1]`
+
+error[E0616]: field `events` of struct `LabAudit` is private
+  --> /tmp/wf_ch108_err.rs:67:20
+   |
+67 |     let _n = audit.events.len();
+   |                    ^^^^^^ private field
+   |
+help: a method `events` also exists, call it with parentheses
+   |
+67 |     let _n = audit.events().len();
+```
+
+Khi đã vượt qua pha kiểm tra kiểu, bộ kiểm tra mượn (*Borrow Checker*) tiếp tục bắt hai lỗi sở hữu/mượn phổ biến (`E0502`, `E0382`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ B — Lỗi mượn & di chuyển giá trị (E0502, E0382):
+let cred = lab.credentials.get("cred-kerb-web");
+let finding = lab.attempt("kerb"); // E0502: giữ `cred` qua điểm gọi `&mut lab`
+let _ = cred;
+
+let _t = finding.state_transition.and_then(|s| s.ticket);
+let _again = finding.state_transition.is_some(); // E0382: `state_transition` đã move
+```
+
+Đầu ra chẩn đoán từ `rustc --edition 2024`:
+
+```text
+error[E0502]: cannot borrow `lab` as mutable because it is also borrowed as immutable
+  --> /tmp/wf_ch108_err2.rs:32:19
+   |
+31 |     let cred = lab.credentials.get("cred-kerb-web");
+   |                --------------- immutable borrow occurs here
+32 |     let finding = lab.attempt("kerb");
+   |                   ^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+33 |     let _ = cred;
+   |             ---- immutable borrow later used here
+
+error[E0382]: borrow of moved value: `finding.state_transition`
+  --> /tmp/wf_ch108_err2.rs:36:18
+   |
+35 |     let _t = finding.state_transition.and_then(|s| s.ticket);
+   |                                       ---------------------- `finding.state_transition` moved due to this method call
+36 |     let _again = finding.state_transition.is_some();
+   |                  ^^^^^^^^^^^^^^^^^^^^^^^^ value borrowed here after move
+   |
+help: consider calling `.as_ref()` to borrow the value's contents
+```
 
 ---
 
@@ -425,13 +765,13 @@ Crate hiện có 41 unit test: positive/negative cho mọi technique, wrong cand
 
 Chứng minh `svc-web@lab.example` có Kerberoastable material, `legacy@lab.example` có AS-REP material. Với Kerberoasting, chứng minh candidate đúng tạo offline match nhưng vẫn chưa chứng minh account compromise, còn candidate sai phải fail.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `attempt_template` cho hai technique. Dictionary rỗng và dictionary khác rỗng là hai trạng thái khác nhau; đọc cả `outcome` lẫn `compromise`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_roastable_material() -> Result<(), Box<dyn std::error::Error>> {
@@ -464,13 +804,13 @@ pub fn exercise_roastable_material() -> Result<(), Box<dyn std::error::Error>> {
 
 Chứng minh `svc-front@lab.example` được phép tới `server01.lab.example` nhưng không được phép tới `ws01.lab.example` bằng constrained delegation. Sau đó áp dụng remediation và retest target hợp lệ ban đầu.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Target ngoài allowlist cần cùng ticket và evidence để bạn biết lỗi thật sự đến từ allowlist. Dùng `remediate_and_retest` cho target hợp lệ.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_constrained_target() -> Result<(), Box<dyn std::error::Error>> {
@@ -509,13 +849,13 @@ pub fn exercise_constrained_target() -> Result<(), Box<dyn std::error::Error>> {
 
 Với `GenericAll`, `WriteDacl`, `WriteOwner` và `ForceChangePassword`, chứng minh snapshot `after` khác `before`, live state được khôi phục và có đúng một cleanup record. Rồi xóa exact grant của `WriteDacl` và chứng minh attempt thất bại mà không tạo mutation.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Chạy mỗi action trên fixture mới để không lẫn cleanup. So toàn bộ `AclState`, không chỉ đọc cờ `restored`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_acl_rollback() -> Result<(), Box<dyn std::error::Error>> {
@@ -555,13 +895,13 @@ pub fn exercise_acl_rollback() -> Result<(), Box<dyn std::error::Error>> {
 
 Chứng minh DCSync thành công với hai replication rights nhưng fail khi thiếu từng right. Sau đó kiểm tra PtH không tạo ticket còn OPtH chỉ tạo TGT label tổng hợp.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Dùng fixture mới cho mỗi right bị xóa. Secret DCSync phải bằng `SYNTHETIC_HASH`, và state transition không được gọi là compromise thật.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_dcsync_and_identity_states() -> Result<(), Box<dyn std::error::Error>> {
@@ -602,13 +942,13 @@ pub fn exercise_dcsync_and_identity_states() -> Result<(), Box<dyn std::error::E
 
 Ghép path hai edge từ analyst qua service account tới server. Chứng minh xóa PtH credential làm path fail ở step 2 dù topology không đổi. Trên fixture thành công, viết kiểm tra typed telemetry cho Kerberoasting/PtH và xác nhận mọi event đều có evidence.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
 Roasting edge cần dictionary candidate đúng để tạo offline match, nhưng match không cấp PtH credential. `compose_path` trả `PathFailed { step: 2, .. }` khi registry mất credential.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_precondition_path_and_detection() -> Result<(), Box<dyn std::error::Error>> {

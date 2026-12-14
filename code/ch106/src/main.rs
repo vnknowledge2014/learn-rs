@@ -5,7 +5,6 @@
 //! Không có interface radio, socket, lệnh hệ điều hành hay dữ liệu mục tiêu thật.
 
 #![forbid(unsafe_code)]
-#![allow(dead_code)]
 
 use std::error::Error;
 use std::fmt;
@@ -410,7 +409,7 @@ fn bonded_channels_for(
             {
                 return Err(ChannelError::InvalidBonding { number, width });
             }
-            let span = (count * 2) as u16;
+            let span = (count * 4) as u16;
             let base = 1 + ((number - 1) / span) * span;
             let group: Vec<u16> = (0..count).map(|index| base + (index as u16) * 4).collect();
             if group.len() == count && group.contains(&number) {
@@ -2455,5 +2454,142 @@ mod tests {
         assert_eq!(first.clients().len(), 1);
         assert!(first.clients()[0].pmf_required);
         assert_eq!(first.trusted_ap().phy_mode, PhyMode::Ofdma);
+    }
+
+    #[test]
+    fn band6_channel_bonding_forms_disjoint_non_overlapping_blocks() {
+        let c6_40_a = Channel::new(Band::Ghz6, 1, ChannelWidth::Mhz40).expect("40 MHz ch1");
+        let c6_40_b = Channel::new(Band::Ghz6, 5, ChannelWidth::Mhz40).expect("40 MHz ch5");
+        assert_eq!(c6_40_a.bonded_channels(), &[1, 5]);
+        assert_eq!(c6_40_b.bonded_channels(), &[1, 5]);
+
+        let c6_40_top = Channel::new(Band::Ghz6, 229, ChannelWidth::Mhz40).expect("40 MHz ch229");
+        assert_eq!(c6_40_top.bonded_channels(), &[225, 229]);
+
+        let c6_80 = Channel::new(Band::Ghz6, 9, ChannelWidth::Mhz80).expect("80 MHz ch9");
+        assert_eq!(c6_80.bonded_channels(), &[1, 5, 9, 13]);
+
+        let c6_80_top = Channel::new(Band::Ghz6, 221, ChannelWidth::Mhz80).expect("80 MHz ch221");
+        assert_eq!(c6_80_top.bonded_channels(), &[209, 213, 217, 221]);
+
+        let c6_160_top =
+            Channel::new(Band::Ghz6, 193, ChannelWidth::Mhz160).expect("160 MHz ch193");
+        assert_eq!(
+            c6_160_top.bonded_channels(),
+            &[193, 197, 201, 205, 209, 213, 217, 221]
+        );
+    }
+
+    #[test]
+    fn ptk_slicing_and_dbm_milliwatt_boundaries_are_enforced() {
+        let ptk = derive_ptk(
+            &pmk_reference(),
+            MacAddress::new([2, 0, 0, 0, 0, 1]),
+            MacAddress::new([2, 0, 0, 0, 0, 2]),
+            [0x11; 32],
+            [0x22; 32],
+        );
+        assert_eq!(ptk.kck(), ptk.as_bytes()[..16]);
+        assert_eq!(ptk.kek(), ptk.as_bytes()[16..32]);
+        assert_eq!(ptk.temporal_key_material(), ptk.as_bytes()[32..64]);
+
+        assert_eq!(
+            Dbm::from_milliwatts(f64::NAN),
+            Err(MeasurementError::NonFinite)
+        );
+        assert_eq!(
+            Dbm::from_milliwatts(-5.0),
+            Err(MeasurementError::InvalidPower)
+        );
+        assert_eq!(
+            Dbm::from_milliwatts(10_000.0),
+            Err(MeasurementError::OutOfRange)
+        );
+    }
+
+    #[test]
+    fn probe_wildcard_other_subtype_and_auth_trailing_bytes_are_explicit() {
+        let mut wildcard_probe = vec![0x40, 0, 0, 0];
+        wildcard_probe.extend_from_slice(&[0xff; 6]);
+        wildcard_probe.extend_from_slice(&[2, 0, 0, 0, 0, 2]);
+        wildcard_probe.extend_from_slice(&[0; 6]);
+        wildcard_probe.extend_from_slice(&[0; 2]);
+        wildcard_probe.extend_from_slice(&[0, 0]);
+        let parsed_probe = WirelessFrame::parse(&wildcard_probe).expect("wildcard probe");
+        assert_eq!(
+            parsed_probe.body,
+            ManagementBody::ProbeRequest { ssid: None }
+        );
+
+        let mut other = wildcard_probe[..24].to_vec();
+        other[0] = 0xc0; // subtype 12
+        other.extend_from_slice(&[0x01, 0x00]);
+        let parsed_other = WirelessFrame::parse(&other).expect("other management");
+        assert_eq!(
+            parsed_other.body,
+            ManagementBody::Other {
+                subtype: 12,
+                payload: vec![0x01, 0x00],
+            }
+        );
+
+        let mut auth_trailing = wildcard_probe[..24].to_vec();
+        auth_trailing[0] = 0xb0;
+        auth_trailing.extend_from_slice(&[0; 7]);
+        assert_eq!(
+            WirelessFrame::parse(&auth_trailing),
+            Err(FrameError::TrailingBytes(1))
+        );
+    }
+
+    #[test]
+    fn wpa3_pmf_mismatch_legacy_suites_and_incomplete_eap_are_flagged() {
+        let lab = MockWiFiLab::standard();
+        let analyzer = CaptureAnalyzer::new();
+
+        let mut wpa3_ap = lab.trusted_ap().clone();
+        wpa3_ap.security = SecuritySuite::Wpa3Personal;
+        wpa3_ap.pmf = PmfMode::Capable;
+        wpa3_ap.enterprise_policy = None;
+        let before = analyzer.assess_security(&wpa3_ap);
+        assert!(
+            before
+                .findings
+                .iter()
+                .any(|f| f.code == "WPA3-PMF-NOT-REQUIRED")
+        );
+
+        wpa3_ap.pmf = PmfMode::Required;
+        let after = analyzer.assess_security(&wpa3_ap);
+        assert!(
+            !after
+                .findings
+                .iter()
+                .any(|f| f.code == "WPA3-PMF-NOT-REQUIRED")
+        );
+
+        let mut wep_ap = lab.trusted_ap().clone();
+        wep_ap.security = SecuritySuite::Wep;
+        assert!(
+            analyzer
+                .assess_security(&wep_ap)
+                .findings
+                .iter()
+                .any(|f| f.code == "LEGACY-WEP")
+        );
+
+        let mut eap_ap = lab.trusted_ap().clone();
+        eap_ap.enterprise_policy = Some(EnterprisePolicy {
+            trusted_ca: String::new(),
+            server_name: "radius.lab.example".to_string(),
+            eap_method: "EAP-TLS".to_string(),
+        });
+        assert!(
+            analyzer
+                .assess_security(&eap_ap)
+                .findings
+                .iter()
+                .any(|f| f.code == "INCOMPLETE-EAP-POLICY")
+        );
     }
 }

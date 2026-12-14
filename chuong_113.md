@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Giới thiệu, Phạm vi Clean-Room & Mục tiêu Học tập
+## 1. Giới thiệu & Mục tiêu học tập
 
 Ở Chủ đề 3 (`ch13–20` & `Phụ lục A`), chúng ta đã làm quen với Monoid, Kleisli, Typestate và mô hình *Lõi thuần túy / Vỏ mệnh lệnh* trên bài toán đơn hàng nhỏ. Ở Chủ đề 26 (`ch86–89`), chúng ta đã xây dựng bộ khung tác tử AI cấp sản xuất theo lối mệnh lệnh (`&mut self`): phân tích khung SSE an toàn UTF-8, kế toán số nguyên `PicoDollars`, nén ngữ cảnh hai tầng và nhật ký WAL.
 
@@ -27,15 +27,25 @@ Thay vì một vòng lặp `while` giữ lịch sử hội thoại trong RAM, Op
 5. **Ảnh chụp cây Merkle bóng & Hoàn tác 2 pha:** cô lập hoàn toàn khỏi `.git` của người dùng, lưu cây nội dung SHA-256 và dùng Typestate `RevertSession<RevertIdle | RevertStaged>` để chứng minh định luật `clear(stage(vfs)) == vfs`.
 6. **Điều phối chuông cửa (`RunCoordinator`) & 5 rào chắn vòng lặp:** gộp wake bằng `pendingWake`, đóng dấu ghi trước `claimed_at_ms` sống sót qua sập server (`BootRecover`), cùng 4 phanh cấu trúc của v2 và `DoomLoopDetector` cầu nối v1↔v2.
 
-### Mục tiêu học tập đo được
+### Mục tiêu học tập
 
 Sau khi hoàn thành chương này và vượt qua 45 bài kiểm thử đơn vị trong `code/ch113`, bạn có thể:
 
-- Chứng minh và kiểm thử tự động các **luật đại số** trên hệ thống thật: tính kết hợp/đơn vị/giao hoán của `UsageRecord`, đồng cấu gấp `replay(a ++ b) == replay_from(replay(a), b)`, định lý đúng đắn Diễn giải Trừu tượng (`evaluate(p, a, r) ∈ reachable_effects(p, a)`), và luật khứ hồi `clear(stage(vfs)) == vfs`.
-- Dùng **Typestate** (`ToolCall<Streaming | Running | Settled>` và `RevertSession<RevertIdle | RevertStaged>`) biến hai lỗi kinh điển — đưa tool call dở dang vào prompt LLM và hủy hoàn tác sai ảnh gốc — thành lỗi biên dịch.
-- Cài đặt thuật toán **chỉnh sửa tệp 3 tầng** (chính xác → chuẩn hóa Unicode 1-đổi-1 an toàn UTF-8 tiếng Việt → khớp dòng bỏ khoảng trắng cuối dòng) kết hợp quy hoạch động **LCS `align_lines`** giữ nguyên `\r\n` và `\n` xen kẽ.
-- Vận hành **nén ngữ cảnh lũy tiến 5 mức** (`Whole → OutputsClipped → OutputsRemoved → UserOnly → Omitted`) bảo vệ lượt trao đổi mới nhất cùng lịch thu nhỏ `SHRINK_STEPS = [85, 70, 50, 35]`.
-- Thiết kế **vỏ mệnh lệnh tất định** (`MockRuntime`) tái lập giống nhau từng bit (`EventLog`, `TreeHash`, `UsageRecord`, `EventFeed` SSE) qua nhiều lần chạy mà không chạm đồng hồ thật hay mạng.
+- Chứng minh luật Monoid của `UsageRecord`, đồng cấu gấp `EventLog` và tính đúng đắn `ReachableSet`.
+- Dùng Typestate `ToolCall` và `RevertSession` để loại bỏ lỗi pha chạy công cụ lúc biên dịch.
+- Cài đặt thuật toán sửa tệp ba tầng an toàn UTF-8 kết hợp quy hoạch động LCS.
+- Vận hành nén ngữ cảnh lũy tiến năm mức bảo vệ lượt mới nhất cùng lịch thu nhỏ.
+- Thiết kế vỏ mệnh lệnh `MockRuntime` tất định hoàn toàn ngoại tuyến không chạm đồng hồ hay mạng.
+
+### Bảng Chuẩn Đầu Ra & Bất Biến Trọng Tâm
+
+| Trụ cột kỹ thuật | Định luật / Bất biến được chứng minh trong `code/ch113` |
+|---|---|
+| **Đại số & CQRS** | Kết hợp/giao hoán/đơn vị của `UsageRecord`; đồng cấu `replay(a ++ b) == replay_from(replay(a), b)`; soundness `evaluate(p, a, r) ∈ reachable_effects(p, a)`; khứ hồi `clear(stage(vfs)) == vfs` |
+| **An toàn kiểu Typestate** | `ToolCall<Streaming \| Running \| Settled>` và `RevertSession<RevertIdle \| RevertStaged>` khóa chặt chuyển pha ở pha biên dịch bằng `PhantomData` `0` byte |
+| **Xử lý văn bản & Vá tệp** | Khớp 3 tầng + chuẩn hóa Unicode 1-đổi-1 an toàn UTF-8 tiếng Việt; quy hoạch động LCS `align_lines` giữ nguyên `\r\n` và `\n` xen kẽ |
+| **Kinh tế học ngữ cảnh** | Nén 5 mức (`Whole → OutputsClipped → OutputsRemoved → UserOnly → Omitted`), giữ lượt mới nhất và lịch thu nhỏ `SHRINK_STEPS = [85, 70, 50, 35]` |
+| **Vỏ mệnh lệnh tất định** | Tái lập giống nhau từng bit (`EventLog`, `TreeHash`, `UsageRecord`, `EventFeed` SSE) qua nhiều lần chạy hoàn toàn ngoại tuyến |
 
 ---
 
@@ -199,6 +209,35 @@ Mọi tác vụ mới đi vào `session_inbox` qua `check_admission`: nếu cùn
 - Đang giữa lượt (`Continue`) khi vừa bước vào (`entering = true`) đạt tới `Reach::Control` (chỉ lấy tối đa 1 lệnh `Compaction` hoặc `Move`), sau đó chỉ còn `Reach::Steer`.
 - Khi nhàn rỗi (`Fresh` / `BetweenTurns`), `Promotable::Input` mở khóa `Reach::Input`: lấy hết `Steer` trước (ưu tiên `Compaction` và dừng ngay ở `Move` đầu tiên để các mục sau chạy trên `LocationRef` mới); nếu không có `Steer` mới lấy đúng **một** mục `Queue`.
 
+Dấu vết chuyển đổi trạng thái `EventLog` → `SessionProjection` và phạm vi `reach`:
+
+```text
+  [DurableEvent] ──fold──► SessionProjection (CQRS Read Model)
+     ├─ InboxEnqueued ───► inbox.push(item)         (check_admission chặn trùng / xung đột)
+     ├─ InboxDelivered ──► inbox.remove(id); messages.push(...)
+     └─ StepStarted ─────► messages.push(Assistant { finish: None, .. })
+
+  promote_candidates(reach_scope):
+     1) Có mục Steer?  ──► sắp xếp (Compaction ưu tiên trước, giữ enqueued_seq)
+                           dừng ngay tại lệnh Move đầu tiên!
+     2) Không có Steer ──► Reach::Steer   => []
+                           Reach::Control => chỉ lấy head(Queue) nếu is_control()
+                           Reach::Input   => lấy đúng 1 head(Queue) bất kỳ
+```
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Xét ba tình huống trên `EventLog`, `check_admission` và `reach` trong `code/ch113`:
+1. Vì sao các delta chữ `TextDelta` hay `ToolProgress` không đi vào `EventLog<DurableEvent>` mà lại đi qua `EphemeralEvent`, trong khi `StepEnded` và `InboxDelivered` bắt buộc phải qua `EventLog`?
+2. Giả sử thông điệp `msg_42` (`InboxKind::User`) đã được đưa vào phiên `ses_a` và đã được giao thành `SessionMessage::User`. Nếu client gửi lại đúng `(ses_a, msg_42, InboxKind::User)` so với gửi `(ses_a, msg_42, InboxKind::Compaction { manual: true })`, hàm `check_admission` trả về gì cho từng trường hợp?
+3. Giả sử `inbox` của `ses_a` đang chứa theo thứ tự nạp: `[Queue(User u1), Steer(User s1), Steer(Move m1), Steer(Compaction c1), Steer(User s2)]`. Gọi `promote_candidates(reach(Position::Continue { step: 2 }, true, Promotable::Input))` và `promote_candidates(reach(Position::Continue { step: 2 }, false, Promotable::Input))` sẽ chọn ra những mục nào?
+
+- **Phân tích**:
+  1. `TextDelta` phát sinh hàng trăm khung mỗi giây và chỉ phục vụ UI SSE trực tiếp; lưu chúng vào sổ đen sẽ làm phình `EventLog` và kéo chậm thao tác gấp `SessionProjection::replay` khi khởi động lại. Ngược lại, `InboxDelivered` và `StepEnded` là sự thật nghiệp vụ quyết định lịch sử hội thoại, tổng `UsageRecord` và thứ tự `seq` — tách đôi bền/tạm giúp `replay(a ++ b) == replay_from(replay(a), b)` luôn nhanh và chính xác.
+  2. Với `(ses_a, msg_42, InboxKind::User)`, `check_admission` kiểm tra cả `self.inbox` lẫn `self.messages`; thấy khớp `session_id` và `discriminant() == "user"`, nên trả `Ok(AdmissionOutcome::Deduplicated)` (no-op an toàn khi client retry). Nhưng khi giữ nguyên `msg_42` mà đổi sang `InboxKind::Compaction`, loại thông điệp không khớp (`"user" != "compaction"`), nên bị chặn ngay bằng `Err(InboxError::LifecycleConflict)`.
+  3. Trước hết, vì `steers` không rỗng, cả hai lần gọi đều ưu tiên rút `Steer` bất kể `Reach::Control` hay `Reach::Steer`! Trong `promote_candidates`, danh sách `steers` được sắp xếp đặt `InboxKind::Compaction` lên đầu, rồi duyệt tuần tự: chọn `c1` (Compaction), tiếp đến `s1` (User), tiếp đến `m1` (Move) — và **dừng ngay ở `m1`** vì `is_move == true`, bỏ lại `s2` để `s2` chạy ở `LocationRef` mới sau khi di chuyển phiên! Còn `u1` (`Queue`) chưa được động tới cho tới khi hết `Steer` và chuyển sang lượt nhàn rỗi (`Reach::Input`).
+</details>
+
 ### Step 3: Đại số `Policy`, Diễn giải Trừu tượng `ReachableSet` & `ShellScanner`
 
 Thay vì gộp mảng quy tắc phẳng dễ sinh lỗi thứ tự, `Policy` giữ nguyên cây cấu trúc `Rules | Override | Fallback`:
@@ -231,6 +270,19 @@ Mỗi luật phổ quát (`*` hoặc `* *`) đặt lại tập về đúng đơn
 
 Chính cờ `has_deny("shell")` này quyết định thái độ **đóng an toàn (fail-closed)** của `ShellScanner`: khi gặp cú pháp động không thể tách tĩnh (như `eval`, backtick, thay thế lệnh con hoặc biến làm tên lệnh), nếu `has_deny("shell") == true` thì từ chối ngay bằng `UnverifiableError` thay vì mạo hiểm chạy lọt qua quy tắc cấm.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba câu hỏi về đại số `Policy` và `ReachableSet`:
+1. Cho `base` chứa `[edit: secret/* -> Deny, edit: docs/* -> Ask]`, và `saved` (quy tắc người dùng bấm *"Always"* ở các lần trước) chứa `[edit: * -> Allow, read: * -> Deny]`. Khi ghép `base.fallback_to(saved)`, phán quyết cho `(edit, "secret/key")`, `(edit, "docs/guide.md")` và `(read, "src/main.rs")` lần lượt là gì?
+2. Với tác tử `plan` có danh sách luật `[edit: * -> Deny, edit: .opencode/plan/* -> Allow]`, giá trị của `reachable_effects("edit")`, `has_deny("edit")` và `is_action_denied("edit")` bằng bao nhiêu?
+3. Nếu chính sách đang có luật `shell: rm -rf * -> Deny`, điều gì xảy ra khi gọi `shell_permission_requests(&policy, "eval \"rm -rf /tmp/x\"", "/repo", false)` so với khi chính sách hoàn toàn không có luật `Deny` nào cho `"shell"`?
+
+- **Phân tích**:
+  1. `Fallback` chỉ tra cứu xuống `saved` khi `base` trả về `Ask` (hoặc không có luật khớp — vốn mặc định trả `Ask`). Do đó: `(edit, "secret/key")` đã bị `base` chốt `Deny` nên **giữ nguyên `Deny`** (`saved` không thể hạ lệnh cấm); `(edit, "docs/guide.md")` ở `base` là `Ask` nên hỏi xuống `saved` và nhận **`Allow`**; `(read, "src/main.rs")` không khớp trong `base` (mặc định `Ask`) nên hỏi xuống `saved` và nhận **`Deny`**.
+  2. Quy tắc phổ quát `edit: * -> Deny` đặt lại `ReachableSet` về đơn phần tử `{Deny}`, sau đó quy tắc hẹp `edit: .opencode/plan/* -> Allow` bổ sung `Allow` qua `.with(Allow)`, cho kết quả `reachable_effects("edit") == {Deny, Allow}`. Vì tập có chứa `Deny` nên `has_deny("edit") == true`, nhưng vì `len() == 2 != 1` (tồn tại đường dẫn được `Allow`) nên `is_action_denied("edit") == false` — công cụ `edit` vẫn được giữ trong `model_tools` để tác tử `plan` có thể sửa kế hoạch trong `.opencode/plan/*`.
+  3. `scan_shell` phát hiện từ đầu segment là `"eval"` và trả `Err(UnverifiableError)`. Lúc này `shell_permission_requests` kiểm tra `policy.has_deny("shell")`: khi có luật `Deny` (`true`), hàm **đóng an toàn** và truyền tiếp `Err(UnverifiableError)` chặn thực thi; ngược lại nếu không hề có luật `Deny` (`false`), hàm trả về `Ok` với hai `PermCheckRequest` hỏi người dùng trực tiếp cho `external_directory: ["*"]` và lệnh thô kèm `save_patterns` rỗng (không cho lưu `"Always"`).
+</details>
+
 ### Step 4: Hệ thống Plugin Tự ăn mình (`Endo<S>` + Kleisli `HookChain`)
 
 Thay vì viết riêng một module "đặc quyền" cho các tác tử mặc định, `builtin_plugins()` đăng ký cả **7 tác tử OpenCode** (`build`, `plan`, `general`, `explore`, `compaction`, `title`, `summary`) và 12 công cụ thông qua chính `PluginDefinition` và `PluginManager`. Khi nạp nóng (`reload_plugins`), `PluginManager` tìm tiền tố `(id, revision)` chưa đổi để giữ nguyên không khởi động lại, chạy `setup` cho phần đuôi mới, và **tự động hoàn tác về revision lành mạnh trước đó** nếu một plugin bản mới ném lỗi.
@@ -249,14 +301,34 @@ Ngưỡng kích hoạt nén `calculate_ceiling` luôn chừa lại `max(15% * wi
 
 Khi nhà cung cấp trả lỗi tràn ngữ cảnh (`context-overflow`), `flatten_and_drop_oldest` trích lịch sử sau **bản nén `Completed` gần nhất** (tuyệt đối bỏ qua bản nén đang `Running`), chia thành từng lượt trao đổi (`exchange`) và hạ dần chi tiết từ cũ tới mới qua 5 mức (`Whole` → `OutputsClipped` → `OutputsRemoved` → `UserOnly` → `Omitted`), **bảo vệ bất biến lượt trao đổi mới nhất không bao giờ bị xóa trắng**, thử tối đa 4 nấc `SHRINK_STEPS = [85, 70, 50, 35]`.
 
-### Step 8, 9 & 10: Lõi Thuần Hàm, 5 Rào Chắn, SSE Hữu Hạn & Chạy `MockRuntime`
+### Step 8 & Step 9: Lõi Thuần Hàm `step`, Chuông Cửa, 5 Phanh Vòng Lặp & SSE `EventFeed`
 
-Hàm `step(CoreState, InputEvent) -> (CoreState, Vec<Effect>)` xử lý trọn vẹn chu kỳ sống của một phiên qua điều phối chuông cửa (`PendingWake::Input` bao trùm `Steer`), giải phóng hoặc giữ `claimed_at_ms` đúng quy tắc tắt êm vs kết thúc lượt, triển khai đủ 5 rào chắn vòng lặp, tách ranh giới `Command`/`Query` theo `LocationRef`, và phát luồng SSE qua `EventFeed` (`4_096` phần tử, bắt tay `server.connected`, nhịp tim 15 giây `: heartbeat`, loại bỏ thuê bao tràn mà không làm nghẽn hệ thống).
+Hàm chuyển trạng thái trung tâm `step(CoreState, InputEvent) -> (CoreState, Vec<Effect>)` vận hành toàn bộ vòng đời phiên theo kiến trúc *trampoline* không đệ quy ngầm:
 
-Chạy mô phỏng end-to-end trong thư mục workspace (hoặc crate độc lập của chương):
+1. **Điều phối chuông cửa (`PendingWake`) & Phiếu nhận trách nhiệm (`claimed_at_ms`):** Khi `ExecutionSlot` đang bận, mọi `InputEvent::WakeSession` mới đến đều không tạo thêm fiber song song mà gộp vào `slot.pending_wake` qua `PendingWake::merge` (trong đó `Input` luôn bao trùm `Steer`). Trước khi bắt đầu lượt, `WakeSession` phát `DurableEventKind::ExecutionStarted { claimed_at_ms }`. Nếu nhận `InputEvent::ServerShutdown`, `CoreState` ngắt `execution` cục bộ nhưng **giữ nguyên `claimed_at_ms`** trong `SessionProjection`; ca khởi động lại chạy `InputEvent::BootRecover` sẽ quét các phiên mồ côi (`claimed_at_ms.is_some() && execution.is_none()`), khép các công cụ đang `Running` bằng lỗi có thể hồi phục (`Interrupted by server restart`), chèn thông điệp `Synthetic` nhắc tiếp tục (`CONTINUE_AFTER_SERVER_RESTART`) và đếm trần `MAX_RESUME_ATTEMPTS = 10`.
+2. **5 Rào chắn vòng lặp:** (i) chạm `max_steps` bật `tool_choice_none: true` trong `Effect::StartLlmStep` nhưng **vẫn giữ nguyên `visible_tools`** để không làm trượt tiền tố KV-cache; (ii) đếm `3` lần liên tiếp `FinishReason::Length` và đặt lại về `0` khi có tin nhắn `User` mới; (iii) giới hạn `MAX_RESUME_ATTEMPTS = 10` khi phục hồi sau sập; (iv) giới hạn độ sâu tác tử con `DEFAULT_MAX_SUBAGENT_DEPTH = 3`, khi xong gửi thẻ XML `<background-result kind="subagent">` về phiên cha; (v) `DoomLoopDetector` đối chiếu cặp chữ ký `(tool_name, sha256_hex(raw_input))` lặp lại ở cuối lịch sử.
+3. **Cô lập `LocationRef` & Hàng đợi SSE `EventFeed`:** Mọi `Command` và `Query` đều bắt buộc đối chiếu `LocationRef` của phiên (sai lệch trả `ProtocolError::LocationMismatch`). Bộ phát `EventFeed` dùng vòng đệm hữu hạn `SUBSCRIBER_CAPACITY = 4_096` khung mỗi thuê bao, phát khung mở đầu `server.connected`, đẩy nhịp tim `: heartbeat\n\n` mỗi `HEARTBEAT_INTERVAL_MS = 15_000`, và tự ngắt thuê bao đọc chậm bằng `EventFeedError::SubscriberOverflow` mà không gây tắc nghẽn cho các thuê bao khỏe.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Phân tích ba tình huống vận hành trong `coordinator` và `protocol`:
+1. Trong lúc `ExecutionSlot` đang chạy bước 1, hệ thống nhận liên tiếp `WakeSession { scope: Promotable::Steer }` rồi `WakeSession { scope: Promotable::Input }`. Sau khi hết mục hộp thư hiện tại, `advance_to_step` lấy `pending_wake` ra để chạy tiếp — phạm vi thăng cấp mới sẽ là `Promotable::Input` hay `Promotable::Steer`?
+2. Tại sao khi `step_num >= max_steps`, `begin_step` lại đặt `tool_choice_none: true` mà **không** xóa sạch `visible_tools` thành tập rỗng?
+3. Giả sử máy chủ tắt êm (`ServerShutdown`) đúng lúc công cụ `read` đang ở trạng thái `ToolPartState::Running`. Khi `BootRecover` chạy lại, điều gì xảy ra với `ToolPartState::Running` đó, `resume_attempts` tăng lên mấy, và khi phiên chạy xong về `IdleOutcome::Succeeded`, hai trường `claimed_at_ms` và `resume_attempts` có giá trị gì?
+
+- **Phân tích**:
+  1. Giá trị mới là **`Promotable::Input`**. Trong `PendingWake::merge`, `Input` luôn bao trùm `Steer` (phép hợp có tính giao hoán: `Steer.merge(Input) == Input`). Nhờ vậy, yêu cầu đánh thức toàn phần từ hàng đợi `Queue` không bị một tín hiệu `Steer` trước đó làm suy giảm thành chỉ lấy `Steer`.
+  2. Trên hầu hết máy chủ suy luận LLM, tiền tố *KV-cache* được băm từ cả phần hệ thống lẫn danh sách định nghĩa công cụ (`tools`). Nếu đột ngột xóa rỗng `visible_tools` ở bước cuối, toàn bộ KV-cache tích lũy qua các bước trước sẽ bị phá hủy; giữ nguyên `visible_tools` và chỉ đặt `tool_choice_none: true` ép mô hình kết thúc bằng văn bản mà vẫn tận dụng tối đa cache sẵn có.
+  3. `BootRecover` tìm thấy mọi `AssistantPart::Tool(st)` có `st.settled().is_none()` và phát `DurableEventKind::ToolFailed { recoverable: true, error: "Interrupted by server restart" }` để khép kín bất biến Typestate trước khi dựng prompt mới, tăng `resume_attempts` từ `0` lên `1`, chèn thông điệp `Synthetic` (`CONTINUE_AFTER_SERVER_RESTART`) rồi chạy bước tiếp theo. Khi phiên hoàn tất sạch về `ExecutionSettled`, bộ chiếu `SessionProjection::apply` tự động đặt `claimed_at_ms = None` và đặt lại `resume_attempts = 0`.
+</details>
+
+### Step 10: Chạy Vỏ Mệnh Lệnh Tất Định `MockRuntime`
+
+Chạy mô phỏng end-to-end bằng Cargo trong workspace hoặc biên dịch kiểm thử độc lập trực tiếp bằng `rustc` (Rust 2024):
 
 ```bash
 cargo run --manifest-path code/Cargo.toml -p ch113 --locked
+rustc --edition 2024 --test -D warnings -o /tmp/wf_ch113 code/ch113/src/main.rs && /tmp/wf_ch113 && rm -f /tmp/wf_ch113
 ```
 
 Kết quả quan sát thực tế từ `MockRuntime` (100% tất định offline):
@@ -292,7 +364,108 @@ Toàn bộ `45` bài kiểm thử trong [`code/ch113/src/main.rs`](code/ch113/sr
 
 ---
 
-## 7. Rào Chắn An Toàn, Giới Hạn Phạm Vi & Bản Đồ Nâng Cấp Production
+## 7. Đối Chiếu Liên Ngôn Ngữ, Kiến Trúc & Chuẩn Mực *Effective Rust*
+
+Việc tái dựng lõi `anomalyco/opencode` v2.4.5 từ TypeScript/Effect sang Rust 2024 thuần `std` bộc lộ rõ cách các trừu tượng đại số thay thế ngoại lệ và trạng thái ngầm trong ba hệ sinh thái khác:
+
+### 7.1. Bảng Đối Chiếu Liên Ngôn Ngữ & Kiến Trúc
+
+| Khía cạnh thiết kế | `C / C++` | `TypeScript` (`anomalyco/opencode` v2.4.5 — `effect@4.1.0`) | `Go` | `Rust 2024` (`ch113` thuần `std`) |
+|---|---|---|---|---|
+| **Tách Lõi Thuần Hàm & I/O** | Trộn lẫn con trỏ hàm callback và I/O cục bộ; dễ rò rỉ vòng đời hoặc tranh chấp dữ liệu | Dùng `Effect` + Fiber + Drizzle SQLite; giữ được ranh giới dịch vụ nhưng vẫn cần runtime async | Goroutine + channel + `interface`; dễ rò rỉ goroutine hoặc quên hủy `context.Context` | Hàm thuần `step(CoreState, InputEvent) -> (CoreState, Vec<Effect>)`; I/O tách hẳn sang `MockRuntime` |
+| **Kế toán token & Chi phí** | `uint64_t` dễ tràn ngầm khi nhân đơn giá; `double` gây trôi sai số thập phân | `number` (IEEE-754 `f64`) không có luật Monoid số nguyên nếu không tự bọc lớp tiền tệ | `float64` hoặc `int64` thủ công dễ thiếu kiểm tra bão hòa khi cộng dồn nhiều bước | **`PicoDollars(u128)`** bão hòa + `UsageRecord` thỏa **Monoid giao hoán** (`ZERO`, không trôi `f64`) |
+| **Vòng đời công cụ & Hoàn tác** | Cờ trạng thái rời rạc (`enum state` + con trỏ `void*` kết quả có thể `NULL`) | Discriminated union ở runtime + kiểm tra `if (part.state.status === "completed")` | Struct mang nhiều `nil` pointer; dễ dereference `nil` nếu quên kiểm tra pha | **Typestate `PhantomData` (`ToolCall<S>`, `RevertSession<S>`)** — sai pha bị từ chối ngay lúc biên dịch |
+| **Chỉnh sửa tệp & Đa byte UTF-8** | Cắt theo chỉ số `char*` byte; một ký tự đa byte lệch ranh giới gây hỏng chuỗi UTF-8 | Chuỗi JS là **UTF-16 code unit**; dễ lệch khi chuẩn hóa ký tự có độ dài khác nhau | `[]byte` vs `[]rune`; hay quên tách ánh xạ byte gốc sau khi chuẩn hóa Unicode | Khung nhìn LF kèm mảng ánh xạ `raw_starts` trên không gian **`char` 1-đổi-1** + `is_char_boundary` |
+| **Phân quyền & Tính tất định** | Quy tắc `if/else` phẳng dễ sai thứ tự; `std::unordered_map` không ổn định thứ tự duyệt | `Map` giữ thứ tự chèn nhưng phụ thuộc I/O `.git`, đồng hồ hệ thống và SQLite ngoài đĩa | Duyệt `map` **ngẫu nhiên hóa theo thiết kế** — phải ép `slices.Sort` ở mọi lớp đầu ra | **`Policy` AST + `ReachableSet`** (soundness) + `BTreeMap`/`TreeStore` tái lập giống nhau từng bit |
+
+### 7.2. Hộp Đối Mẫu (`❌`) vs Chuẩn Mực Rust 2024 (*Effective Rust*, `✅`)
+
+Năm cặp đối mẫu dưới đây tổng kết những lỗi tư duy phổ biến nhất khi thiết kế lõi tác tử bằng Rust:
+
+**1. Trộn trạng thái pha vào cờ `Option` / `bool` vs Typestate `PhantomData` (`0` byte chi phí):**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Dùng chung một struct kèm cờ boolean — lỗi đọc kết quả công cụ chưa chạy xong chỉ lộ ở runtime!
+struct BadToolCall {
+    finished: bool,
+    outcome: Option<String>,
+}
+fn read_for_prompt(c: &BadToolCall) -> &str {
+    c.outcome.as_deref().unwrap() // Panic ngay nếu `finished == false`!
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Khóa pha ở cấp kiểu (`Streaming -> Running -> Settled`), 0 byte runtime overhead
+use std::marker::PhantomData;
+
+struct Running;
+struct Settled;
+struct TypedCall<S> {
+    outcome: Option<String>,
+    _state: PhantomData<S>,
+}
+impl TypedCall<Running> {
+    fn complete(self, out: String) -> TypedCall<Settled> {
+        TypedCall { outcome: Some(out), _state: PhantomData }
+    }
+}
+impl TypedCall<Settled> {
+    fn outcome(&self) -> &str {
+        self.outcome.as_deref().expect("Typestate bảo đảm luôn tồn tại")
+    }
+}
+
+fn main() {
+    let running = TypedCall::<Running> { outcome: None, _state: PhantomData };
+    let settled = running.complete("ok".to_string());
+    assert_eq!(settled.outcome(), "ok");
+}
+```
+
+**2. Cắt lát cắt theo `max_bytes` trực tiếp trên `&str` tiếng Việt vs Lùi về `is_char_boundary`:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Cắt `&text[..max_bytes]` — gặp chữ tiếng Việt đa byte ("ế", "ệ") lập tức panic!
+fn unsafe_clip(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes { text } else { &text[..max_bytes] }
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Lùi `end` về đúng ranh giới ký tự UTF-8 hợp lệ
+fn safe_clip_utf8(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+fn main() {
+    let vn = "tiếng Việt"; // 'ế' (bytes 2..5) chiếm 3 byte UTF-8
+    assert_eq!(safe_clip_utf8(vn, 4), "ti");
+}
+```
+
+**3. Dùng `f64` cho chi phí & `HashMap` cho tập công cụ/snapshot vs `PicoDollars(u128)` & `BTreeMap`:**
+- ❌ **Đối mẫu**: Cộng dồn chi phí bằng `f64` (`0.1 + 0.2 != 0.3`) và lưu `visible_tools` hoặc `MockVfs` trong `HashMap` (thứ tự khóa ngẫu nhiên theo `RandomState` mỗi tiến trình).
+- ✅ **Chuẩn mực**: Dùng **`PicoDollars(u128)`** cộng bão hòa để `UsageRecord` thỏa mãn luật **Monoid giao hoán**, và dùng **`BTreeMap`/`BTreeSet`** để `model_tools`, `TreeStore::capture` và `MockRuntime` cho đầu ra giống nhau từng bit.
+
+**4. Dùng `matches!(m, Compaction { .. })` làm mốc nén hoặc cho qua lệnh `shell` động khi có `deny`:**
+- ❌ **Đối mẫu**: Tính mốc đã nén bằng mọi `SessionMessage::Compaction` (vô tình khớp chính bản ghi `Running` mới mở ở cuối danh sách, làm `flatten_and_drop_oldest` trả rỗng) hoặc cố chạy `eval` khi `scan_shell` thất bại.
+- ✅ **Chuẩn mực**: Chỉ coi **`CompactionStatus::Completed`** là ranh giới lịch sử đã nén, và bắt buộc **`policy.has_deny("shell")`** kích hoạt chế độ đóng an toàn `Err(UnverifiableError)`.
+
+**5. Mở luồng song song mỗi lần wake và bỏ rơi `claimed_at_ms` khi tắt server:**
+- ❌ **Đối mẫu**: Mỗi sự kiện `WakeSession` lại sinh thêm một task thực thi độc lập cho cùng một `SessionId`, hoặc xóa `claimed_at_ms` khi server tắt êm khiến phiên đang chạy dở bị bỏ rơi vĩnh viễn.
+- ✅ **Chuẩn mực**: Gộp wake qua **`PendingWake::merge`** (`Input` bao trùm `Steer`), giữ `claimed_at_ms` khi `ServerShutdown`, và dùng **`BootRecover`** nối lại thực thi có trần `MAX_RESUME_ATTEMPTS = 10`.
+
+---
+
+## 8. Rào Chắn An Toàn, Giới Hạn Phạm Vi & Bản Đồ Nâng Cấp Production
 
 ### Giới hạn phạm vi clean-room của `ch113`
 - **Không phụ thuộc I/O thật:** `MockVfs`, `TreeStore`, `MockLlmScript`, `EventFeed` và `MockRuntime` đều nằm thuần trong bộ nhớ để mọi kiểm thử đều tất định trên Linux, macOS và Windows mà không chạm `.git`, không sinh tiến trình con và không mở cổng mạng.
@@ -312,11 +485,110 @@ Khi muốn triển khai mô hình kiến trúc này thành dịch vụ chạy th
 
 ---
 
-## 8. Bảng Tra Cứu Lỗi Biên Dịch `rustc` / Clippy & Bẫy Thiết Kế
+## 9. Bảng Tra Cứu Lỗi Biên Dịch `rustc` (`E0xxx`) & Bẫy Thiết Kế
 
-| Triệu chứng / Lỗi | Nguyên nhân gốc rễ | Cách sửa chuẩn trong Rust 2024 |
+### 9.1. Bảng 5 Mã Lỗi `rustc` Tiêu Biểu Khi Mở Rộng `ch113`
+
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân gốc rễ trong `ch113` | Cách khắc phục chuẩn Rust 2024 |
+|---|---|---|---|
+| **`E0599`** | `no method named 'outcome' found for struct 'ToolCall<Running>'` | Cố đọc kết quả công cụ khi chưa chuyển sang trạng thái `Settled`, hoặc gọi `.clear()` trên `RevertSession<RevertIdle>` | Chuyển pha tường minh bằng `.complete(...)`/`.fail(...)` hoặc `.stage(...)` trước khi đọc kết quả |
+| **`E0382`** | `use of moved value: 'rev'` | Gọi `rev.stage()` (tiêu thụ `self`) hoặc `step(state, ...)` rồi dùng tiếp biến cũ lần thứ hai | Dùng giá trị trả về mới `(next_state, effects)` hoặc `(staged, vfs, summary)` theo luồng sở hữu tuyến tính |
+| **`E0502`** | `cannot borrow '*msgs' as mutable because it is also borrowed as immutable` | Vừa giữ tham chiếu tới phần tử trong `projection.messages`, vừa gọi `state.emit_durable(...)` mượn `&mut state` | Trích xuất bản sao/ID cần thiết (`clone()`) để kết thúc mượn bất biến rồi mới gọi `emit_durable` |
+| **`E0308`** | `mismatched types: expected 'RevertSession<RevertStaged>', found 'RevertSession<RevertIdle>'` | Trả về hoặc truyền giá trị sai pha Typestate (hoặc nhầm `Policy` với `PermRule`) | Bảo đảm nhánh hàm đi qua đúng hàm chuyển pha trước khi trả kiểu pha đích |
+| **`E0277`** | `the trait bound 'BadId: Ord' is not satisfied` | Dùng khóa tùy chỉnh trong `BTreeMap`/`BTreeSet` (như `SessionId`, `LocationRef`) nhưng thiếu `Ord` + `PartialOrd` + `Eq` | Derive đủ `PartialEq, Eq, PartialOrd, Ord` cho kiểu bọc khóa trong `domain` |
+
+> **Lưu ý thêm về `E0369`**: Khi gắn `#[derive(PartialEq)]` lên kiểu chứa `Endo<S>` hoặc `HookFn<Ctx, E>` (bên trong bọc `Rc<dyn Fn(...)>`), `rustc` báo `error[E0369]: binary operation '==' cannot be applied to type 'Rc<dyn Fn(...)>'` — vì closure không so sánh được bằng `==`, hãy kiểm tra hành vi bằng cách chạy `snapshot(initial)` hoặc `run(ctx)` thay vì so sánh hàm!
+
+### 9.2. Chẩn Đoán Đa Dòng `rustc` & Cách Khắc Phục Chuẩn
+
+Đoạn mã dưới đây minh họa trực tiếp cặp lỗi Typestate **`E0599`** và Move/Borrow **`E0382`** + **`E0502`** khi thao tác sai pha trên `RevertSession` và danh sách thông điệp:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa):
+use std::marker::PhantomData;
+
+struct RevertIdle;
+struct RevertStaged;
+struct RevertSession<S>(String, PhantomData<S>);
+
+impl RevertSession<RevertIdle> {
+    fn stage(self) -> RevertSession<RevertStaged> {
+        RevertSession(self.0, PhantomData)
+    }
+}
+
+fn bad_flow(rev: RevertSession<RevertIdle>, msgs: &mut Vec<String>) {
+    let _staged = rev.stage();
+    let _again = rev.stage();           // E0382: `rev` đã bị di chuyển!
+    let first = msgs.first();
+    msgs.push(format!("{first:?}"));    // E0502: `msgs` vừa bị mượn bất biến bởi `first`!
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0382]: use of moved value: `rev`
+  --> src/main.rs:14:18
+   |
+12 | fn bad_flow(rev: RevertSession<RevertIdle>, msgs: &mut Vec<String>) {
+   |             --- move occurs because `rev` has type `RevertSession<RevertIdle>`, which does not implement the `Copy` trait
+13 |     let _staged = rev.stage();
+   |                       ------- `rev` moved due to this method call
+14 |     let _again = rev.stage();
+   |                  ^^^ value used here after move
+
+error[E0502]: cannot borrow `*msgs` as mutable because it is also borrowed as immutable
+  --> src/main.rs:16:5
+   |
+15 |     let first = msgs.first();
+   |                 ---- immutable borrow occurs here
+16 |     msgs.push(format!("{first:?}"));
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+   |     ---- immutable borrow later used here
+```
+
+Cách sửa chuẩn Rust 2024 (tạo biến mới theo chuỗi chuyển pha `re_stage` trên `RevertStaged`, và định dạng/clone chuỗi đầu trước khi `push`):
+
+```rust
+use std::marker::PhantomData;
+
+struct RevertIdle;
+struct RevertStaged;
+struct RevertSession<S>(String, PhantomData<S>);
+
+impl RevertSession<RevertIdle> {
+    fn stage(self) -> RevertSession<RevertStaged> {
+        RevertSession(self.0, PhantomData)
+    }
+}
+
+impl RevertSession<RevertStaged> {
+    fn re_stage(self) -> Self {
+        self
+    }
+}
+
+fn good_flow(rev: RevertSession<RevertIdle>, msgs: &mut Vec<String>) -> RevertSession<RevertStaged> {
+    let staged = rev.stage();
+    let re_staged = staged.re_stage();
+    let summary = format!("{:?}", msgs.first());
+    msgs.push(summary);
+    re_staged
+}
+
+fn main() {
+    let rev = RevertSession::<RevertIdle>("ses_1".into(), PhantomData);
+    let mut msgs = vec!["hello".to_string()];
+    let _staged = good_flow(rev, &mut msgs);
+    assert_eq!(msgs.len(), 2);
+}
+```
+
+### 9.3. Bẫy Thiết Kế & Logic Đặc Thù OpenCode
+
+| Triệu chứng / Bẫy logic | Nguyên nhân gốc rễ | Cách sửa chuẩn trong Rust 2024 |
 |---|---|---|
-| **`E0599`: no method named `outcome` found for `ToolCall<Running>`** | Cố đọc kết quả công cụ khi công cụ chưa chuyển sang trạng thái `Settled` | Đóng gói chuyển pha `.complete(...)` / `.fail(...)` trước khi đọc `outcome()`, hoặc dùng `ToolPartState::settled()` |
 | **`byte index ... is not a char boundary` ở `edit_file_text` / `truncate`** | Lấy offset byte trên chuỗi đã chuẩn hóa Unicode (ví dụ `’` 3 byte bị thay bằng `'` 1 byte) hoặc cắt cứng theo `max_bytes` vào giữa ký tự tiếng Việt | Trong `edit`: ánh xạ theo không gian `char` 1-đổi-1 rồi tra bảng `raw_starts[char_idx]`; trong `truncate`: lùi `end` bằng `text.is_char_boundary(end)` |
 | **Nén ngữ cảnh trả `None` ngay bước tràn đầu tiên** | Tìm mốc nén gần nhất bằng `matches!(m, Compaction { .. })` khiến chính bản ghi `Compaction` đang `Running` ở cuối danh sách che mất toàn bộ hội thoại | Chỉ coi `CompactionStatus::Completed` là ranh giới lịch sử đã nén (khớp `previousCompaction` của OpenCode) |
 | **Vòng lặp dừng sớm về `Idle` sau `ToolCalls` hoặc `FinishReason::Length`** | Gọi `advance_to_step` với nhánh rẽ tưởng hộp thư trống là kết thúc phiên | Phân tách rõ `Position::Continue` (nếu hết steer vẫn bắt buộc gọi `begin_step`) với `Position::BetweenTurns` (được phép hạ về `Idle`) |
@@ -325,7 +597,7 @@ Khi muốn triển khai mô hình kiến trúc này thành dịch vụ chạy th
 
 ---
 
-## 9. Bài Tập Thực Hành
+## 10. Bài Tập Thực Hành
 
 ### Bài 1 — Kiểm chứng Vị nhóm `UsageRecord`, Typestate `ToolCall` & Đồng cấu `EventLog`
 
@@ -334,13 +606,13 @@ Viết hàm `pub fn exercise_domain_and_event_homomorphism()`:
 2. Đưa một `ToolCall<Streaming>` qua `finish_input(Some("ticket_1".into()))` rồi `complete`, xác nhận `ToolPartState::settled()` trả `None` khi đang `Running` và trả `Some` khi `Settled`.
 3. Chia một chuỗi `DurableEvent` (`SessionCreated`, `SessionRenamed`, `AgentSelected`) thành hai `EventLog` rồi kiểm tra định luật đồng cấu `SessionProjection::replay(&a.concat(&b)) == SessionProjection::replay_from(SessionProjection::replay(&a), b.events())`, đồng thời kiểm tra `reach(Position::Continue { step: 1 }, false, Promotable::Input) == Reach::Steer`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `use domain::*;` và `use event_log::*;`. Nhớ `ToolCall::start` nhận `CallId::parse(...)`, còn `DurableEvent` cần `SessionId::parse(...)` và `LocationRef::parse(...)`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_domain_and_event_homomorphism() {
@@ -441,13 +713,13 @@ Viết hàm `pub fn exercise_policy_soundness_and_shell_scanner()`:
 2. Chứng minh `wildcard_match("git status", "git status *", false)` trả `true` còn `"git statusx"` trả `false`.
 3. Kiểm tra định lý Soundness: với mọi `r` trong `["secret/k", "docs/m", "src/lib.rs"]`, `p.reachable_effects("edit").contains(p.evaluate("edit", r, false).effect)` phải đúng; đồng thời kiểm tra `shell_permission_requests` trả `Err` với `"eval rm"` khi chính sách có luật `deny` cho `"shell"`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Import `use policy::{PermEffect, PermRule, Policy, shell_permission_requests, wildcard_match};`. Chú ý thứ tự `last-match-wins` trong `Policy::from_rules`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_policy_soundness_and_shell_scanner() {
@@ -492,13 +764,13 @@ Viết hàm `pub fn exercise_plugin_rollback_and_merkle_revert()`:
 1. Nạp `builtin_plugins()` vào `PluginManager`, sau đó nối thêm một plugin lành mạnh bản `rev 1` rồi thử nạp lại bản `rev 2` trả `Err(...)`. Xác nhận `kept_prefix_len == 3` (giữ nguyên 3 plugin nền), `rolled_back_ids` chứa plugin vừa lỗi, và 7 tác tử tích hợp vẫn nguyên vẹn.
 2. Trên `MockVfs` ban đầu (`a.rs = "v1"`, `old.rs = "drop"`), tạo bản chụp `t_start`, sửa thành `vfs_after` (thay `a.rs`, xóa `old.rs`, thêm `new.rs`), dựng thông điệp `User(u1)` và `Assistant` gắn `StepSnapshot { start_tree: t_start, changed_files }`. Gọi `RevertSession::stage`, chứng minh VFS quay về đúng bản đầu, sau đó gọi `.clear` và chứng minh `restored == vfs_after`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Dùng `use plugin::{PluginDefinition, PluginManager, builtin_plugins};` và `use snapshot::{MockVfs, RevertSession, TreeStore};`. `Rc::new(...)` giúp tạo hàm `setup` cho `PluginDefinition`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_plugin_rollback_and_merkle_revert() {
@@ -594,13 +866,13 @@ Viết hàm `pub fn exercise_edit_patch_and_progressive_prune()`:
 2. Dùng `apply_patch` với gói vá hỏng ở tệp thứ hai và kiểm tra lỗi trả về đồng thời xác nhận không có tệp nào thay đổi; sau đó kiểm tra `truncate_tool_output` cắt chuỗi tiếng Việt `"ế ệ "` an toàn UTF-8.
 3. Gọi `flatten_and_drop_oldest` trên 3 tin nhắn `User` để xác nhận lượt cũ bị `Omitted` còn lượt mới nhất không bao giờ bị `Omitted`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Sử dụng `tools::{MatchTier, PatchError, apply_patch, edit_file_text, truncate_tool_output}` và `compaction::{PruneLevel, flatten_and_drop_oldest}`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_edit_patch_and_progressive_prune() {
@@ -669,13 +941,13 @@ Viết hàm `pub fn exercise_crash_recovery_location_and_sse()`:
 2. Kiểm tra `protocol::handle_query` từ chối truy vấn khác `LocationRef` bằng `ProtocolError::LocationMismatch`.
 3. Kiểm tra `EventFeed` với thuê bao chậm dung lượng `2` và thuê bao khỏe dung lượng `16`: đẩy 3 sự kiện `session.moved` và `tick_heartbeat(15_000)` để xác nhận thuê bao chậm trả `EventFeedError::SubscriberOverflow` còn thuê bao khỏe vẫn nhận đủ khung `server.connected`, `session.moved` và `: heartbeat\n\n`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
 Dùng `coordinator::{CoreState, InputEvent, step}`, `protocol::{EventFeed, EventFeedError, HEARTBEAT_INTERVAL_MS, ProtocolError, PublicBusEvent, Query, handle_query}` và `runtime::MockRuntime`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_crash_recovery_location_and_sse() {
@@ -806,7 +1078,7 @@ pub fn exercise_crash_recovery_location_and_sse() {
 
 ---
 
-## 10. Tóm Tắt, Checklist Hoàn Thành & Nguồn Mã Nguồn Thật
+## 11. Tóm Tắt, Checklist Hoàn Thành & Nguồn Mã Nguồn Thật
 
 - **Lõi Thuần Hàm tổng quát:** Tách 100% logic nghiệp vụ vào `step(CoreState, InputEvent) -> (CoreState, Vec<Effect>)`, giữ vỏ mệnh lệnh tất định `MockRuntime` hoàn toàn cô lập ở lớp ngoài cùng.
 - **Nhật ký sự kiện & Biên hộp thư:** `EventLog<DurableEvent>` đóng vai trò chân lý (Free Monoid), hình chiếu đọc `SessionProjection` gấp giao dịch qua catamorphism, còn `reach(at, entering, promotable)` phân tách rạch ròi `Steer` và `Queue`.
@@ -818,6 +1090,7 @@ pub fn exercise_crash_recovery_location_and_sse() {
 - [x] `code/ch113/Cargo.toml` dùng Rust 2024 thuần `std`, `[dependencies]` hoàn toàn trống.
 - [x] `code/ch113/src/main.rs` khai báo `#![forbid(unsafe_code)]`, không `#![allow(dead_code)]`, 0 cảnh báo dưới `RUSTFLAGS="-D warnings"` và `clippy --all-targets -- -D warnings`.
 - [x] 45/45 kiểm thử đơn vị vượt qua, chứng minh đủ Monoid, Fold Homomorphism, Soundness `ReachableSet`, Round-trip Merkle `clear(stage(vfs)) == vfs`, `edit` 3 tầng + LCS, nén 5 mức, 5 phanh vòng lặp và `EventFeed` SSE.
+- [x] 3/3 điểm kiểm tra tư duy chủ động, bảng đối chiếu liên ngôn ngữ, hộp đối mẫu Effective Rust (`❌` vs `✅`) và bảng tra cứu `rustc` (`E0xxx`).
 - [x] 5/5 lời giải bài tập biên dịch sạch qua `rustc --edition 2024 --crate-type lib` trong `mod sol { use super::*; ... }`.
 - [x] 0 span KaTeX lỗi và 0 thẻ HTML/generic trần ngoài backticks.
 

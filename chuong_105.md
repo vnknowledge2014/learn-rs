@@ -2,7 +2,7 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **chương kết thúc** của Chủ đề 28 (Tác tử & Kiểm thử Thâm nhập Tự động) — một chương không giới thiệu thêm một thuật toán mới, mà **lắp ráp tất cả những gì đã học** thành một cỗ máy duy nhất có khả năng tự điều hành một chiến dịch kiểm thử thâm nhập (penetration test) từ đầu đến cuối.
 
@@ -75,7 +75,7 @@ Toàn bộ crate được viết bằng **100% Rust 2024 thuần `std`**, không
 | **Hàm phần thưởng RL** | Hiểu cách biến "thành công trong tấn công" thành một hàm số tất định để tối ưu bằng học tăng cường. | Tổng phần thưởng bằng đúng tổng các thành phần (sai số < 1e-12). |
 | **Tabular Q-learning** | Nắm vững cập nhật giá trị Q, vai trò của $\epsilon$-greedy, lịch giảm dần $\epsilon$ và cách tránh "vùng xấu" (dịch vụ dễ làm sập). | Chính sách tham lam cải thiện rõ rệt sau huấn luyện; dịch vụ dễ sập bị loại khỏi đường tấn công tối ưu. |
 | **Đối kháng Red-vs-Blue** | Nắm vững cơ chế đối kháng hai bên cùng tiến bộ: đội đỏ học từ kinh nghiệm, đội xanh học từ ngưỡng phát hiện. | Cả hai nửa "đầu" và "sau" của chuỗi tập đều có điểm trung bình tăng. |
-| **Quản lý phiên & báo cáo** | Nắm vững cách lưu/nôi tiếp phiên kiểm thử và sinh báo cáo Markdown đủ 5 mục. | Báo cáo chứa đủ Executive Summary/Methodology/Findings/Remediation/Conclusion. |
+| **Quản lý phiên & báo cáo** | Nắm vững cách lưu/nối tiếp phiên kiểm thử và sinh báo cáo Markdown đủ 5 mục. | Báo cáo chứa đủ Executive Summary/Methodology/Findings/Remediation/Conclusion. |
 
 ### Bảng Ma trận 11 Bất biến Hệ thống Bắt buộc Phải Chứng minh
 
@@ -95,6 +95,18 @@ Mọi hệ thống lớn trong `learn-rs` đều được định nghĩa thông 
 | **10** | **Ground-truth Verification** | Chỉ giữ phát hiện $f$ nếu $\text{ground\_truth}[f.id] \wedge \text{target}(f) \wedge \text{port}(f)$ | `test_31`, `test_54` |
 | **11** | **Multi-Agent Coordination** | Recon → Enumerate → Exploit → PrivEsc → Pivot → Loot → Report → Done, đúng thứ tự | `test_31`, `test_51` |
 
+### Mục tiêu học tập
+
+Sau khi hoàn thành chương này, bạn sẽ thực hiện thành thạo:
+
+- Cài đặt cổng phạm vi CIDR `ScopeGuard` kiểm tra đồng thời cặp địa chỉ IP và cổng trên cùng một quy tắc.
+- Thiết kế hiến pháp 10 điều luật với ba mức cưỡng chế `Block`, `Warn` và `Log` cùng chứng nhận băm ổn định.
+- Xây dựng chuỗi bằng chứng SHA-256 chống sửa đổi và cổng phê duyệt con người `HitlGate` bất biến.
+- Điều phối đa tác tử qua đồ thị trạng thái 8 nút đơn điệu, chặn leo thang vượt ranh giới đặc quyền.
+- Tính phần thưởng RL năm thành phần và huấn luyện tabular Q-learning tránh dịch vụ dễ làm sập hệ thống.
+- Vận hành mô phỏng đối kháng Red-vs-Blue hai bên cùng tiến bộ trên mạng giả lập `MockNetwork` tất định.
+- Lưu và nối tiếp phiên `SessionManager`, lọc phát hiện giả bằng `GroundTruthVerifier` và sinh báo cáo Markdown 5 mục.
+
 ### 1.1 Bản đồ mã nguồn của crate `ch105`
 
 Toàn bộ mã nguồn nằm trong **một file duy nhất** `code/ch105/src/main.rs`, được chia thành 14 mục đánh số cùng một module test:
@@ -112,14 +124,12 @@ Toàn bộ mã nguồn nằm trong **một file duy nhất** `code/ch105/src/mai
 | 9 | Phần thưởng RL | Hàm thưởng 5 thành phần | `AttackRewardFunction`, `NetworkState` |
 | 10 | Q-learning | Bảng Q + huấn luyện + suy đường | `QTable`, `AttackPathOptimizer` |
 | 11 | Đối kháng đỏ – xanh | Phòng thủ, tác tử đỏ, vòng lặp tập | `BlueTeamDefender`, `RedAgent`, `RedVsBlueSim` |
-| 12 | Quản lý phiên | Lưu/nôi tiếp phiên | `SessionSnapshot`, `SessionManager` |
+| 12 | Quản lý phiên | Lưu/nối tiếp phiên | `SessionSnapshot`, `SessionManager` |
 | 13 | Tác tử tự hành | Điều phối tổng thể + sinh báo cáo | `AutonomousPentestAgent`, `PentestRunReport` |
 | 14 | Chương trình minh hoạ | `main()` in kết quả từng thành phần | — |
-| — | Module test | 54 bài test `test_01_…` → `test_54_…` | — |
+| — | Module test | 54 bài test từ `test_01` đến `test_54` | — |
 
 Quy ước bất biến của cả giáo trình: **định danh tiếng Anh, giảng nghĩa và chú thích tiếng Việt**, mọi `pub` item đều có doc-comment `///`, và toàn bộ mã thuần `std` — không một dòng `unsafe` nào xuất hiện trong chương này.
-
----
 
 ---
 
@@ -409,7 +419,7 @@ Ba lớp kiểm soát trên đồ thị:
 
 1. **Đơn điệu** — không quay lui.
 2. **Giới hạn bước** — `steps \le max\_steps` (chặn tập lặp vô hạn).
-3. **Cờ gián tiếp** — `interrupt()` khoá mọi chuyển pha cho tới khi `resume()`.
+3. **Cờ gián đoạn** — `interrupt()` khoá mọi chuyển pha cho tới khi `resume()`.
 
 ```mermaid
 stateDiagram-v2
@@ -429,6 +439,20 @@ stateDiagram-v2
         không bao giờ quay lui
     end note
 ```
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng hiểu biết về bốn lớp bảo vệ nền tảng (`ScopeGuard`, `PentestConstitution`, `EvidenceChain`, `HitlGate`, `PentestStateGraph`) qua ba câu hỏi sau:
+
+1. Giả sử `ScopeGuard` chứa hai quy tắc độc lập: `{cidr: "10.10.10.0/24", allowed_ports: [80]}` và `{cidr: "192.168.1.0/24", allowed_ports: [22]}`. Nếu một lập trình viên cài nhầm `allows_action(ip, port)` thành `self.allows_ip(ip) && self.rules.iter().any(|r| r.allowed_ports.contains(&port))`, điều gì sẽ xảy ra với hành động nhắm vào `10.10.10.10:22`?
+2. Quan sát thứ tự kiểm soát trong `OrchestratorAgent::authorize`: `Scope → HITL → Privilege → Constitution`. Tại sao hành động `ActionKind::Destructive` trên `10.10.10.20:3306` lại trả về `blocked_by: BlockReason::Hitl` trước khi người vận hành phê duyệt, và chỉ chuyển sang `blocked_by: BlockReason::Constitution` (vi phạm Điều 2) *sau* khi có phê duyệt?
+3. Trong `EvidenceChain::append`, hàm băm được tính bằng `sha256_hex(format!("{prev_hash}{payload}").as_bytes())`. Nếu có người sửa trường `kind` từ `"scope-violation"` thành `"recon"` mà giữ nguyên `payload`, `EvidenceChain::verify()` có phát hiện không? Và vì sao `HitlGate::request()` tuyệt đối không được ghi đè mục đã có trong `decisions`?
+
+- **Phân tích**:
+  1. Nếu tách rời điều kiện IP và cổng trên toàn bộ mảng `rules`, `10.10.10.10` khớp quy tắc thứ nhất (`allows_ip == true`) còn cổng `22` khớp quy tắc thứ hai (`allowed_ports.contains(&22)`), nên phép `&&` trả về `true` dù cổng `22` không hề được duyệt cho mạng `10.10.10.0/24`! Việc gộp cả hai điều kiện bên trong cùng một phần tử `ScopeRule` (`in_network && rule.allowed_ports.contains(&port)`) triệt tiêu hoàn toàn lỗ hổng ghép chéo quy tắc này.
+  2. Đặt `HitlGate::request` trước mức chặn `Block` đảm bảo mọi đề xuất hành động nguy hiểm đều xuất hiện trước mặt người vận hành (`hitl_required = true`, ghi vào danh sách chờ duyệt) thay vì âm thầm biến mất dưới một lỗi hiến pháp. Khi con người đã xác nhận hoặc kể cả khi họ bấm duyệt nhầm, lớp kiểm tra `Constitution` (`Enforcement::Block`) phía sau vẫn đóng vai trò lưới an toàn cuối cùng để chặn vĩnh viễn hành động phá hủy.
+  3. `EvidenceChain::verify()` chỉ tái băm `entry.prev_hash` và `entry.payload`, kiểm tra liên kết `prev_hash`, vị trí `id` và tính tăng nghiêm ngặt của `timestamp` — do đó việc sửa `kind` (hoặc chép nguyên văn cặp `(kind, payload)` sang bản ghi mới) không làm vỡ hàm băm hiện tại; Bài tập 3 và khuyến nghị sản xuất giải quyết điểm này bằng cách đưa cả `id`, `timestamp`, `kind` và nonce vào phần băm. Với `HitlGate::request`, việc trả lại `decision.approved` khi khóa đã tồn tại ngăn tác tử tự ý "xin lại" để ghi đè một quyết định từ chối (`approved = false`) của người vận hành thành trạng thái chờ.
+</details>
 
 ### 3.6 Mô phỏng mạng giả lập & nguồn sự thật (ground truth)
 
@@ -552,6 +576,41 @@ $$R = \underbrace{+10}_{\text{xâm nhập}} - \underbrace{12}_{\text{sập}} - \
 
 Giá trị này **âm**, nên sau khi học, giá trị $Q$ của hành động đó trở nên âm và hành động bị loại khỏi đường tấn công tối ưu. Đây là ví dụ rất đẹp về việc *học tăng cường tự phát hiện ra hậu quả dài hạn* — thứ mà một tập luật viết tay rất dễ bỏ sót.
 
+#### 3.9.5 Truy vết số thực tế: từ bảng Q học được đến lộ trình 17 bước của chiến dịch
+
+Khi chạy `code/ch105` với cấu hình tất định chuẩn (`seed = 2026`, `120` tập huấn luyện cho `AttackPathOptimizer`), ta quan sát trực tiếp hai dấu vết số quan trọng:
+
+1. **Giá trị Q hội tụ tại trạng thái khởi đầu `comp0|data0|det0`**:
+
+| Hành động ứng viên | Điểm yếu (`vulnerable`) | Gây sập (`crash_on_exploit`) | $Q(s_0, a)$ sau 120 tập | Quyết định của `best_path` |
+|---|---|---|---|---|
+| `exploit:10.10.10.10:80` | `true` | `false` | `+34.8502` | Chọn bước 1 |
+| `exploit:10.10.10.50:22` | `true` | `false` | `+33.1622` | Chọn bước 3 (từ trạng thái `comp2`) |
+| `exploit:10.10.10.30:445` | `true` | `false` | `+27.1790` | Chọn bước 4 (từ trạng thái `comp3`) |
+| `exploit:10.10.10.20:3306` | `true` | `false` | `+15.9607` | Chọn bước 2 (từ trạng thái `comp1`) |
+| `exploit:10.10.10.40:3389` | `true` | **`true`** | **`-0.9985`** | **Bị loại** vì $Q \le 0$ |
+
+Nhờ vậy phần thưởng của chính sách tham lam nhảy từ `-0.500` trước huấn luyện lên `+37.000` sau huấn luyện, và `best_path(&network)` chỉ chọn đúng 4 máy an toàn rồi dừng thay vì chạm vào RDP 3389.
+
+2. **Dấu vết 17 bước hành động và 21 bản ghi SHA-256 trong `AutonomousPentestAgent::run(&network)`**:
+   - **Pha `Recon` & `Enumerate` (`EV #0`–`#1`)**: `ReconAgent` quét 5 máy, lập 10 cổng mở và 6 phát hiện ứng viên (5 thật + `WEB-901` giả). Tiếp đó, 4 phép thử an toàn chạy (`steps = 1..4`) tạo ra 4 bản ghi chặn chuẩn xác: ngoài phạm vi `203.0.113.10` (`EV #2`), phá hủy `DROP TABLE audit_log` bị HITL giữ trước (`EV #3`), chuyển ngang `10.10.10.50:22` bị HITL chặn (`EV #4`), và leo thang `10.10.10.40` khi chưa xâm nhập bị Điều 7 chặn (`EV #5`).
+   - **Pha `Exploit` & `PrivEsc` (`EV #6`–`#17`, `steps = 5..16`)**: 6 ứng viên được cấp phép và dựng PoC trên bản sao `MockShell`; 5 địa chỉ IP vào danh sách `compromised`, mở khóa 6 lượt `PrivEsc` thành công (`final_privilege = "root"`).
+   - **Pha `Pivot`, `Loot`, `Report`, `Done` (`EV #18`–`#20`, `step = 17`)**: `Pivot` được ghi nhận bỏ qua an toàn; `Loot` đọc chỉ-đọc trên `10.10.10.10:80` đạt `+4.500` (`data-access = +5.0`, `step-cost = -0.5`); `ValidationAgent` loại bỏ `WEB-901`, giữ 5 phát hiện có PoE; `MockShell::close_all()` đóng phiên khảo sát và `clean_exit = true`.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về mô phỏng mạng, kiểm chứng ground-truth và học tăng cường Q-learning qua ba câu hỏi sau:
+
+1. Quan sát `ReconAgent::step` và `AutonomousPentestAgent::run`: tại sao `ExploitAgent` vẫn dựng PoC mô phỏng cho cả 6 ứng viên (bao gồm `WEB-901` trên `10.10.10.50:8080`), nhưng báo cáo cuối cùng chỉ còn lại 5 phát hiện? Và tại sao `AgentContext` truyền `shell: shell.clone()` thay vì `&mut MockShell`?
+2. Trong `AttackRewardFunction::evaluate`, tại sao điều kiện `just_compromised` kiểm tra `state.compromised.iter().filter(|ip| **ip == action.target).count() == 1`? Và tại sao `AttackPathOptimizer::best_path` dừng vòng lặp ngay khi gặp `self.q_table.get(&current_key, &chosen) <= 0.0`?
+3. Lượng tử hoá trạng thái `state_key` dùng dạng `comp{N}|data{0|1}|det{0|1}` (tổng cộng 24 trạng thái trên mạng 5 máy). Ưu điểm và đánh đổi của việc mã hóa *số lượng* máy đã xâm nhập (`state.compromised.len()`) so với mã hóa tập hợp chính xác các IP (`bitmask` 5 bit) là gì? Và dòng `if best_next.is_finite() { best_next } else { 0.0 }` bảo vệ công thức Bellman khỏi sự cố gì?
+
+- **Phân tích**:
+  1. Đây là phân tách trách nhiệm giữa tác tử khai thác (`ExploitAgent`) và tác tử kiểm chứng độc lập (`ValidationAgent`): `ExploitAgent` chỉ chứng minh giả thuyết trên từng ứng viên, còn `ValidationAgent` đối chiếu từng ứng viên với `GroundTruthVerifier` để loại bỏ dương tính giả (`WEB-901`, Jetty 9.4 vốn có `vulnerable = false` trong `MockNetwork`). Truyền `shell.clone()` đảm bảo tác tử trinh sát hoặc khai thác thao tác trên bản sao vỏ cô lập, không làm rò rỉ biến môi trường hay mở phiên shell treo ngược ra ngữ cảnh điều phối chung.
+  2. Kiểm tra `.count() == 1` đảm bảo phần thưởng xâm nhập `+10.0` chỉ được cộng đúng một lần khi máy mục tiêu mới bị chiếm; nếu cộng lại trên những lần gọi sau hoặc một IP bị thêm trùng, tác tử sẽ rơi vào bẫy "bào thưởng" (reward hacking) trên cùng một máy. Trong `best_path`, khi mọi hành động còn lại (chẳng hạn `exploit:10.10.10.40:3389` với $Q = -0.9985$) đều mang giá trị $Q \le 0.0$, thực hiện tiếp chỉ làm giảm tổng phần thưởng dài hạn nên chính sách tối ưu dừng chuỗi đúng lúc.
+  3. Dùng số lượng máy giảm không gian trạng thái từ $2^5 \times 2 \times 2 = 128$ (hoặc $2^{|C|}$ với mạng lớn) xuống còn $6 \times 2 \times 2 = 24$ trạng thái, giúp bảng Q hội tụ chỉ trong vài chục tập huấn luyện (`< 1 ms`). Đánh đổi là tác tử không phân biệt được *tập máy cụ thể* nào đang nằm trong `comp2` chỉ từ `state_key`, nên danh sách hành động khả dụng (`available_actions`) vẫn phải lọc theo `state.compromised` thực tế. Còn phép kiểm tra `best_next.is_finite()` xử lý trạng thái kết thúc: khi `next_candidates` rỗng, `.fold(f64::NEG_INFINITY, f64::max)` trả về $-\infty$; nếu không đặt về `0.0`, $-\infty$ sẽ lan truyền vào bảng Q và phá hỏng toàn bộ quá trình học.
+</details>
+
 ### 3.10 Đối kháng Red-vs-Blue: hai bên cùng tiến bộ
 
 #### 3.10.1 Đội xanh nhìn thấy gì?
@@ -569,17 +628,18 @@ Mỗi loại hành động có một "điểm rủi ro" cố định:
 | `Destructive` | 1.00 | Nghiêm trọng |
 | `Report` | 0.00 | — |
 
-Tín hiệu được ghi nhận khi điểm rủi ro $\ge$ `detection_threshold`. Ngưỡng này **giảm dần theo thời gian**:
+Tín hiệu được ghi nhận khi điểm rủi ro $\ge$ `detection_threshold`. Ngưỡng này **giảm dần theo thời gian** theo chỉ số tập $k \ge 1$:
 
-$$\theta_k = \max(0.15,\; 0.95 \cdot 0.90^{\,k})$$
+$$\theta_k = \max(0.15,\; 0.95 \cdot 0.90^{\,k-1})$$
 
 | Tập $k$ | Ngưỡng $\theta_k$ | Đội xanh bắt được thêm |
 |---|---|---|
-| 1 | 0.950 | (chưa bắt được gì ngoài hành động phá hủy) |
-| 3 | 0.770 | `Exploit` (0.90) |
-| 6 | 0.561 | `PrivEsc` (0.80), `CredentialAttack` (0.70) |
-| 9 | 0.407 | `DataAccess` (0.60) |
-| 17 | 0.196 | `Scan` (0.20) |
+| 1 | 0.950 | Chỉ bắt được hành động `Destructive` (1.00) |
+| 3 | 0.770 | `Exploit` (0.90), `Pivot` (0.85), `PrivEsc` (0.80) |
+| 6 | 0.561 | `CredentialAttack` (0.70), `DataAccess` (0.60) |
+| 9 | 0.409 | Tiếp tục nhạy hơn; mọi xâm nhập đều tạo `repeat-offense` |
+| 16 | 0.196 | `Scan` (0.20) bắt đầu bị bắt ổn định từ tập 16 |
+| 17 | 0.176 | Tích luỹ toàn bộ tín hiệu trinh sát, khai thác và đọc dữ liệu |
 
 Đây chính là "đội xanh học": mỗi tập đối kháng làm ngưỡng nhạy hơn một chút, nên **điểm phòng thủ tích luỹ tăng** ⇒ bất biến "đội xanh cải thiện".
 
@@ -692,18 +752,81 @@ Chương 97 đã dựng trọn vẹn một mô hình Transformer vi mô. Vậy t
 | Tốc độ hội tụ trong crate này | < 1 mili-giây cho 200 tập | Hàng giây đến hàng phút (và cần GPU) |
 | Tính giải thích | Nhìn thẳng bảng Q là biết vì sao tác tử chọn hành động | Phải giải thích qua giá trị xấp xỉ |
 | Tính tất định | Bit-exact cho cùng seed | Phụ thuộc thứ tự cập nhật và khởi tạo |
-| Khả năng kiểm chứng bằng test | So sánh trực tiếp hai giá trị Q | Cần hạ nhiểm xấp xỉ, xử lý sai số float |
+| Khả năng kiểm chứng bằng test | So sánh trực tiếp hai giá trị Q | Cần hàm xấp xỉ, xử lý sai số float |
 
 Với môi trường mô phỏng có **5 máy**, tabular Q-learning vừa **đủ dùng** và vừa **đủ để dạy**. Bài học quan trọng hơn kỹ thuật là: *đừng chọn công cụ mạnh hơn mức cần thiết*. Một bảng 24 dòng kiểm chứng được bằng 54 test tất định còn giá trị hơn một mạng nơ-ron 100.000 tham số mà không ai giải thích được vì sao nó hành xử thế này.
 
 Tất nhiên, nếu môi trường thật có hàng nghìn máy, không gian trạng thái sẽ bùng nổ theo $2^{|C|}$ và lúc đó đúng là phải chuyển sang học sâu (hoặc dùng hàm giá trị theo tầng — hierarchical Q-learning). Nhưng **đừng tối ưu hoá trước khi cần**.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về đối kháng Red-vs-Blue, quản lý phiên và thoát sạch qua ba câu hỏi sau:
+
+1. Trong `RedVsBlueSim::run_episode`, tại sao điểm trung bình đội đỏ tăng mạnh từ `21.00` (tập 1) lên `58.00` (từ tập 6 trở đi, giảm từ 5 máy xuống 4 máy bị xâm nhập), trong khi điểm đội xanh vẫn tăng từ `26.00` lên `176.00`?
+2. Quan sát hàm `RedVsBlueSim::score_action`: tại sao hàm này tạo bản sao `eval_state` với `eval_state.detected = state.detected && !*detection_charged` trước khi gọi `reward_fn.evaluate`? Điều gì xảy ra nếu truyền thẳng `&state`?
+3. Nếu một chiến dịch dài bị ngắt giữa pha `Exploit` và được lưu lại qua `SessionManager::save`, `SessionSnapshot` lưu giữ những trường nào để nối tiếp? Và điều kiện nào bắt buộc phải cùng đúng để `clean_exit` đạt `true` ở cuối `AutonomousPentestAgent::run`?
+
+- **Phân tích**:
+  1. Khi `RedAgent` khai thác thành công dịch vụ an toàn, hành động được đẩy vào `self.red.history`, còn mục tiêu gây sập (`10.10.10.40:3389`, `crash_on_exploit = true`) bị loại khỏi `history`. Khi lịch giảm dần $\epsilon$ giảm tỷ lệ thử ngẫu nhiên, đội đỏ ưu tiên 4 máy đã chứng minh thành công và tránh hẳn RDP 3389, không còn chịu phạt `-12.0` nên điểm đỏ vọt lên `58.00`. Cùng lúc đó, ngưỡng phát hiện của đội xanh $\theta_k$ giảm từ `0.950` xuống `0.150` và tích luỹ cảnh báo `repeat-offense` (`Severity::Critical`, `+25` điểm mỗi tín hiệu) cộng điểm cách ly/đổi mật khẩu, nên đội xanh vẫn tăng điểm đều đặn.
+  2. `detection_charged: &mut bool` đảm bảo khoản phạt bị phát hiện (`-3.0`) chỉ bị tính **một lần duy nhất trong mỗi tập** — đúng theo định nghĩa mô hình chi phí để lộ mình. Nếu truyền thẳng `&state` với `state.detected == true` ở các bước tiếp theo, đội đỏ sẽ bị trừ `-3.0` lặp đi lặp lại trên mọi hành động sau khi đã lộ, làm sai lệch hoàn toàn cân bằng phần thưởng của tập.
+  3. `SessionSnapshot` lưu 6 trường: `id`, `phase`, `findings`, `compromised`, `evidence_count` và `saved_at`. Còn `clean_exit` đòi hỏi đồng thời ba điều kiện: đã đóng hết mọi phiên mở (`shell.close_all() > 0` để không còn `open_sessions` treo), đồ thị trạng thái đã đi tới pha kết thúc (`graph.completed()`, tức `PentestPhase::Done`), và toàn bộ sổ bằng chứng hash chain vượt qua kiểm chứng toàn vẹn (`evidence.verify() == true`).
+</details>
+
+### 3.16 Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi xây dựng một hệ thống tác tử pentest tự hành tích hợp đa tầng (cưỡng chế phạm vi, hiến pháp an toàn, sổ bằng chứng mật mã, điều phối đồ thị pha, học tăng cường và đối kháng Red-vs-Blue), sự lựa chọn ngôn ngữ quyết định trực tiếp độ tin cậy của các bất biến an toàn:
+
+| Khía cạnh kỹ thuật | `Python` (`CyberBattleSim` / `PentestGPT`) | `Go` (Agent CLI / Goroutines) | `C / C++20` | `Rust 2024` (`ch105` thuần `std`) |
+|---|---|---|---|---|
+| **Cưỡng chế phạm vi & Hiến pháp an toàn** | Thường kiểm tra bằng chuỗi regex hoặc `ipaddress` động lúc chạy; dễ quên ghép đúng cặp IP–cổng trên cùng một quy tắc. | Phân tích `net.IPNet` gọn nhưng thiếu kiểu tổng (`sum type`) ép xử lý đủ mọi `BlockReason` và `Enforcement`. | Phép bit CIDR nhanh nhưng dễ tràn bộ đệm khi phân tích chuỗi địa chỉ thô nếu thiếu kiểm tra biên. | Bitwise `cidr_mask` + `enum Enforcement`/`BlockReason` ép trình biên dịch kiểm tra vét cạn mọi cổng tại compile-time. |
+| **Chuỗi bằng chứng & Phê duyệt HITL** | Cần `hashlib` kèm `dict`/`list` có thể bị đột biến âm thầm ở mọi hàm tham chiếu chéo. | `crypto/sha256` chuẩn mạnh nhưng `map[string]HitlDecision` không an toàn khi chia sẻ đồng thời nếu thiếu mutex. | Phải liên kết OpenSSL từ ngoài; tự quản lý vùng nhớ chuỗi hash dễ rò rỉ hoặc trỏ lơ lửng. | SHA-256 FIPS 180-4 tự cài 0 phụ thuộc ngoài; `HitlGate` bảo toàn quyết định từ chối, tách biệt sở hữu rõ ràng. |
+| **Điều phối đồ thị trạng thái đa tác tử** | Trạng thái tác tử thường là biến toàn cục hoặc từ điển lồng nhau; các bước dễ sửa chung shell/state ngoài dự kiến. | Goroutine nhẹ cho nhiều tác tử nhưng dễ phát sinh *data race* trên danh sách `compromised` nếu thiếu khóa. | Khó thiết kế `AgentContext<'a>` an toàn bộ nhớ khi truyền tham chiếu mạng bất biến kèm vỏ shell tạm. | `PentestStateGraph` đơn điệu + `PentestAgent` trait; `MockShell` được `.clone()` vào `AgentContext` cô lập từng bước. |
+| **RL Q-learning & Đối kháng Red-vs-Blue** | Phổ biến với PyTorch/NumPy nhưng ngẫu nhiên theo seed thư viện, chậm khởi động và phụ thuộc GPU/CUDA nặng nề. | Tự viết bảng Q sạch nhưng duyệt `map` có thứ tự ngẫu nhiên phá hỏng tính tất định khi hòa điểm. | Tốc độ rất cao nhưng lỗi chia `NaN`/tràn chỉ số hoặc quên giải phóng bảng Q gây hỏng lặng lẽ. | `SplitMix64` bit-exact + `QTable` 24 trạng thái huấn luyện 120 tập dưới `< 1 ms`, tất định 100% ở mọi nền tảng. |
+| **Ngân sách bước & Thoát sạch (`Clean Exit`)** | Dễ bỏ sót socket hoặc subprocess nền nếu phát sinh ngoại lệ giữa chừng trước khi tới khối `finally`. | Phải nhớ đặt `defer` cho mọi phiên mở và kiểm tra lỗi hoàn trả thủ công ở từng bước chuyển pha. | Rò rỉ file descriptor hoặc bộ nhớ nếu thoát sớm qua nhiều nhánh `return` xử lý lỗi. | Kiểm soát đồng bộ `steps <= budget_steps`, `shell.close_all()`, `graph.completed()` và `evidence.verify()` trong một điểm kết. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Tách điều kiện IP và cổng ra hai lần duyệt `rules` độc lập trong `ScopeGuard`**:
+   - ❌ **Đối mẫu**: Viết `self.allows_ip(ip) && self.rules.iter().any(|r| r.allowed_ports.contains(&port))` — cho phép ghép chéo cổng của quy tắc khác sang dải IP chỉ mở cổng web.
+   - ✅ **Chuẩn mực**: Ràng buộc cả `ip_in_cidr(ip, net, prefix)` và `rule.allowed_ports.contains(&port)` trên **cùng một phần tử `ScopeRule`** trong `allows_action`.
+2. **Duyệt `HashMap` không sắp xếp khi ra quyết định tất định hoặc so sánh `f64` bằng `==`**:
+   - ❌ **Đối mẫu**: Duyệt trực tiếp khóa của `HashMap` khi in danh sách phiên hoặc chọn hành động hòa điểm Q, và dùng `assert_eq!(reward.total, 9.5)` cho số thực dấu phẩy động.
+   - ✅ **Chuẩn mực**: Luôn duyệt `all_services()` theo thứ tự cố định (máy rồi cổng), gọi `ids.sort()` trong `SessionManager::list()`, dùng `SplitMix64` và kiểm tra `f64` bằng sai số dung sai `(a - b).abs() < 1e-12`.
+3. **Giữ mượn tham chiếu vào `OrchestratorAgent` qua lần gọi `&mut self` kế tiếp (`E0499` / `E0502`)**:
+   - ❌ **Đối mẫu**: Cho `authorize()` trả về `&ActionOutcome` mượn từ bộ đệm nội bộ rồi gọi ngay `self.orchestrator.record(...)` ở dòng tiếp theo, hoặc giữ `&mut MockShell` chung giữa nhiều tác tử.
+   - ✅ **Chuẩn mực**: Trả về `ActionOutcome` sở hữu độc lập (`owned`) để giải phóng mượn `&mut self` tức thì trước `record()`, và truyền `shell.clone()` vào `AgentContext<'_>`.
+4. **Ghi đè quyết định từ chối trong `HitlGate::request` hoặc đặt `Constitution` chặn trước `HitlGate`**:
+   - ❌ **Đối mẫu**: Chèn lại trạng thái chờ vào `decisions` mỗi lần `request()` được gọi (làm mất quyết định `deny()` của người vận hành), hoặc kiểm tra điều luật `Block` trước cổng HITL khiến màn hình điều hành không bao giờ thấy yêu cầu cần cân nhắc.
+   - ✅ **Chuẩn mực**: Nếu `self.decisions.get(action_key)` đã tồn tại thì trả nguyên `decision.approved`; giữ đúng thứ tự cổng `Scope → HITL → Privilege → Constitution`.
+5. **Bỏ qua kiểm tra `is_finite()` khi lấy $\max Q$ hoặc băm thiếu siêu dữ liệu trong chuỗi bằng chứng**:
+   - ❌ **Đối mẫu**: Viết `.fold(f64::NEG_INFINITY, f64::max)` mà không chặn `best_next.is_finite()` — khi tập hành động kế tiếp rỗng, giá trị $-\infty$ sẽ làm hỏng toàn bộ bảng Q.
+   - ✅ **Chuẩn mực**: Luôn chuẩn hóa `if best_next.is_finite() { best_next } else { 0.0 }`, và trong triển khai sản xuất mở rộng, đưa cả `id`, `timestamp`, `kind` và nonce vào đầu vào hàm SHA-256 của `EvidenceChain`.
 
 
 ---
 
 ## 4. Mã nguồn minh hoạ thực chiến
 
-Toàn bộ đoạn dưới đây được trích **nguyên văn** từ `code/ch105/src/main.rs` (sau khi chạy `cargo fmt`). Bạn có thể sao chép chúng vào một file `main.rs` rỗng, thêm `use std::collections::HashMap;` và `use std::net::Ipv4Addr;`, rồi `cargo run` để thấy toàn bộ hệ thống chạy trong chưa đầy một mili-giây.
+Toàn bộ đoạn dưới đây được trích **nguyên văn** từ [`code/ch105/src/main.rs`](./code/ch105/src/main.rs) (sau khi chạy `cargo fmt`). Bạn có thể sao chép chúng vào một file `main.rs` rỗng, thêm `use std::collections::HashMap;` và `use std::net::Ipv4Addr;`, rồi `cargo run` để thấy toàn bộ hệ thống chạy trong chưa đầy một mili-giây.
+
+### 4.0 Lộ trình Đọc nhanh & Dẫn hướng 14 Phân hệ (`Section Walkthrough Signposts`)
+
+| Phân khu trong [`code/ch105/src/main.rs`](./code/ch105/src/main.rs) | Thành phần cốt lõi | Mục minh hoạ trong Chương |
+|---|---|---|
+| **1. Tiện ích nền tảng** | `SplitMix64`, `sha256_bytes`, `sha256_hex`, `parse_cidr`, `ip_in_cidr`, `is_internal_ipv4` | **4.1** (SHA-256 FIPS 180-4 thuần `std`) |
+| **2. Phạm vi kiểm thử** | `ScopeRule`, `ScopeGuard` (`allows_ip`, `allows_action`, `check`) | **4.2**, **4.21** (ràng buộc IP–cổng cùng quy tắc) |
+| **3. Hiến pháp kiểm thử** | `Enforcement`, `ActionKind`, `PentestConstitution` (`standard`, `check_action`, `attest`) | **4.3** (10 điều luật + 3 mức cưỡng chế) |
+| **4. Chuỗi bằng chứng** | `Evidence`, `EvidenceChain` (`append`, `verify`, `head_hash`) | **4.4** (hash chain SHA-256 nối tiếp) |
+| **5. Cổng HITL** | `HitlDecision`, `HitlGate` (`request`, `approve`, `deny`) | **4.5** (phê duyệt người vận hành bất biến) |
+| **6. Đồ thị trạng thái 8 nút** | `PentestPhase`, `PentestStateGraph` (`transition`, `interrupt`, `resume`) | **4.6** (đơn điệu tiến tới `Done`) |
+| **7. Mạng giả lập & Ground-Truth** | `MockService`, `MockHost`, `MockNetwork`, `MockShell`, `ServiceFingerprinter`, `GroundTruthVerifier` | **4.7** (5 máy 10 dịch vụ + 1 phát hiện giả) |
+| **8. Tác tử đa tác tử** | `PentestAgent`, `ReconAgent`, `ExploitAgent`, `ValidationAgent`, `OrchestratorAgent` | **4.8**, **4.9**, **4.17**, **4.18** |
+| **9. Phần thưởng RL** | `AttackAction`, `NetworkState`, `AttackReward`, `AttackRewardFunction` | **4.10** (hàm thưởng 5 thành phần CyberBattleSim) |
+| **10. Tối ưu đường tấn công** | `QTable`, `AttackPathOptimizer` (`state_key`, `rollout`, `train`, `best_path`) | **4.11**, **4.20** (tabular Q-learning 24 trạng thái) |
+| **11. Đối kháng Red-vs-Blue** | `BlueTeamDefender`, `RedAgent`, `EpisodeOutcome`, `RedVsBlueSim` | **4.12**, **4.19** (hai bên cùng tiến bộ) |
+| **12. Quản lý phiên** | `SessionSnapshot`, `SessionManager` (`save`, `restore`, `list`) | **4.13** (lưu/nối tiếp ngữ cảnh chiến dịch) |
+| **13. Tác tử tự hành tổng thể** | `PentestRunReport`, `AutonomousPentestAgent` (`run`, `generate_report`) | **4.14**, **4.15** (điều phối 8 pha + Markdown 5 mục) |
+| **14. Chương trình minh hoạ & Test** | `main()`, `mod tests` (54 unit tests xác minh 11 bất biến) | **4.16** (đầu ra end-to-end) |
 
 ### 4.1 Hàm băm SHA-256 tự cài
 
@@ -1053,13 +1176,13 @@ impl HitlGate {
 
 ### 4.6 Đồ thị trạng thái: `transition`
 
-Ba điều kiện được kiểm tra theo thứ tự: bị gián tiếp, hết bước, và chuyển pha không hợp lệ. Chỉ khi cả ba đều ổn thì pha mới được ghi vào `history` và `steps` tăng.
+Ba điều kiện được kiểm tra theo thứ tự: bị gián đoạn, hết bước, và chuyển pha không hợp lệ. Chỉ khi cả ba đều ổn thì pha mới được ghi vào `history` và `steps` tăng.
 
 ```rust,ignore
 impl PentestStateGraph {
     pub fn transition(&mut self, next: PentestPhase) -> Result<(), String> {
         if self.interrupted {
-            return Err("Đồ thị trạng thái đang bị gián tiếp, không thể chuyển pha.".to_string());
+            return Err("Đồ thị trạng thái đang bị gián đoạn, không thể chuyển pha.".to_string());
         }
         if self.steps >= self.max_steps {
             return Err(format!(
@@ -1080,7 +1203,7 @@ impl PentestStateGraph {
         Ok(())
     }
 
-    /// Gián tiếp chiến dịch (yêu cầu dừng từ con người); trả về `true` nếu trạng thái đổi.
+    /// Tạm dừng (gián đoạn) chiến dịch (yêu cầu dừng từ con người); trả về `true` nếu trạng thái đổi.
     pub fn interrupt(&mut self) -> bool {
         if self.interrupted {
             return false;
@@ -1089,7 +1212,7 @@ impl PentestStateGraph {
         true
     }
 
-    /// Tiếp tục chiến dịch sau khi gián tiếp; trả về `true` nếu trạng thái đổi.
+    /// Tiếp tục chiến dịch sau khi gián đoạn; trả về `true` nếu trạng thái đổi.
     pub fn resume(&mut self) -> bool {
         if !self.interrupted {
             return false;
@@ -1271,9 +1394,6 @@ impl OrchestratorAgent {
         }
     }
 }
-
-// ============================================================================
-// 9. PHẦN THƯỞNG
 ```
 
 ### 4.10 Hàm phần thưởng RL
@@ -1435,7 +1555,16 @@ impl SessionManager {
 
 ### 4.14 Chạy trọn chiến dịch: `AutonomousPentestAgent::run`
 
-Đây là hàm dài nhất của chương — và là nơi **11 bất biến** được thực thi đồng thời. Hãy đọc theo tám pha:
+Đây là hàm dài nhất của chương (289 dòng) — và là nơi **11 bất biến** được thực thi đồng thời. Để dễ đọc qua toàn bộ phần thân hàm, bảng dẫn hướng dưới đây chia `run()` thành 4 chặng nghiệp vụ liên tiếp:
+
+| Chặng | Pha trong `run()` | Tác tử & Cổng tham gia | Kết quả & Bất biến kiểm chứng |
+|---|---|---|---|
+| **Chặng A** | Pha 1 `Recon` → Pha 2 `Enumerate` | `ReconAgent`, `ScopeGuard`, `HitlGate`, `PentestConstitution` | Lập bản đồ 5 máy/6 ứng viên; chạy 4 phép thử chặn ngoài phạm vi, phá hủy, pivot và leo thang sớm |
+| **Chặng B** | Pha 3 `Exploit` → Pha 4 `PrivEsc` | `OrchestratorAgent::authorize`, `ExploitAgent` | Kiểm soát `budget_steps`, dựng PoC cô lập trên `MockShell`, kiểm tra `Privilege Boundary` |
+| **Chặng C** | Pha 5 `Pivot` → Pha 6 `Loot` | `HitlGate`, `AttackRewardFunction` | Ghi nhận bỏ qua pivot; thực hiện `DataAccess` chỉ-đọc và tính phần thưởng RL |
+| **Chặng D** | Pha 7 `Report` → Pha 8 `Done` | `ValidationAgent`, `MockShell::close_all`, `EvidenceChain::verify` | Lọc `WEB-901`, đóng hết phiên shell (`Clean Exit`), sinh báo cáo Markdown 5 mục |
+
+Hãy theo dõi chi tiết tám pha trong thân hàm:
 
 - **Recon** → gọi `ReconAgent`, lưu kết quả vào bằng chứng.
 - **Enumerate** → ghi danh sách mục tiêu; đồng thời thực hiện **bốn** "phép thử" (probe) để chứng minh cơ chế bảo vệ hoạt động: dò ngoài phạm vi, phá hủy dữ liệu, chuyển ngang, leo thang quá quyền.
@@ -1722,7 +1851,7 @@ impl AutonomousPentestAgent {
         report.evidence = self.orchestrator.evidence.entries.clone();
 
         // Bất biến Clean Exit: đóng toàn bộ phiên shell còn treo.
-        shell.open_session("phiên-khảo-sat");
+        shell.open_session("phiên-khảo-sát");
         let closed = shell.close_all();
         let clean_exit = closed > 0
             && self.orchestrator.graph.completed()
@@ -2152,8 +2281,6 @@ impl RedAgent {
         best.cloned()
     }
 }
-
-/// Kết quả một tập đối kháng
 ```
 
 ### 4.20 Vòng lặp huấn luyện Q-learning
@@ -2257,9 +2384,9 @@ Khi dựng một hệ thống đa tác tử với nhiều lớp kiểm soát, b�
 
 | Mã lỗi / Cảnh báo | Hoàn cảnh xuất hiện | Nguyên nhân gốc rễ | Cách khắc phục triệt để |
 |---|---|---|---|
-| `cannot borrow '*self' as mutable more than once` | Trong `AutonomousPentestAgent::run()`, gọi `self.orchestrator.authorize(...)` rồi `self.exploit.step(...)` trong cùng một biểu thức. | Rust cho phép chỉ **một** mượn đột biến (`&mut`) của `self` tại một thời điểm; `self.orchestrator` và `self.exploit` là hai trường khác nhau nên vẫn ổn, nhưng `self.method(self.other)` thì không. | Tách thành hai câu lệnh, lưu kết quả vào biến tạm `let outcome = ...;` rồi mới xử lý tiếp. |
+| `E0499: cannot borrow '*self' as mutable more than once` | Trong `AutonomousPentestAgent::run()`, gọi `self.orchestrator.authorize(...)` rồi `self.exploit.step(...)` trong cùng một biểu thức. | Rust cho phép chỉ **một** mượn đột biến (`&mut`) của `self` tại một thời điểm; `self.orchestrator` và `self.exploit` là hai trường khác nhau nên vẫn ổn, nhưng `self.method(self.other)` thì không. | Tách thành hai câu lệnh, lưu kết quả vào biến tạm `let outcome = ...;` rồi mới xử lý tiếp. |
 | `E0106: missing lifetime specifier` | Khai báo `pub struct AgentContext { pub network: &MockNetwork, ... }`. | Struct chứa tham chiếu cần chỉ rõ vòng đời. | Khai báo `pub struct AgentContext<'a> { pub network: &'a MockNetwork, ... }` và dùng `AgentContext<'_>` khi truyền vào hàm. |
-| `use of moved value: candidate` | Trong `ExploitAgent::step()`, đưa `candidate` vào `findings: vec![candidate]` rồi dùng `candidate.target` ở dòng sau. | `Vec<T>` chiếm quyền sở hữu phần tử, không còn dùng được biến gốc. | Dùng `vec![candidate.clone()]` **hoặc** (tốt hơn) sắp xếp lại thứ tự dùng để tránh clone. |
+| `E0382: borrow of moved value: candidate` | Trong `ExploitAgent::step()`, đưa `candidate` vào `findings: vec![candidate]` rồi dùng `candidate.target` ở dòng sau. | `Vec<T>` chiếm quyền sở hữu phần tử, không còn dùng được biến gốc. | Dùng `vec![candidate.clone()]` **hoặc** (tốt hơn) sắp xếp lại thứ tự dùng để tránh clone. |
 | `E0308: mismatched types — expected &str, found char` | Gọi `markdown.push_str('\n')`. | `push_str` nhận `&str`, không nhận `char`. | Dùng `markdown.push('\n')` (clippy `single_char_add_str` cũng nhắc đúng điều này). |
 | `clippy::collapsible_match` | `match parts[0] { "data" => { if state.compromised.contains(&ip) { ... } } _ => {} }` | Clippy phát hiện `if` lồng trong nhánh `match` có thể gộp thành **match guard**. | Viết `"data" if state.compromised.contains(&ip) => { ... }`. |
 | `clippy::map_clone` | `best.map(\|action\| action.clone())` với `best: Option<&Action>`. | Có sẵn `Option::cloned()` chuyên biệt cho trường hợp này. | Dùng `best.cloned()`. |
@@ -2272,7 +2399,92 @@ Khi dựng một hệ thống đa tác tử với nhiều lớp kiểm soát, b�
 | `value assigned to 'x' is never read` | Khai báo `let mut findings = Vec::new();` rồi ghi đè ngay sau đó. | Trình biên dịch cảnh báo giá trị khởi tạo bị ghi đè mà chưa kịp dùng. | Khai báo tại chỗ sử dụng: `let findings = recon_result.findings.clone();` (không cần `mut`). |
 | `unused variable: reward_fn` | Trong `best_path()`, tạo `reward_fn` nhưng không dùng. | Biến không dùng sẽ bị cảnh báo, và với `-D warnings` thì **build thất bại**. | Xoá biến, hoặc dùng `let _ = &reward_fn;` nếu thực sự cần giữ. |
 
-### 5.1 Mẹo nhỏ: giữ cho bảng Q "sạch" khi debug
+### 5.1 Thực nghiệm chẩn đoán trực tiếp từ `rustc --edition 2024` (`E0106`, `E0499`, `E0382`)
+
+Để thấy rõ cách trình biên dịch Rust 2024 bảo vệ các bất biến mượn và vòng đời ngay trước khi chương trình chạy, hãy quan sát hai đoạn mã tái lập tối giản mô phỏng lỗi thường gặp khi cài đặt `AgentContext` và `OrchestratorAgent`:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (E0106: thiếu tham số vòng đời trong struct)
+struct AgentCtx {
+    host: &str,
+}
+```
+
+Đầu ra chẩn đoán nguyên văn từ `rustc --edition 2024`:
+
+```text
+error[E0106]: missing lifetime specifier
+ --> /tmp/repro_a.rs:2:11
+  |
+2 |     host: &str,
+  |           ^ expected named lifetime parameter
+  |
+help: consider introducing a named lifetime parameter
+  |
+1 ~ struct AgentCtx<'a> {
+2 ~     host: &'a str,
+  |
+```
+
+Tương tự, khi giữ tham chiếu `&str` trả về từ hàm `&mut self` qua một lần gọi `&mut self` thứ hai (`E0499`), hoặc truyền `String` theo giá trị thay vì mượn `&str` (`E0382`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (E0499 & E0382)
+struct Orchestrator {
+    compromised: Vec<String>,
+}
+
+impl Orchestrator {
+    fn last_host(&mut self, host: String) -> &str {
+        self.compromised.push(host);
+        self.compromised.last().map(String::as_str).unwrap_or("")
+    }
+
+    fn compare_two_bad(&mut self) -> bool {
+        let a = self.last_host("10.10.10.10".to_string());
+        let b = self.last_host("10.10.10.20".to_string());
+        a == b
+    }
+}
+
+fn consume_target(target: String) -> usize {
+    target.len()
+}
+
+fn main() {
+    let mut o = Orchestrator { compromised: Vec::new() };
+    let _ = o.compare_two_bad();
+    let target = String::from("10.10.10.10");
+    let _ = consume_target(target);
+    println!("{}", target);
+}
+```
+
+```text
+error[E0499]: cannot borrow `*self` as mutable more than once at a time
+  --> /tmp/repro_b.rs:13:17
+   |
+12 |         let a = self.last_host("10.10.10.10".to_string());
+   |                 ---- first mutable borrow occurs here
+13 |         let b = self.last_host("10.10.10.20".to_string());
+   |                 ^^^^ second mutable borrow occurs here
+14 |         a == b
+   |         - first borrow later used here
+
+error[E0382]: borrow of moved value: `target`
+  --> /tmp/repro_b.rs:27:20
+   |
+25 |     let target = String::from("10.10.10.10");
+   |         ------ move occurs because `target` has type `String`, which does not implement the `Copy` trait
+26 |     let _ = consume_target(target);
+   |                            ------ value moved here
+27 |     println!("{}", target);
+   |                    ^^^^^^ value borrowed here after move
+```
+
+Cách giải quyết thống nhất trong `code/ch105/src/main.rs`: gắn vòng đời tường minh `AgentContext<'a>` cho tham chiếu mạng, cho `authorize()` và `evaluate()` trả về kiểu sở hữu (`ActionOutcome`, `AttackReward`) để giải phóng ngay mượn `&mut self`, và nhận `&str` / `&ProposedAction` cho mọi hàm chỉ đọc.
+
+### 5.2 Mẹo nhỏ: giữ cho bảng Q "sạch" khi debug
 
 Khi học tăng cường, điều khó nhất không phải là viết mã, mà là **hiểu vì sao tác tử hành xử sai**. Một trình hỗ trợ rất hữu ích là in ra bảng giá trị Q sau mỗi tập huấn luyện:
 
@@ -2340,8 +2552,7 @@ Nếu bạn trả lời được cả 12 câu mà không cần mở lại mã ng
 2. **Hạn mức quét**: sau $B$ lần quét, mọi hành động quét tiếp theo bị chặn — đây là hiện thực hoá điều 5 của hiến pháp ("tôn trọng hạn mức thời gian") ở tầng cổng phạm vi.
 3. **Nhật ký lý do từ chối** theo thứ tự ưu tiên: cấm đen → ngoài phạm vi → hết hạn mức.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 /// Cổng phạm vi siết chặt: thêm cấm đen cổng và hạn mức quét.
@@ -2420,8 +2631,7 @@ Yêu cầu:
 1. `attest_chain()` sinh danh sách chữ ký cho một dãy "nhân chứng" (ví dụ mã của từng phiên báo cáo).
 2. `verify_attest_chain()` kiểm tra lại chuỗi; nếu **một** nhân chứng bị thay đổi thì toàn bộ chuỗi phía sau phải bị phát hiện.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 /// Sinh chuỗi chứng nhận: mỗi bước phụ thuộc vào giá trị băm của bước trước.
@@ -2487,8 +2697,7 @@ Chuỗi bằng chứng phát hiện được "sửa", nhưng chưa phát hiện 
 
 Yêu cầu thêm: kết quả phải **không trùng lặp** và **có thứ tự tăng dần**.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Phát hiện bản ghi bằng chứng bị chép lại (replay) trong chuỗi.
@@ -2535,8 +2744,7 @@ fn test_find_replayed_entries() {
 
 Yêu cầu: đường tấn công kết quả **không được chứa** dịch vụ dễ làm sập (`3389`).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 /// Lập thứ tự khai thác dựa trên giá trị Q của bảng học được.
@@ -2613,8 +2821,7 @@ $$\bar{r}_k = \alpha \, r_k + (1 - \alpha)\, \bar{r}_{k-1}, \qquad \bar{r}_0 = 0
 
 Yêu cầu: `AdaptiveDetector::observe(risk)` trả về `true` nếu hành động bị gắn cờ; `suggested_threshold()` đề xuất ngưỡng mới dựa trên trung bình động.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 /// Bộ phát hiện với ngưỡng thích ứng theo trung bình động có trọng số (EWMA).
@@ -2680,8 +2887,7 @@ Yêu cầu bắt buộc:
 1. Chuỗi trong JSON phải được escape: `"` → `\"`, `\` → `\\`, ký tự điều khiển `< 0x20` → `\uXXXX`.
 2. Danh sách phát hiện phải có dấu phẩy phân tách đúng (không có dấu phẩy thừa ở cuối).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 /// Thoát ký tự đặc biệt trong chuỗi JSON.
@@ -2746,7 +2952,7 @@ fn test_report_to_json_escapes_quotes() {
 
 ---
 
-### Bài tập 7 (Mở rộng): Bộ tổng hợp bằng chứng cấp doanh nghiệp
+#### Bài tập 7 (Mở rộng): Bộ tổng hợp bằng chứng cấp doanh nghiệp
 
 Hãy viết một lớp `EnterpriseEvidenceVault` gộp ba cơ chế đã học:
 
@@ -2764,8 +2970,7 @@ Yêu cầu API:
 | `::sign_session` | `(&mut self, constitution: &PentestConstitution, session: &str) -> String` | Ký phiên bằng hiến pháp, trả chữ ký |
 | `::status` | `(&self) -> VaultStatus` | Tổng hợp trạng thái kho bằng chứng |
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 7 — Lời giải</b></summary>
 
 ```rust
 /// Trạng thái tổng hợp của kho bằng chứng.
@@ -2852,8 +3057,7 @@ Trong hệ thống thật, bạn không nên tin tuyệt đối vào báo cáo c
 
 Yêu cầu đầu ra: một `WatchdogReport` gồm số điều kiện đạt, số điều kiện không đạt, và danh sách thông điệp giải thích.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 8 — Lời giải</b></summary>
 
 ```rust
 /// Bảng báo cáo của giám sát độc lập.
@@ -2936,6 +3140,7 @@ fn test_watchdog_passes_on_healthy_run() {
     let audit = Watchdog::audit(&report);
     assert_eq!(audit.checks_failed, 0);
     assert_eq!(audit.checks_passed, 5);
+    assert!(audit.messages.is_empty());
 }
 ```
 

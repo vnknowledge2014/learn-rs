@@ -19,13 +19,13 @@ Câu trả lời nằm ở sự kết hợp giữa tư duy đại số từ Chư
 
 Sau khi hoàn thành chương này, bạn có thể:
 
-1. Dựng kho lưu trữ đa kiểu phản ứng không `unsafe` gồm `Slot<T>` (`AtomicUsize` + `PhantomData<fn(T) -> T>`), `Tracked<T>`, `ReadTracker` theo dõi `presence`, `StateSlots` hỗ trợ `get_two_mut` bằng `split_at_mut`, và bộ nhớ đệm `Memo<T>` gắn khóa `transcript_version: u64`.
-2. Cài đặt thuật toán sắp xếp tô-pô Kahn tổng quát `topo_sort_graph` dùng `BTreeSet` (độc lập với thứ tự đăng ký) cùng trình dựng Typestate `KernelBuilder<S, Unbuilt>` → `Kernel<S>` qua 4 pha `Ingest -> Derive -> React -> Persist`, loại bỏ xung đột tách mượn `&mut S` nhờ nhân bản `Arc<Schedule<S>>` trong O(1).
-3. Xây dựng máy trạng thái `OverlayStack` (`OverlayState::{Empty, Active}`) ngăn trạng thái rỗng bất hợp lệ, bảo toàn rào cản `dismiss_on_escape: false`, trả tiêu điểm từ trên xuống khi `ClearKind`, và đồng bộ với `OverlayDispatcher` sắp xếp Kahn trên 10 tầng hiển thị, 4 dải phím và 4 dải Escape.
-4. Dùng thẻ đơn điệu `Seq`/`Attempt` để loại bỏ phản hồi quá hạn trong máy 4 trạng thái `PromptQueue` (`Idle`, `Editing`, `Mutating`, `EditingWhileMutating`), bảo toàn bản nháp `stash` và khôi phục `Undo` khi mất đồng bộ (`doubt`).
-5. Cài đặt máy bền vững `WriteBehind<K, V>` chứng minh **luật `Drop` không hồi sinh** khi xả đĩa thất bại và lùi lũy thừa trần `64x` (`2^min(failures, 6)`).
-6. Xây dựng DSL UI sinh `mini-rune-parts` 18 thành phần kèm bộ kiểm tra ngân sách `BudgetProfile` và phép gấp tổng quát `fold_outline<A>` (Catamorphism) xuất đồng thời ra bản xem hộp Unicode/ANSI và HTML ngữ nghĩa.
-7. Thiết kế `ContractSpec` (`Compat::{Compatible, TooOld, TooNew}`), `CommandRegistry<S>` theo luật Monoid trên `OrderSlot`, và các trait `&dyn *Host` an toàn đối tượng, rồi vận hành toàn bộ qua trình mô phỏng headless `DriveRunner`.
+1. Dựng kho phản ứng không `unsafe` gồm `Slot<T>`, `Tracked<T>`, `ReadTracker` theo dõi `presence`, `get_two_mut` dùng `split_at_mut` và `Memo<T>`.
+2. Cài đặt thuật toán Kahn `topo_sort_graph` trên `BTreeSet` và Typestate `KernelBuilder<S, Unbuilt>` chạy 4 pha qua `Arc<Schedule<S>>`.
+3. Xây dựng `OverlayStack` (`Empty | Active`) bảo toàn rào cản Escape, trả tiêu điểm khi `ClearKind`, đồng bộ cùng `OverlayDispatcher`.
+4. Dùng thẻ đơn điệu `Seq`/`Attempt` loại phản hồi quá hạn trong `PromptQueue` 4 trạng thái và hồi phục `Undo` qua `doubt`.
+5. Cài đặt máy bền vững `WriteBehind<K, V>` chứng minh luật `Drop` không hồi sinh và backoff lũy thừa trần `64x`.
+6. Xây dựng DSL UI `mini-rune-parts` 18 phần tử với `BudgetProfile` và phép gấp `fold_outline<A>` xuất ANSI lẫn HTML.
+7. Thiết kế `ContractSpec`, `CommandRegistry<S>` Monoid trên `OrderSlot`, trait `&dyn *Host` và kiểm thử qua `DriveRunner`.
 
 ---
 
@@ -138,16 +138,29 @@ Toàn bộ triển khai đầy đủ nằm trong một tệp duy nhất [`code/c
 
 ### Bước 1: Kho trạng thái phản ứng không `unsafe` (`StateSlots`, `Tracked<T>`, `Memo<T>`)
 
+*(Trong `code/ch115/src/main.rs`: Bước 1, dòng 29–628.)*
+
 `Tracked<T>` bọc giá trị cùng `id: u32` và `version: Cell<u64>`. Khi đọc qua `ReadTracker::record`, hệ thống lưu lại cặp `(id, version)`. Thậm chí khi một vùng giao diện gọi `try_get_tracked` lên một khe chưa tồn tại, `StateSlots` vẫn ghi nhận đọc vào ô `presence: Tracked<()>`: ngay khoảnh khắc khe đó được `insert` về sau, `Tracked::touch(&self.presence)` nhảy số và đánh dấu tập đọc bị cũ (`is_stale == true`).
 
-Để sửa đồng thời hai khe phân biệt mà không đụng `unsafe`, `StateSlots::get_two_mut` tính hai chỉ số `ia` và `ib`, loại trường hợp `ia == ib` bằng `Err(SlotError::DuplicateTwoMut)`, rồi dùng `self.entries.split_at_mut(...)` tách lát cắt làm hai nửa không giao nhau. Cuối cùng, `Memo<T>` chỉ thực thi closure `compute` khi `cached_version != Some(transcript_version)`.
+Vết thực thi cơ học của cơ chế phát hiện vắng mặt → hiện diện qua `presence`:
+
+```text
+  ReadTracker rỗng         ──try_get_tracked(&SLOT_B)──▶  chưa có entries[idx]
+                                                           └─ ghi (presence.id, v=0) vào reads
+  slots.insert(&SLOT_B, v) ──entries[idx] = Some(...)──▶  Tracked::touch(&self.presence) (v: 0 -> 1)
+  tracker.is_stale(&slots) ──so sánh 1 != 0           ──▶  true (tự làm mới khi khe mới ra đời!)
+```
+
+Để sửa đồng thời hai khe phân biệt mà không đụng `unsafe`, `StateSlots::get_two_mut` tính hai chỉ số `ia` và `ib`, loại trường hợp `ia == ib` bằng `Err(SlotError::DuplicateTwoMut { index: ia })`, rồi dùng `self.entries.split_at_mut(...)` tách lát cắt làm hai nửa không giao nhau (tùy `ia < ib` hay `ia > ib` để tách đúng phần tử biên vào nửa phải). Cuối cùng, `Memo<T>` chỉ thực thi closure `compute` khi `cached_version != Some(transcript_version)`, giúp bảng dòng thời gian giữ chi phí `O(1)` giữa các nhịp tick không có tin nhắn mới.
 
 ### Bước 2: `topo_sort_graph` (Kahn + `BTreeSet`) & Typestate `KernelBuilder<S, Unbuilt>`
+
+*(Trong `code/ch115/src/main.rs`: Bước 2, dòng 629–1471.)*
 
 Hàm tổng quát `topo_sort_graph(nodes, num_groups)` gom toàn bộ logic kiểm tra đồ thị phụ thuộc một lần cho cả lịch trình 4 pha lẫn 3 đồ thị của `OverlayDispatcher`:
 
 ```rust
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 pub fn demo_kahn_tie_break(names: &[&'static str]) -> Vec<&'static str> {
     let ready: BTreeSet<(usize, &'static str)> =
@@ -162,40 +175,89 @@ fn main() {
 }
 ```
 
-Khi `KernelBuilder<S, Unbuilt>::build()` chạy, nó kiểm tra 5 điều kiện lỗi ngay trước tick đầu tiên:
+Khi `KernelBuilder<S, Unbuilt>::build()` chạy, nó ánh xạ từng `(Phase, stage_name)` sang chỉ số nhóm `group_rank` tăng dần từ `Ingest` → `Derive` → `React` → `Persist`, rồi đưa toàn bộ hệ thống vào `topo_sort_graph` để kiểm tra 5 điều kiện lỗi ngay trước tick đầu tiên:
 1. Trùng tên `Stage` (`DuplicateStage`) hoặc `System` trỏ công đoạn chưa khai báo (`UndeclaredStage`).
 2. Trùng tên `System` (`TopoError::DuplicateNode`).
 3. Tự phụ thuộc chính mình (`TopoError::SelfDependency`) hoặc phụ thuộc hệ thống không tồn tại (`TopoError::MissingDependency`).
 4. Cạnh `.after(...)` trỏ ngược tới công đoạn hoặc pha chạy sau (`TopoError::BackwardDependency`), ví dụ hệ thống ở `Phase::Ingest` đòi chạy sau hệ thống ở `Phase::React`.
 5. Chu trình nhiều nút trong cùng một `(Phase, Stage)` (`TopoError::Cycle`).
 
-Nhờ đóng gói lịch trình đã kiểm chứng vào `Arc<Schedule<S>>` trong `LifecycleScheduler<S>`, vòng lặp frame trên `AppState` chỉ cần một dòng:
+Nhờ đóng gói lịch trình đã kiểm chứng vào `Arc<Schedule<S>>` trong `LifecycleScheduler<S>`, vòng lặp frame trên `AppState` chỉ cần một dòng (nhân bản bộ đếm tham chiếu `O(1)`, dứt điểm xung đột mượn `&self.scheduler` và `&mut self`):
 
 ```text
 let sched = self.scheduler.clone(); // tăng refcount O(1), không mượn `self`
 sched.run_all(self, now_ms)         // tự do truyền `&mut self` vào mọi SystemFn!
 ```
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba câu hỏi nền tảng về `StateSlots`, `topo_sort_graph` và `KernelBuilder`:
+1. Vì sao `Slot<T>` dùng `PhantomData<fn(T) -> T>` thay vì `PhantomData<T>` khi khai báo `static UI_SLOT: Slot<Rc<RefCell<u32>>> = Slot::new();`, và `tracker.is_stale(&slots)` trả về giá trị gì ngay sau `try_get_tracked(&SLOT_B)` rồi ngay sau `slots.insert(&SLOT_B, ...)`?
+2. Trong `KernelBuilder<S, Unbuilt>::build()`, nếu hệ thống `"sys.early"` đặt ở `Phase::Ingest` gọi `.after("sys.late")` với `"sys.late"` nằm ở `Phase::React`, hàm `topo_sort_graph` báo lỗi biến thể nào, và vì sao?
+3. Nếu bỏ qua bước `.clone()` trên `Arc<Schedule<S>>` và viết `self.scheduler.run_all(self, now_ms)` trực tiếp trong `AppState::tick(&mut self, ...)`, trình biên dịch Rust sẽ từ chối với lỗi mượn nào?
+
+- **Phân tích:**
+  1. Nếu dùng `PhantomData<T>`, Rust suy diễn `Slot<T>` chỉ `Sync` khi `T: Sync` — khiến `static` chứa `Rc<RefCell<_>>` thất bại ngay lúc biên dịch (`E0277`), đồng thời `T` sẽ bị hiệp biến. `PhantomData<fn(T) -> T>` vừa ép bất biến theo `T`, vừa luôn `Send + Sync` vì con trỏ hàm bất biến và không sở hữu giá trị `T`. Với `try_get_tracked(&SLOT_B)` khi khe chưa tồn tại, `ReadTracker` ghi `(presence_id, v0)` nên `is_stale == false`; ngay khi `slots.insert(&SLOT_B, ...)` cấp phát khe mới, `Tracked::touch(&self.presence)` tăng lên `v0 + 1`, khiến `is_stale(&slots)` lập tức thành `true`.
+  2. Hệ thống ở `Phase::Ingest` có `node_rank` nhỏ hơn `dep_rank` của `Phase::React` (`dep_rank > node.group_rank`), nên `topo_sort_graph` chặn ngay bằng `Err(TopoError::BackwardDependency { node: "sys.early", dep: "sys.late", .. })` bọc trong `KernelBuildError::Topo(...)`. Quy tắc này bảo đảm phụ thuộc không bao giờ kéo ngược dòng dữ liệu 4 pha.
+  3. Biểu thức `self.scheduler` giữ một mượn bất biến (`&self.scheduler`) xuyên suốt lời gọi `run_all`, trong khi tham số đầu tiên lại đòi truyền `&mut self` (bao phủ cả trường `scheduler` bên trong `AppState`), gây lỗi **`E0502`** (*cannot borrow `*self` as mutable because it is also borrowed as immutable*). Nhân bản `Arc<Schedule<S>>` tách rời vòng đời của lịch trình khỏi `self` chỉ bằng một phép tăng atomic refcount.
+</details>
+
 ### Bước 3: Máy trạng thái `OverlayStack` & `OverlayDispatcher` sắp xếp Kahn
+
+*(Trong `code/ch115/src/main.rs`: Bước 3, dòng 1472–2317.)*
 
 `OverlayStack::step` xử lý 4 sự kiện trên `OverlayState::{Empty, Active(Vec<OverlayEntry>)}`:
 - `Push(entry)`: loại bản cũ cùng `id` (nếu có) rồi đẩy lên đỉnh để tránh nhân đôi hộp thoại.
 - `Escape`: kiểm tra lớp đỉnh `entries.last()`. Nếu `dismiss_on_escape == false`, hàm trả ngay `vec![OverlayEffect::Blocked { id }]` và **không** xuyên xuống các lớp bên dưới. Ngược lại, nó bật lớp đỉnh ra và phát `OverlayEffect::Dismissed { id, restore_focus }`.
 - `Close(id)` và `ClearKind(kind)`: gỡ bỏ các lớp tương ứng; riêng `ClearKind` đảo chiều danh sách hiệu ứng (`effects.reverse()`) để lớp nằm trên cùng trả lại tiêu điểm trước lớp nằm dưới, đồng thời tự lật `Active` về `Empty` nếu không còn lớp nào.
 
-`OverlayDispatcher<S>` tận dụng lại chính `topo_sort_graph` cho 3 chiều độc lập: 10 tầng vẽ (`SURFACE_POPOVER` … `TOAST`), 4 dải phím (`POPUP`, `MODAL`, `MID`, `LOW`) với `tie_priority` ưu tiên tầng thị giác cao hơn chạy trước trong cùng dải phím, và 4 dải Escape trang (`CHROME`, `SESSION_ACTION`, `PAGE_POPOVER`, `FALLBACK`).
+```text
+  Empty ──Push(popover, focus="editor")──▶ Active([popover])
+        ──Push(confirm, esc=false)      ──▶ Active([popover, confirm])
+        ──Escape                        ──▶ Blocked("confirm") [ngăn xếp giữ nguyên!]
+        ──ClearKind(Popover)            ──▶ Active([confirm]) + Dismissed("popover", "editor")
+        ──Close("confirm")              ──▶ Empty             + Dismissed("confirm", None)
+```
+
+`OverlayDispatcher<S>` tận dụng lại chính `topo_sort_graph` cho 3 chiều độc lập: 10 tầng vẽ (`SURFACE_POPOVER` đến `TOAST`), 4 dải phím (`POPUP`, `MODAL`, `MID`, `LOW`) với `tie_priority = usize::MAX - 1 - r` ưu tiên tầng thị giác cao hơn chạy trước trong cùng dải phím, và 4 dải Escape trang (`CHROME`, `SESSION_ACTION`, `PAGE_POPOVER`, `FALLBACK`).
 
 ### Bước 4: `Seq`/`Attempt` & Máy 4 trạng thái `PromptQueue`
+
+*(Trong `code/ch115/src/main.rs`: Bước 4, dòng 2318–3445.)*
 
 Khi người dùng nhấn sửa một lời nhắc trong hàng đợi (`EditStart`), `PromptQueue` cất bản nháp hiện hành vào `edit.stash` rồi phát `QueueEffect::Load`. Nếu người dùng tiếp tục bấm gửi ngay (`Steer`) hoặc xóa (`Remove`) một dòng khác trong lúc khung soạn thảo vẫn đang mở, máy chuyển từ `Editing` sang `EditingWhileMutating`:
 - Các dòng bị `Steer`/`Remove` ẩn ngay khỏi `PromptQueue::rows()` (lạc quan) và sau khi máy chủ xác nhận sẽ nằm trong danh sách bia mộ `gone` tối đa `GONE_SECS = 30.0` giây cho tới khi sự kiện `Synced` đuổi kịp.
 - Nếu phản hồi `Succeeded`/`Failed` mang thẻ `Attempt` cũ hơn `active.attempt`, nó bị bỏ qua không dấu vết.
-- Nếu một thao tác `Edit` hoặc `Reorder` thành công và thay thế ID các dòng sau nó (`moved`), `PromptQueue::advance` tự động ánh xạ lại ID đích của toàn bộ các thao tác `pending` đang chờ phía sau.
+- Nếu một thao tác `Edit` hoặc `Reorder` thành công và thay thế ID các dòng sau nó (`moved`), `PromptQueue::advance` tự động ánh xạ lại ID đích của toàn bộ các thao tác `pending` đang chờ phía sau (và `PromptQueue::origin` truy ngược được ID gốc qua chuỗi thay thế).
 - Nếu thao tác `Undo` bị lỗi mạng (`Failed`), hàng đợi ghi `doubt = Some(Undone { ..., expiry: now + UNDO_DOUBT_SECS })`: ở lần `Synced` tiếp theo, nếu ID đó biến mất khỏi hàng đợi mà `delivered == false` (tức máy chủ thực sự đã hủy lời nhắc trước khi mất kết nối), máy tự động phát `QueueEffect::Merge` để trả nguyên văn lời nhắc đó về khung soạn thảo cho người dùng.
+
+```text
+  Idle ──EditStart(stash)──▶ Editing ──Steer/Remove(Attempt(k))──▶ EditingWhileMutating
+   ▲                            │                                          │
+   │                         EditConfirm                            Succeeded(Attempt(k))
+   │                            ▼                                          ▼
+   └────Synced/Idle─────── Mutating ◀─────── EditCancel / Leave ───────────┘
+                           (lọc mọi gói tin có Attempt != active.attempt)
+```
 
 ### Bước 5: Máy bền vững `WriteBehind<K, V>` & Luật `Drop` không hồi sinh
 
+*(Trong `code/ch115/src/main.rs`: Bước 5, dòng 3446–3859.)*
+
 `WriteBehind` thay `IndexMap` bằng `OrderedMap<K, V>` thuần `std` giữ nguyên thứ tự chèn tất định:
+
+```text
+  Idle ──Set(k,v)──▶ Scheduled { pending, Attempt(1), failures=0 } ──▶ ArmTimer(delay_ms)
+                           │
+                     TimerFired / FlushRequested
+                           ▼
+                     Flushing { in_flight, queued: empty, Attempt(2) }
+                       ├─ Set(k, v_new) ──▶ ghi vào `queued` (hoặc RejectClosed nếu closing)
+                       ├─ Drop(pred)    ──▶ lọc CẢ `in_flight` LẪN `queued`!
+                       └─ WriteFailed   ──▶ in_flight.extend_from(queued) (queued thắng!)
+                                            ├─ rỗng    ──▶ Idle (không retry)
+                                            └─ còn key ──▶ Scheduled(failures + 1, delay * 2^min(f,6))
+```
 
 1. Từ `Idle`, nhận `Set` → cấp `Attempt`, sang `Scheduled` và phát `ArmTimer { delay_ms }`.
 2. Nhận `TimerFired { attempt }` khớp (hoặc `FlushRequested`) → chuyển `pending` sang `in_flight`, tạo `queued` rỗng, sang `Flushing` và phát `[CancelTimer, WriteBatch]`.
@@ -203,27 +265,59 @@ Khi người dùng nhấn sửa một lời nhắc trong hàng đợi (`EditStar
    - `Set { key, value }` mới được ghi vào `queued` (hoặc nhận `RejectClosed` nếu `closing == true`).
    - `Drop(predicate)` **quét đồng thời cả `in_flight` lẫn `queued`**.
    - Nếu `WriteFailed` quay về với `Attempt` khớp: `pending` mới được gộp bằng `in_flight.extend_from(queued)` — vì thế **mọi khóa mới ghi trong `queued` thắng bản cũ trong `in_flight`**, và **mọi khóa đã bị `Drop` đều không còn trong cả hai bộ đệm nên tuyệt đối không thể hồi sinh**. Nếu `pending` rỗng sau khi gộp, máy về thẳng `Idle` mà không đặt lịch thử lại vô ích.
-   - Độ trễ thử lại tăng gấp đôi mỗi lần lỗi và bị chặn trần tại `MAX_RETRY_EXPONENT = 6` (`delay_ms * 2^min(failures, 6)` = `64x`).
+   - Độ trễ thử lại tăng gấp đôi mỗi lần lỗi và bị chặn trần tại `MAX_RETRY_EXPONENT = 6` (`delay_ms * (1u64 << failures.min(6))`, tương đương `64x`).
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Theo dấu tuần tự ba kịch bản trên `OverlayStack`, `PromptQueue` và `WriteBehind`:
+1. Bắt đầu từ `OverlayStack::new()`, lần lượt gửi: `Push(popover, dismiss_on_escape=true, return_focus="editor")`, `Push(dialog, dismiss_on_escape=false)`, `Escape`, `ClearKind(OverlayKind::Popover)`, và `Close("dialog")`. Ở mỗi bước, trạng thái `OverlayState` và danh sách `OverlayEffect` phát ra là gì?
+2. Trên `PromptQueue`, người dùng đang mở sửa `"q1"` (`EditStart`), bấm gửi `"q2"` (`Steer` sinh `Attempt(1)`). Nếu ngay lúc đó nhận `Succeeded { attempt: Attempt(42), now: 2.0 }` thì trạng thái hàng đợi có đổi không? Khi chuyển sang `UndoRequested` bị `Failed` ở `t = 5.0` rồi nhận `Synced { ids: [], delivered: false }` ở `t = 6.0`, hiệu ứng gì được phát ra?
+3. Với `WriteBehind::new(10)`: gửi `Set("a", "1")`, `Set("b", "1")`, `FlushRequested`, giữa chừng gửi `Set("a", "2")` và `Drop(|k, _| k == "b")`, rồi phát `WriteFailed` đúng `attempt`. Nội dung `pending` sau lần thất bại thứ nhất và chuỗi `delay_ms` sau 7 lần thất bại liên tiếp là bao nhiêu?
+
+- **Phân tích:**
+  1. `Push(popover)` → `Active([popover])` (`[]`); `Push(dialog)` → `Active([popover, dialog])` (`[]`); `Escape` kiểm tra đỉnh là `dialog` (`dismiss_on_escape == false`) nên trả `[Blocked { id: "dialog" }]` và giữ nguyên cả hai lớp; `ClearKind(Popover)` gỡ `popover`, giữ lại `Active([dialog])` và phát `[Dismissed { id: "popover", restore_focus: Some("editor") }]`; cuối cùng `Close("dialog")` làm vector trống nên tự chuyển về `OverlayState::Empty` kèm `[Dismissed { id: "dialog", restore_focus: None }]`.
+  2. Gói `Succeeded { attempt: Attempt(42) }` lệch với `active.attempt` (`Attempt(1)`), nên `PromptQueue` bỏ qua hoàn toàn (`[]`) và vẫn ở `EditingWhileMutating`. Với `UndoRequested` → `Failed`, `PromptQueue` đặt `doubt = Some(Undone { id: "q1", .. })`; ở lần `Synced { ids: [], delivered: false }`, vì `"q1"` không còn trong `ids` và `delivered == false` (nghĩa là lệnh hủy đã thành công ở máy chủ trước khi mất kết nối), máy xóa `doubt` và phát `[QueueEffect::Merge { text, files }]` để trả nội dung về khung soạn thảo.
+  3. Khi `WriteFailed` về ở `Flushing`, `Drop` đã xóa `"b"` khỏi cả `in_flight` lẫn `queued` nên `"b"` không hồi sinh; `in_flight.extend_from(queued)` ghi đè `"a"` thành `"2"`, cho `pending = [("a", "2")]`. Chuỗi `delay_ms` qua 7 lần thất bại liên tiếp (`failures = 0..=6`) với trần `MAX_RETRY_EXPONENT = 6` là `10, 20, 40, 80, 160, 320, 640` ms (và giữ nguyên trần `640` ms = `64x` cho mọi lần lỗi tiếp theo).
+</details>
 
 ### Bước 6: `mini-rune-parts` — Parser 18 thành phần, `BudgetProfile` & Catamorphism `fold_outline`
 
+*(Trong `code/ch115/src/main.rs`: Bước 6, dòng 3860–4854.)*
+
 Thay vì để LLM tự sinh mã CSS/DOM dễ vỡ giao diện, `mini-rune-parts` cung cấp một ngữ pháp thụt lề 2 dấu cách với 18 phần tử trong `CATALOG`. Bộ phân tích `parse_outline` không bao giờ panic ngay cả khi văn bản đang stream dở (`parse_note(src, true)`). Trước khi hiển thị, `check_outline(&src, &BudgetProfile::CARD)` phát hiện và gợi ý sửa trực tiếp cho tác tử:
 - Thụt lề bằng tab hoặc số lẻ dấu cách.
-- Tên thành phần sai chính tả (`buton` → `did you mean 'button'?` qua khoảng cách Levenshtein + bảng bí danh).
-- `say` chứa phần tử con khác `tools`, hoặc thành phần lá chứa con bên dưới.
-- Vượt trần độ sâu khung (`depth`), số dòng (`nodes`), số từ mỗi dòng (`leaf_words`) hay tổng số từ (`words`).
+- Tên thành phần sai chính tả (`buton` → `did you mean 'button'?` qua khoảng cách Levenshtein + bảng bí danh trong `unknown_part_msg`).
+- `say` chứa phần tử con khác `tools` (`Kids::Only(&["tools"])`), hoặc thành phần lá (`Kids::None`) chứa con bên dưới.
+- Vượt trần độ sâu khung (`depth = 3` trên `CARD`), số dòng (`nodes = 60`), số từ mỗi dòng (`leaf_words = 22`) hay tổng số từ (`words = Some(150)`).
 
-Sau khi qua kiểm tra, phép gấp tổng quát `fold_outline<A>(nodes, &impl OutlineAlgebra<A>)` duyệt cây AST đúng một lần và biến đổi qua hai đại số đích độc lập: `AnsiBoxAlgebra` (khung vẽ hộp Unicode + màu sắc ANSI `Tone`) và `SemanticHtmlAlgebra` (xuất HTML chuẩn lớp `rp-*` có `html_escape` an toàn).
+Sau khi qua kiểm tra, phép gấp tổng quát `fold_outline<A>(nodes, &impl OutlineAlgebra<A>)` duyệt cây AST đúng một lần (F-Algebra gồm `fold_node` và `combine_roots`) và biến đổi qua hai đại số đích độc lập: `AnsiBoxAlgebra` (khung vẽ hộp Unicode + màu sắc ANSI `Tone`, dùng `strip_ansi_len` để căn lề cột không bị lệch vì chuỗi `\x1b[...m`) và `SemanticHtmlAlgebra` (xuất HTML chuẩn lớp `rp-*` có `html_escape` an toàn).
 
 ### Bước 7: `ContractSpec`, `CommandRegistry<S>` Monoid & `*Host` an toàn đối tượng
 
-`ContractSpec::opencode_v1_19()` mô tả hợp đồng phiên bản `1.19` gồm token ngữ nghĩa có `since`/`fallback`, dịch vụ máy chủ và 5 loại `ContributionKind`. Hàm `check_compat` phân định rõ `Compat::TooOld` (major quá cũ), `Compat::Compatible` (cùng major và `minor <= host.minor`) và `Compat::TooNew`.
+*(Trong `code/ch115/src/main.rs`: Bước 7, dòng 4855–5455.)*
 
-Ở tầng lệnh shell, `CommandRegistry<S>` đóng vai trò một **Vị nhóm (Monoid) có thứ tự** trên `OrderSlot { order, source, id }`: phần tử đơn vị `CommandRegistry::empty()` và phép kết hợp `merge` giữ tổng thứ tự `(order, id)` bất biến trước thứ tự ghép giữa các lệnh Rust và các lệnh từ script plugin, đồng thời từ chối mọi xung đột ID hoặc khe thứ tự. Trong khi đó, các feature đọc ghi trạng thái shell thông qua các trait `&dyn AppEnv`, `&mut dyn AppFeedback`, `&mut dyn AppOverlays` và `&dyn McpHost` để giữ chi phí đơn hình hóa bằng 0.
+`ContractSpec::opencode_v1_19()` mô tả hợp đồng phiên bản `1.19` (`min_supported = 1.0`) gồm 9 token ngữ nghĩa có `since`/`fallback`, 8 dịch vụ máy chủ và 5 loại `ContributionKind`. Hàm `check_compat` phân định rõ `Compat::TooOld` (`target.major < min_supported.major`), `Compat::Compatible` (cùng major và `minor <= host.minor`) và `Compat::TooNew`. Khi thẩm định `PluginManifest`, `validate_manifest` kiểm tra thêm `t.since <= manifest.contract` và `s.since <= manifest.contract` để chặn plugin khai báo phiên bản `1.10` nhưng đòi dùng token ra mắt ở `1.15` (`markdown-code`).
+
+Ở tầng lệnh shell, `CommandRegistry<S>` đóng vai trò một **Vị nhóm (Monoid) có thứ tự** trên `OrderSlot { order, source, id }`: phần tử đơn vị `CommandRegistry::empty()` và phép kết hợp `merge` giữ tổng thứ tự `(order, id, source)` bất biến trước thứ tự ghép giữa các lệnh Rust và các lệnh từ script plugin, đồng thời từ chối mọi xung đột `DuplicateId` hoặc `DuplicateOrderSlot`. Trong khi đó, các feature đọc ghi trạng thái shell thông qua các trait `&dyn AppEnv`, `&mut dyn AppFeedback`, `&mut dyn AppOverlays` và `McpHost: AppEnv + AppFeedback + AppOverlays` để giữ chi phí đơn hình hóa ở binary chính bằng `0`.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Kiểm tra nhanh ba thiết kế then chốt của `mini-rune-parts`, `ContractSpec` và `CommandRegistry`:
+1. Vì sao `check_outline` cho phép `"say agent: ok\n  tools kernel"` nhưng lại báo lỗi cho `"say agent: ok\n  text extra"`, và trong `AnsiBoxAlgebra { styled_ansi: true }`, hàm `strip_ansi_len` giải quyết vấn đề gì khi vẽ viền hộp `┌─ ... ─┐`?
+2. Với `ContractSpec::opencode_v1_19()`, kết quả của `validate_manifest` ra sao khi một plugin khai báo `contract = 1.10` và yêu cầu token `"markdown-code"` (`since: 1.15, fallback: Some("text-interactive")`), so với khi đổi sang `contract = 1.15`?
+3. Nếu bỏ kiểm tra `DuplicateOrderSlot` trong `CommandRegistry::register` hoặc đổi `&dyn McpHost` sang tham số generic `<H: McpHost>` ở mọi hàm tính năng, hậu quả kiến trúc nào xảy ra?
+
+- **Phân tích:**
+  1. Trong `CATALOG`, `"say"` là mục duy nhất mang quy tắc `Kids::Only(&["tools"])`, nên mọi nhánh con khác `"tools"` đều bị `check_walk` gắn lỗi `` `say` takes only `tools` under it ``. Khi `styled_ansi: true`, chuỗi dòng có thêm mã thoát màu dạng `\x1b[32m...\x1b[0m` chiếm thêm byte/ký tự nhưng hiển thị trên màn hình bằng `0` cột; `strip_ansi_len` bỏ qua đoạn ESC–`m` để tính đúng bề rộng hiển thị thực khi đệm khoảng trắng trước `│`.
+  2. Dù `1.10` đạt `Compat::Compatible` với máy chủ `1.19`, `validate_manifest` kiểm tra điều kiện `t.since <= manifest.contract`; vì `1.15 > 1.10`, nó trả `Err(ContractError::UnknownToken { token: "markdown-code", .. })` (buộc plugin `1.10` dùng token tương thích cũ hoặc `fallback` `"text-interactive"`). Nâng `contract` lên `1.15` thỏa mãn `1.15 <= 1.15` và vượt qua kiểm chứng.
+  3. Nếu cho phép trùng `OrderSlot.order` giữa hai tính năng, phép gộp lệnh phụ thuộc vào tên `id` hoặc thứ tự nạp khi xuất hiện khe bằng nhau — làm mất tính tường minh của vị trí trên bảng lệnh. Còn nếu dùng `<H: McpHost>` thay cho `&dyn McpHost`, toàn bộ 25+ feature sẽ bị trình biên dịch nhân bản mã máy (monomorphization bloat) theo kiểu shell cụ thể `AppState`, làm phình kích thước binary và thời gian biên dịch.
+</details>
 
 ### Bước 8: Chạy trình giả lập Headless `DriveRunner` (`cargo run`)
 
-Khi chạy thử trực tiếp kịch bản end-to-end tích hợp cả 8 bước qua `DriveRunner` và `VirtualClock`:
+*(Trong `code/ch115/src/main.rs`: Bước 8, dòng 5456–6433; kiểm thử dòng 6435–7801.)*
+
+Khi chạy thử trực tiếp kịch bản end-to-end tích hợp cả 8 bước qua `DriveRunner` và `VirtualClock` (trong workspace Cargo hoặc biên dịch đơn lẻ bằng `rustc --edition 2024`):
 
 ```bash
 cargo run --manifest-path code/Cargo.toml -p ch115 --locked
@@ -264,7 +358,116 @@ cargo test --manifest-path code/Cargo.toml -p ch115 --locked
 
 ---
 
-## 7. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp
+## 7. Đối chiếu liên ngôn ngữ, kiến trúc & chuẩn mực *Effective Rust*
+
+Việc tái tạo hạt nhân ứng dụng khách `anomalyco/opencode-rune` từ hệ sinh thái JS/WebGPU sang Rust 2024 thuần `std` bộc lộ rõ sự đánh đổi giữa tốc độ phát triển động và các chứng minh an toàn lúc biên dịch:
+
+### 7.1. Bảng đối chiếu liên ngôn ngữ & kiến trúc
+
+| Khía cạnh thiết kế | `C / C++` | `TypeScript / Electron / JS VM` | `Go` | `Rust 2024` (`ch115` thuần `std`) |
+|---|---|---|---|---|
+| **Kho trạng thái đa kiểu** | Con trỏ `void*` ép kiểu thủ công (`reinterpret_cast`), dễ rò rỉ hoặc sai kiểu lúc chạy | `Map<string, any>` / object động; linh hoạt nhưng thiếu kiểm tra kiểu tĩnh khi mở rộng khe | `map[string]any` + type assertion; dễ panic nếu ép sai kiểu hoặc quên khóa `sync.Mutex` | `Slot<T>` (`AtomicUsize` + `PhantomData<fn(T) -> T>`) + `StateSlots::get_two_mut` via `split_at_mut`, `0` dòng `unsafe` |
+| **Lập lịch đa pha & tránh khóa chéo** | Mảng callback + mutex lồng nhau dễ deadlock hoặc chạy sai pha nếu đăng ký đổi thứ tự | Event loop đơn luồng + `Promise`/listener dễ trôi thứ tự khi 30 module cùng đăng ký | Goroutine + channel; `map` duyệt ngẫu nhiên nên thứ tự hook không tất định | `KernelBuilder<S, Unbuilt>` + `topo_sort_graph` trên `BTreeSet`; bọc `Arc<Schedule<S>>` trị dứt điểm xung đột `&mut S` |
+| **Lớp phủ & Hàng đợi bất đồng bộ** | Con trỏ tới nút đang xóa hoặc callback trễ ghi đè biến toàn cục gây UAF | Thư viện UI quản lý bằng cờ boolean lồng nhau; dễ sót rào cản Escape hoặc bị phản hồi mạng cũ đè | Dùng `context.WithCancel`, dễ sót điều kiện đua giữa timer và kết quả mạng cũ | `OverlayState::{Empty, Active}` + `Seq`/`Attempt` đơn điệu + `WriteBehind` quét `Drop` cả `in_flight` lẫn `queued` |
+| **DSL UI sinh & Hợp đồng plugin** | Chuỗi/HTML dựng tay dễ XSS và không có kiểm tra ngân sách trước khi vẽ | React JSX / DOM tự do; LLM dễ làm tràn thẻ hoặc sai tên component | `html/template` hoặc struct cứng, khó vừa xuất ANSI terminal vừa xuất HTML từ một AST | `mini-rune-parts` 18 phần tử + `BudgetProfile` + Catamorphism `fold_outline<A>` (`AnsiBox` + `HTML`) + `ContractSpec` |
+| **Kết nối tính năng với Shell** | Vtable C thủ công dễ lệch ABI; `std::function` cấp phát heap | Duck typing / interface JS; plugin sai chữ ký chỉ nổ lúc gọi | Interface ngầm định; tốt nhưng thiếu liên kết tổng hợp `CommandRegistry` kiểu Monoid | `&dyn AppEnv` / `&dyn McpHost` object-safe (`0` monomorphization bloat) + `CommandRegistry<S>` Monoid trên `OrderSlot` |
+
+### 7.2. Hộp đối mẫu (`❌`) vs chuẩn mực Rust 2024 (*Effective Rust*, `✅`)
+
+Năm cặp đối mẫu dưới đây tổng hợp những bẫy tư duy phổ biến nhất khi thiết kế Client Shell bằng Rust 2024:
+
+**1. `PhantomData<T>` vs `PhantomData<fn(T) -> T>` trên tay cầm `Slot<T>` tĩnh:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: `PhantomData<T>` truyền `Send`/`Sync` từ `T` — khai báo `static` cho kiểu UI đơn luồng lập tức lỗi E0277!
+use std::cell::RefCell;
+use std::marker::PhantomData;
+use std::rc::Rc;
+use std::sync::atomic::AtomicUsize;
+
+struct BadSlot<T>(AtomicUsize, PhantomData<T>);
+static LOCAL_UI: BadSlot<Rc<RefCell<u32>>> = BadSlot(AtomicUsize::new(0), PhantomData);
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: `PhantomData<fn(T) -> T>` vừa bất biến theo `T`, vừa luôn `Send + Sync`!
+use std::cell::RefCell;
+use std::marker::PhantomData;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct GoodSlot<T: 'static>(AtomicUsize, PhantomData<fn(T) -> T>);
+static LOCAL_UI: GoodSlot<Rc<RefCell<u32>>> = GoodSlot(AtomicUsize::new(0), PhantomData);
+
+fn main() {
+    LOCAL_UI.0.store(7, Ordering::Relaxed);
+    assert_eq!(LOCAL_UI.0.load(Ordering::Relaxed), 7);
+}
+```
+
+**2. Mượn `&self.scheduler` trong lúc truyền `&mut self` vs nhân bản `Arc<Schedule<S>>` trong O(1):**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Vừa mượn `&self.scheduler.systems` trong vòng `for`, vừa truyền `&mut self` vào `sys(self)` -> lỗi E0502!
+struct BadApp {
+    systems: Vec<fn(&mut BadApp)>,
+    ticks: u64,
+}
+impl BadApp {
+    fn tick(&mut self) {
+        for f in &self.systems {
+            f(self);
+        }
+    }
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Đặt lịch bất biến trong `Arc<Vec<...>>`, `.clone()` tay cầm trước khi gọi `&mut self`
+use std::sync::Arc;
+
+struct GoodApp {
+    schedule: Arc<Vec<fn(&mut GoodApp)>>,
+    ticks: u64,
+}
+impl GoodApp {
+    fn tick(&mut self) {
+        let sched = self.schedule.clone();
+        for &f in sched.iter() {
+            f(self);
+        }
+    }
+}
+
+fn bump(app: &mut GoodApp) {
+    app.ticks += 1;
+}
+
+fn main() {
+    let mut app = GoodApp {
+        schedule: Arc::new(vec![bump]),
+        ticks: 0,
+    };
+    app.tick();
+    assert_eq!(app.ticks, 1);
+}
+```
+
+**3. Dùng `#[derive(Clone, Copy)]` trên struct mang con trỏ hàm `fn(&S)` vs cài `Clone`/`Copy` thủ công:**
+- ❌ **Đối mẫu**: Gắn `#[derive(Clone, Copy)]` lên `ResolvedRender<S>` hay `SystemEntry<S>` — macro tự chèn điều kiện `where S: Clone + Copy`, khiến `AppState` (chứa `StateSlots` và `PromptQueue` không `Copy`) không thể dựng `OverlayDispatcher<AppState>` (`E0277` / `E0308`).
+- ✅ **Chuẩn mực**: Viết `impl<S> Clone` và `impl<S> Copy` thủ công không ràng buộc `S` (như `SystemEntry<S>` và `ResolvedRender<S>` trong `code/ch115/src/main.rs`), vì con trỏ hàm `fn(&S)` luôn `Copy` với mọi `S`.
+
+**4. Dùng `HashMap` trong đồ thị Kahn / bộ đệm ghi đĩa vs `BTreeSet` & `OrderedMap`:**
+- ❌ **Đối mẫu**: Lưu danh sách nút sẵn sàng của Kahn hoặc tập bản ghi chờ xả đĩa trong `HashMap`/`HashSet` (hạt giống `RandomState` thay đổi theo mỗi lần chạy tiến trình), khiến thứ tự hệ thống hoặc thứ tự batch ghi đĩa trôi không tái lập.
+- ✅ **Chuẩn mực**: Dùng **`BTreeSet<(usize, &'static str)>`** cho `topo_sort_graph` và **`OrderedMap<K, V>`** cho `WriteBehind` để đầu ra trùng nhau từng byte trên mọi hệ điều hành.
+
+**5. Chỉ xóa `pending`/`queued` khi `Drop` và bỏ qua `Attempt` trên phản hồi bất đồng bộ:**
+- ❌ **Đối mẫu**: Khi đang `Flushing`, lệnh `Drop` chỉ lọc trong `queued` (bỏ quên `in_flight`), khiến khóa vừa xóa **hồi sinh** trở lại khi `WriteFailed` gộp lô; hoặc `PromptQueue` xử lý mọi `Succeeded`/`Failed` mà không đối chiếu `Attempt`.
+- ✅ **Chuẩn mực**: Lọc `Drop` trên **cả `in_flight` lẫn `queued`** trước khi `in_flight.extend_from(queued)`, và đóng dấu `Attempt(u64)` đơn điệu ở mọi biên bất đồng bộ.
+
+---
+
+## 8. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp
 
 Để giữ bài học sạch sẽ và có thể chạy lại từng bit trên mọi hệ điều hành mà không cần phần cứng đồ họa, `code/ch115` cố ý đặt ra các giới hạn sau:
 - **Không phụ thuộc GPU / cửa sổ thật:** không dùng `wgpu`, WebGPU hay kết xuất pixel `ui.captureImage`; `DriveRunner` dừng ở mức kiểm chứng cấu trúc ngữ nghĩa `ui.state` và `ui.snapshot`.
@@ -277,23 +480,130 @@ Khi mở rộng lên quy mô production như 65 crates của `anomalyco/opencode
 3. Chạy codegen kiểm tra `--check` trên `contract.json` để chống trôi lệch giữa schema plugin JS và decoder Rust.
 4. Giới hạn kích thước mỗi tệp nguồn viết tay (`<= 800` dòng trên production workspace) và chặn phình to `struct App` nhờ `StateSlots`.
 
+| Mô-đun `ch115` (`std` thuần) | Crate thay thế ở Production | Tương ứng trong `anomalyco/opencode-rune` |
+|---|---|---|
+| `StateSlots`, `KernelBuilder`, `OverlayDispatcher` | `opencode-kernel` + `winit` / WebGPU adapter | `crates/opencode-kernel/src/{lib,slots,scheduler,overlay}.rs` |
+| `PromptQueue` (`Seq`/`Attempt`) | Máy trạng thái async chạy trên `tokio` / HTTP client | `crates/opencode-runtime/src/machines/queue.rs` |
+| `WriteBehind` + `disk_store` | Đĩa thật / SQLite WAL (giữ nguyên máy trạng thái thuần) | `crates/opencode-storage/src/machine/write_behind.rs` |
+| `mini-rune-parts` + `fold_outline` | Renderer WebGPU / TUI / HTML card | `crates/rune-parts/src/{catalog,outline,check,html}.rs` |
+| `ContractSpec` + `CommandRegistry` | `rune-psychoscript` JS VM + `contract.json` codegen | `crates/opencode-plugin-spec/src/{lib,version,commands,host}.rs` |
+| `DriveRunner` + `VirtualClock` | Socket RPC điều khiển headless UI (`OPENCODE_DRIVE`) | `crates/rune-drive/src/{lib,protocol,inspect}.rs` |
+
 ---
 
-## 8. Bảng tra cứu lỗi biên dịch `rustc` / `clippy` & bẫy thiết kế
+## 9. Bảng tra cứu lỗi biên dịch `rustc` (`E0xxx`) & bẫy thiết kế
+
+### 9.1. Bảng mã lỗi `rustc` & bẫy thiết kế tiêu biểu
 
 | Triệu chứng / Mã lỗi | Nguyên nhân gốc rễ | Cách sửa chuẩn Rust 2024 |
 |---|---|---|
-| **`Slot<LocalUi>` không thỏa `Sync` trong `static`** | Dùng `PhantomData<T>` khiến `Slot<T>` kế thừa ràng buộc `Send`/`Sync` từ `T` | Đổi sang `PhantomData<fn(T) -> T>` — bất biến theo `T` và luôn `Send + Sync` |
-| **`E0502` / `E0499` khi `Kernel` nằm bên trong `AppState`** | Mượn `&self.kernel` để chạy hệ thống rồi lại truyền `&mut self` vào chính hệ thống đó | Đặt lịch trình trong `Arc<Schedule<S>>`, `.clone()` tay cầm trong O(1) trước khi gọi `run_all(&mut self, now)` |
-| **`E0599`: `Vec<ResolvedRender<S>>` không `Clone`** | Dùng `#[derive(Clone, Copy)]` trên struct chứa con trỏ hàm `fn(&S)` khiến trình biên dịch đòi `S: Clone + Copy` | Tự cài `impl<S> Clone` và `impl<S> Copy` thủ công không đòi ràng buộc lên `S` |
+| **`E0277`** (`Slot<LocalUi>` không thỏa `Sync` trong `static`) | Dùng `PhantomData<T>` khiến `Slot<T>` kế thừa ràng buộc `Send`/`Sync` từ `T` | Đổi sang `PhantomData<fn(T) -> T>` — bất biến theo `T` và luôn `Send + Sync` |
+| **`E0502` / `E0499`** (khi `Kernel` nằm bên trong `AppState`) | Mượn `&self.scheduler` để chạy hệ thống rồi lại truyền `&mut self` vào chính hệ thống đó | Đặt lịch trình trong `Arc<Schedule<S>>`, `.clone()` tay cầm trong `O(1)` trước khi gọi `run_all(&mut self, now)` |
+| **`E0308` / `E0599`** (`Vec<ResolvedRender<S>>` không `Clone`) | Dùng `#[derive(Clone, Copy)]` trên struct chứa con trỏ hàm `fn(&S)` khiến trình biên dịch đòi `S: Clone + Copy` | Tự cài `impl<S> Clone` và `impl<S> Copy` thủ công không đòi ràng buộc lên `S` |
+| **`E0382`** (`use of moved value: 'builder'`) | Gọi `builder.build()` (tiêu thụ `KernelBuilder<S, Unbuilt>`) rồi tiếp tục dùng `builder` thêm system | Đăng ký mọi `Feature`, `Stage`, `Overlay` xong mới gọi `.build()` một lần ở cuối pha khởi tạo |
 | **`clippy::should_implement_trait` trên `Seq::next`** | Đặt tên method là `pub fn next(&mut self) -> Attempt` trùng tên chuẩn `Iterator::next` | Đổi tên thành `pub fn next_attempt(&mut self) -> Attempt` để rõ nghĩa và sạch Clippy `-D warnings` |
 | **Phản hồi mạng đến muộn ghi đè thao tác mới** | State machine chỉ kiểm tra trạng thái hiện tại mà không gắn thẻ định danh thế hệ | Đóng dấu `Attempt(u64)` đơn điệu ở mọi hiệu ứng `Run`/`ArmTimer` và bỏ qua mọi sự kiện lệch `Attempt` |
 | **Khóa đã xóa tái xuất hiện sau lỗi ghi đĩa** | Chỉ xóa khóa trong hàng chờ `pending`/`queued` mà quên bộ đệm `in_flight` đang xả | `Drop(predicate)` phải lọc đồng thời cả `in_flight` lẫn `queued` trước khi hợp nhất retry |
 | **`clippy::dead_code` trong crate binary** | Khai báo biến thể enum hoặc hàm `pub` nhưng không gọi ở nhánh `main()` | Gắn vào kịch bản `run_demo_scenario` và các trình điều phối để mọi phần API đều hoạt động thật |
 
+### 9.2. Chẩn đoán đa dòng `rustc --edition 2024` & cách sửa chuẩn
+
+Đoạn mã dưới đây tái hiện đồng thời cặp lỗi kinh điển **`E0277`** (khai báo `static` với `PhantomData<T>`) và **`E0502`** (xung đột tách mượn trên `self.sched`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa):
+use std::cell::RefCell;
+use std::marker::PhantomData;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
+
+struct BadSlot<T>(AtomicUsize, PhantomData<T>);
+static LOCAL: BadSlot<Rc<RefCell<u32>>> = BadSlot(AtomicUsize::new(0), PhantomData);
+
+struct Sched<S>(Vec<fn(&mut S)>);
+struct App {
+    sched: Arc<Sched<App>>,
+    val: u32,
+}
+impl App {
+    fn tick_bad(&mut self) {
+        for f in &self.sched.0 {
+            f(self);
+        }
+    }
+}
+```
+
+Đầu ra chẩn đoán thực tế thu được từ `rustc --edition 2024`:
+
+```text
+error[E0277]: `Rc<RefCell<u32>>` cannot be shared between threads safely
+   --> src/main.rs:8:15
+    |
+  8 | static LOCAL: BadSlot<Rc<RefCell<u32>>> = BadSlot(AtomicUsize::new(0), ...
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^ `Rc<RefCell<u32>>` cannot be shared between threads safely
+    |
+    = help: within `BadSlot<Rc<RefCell<u32>>>`, the trait `Sync` is not implemented for `Rc<RefCell<u32>>`
+note: required because it appears within the type `PhantomData<Rc<RefCell<u32>>>`
+    = note: shared static variables must have a type that implements `Sync`
+
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> src/main.rs:18:13
+   |
+17 |         for f in &self.sched.0 {
+   |                  ------------- immutable borrow occurs here
+18 |             f(self);
+   |             ^^^^^^^ mutable borrow occurs here
+19 |         }
+   |         - immutable borrow later used here
+```
+
+Cách sửa chuẩn Rust 2024 (đổi sang `PhantomData<fn(T) -> T>` và nhân bản `Arc<Sched<App>>` trước vòng lặp):
+
+```rust
+use std::cell::RefCell;
+use std::marker::PhantomData;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+struct GoodSlot<T: 'static>(AtomicUsize, PhantomData<fn(T) -> T>);
+static LOCAL: GoodSlot<Rc<RefCell<u32>>> = GoodSlot(AtomicUsize::new(0), PhantomData);
+
+struct Sched<S>(Vec<fn(&mut S)>);
+struct App {
+    sched: Arc<Sched<App>>,
+    val: u32,
+}
+impl App {
+    fn tick_ok(&mut self) {
+        let sched = self.sched.clone();
+        for &f in &sched.0 {
+            f(self);
+        }
+    }
+}
+
+fn inc(app: &mut App) {
+    app.val += 1;
+}
+
+fn main() {
+    LOCAL.0.store(1, Ordering::Relaxed);
+    let mut app = App {
+        sched: Arc::new(Sched(vec![inc])),
+        val: 0,
+    };
+    app.tick_ok();
+    assert_eq!(LOCAL.0.load(Ordering::Relaxed), 1);
+    assert_eq!(app.val, 1);
+}
+```
+
 ---
 
-## 9. Bài tập thực hành
+## 10. Bài tập thực hành
 
 Mỗi bài tập dưới đây biên dịch trực tiếp cùng `code/ch115/src/main.rs` dưới `rustc --edition 2024`. Hãy thử tự viết trước khi mở phần kiểm tra.
 
@@ -306,13 +616,13 @@ Viết hàm `pub fn exercise_reactive_slots_and_memo()`:
 4. Chèn `42` vào `EX_SLOT_A`, dùng `get_two_mut(&EX_SLOT_A, &EX_SLOT_B)` cộng thêm `8` vào `EX_SLOT_A`, và chứng minh gọi `get_two_mut(&EX_SLOT_A, &EX_SLOT_A)` trả `Err(SlotError::DuplicateTwoMut { .. })`.
 5. Dùng `Memo::new()` với `transcript_version = 10` gọi `get_or_compute` hai lần liên tiếp rồi chuyển sang `11`, xác nhận `computations() == 2` và `hits() == 1`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `slots.try_get_tracked(&EX_SLOT_B, &mut tracker)` để đánh dấu theo dõi `presence` trước khi chèn. Với `Memo`, chỉ tăng tham số phiên bản từ `10` lên `11` ở lần gọi thứ ba để thấy số `hits()` đạt `1`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_reactive_slots_and_memo() {
@@ -360,13 +670,13 @@ Viết hàm `pub fn exercise_kahn_scheduler_and_backward_rejection()`:
 2. Chạy `scheduler.run_all(&mut trace, 1)` và xác nhận `trace == vec!["sys.a", "sys.z", "sys.derive"]`.
 3. Dựng một builder thứ ba có hệ thống ở `Phase::Ingest` gọi `.after("sys.derive")` ở `Phase::Derive`; chứng minh `.build()` từ chối bằng `Err(KernelBuildError::Topo(TopoError::BackwardDependency { .. }))`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Dùng các `fn(&mut Vec<&'static str>, u64) -> bool` nhỏ ghi tên mình vào `Vec` và trả `true`. Kiểm tra hàm trả lỗi bằng `matches!(..., Err(KernelBuildError::Topo(TopoError::BackwardDependency { .. })))`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_kahn_scheduler_and_backward_rejection() {
@@ -434,13 +744,13 @@ Viết hàm `pub fn exercise_overlay_barrier_and_write_behind_drop()`:
 1. Trên `OverlayStack`, đẩy `OverlayEntry::new("menu", OverlayKind::Popover).with_return_focus("editor")` rồi đẩy `OverlayEntry::new("guard", OverlayKind::Dialog).with_dismiss_on_escape(false)`. Xác nhận `OverlayEvent::Escape` trả `vec![OverlayEffect::Blocked { id: "guard" }]`, sau đó `ClearKind(OverlayKind::Popover)` vẫn giữ `"guard"` và trả tiêu điểm `"editor"`.
 2. Trên `WriteBehind::new(25)`, ghi hai khóa `"keep" => "1"` và `"purge" => "1"`, gọi `FlushRequested` để lấy `attempt`, ghi đè `"purge" => "2"` lúc đang flush, gọi `Drop` xóa `"purge"`, rồi gửi `WriteFailed { attempt, error: "io".into() }`. Xác nhận khóa `"purge"` không hồi sinh trong `WriteBehindState::Scheduled` và delay thử lại đầu tiên bằng `25`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Trích `attempt` từ biến thể `WriteBehindEffect::WriteBatch { attempt, .. }` ở phần tử thứ hai của kết quả `FlushRequested`. Dùng `matches!` hoặc `match` trên `wb.state()` để kiểm tra `pending`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_overlay_barrier_and_write_behind_drop() {
@@ -516,13 +826,13 @@ Viết hàm `pub fn exercise_prompt_queue_stale_attempt_and_undo_doubt()`:
 3. Gửi `QueueEvent::Failed` đúng `attempt`, kiểm tra `q.doubted() == Some("p1")`.
 4. Gửi `QueueEvent::Synced { ids: vec![], delivered: false, show: None }` và chứng minh hàng đợi trả `vec![QueueEffect::Merge { text: "deploy".into(), files: vec!["deploy.log".into()] }]` đồng thời xóa trạng thái `doubt`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Nhớ truyền cùng một danh sách `&items` cho cả tham số `rows` và `base_rows` khi hàng chưa bị ẩn. Ở bước `Synced`, mảng `ids` là rỗng biểu thị dòng `p1` đã biến mất ở máy chủ.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_prompt_queue_stale_attempt_and_undo_doubt() {
@@ -606,13 +916,13 @@ Viết hàm `pub fn exercise_rune_parts_catamorphism_and_contract_monoid()`:
 3. Kiểm tra `ContractSpec::opencode_v1_19().check_compat` trả đủ 3 biến thể `Compat::TooOld` (`0.5`), `Compat::Compatible` (`1.10`), `Compat::TooNew` (`1.25`).
 4. Tạo hai `CommandRegistry<u32>` rời rạc (`slot 20` Rust feature và `slot 5` script plugin), chứng minh `merge` với `CommandRegistry::empty()` giữ nguyên thứ tự và kết quả hợp nhất có `ordered_ids() == vec!["plugin.five", "rust.twenty"]`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
 Với `CommandRegistry<u32>`, viết một hàm trợ giúp `fn touch_state(_: &mut u32) {}` bên trong hàm bài tập để truyền vào `CommandEntry::new`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_rune_parts_catamorphism_and_contract_monoid() {
@@ -681,7 +991,7 @@ pub fn exercise_rune_parts_catamorphism_and_contract_monoid() {
 
 ---
 
-## 10. Tóm tắt, Checklist áp dụng & Liên kết
+## 11. Tóm tắt, Checklist áp dụng & Liên kết
 
 - **Tách rời không `unsafe`:** `Slot<T>` (`AtomicUsize` + `PhantomData<fn(T) -> T>`) và `Tracked<T>` (`Cell<u64>`) loại bỏ God-object lẫn split-borrow mà vẫn giữ 0 dòng `unsafe`.
 - **Kiểm chứng lúc build:** `KernelBuilder<S, Unbuilt>` và `OverlayDispatcher<S>` cùng dùng thuật toán Kahn `topo_sort_graph` trên `BTreeSet` để bắt chu trình, thiếu phụ thuộc và cạnh ngược pha ngay khi khởi động.
@@ -690,11 +1000,12 @@ pub fn exercise_rune_parts_catamorphism_and_contract_monoid() {
 
 ### Checklist khi thiết kế Client Shell bằng Rust 2024 + FP
 
-- [ ] Giữ `#![forbid(unsafe_code)]` ở lõi hạt nhân và các máy trạng thái; tránh `Rc`/`RefCell` toàn cục nhờ `Slot<T>` + `Arc<Schedule<S>>`.
-- [ ] Biểu diễn mọi bất biến ngăn xếp/vòng đời bằng ADT đóng (`Empty | Active`, `Idle | Editing | Mutating | EditingWhileMutating`) và Typestate (`Unbuilt`).
-- [ ] Đóng dấu `Attempt(u64)` đơn điệu cho mọi tác vụ bất đồng bộ và kiểm chứng quy tắc không hồi sinh khi có lệnh hủy `Drop`.
-- [ ] Gắn ngân sách tĩnh (`BudgetProfile`) và Catamorphism cho mọi DSL UI do mô hình AI sinh ra trước khi kết xuất.
-- [ ] Xác minh replay tất định qua bộ chạy headless (`DriveRunner`) dùng đồng hồ ảo trước khi kết nối bề mặt đồ họa thật.
+- [x] Giữ `#![forbid(unsafe_code)]` ở lõi hạt nhân và các máy trạng thái; tránh `Rc`/`RefCell` toàn cục nhờ `Slot<T>` + `Arc<Schedule<S>>`.
+- [x] Biểu diễn mọi bất biến ngăn xếp/vòng đời bằng ADT đóng (`Empty | Active`, `Idle | Editing | Mutating | EditingWhileMutating`) và Typestate (`Unbuilt`).
+- [x] Đóng dấu `Attempt(u64)` đơn điệu cho mọi tác vụ bất đồng bộ và kiểm chứng quy tắc không hồi sinh khi có lệnh hủy `Drop`.
+- [x] Gắn ngân sách tĩnh (`BudgetProfile`) và Catamorphism cho mọi DSL UI do mô hình AI sinh ra trước khi kết xuất.
+- [x] Xác minh replay tất định qua bộ chạy headless (`DriveRunner`) dùng đồng hồ ảo trước khi kết nối bề mặt đồ họa thật.
+- [x] Hoàn thiện 3/3 điểm kiểm tra tư duy chủ động, bảng đối chiếu liên ngôn ngữ, hộp đối mẫu Effective Rust (`❌` vs `✅`), bảng tra cứu `rustc` (`E0xxx`) và 5/5 bài tập biên dịch sạch.
 
 ### Nguồn tham khảo kiến trúc
 

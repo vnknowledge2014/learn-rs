@@ -65,9 +65,9 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 | **T20–T25** | `ch68`–`ch85` | Đa số `C`/`D`: `THIN_PROSE`, code dump tới `1.676` dòng, thiếu walkthrough từng bước | `[x]` Hoàn thành SOTA v2 (`ch68`–`ch85` hạng A) |
 | **T26** | `ch86`–`ch91` | `[BBABBA]` + `MD_KATEX` / `WEB_MATH` | `[x]` Hoàn thành SOTA v2 (`ch86`–`ch91` hạng A) |
 | **T27** | `ch92`–`ch97` | `[BAAAAB]` + `WEB_MATH` (`ch92`–`ch97`) | `[x]` Hoàn thành SOTA v2 (`ch92`–`ch97` hạng A) |
-| **T28** | `ch98`–`ch105` | `[BAAAAAAA]` + `MD_KATEX` (`ch100, 101, 104`), khối mã dài `1.346–2.230L` | `[ ]` Chờ |
-| **T29** | `ch106`–`ch112` | `[ABBBBBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
-| **T30** | `ch113`–`ch120` | `[AAABABBB]` thiếu walkthrough từng bước trong Markdown | `[ ]` Chờ |
+| **T28** | `ch98`–`ch105` | `[BAAAAAAA]` + `MD_KATEX` (`ch100, 101, 104`), khối mã dài `1.346–2.230L` | `[x]` Hoàn thành SOTA v2 (`ch98`–`ch105` hạng A) |
+| **T29** | `ch106`–`ch112` | `[ABBBBBB]` thiếu walkthrough từng bước trong Markdown | `[x]` Hoàn thành SOTA v2 (`ch106`–`ch112` hạng A) |
+| **T30** | `ch113`–`ch120` | `[AAABABBB]` thiếu walkthrough từng bước trong Markdown | `[x]` Hoàn thành SOTA v2 (`ch113`–`ch120` hạng A) |
 | **T31** | `ch121`–`ch124` | `[BCCC]` prose ~1.546w; `THIN_PROSE:4`, `NO_WALKTHROUGH:3` | `[x]` Hoàn thành SOTA v2 (`ch121`–`ch124` + Phụ lục A hạng A) |
 
 ---
@@ -109,3 +109,6 @@ Lấy cảm hứng từ các sách mã nguồn mở hàng đầu (*The Rust Prog
 - **Wave 8A — Chủ đề 26–28a (`T26`: `ch86`–`ch91`, `T27`: `ch92`–`ch97`, `T28a`: `ch98`–`ch101`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`16/16` chương)**:
   - **`ch86`** (`8.919w`, `36t`), **`ch87`** (`7.898w`, `42t`), **`ch88`** (`10.145w`, `43t`), **`ch89`** (`7.466w`, `39t`), **`ch90`** (`9.388w`, `56t`), **`ch91`** (`8.644w`, `46t`), **`ch92`** (`6.457w`, `40t`), **`ch93`** (`11.023w`, `45t`), **`ch94`** (`11.294w`, `36t`), **`ch95`** (`9.192w`, `40t`), **`ch96`** (`11.370w`, `47t`), **`ch97`** (`9.570w`, `44t`), **`ch98`** (`9.048w`, `40t`), **`ch99`** (`9.206w`, `42t`), **`ch100`** (`9.307w`, `52t`), **`ch101`** (`12.921w`, `50t`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `201` khối mã, `73` nhóm lời giải, `0` lỗi; `check-katex`: `0`).
   - **Workspace Cargo sau Wave 8A**: **`4.011 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).
+- **Wave 8B — Chủ đề 28b–30 (`T28b`: `ch102`–`ch105`, `T29`: `ch106`–`ch112`, `T30`: `ch113`–`ch120`) — Hoàn thành Chuẩn SOTA Open-Textbook v2 (`19/19` chương)**:
+  - **`ch102`** (`9.726w`, `44t`), **`ch103`** (`12.973w`, `44t`), **`ch104`** (`8.729w`, `54t`), **`ch105`** (`12.093w`, `54t`), **`ch106`** (`8.830w`, `33t`), **`ch107`** (`8.813w`, `41t`), **`ch108`** (`7.376w`, `41t`), **`ch109`** (`7.779w`, `51t`), **`ch110`** (`9.151w`, `56t`), **`ch111`** (`7.868w`, `46t`), **`ch112`** (`8.416w`, `46t`), **`ch113`** (`7.016w`, `45t`), **`ch114`** (`6.465w`, `44t`), **`ch115`** (`6.520w`, `46t`), **`ch116`** (`7.297w`, `45t`), **`ch117`** (`6.167w`, `50t`), **`ch118`** (`7.895w`, `48t`), **`ch119`** (`7.168w`, `46t`), **`ch120`** (`7.065w`, `50t`) — tất cả đạt `0` `allow(dead_code)`, `0` `katex-error`/STE100 lỗi (`check-book-code`: `120` khối mã, `101` nhóm lời giải, `0` lỗi; `check-katex`: `0`; `check-docs`: `124` chương, `129` crate, `0` lỗi).
+  - **Workspace Cargo sau Wave 8B**: **`4.015 passed, 0 failed`** trên `133` bộ kiểm thử (`fmt` & `clippy --locked -- -D warnings` sạch 100%).

@@ -26,8 +26,6 @@
 //! (`MockNetwork`, `MockFilesystem`, `MockShell`, `MockDatabase`) hoặc trên bộ đệm nhị phân
 //! do chính crate tạo ra. Không có kết nối nào tới hệ thống thật ngoài loopback.
 
-#![allow(dead_code)]
-
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -4336,7 +4334,7 @@ khi PoC tương ứng **thực sự chạy được** trên môi trường mô p
                     proof.proof_hash()
                 ));
             } else {
-                out.push_str("_Không tìm thấy bằng chứng khai thác tương ứbo._\n\n");
+                out.push_str("_Không tìm thấy bằng chứng khai thác tương ứng._\n\n");
             }
 
             out.push_str("### Remediation\n\n");
@@ -4354,8 +4352,9 @@ Mức độ nghiêm trọng cao nhất là **{}**.\n\n",
             result
                 .findings
                 .iter()
-                .map(|v| v.severity.label())
+                .map(|v| v.severity)
                 .max()
+                .map(|s| s.label())
                 .unwrap_or("Thông tin")
         ));
         out.push_str(
@@ -5333,6 +5332,7 @@ mod tests {
             assert!(markdown.contains(&vuln.id));
             assert!(markdown.contains(&vuln.cwe));
         }
+        assert!(markdown.contains("Mức độ nghiêm trọng cao nhất là **Nghiêm trọng**"));
         let packaged = reporter.build(&result);
         assert_eq!(packaged.markdown, markdown);
     }

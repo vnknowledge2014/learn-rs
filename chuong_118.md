@@ -10,24 +10,27 @@ Nếu các chương trước xây dựng lõi tác tử lập trình (OpenCode, 
 
 Tại sao một công cụ kiểm toán trang web và GEO lại là bài toán tuyệt vời cho **Rust 2024 + Lập trình hàm (Functional Programming)**?
 
-- Trong `every-app/open-seo`, bản gốc từng dùng trình phân tích DOM đầy đủ (`cheerio`/`parse5`), tiêu tốn bộ nhớ gấp 5–10 lần kích thước HTML gốc và gây tràn bộ nhớ (OOM) trên worker 128 MB khi chạy song song. Giải pháp thực tế là **một máy trạng thái gập một lượt (single-pass `Iterator::fold`)** chỉ giữ vài bộ đếm độ sâu O(1).
-- Quy trình kiểm toán phân tán phải chịu được bước chạy lại (retry) mà không nhân đôi lỗi trong cơ sở dữ liệu — đây chính là động lực trực tiếp cho cấu trúc **Vị nhóm giao hoán lũy đẳng (Commutative Idempotent Monoid)** trên `AuditReport` (kế thừa từ Chương 13–20).
-- Đồ thị chuyển hướng, liên kết gãy và trang mồ côi dễ phát sinh dương tính giả nếu không nắm rõ bất biến tập hợp (loại trừ `noindex`, loại trừ trang 403 WAF, bắt chu trình không đầu, khóa phát hiện trang mồ côi khi phiên crawl chưa hoàn tất).
-- Tính năng **GEO / Share of Voice** đòi hỏi che URL/email mà vẫn bảo toàn vị trí byte gốc trên chuỗi UTF-8 tiếng Việt có dấu, đồng thời phân biệt rạch ròi giữa `None` ("không có dữ liệu") và `Some(0)` ("đo được bằng 0") bằng vị nhóm `NullableSum`.
+**Bộ tách HTML không DOM (`O(1)` bộ nhớ):** Trong `every-app/open-seo`, trình phân tích DOM (`cheerio`/`parse5`) ngốn bộ nhớ gấp 5–10 lần HTML gốc và dễ tràn RAM trên worker 128 MB, nên giải pháp thực tế là máy trạng thái gập một lượt (`Iterator::fold`).
 
-> Tham chiếu liên chương: kiến thức đại số Monoid và *Parse, Don't Validate* nằm ở Chương 18–20; kỹ thuật bóc tách văn bản và chỉ mục tìm kiếm nằm ở Chương 30 và Chương 88. Chương này nâng các nguyên lý đó lên hệ thống kiểm toán web và MCP JSON-RPC hoàn chỉnh.
+**Vị nhóm kiểm toán lũy đẳng (`AuditReport`):** Quy trình kiểm toán phân tán phải chịu được chạy lại (retry) mà không nhân đôi lỗi hoặc trừ điểm sức khỏe hai lần (kế thừa đại số từ [Chương 13–20](chuong_13.md)).
+
+**Đồ thị liên kết giàu bất biến (`SiteGraph`):** Chuyển hướng, liên kết gãy và trang mồ côi dễ phát sinh dương tính giả nếu bỏ sót chu trình không đầu, loại nhầm trang 403 WAF hoặc quét mồ côi khi crawl chưa trọn vẹn.
+
+**GEO giữ offset UTF-8 & `NullableSum`:** Che URL/email trên tiếng Việt có dấu phải bảo toàn byte offset gốc và tách rạch ròi `None` ("không có dữ liệu") khỏi `Some(0)` ("đo được bằng 0").
+
+> Tham chiếu liên chương: kiến thức đại số Monoid và *Parse, Don't Validate* nằm ở [Chương 18–20](chuong_18.md); kỹ thuật bóc tách văn bản và chỉ mục tìm kiếm nằm ở [Chương 30](chuong_30.md) và [Chương 88](chuong_88.md). Chương này nâng các nguyên lý đó lên hệ thống kiểm toán web và MCP JSON-RPC hoàn chỉnh.
 
 ### Mục tiêu học tập
 
 Sau khi hoàn thành chương này, bạn có thể:
 
-1. Xây dựng Newtype `SafePublicUrl` chống giả mạo yêu cầu phía máy chủ (**SSRF**) trên IPv4 riêng tư, CGNAT `100.64.0.0/10`, link-local `169.254.169.254`, IPv6 ánh xạ IPv4 (`::ffff:127.0.0.1`), DNS rebinding, kèm kiểm tra lại ở từng hop redirect và giới hạn phạm vi gửi credential theo host/HTTPS (`CrawlerAccess`).
-2. Cài đặt bộ phân tích `robots.txt` theo chuẩn RFC 9309 (ưu tiên nhóm `OpenSEO-Audit` trên `*`, quy tắc prefix dài nhất, `exclude_paths`) và bộ đọc XML sitemap đệ quy giới hạn độ sâu, số tài liệu và số byte.
-3. Dựng bộ tách token HTML không dựng cây DOM bằng `HtmlTokenIter` và `Iterator::fold` (`AnalyzerAcc`) xử lý đúng `<title>` nằm trong `<svg>`, thẻ `<noscript>`/`<script>`/`<style>`, khoảng trắng quanh thẻ khối, đóng ngầm thẻ `<a>` lồng nhau, đếm từ CJK/tiếng Việt, phát hiện vỏ SPA `javascript_shell`, và ánh xạ vị trí `SourceMap` chính xác theo ký tự UTF-8.
-4. Thiết kế hệ thống 37 biến thể `AuditIssueType`, `AuditReport` thỏa mãn đầy đủ luật Vị nhóm (đồng nhất, kết hợp, giao hoán, lũy đẳng khi retry) cùng `RenderDiff::compare` so sánh HTML thô với DOM sau khi chạy JavaScript.
-5. Cài đặt các bộ phân tích đồ thị `SiteGraph` thuần túy (`find_duplicates`, `find_redirect_chains_and_loops` 2 lượt cho cả chu trình có đầu lẫn không đầu, `find_broken_internal_links` bỏ qua 403 WAF, và `find_orphan_pages` chỉ chạy khi crawl hoàn tất).
-6. Vận hành hàng đợi ưu tiên `FrontierState` (bảo toàn ngân sách chống đói sitemap trước bẫy phân trang vô hạn) và `ThrottleState` xử lý `429 Retry-After` (thử lại tối đa 1 lần mỗi URL, dừng khi 3 URL liên tiếp bị từ chối hoặc quá 2 giờ chờ cộng dồn) dưới dạng hàm thuần túy `(State, Event) -> (State, Vec<Effect>)`.
-7. Triển khai bộ khớp thương hiệu GEO `ai_mention_spans`, tính thị phần tiếng nói với vị nhóm `NullableSum`, và điều phối các công cụ qua bộ định tuyến `dispatch_mcp` cùng trình xuất báo cáo Markdown/HTML tự chứa.
+1. Xây Newtype `SafePublicUrl` chống SSRF từng hop, chặn DNS rebinding và khóa phạm vi credential `CrawlerAccess`.
+2. Cài đặt bộ phân tích `robots.txt` chuẩn RFC 9309 và bộ đọc XML sitemap đệ quy theo ngân sách.
+3. Dựng `HtmlTokenIter` kết hợp `Iterator::fold` không DOM và `SourceMap` ánh xạ dòng/cột ký tự UTF-8.
+4. Thiết kế 37 biến thể `AuditIssueType`, vị nhóm giao hoán lũy đẳng `AuditReport` và `RenderDiff::compare`.
+5. Cài đặt `SiteGraph` bắt trùng lặp, chu trình redirect không đầu, liên kết gãy và trang mồ côi.
+6. Vận hành `FrontierState` chống đói sitemap và `ThrottleState` 429 theo hàm thuần `(State, Event) -> (State, Vec<Effect>)`.
+7. Triển khai GEO `ai_mention_spans`, vị nhóm `NullableSum`, bộ định tuyến `dispatch_mcp` và báo cáo Markdown/HTML tự chứa.
 
 ---
 
@@ -115,6 +118,18 @@ Trong GEO Share of Voice, một đối thủ không có dữ liệu từ nhà cu
 - Nếu ép `Some(0)` thành `None`, đối thủ thực sự bị AI bỏ qua sẽ bị xóa khỏi biểu đồ.
 - Vị nhóm `NullableSum(Option<u64>)` định nghĩa `empty() = NullableSum(None)`, `None ⊕ x = x`, `x ⊕ None = x`, `Some(a) ⊕ Some(b) = Some(a.saturating_add(b))`. Khi tính mẫu số `denominator` của Share of Voice, mọi phần tử `None` tự biến mất một cách tự nhiên qua `fold_monoid` trong khi `Some(0)` vẫn hiện diện trên bảng xếp hạng với `0.0%`.
 
+### 4.5. Bảy bất biến bất khả xâm phạm (`I1`–`I7`)
+
+| # | Bất biến hệ thống | Điểm cưỡng chế trong `code/ch118` |
+|---|---|---|
+| **I1** | URL thô chưa qua lọc SSRF (gồm DNS rebinding, CGNAT, `::ffff:` và mỗi hop `3xx`) không bao giờ đi vào `PageFetcher`; credential chỉ gửi qua HTTPS tới đúng exact-host còn hạn. | `SafePublicUrl::parse` / `parse_crawlable`, `resolve_start_url_redirects`, `crawler_headers_for` |
+| **I2** | Bộ tách HTML không cấp phát cây DOM, giữ trạng thái độ sâu `O(1)` (`suppress_depth`, `noscript_depth`), đóng ngầm thẻ `<a>` và chặn OOM ở `1_000` link/ảnh mỗi trang. | `HtmlTokenIter`, `AnalyzerAcc::step`, `MAX_EXTRACTED_LINKS`, `MAX_EXTRACTED_IMAGES` |
+| **I3** | `AuditReport` thỏa đồng thời 4 luật Vị nhóm (đơn vị, kết hợp, giao hoán, lũy đẳng khi retry) với đồng cấu bất biến `counts().total() == findings().len()`. | `BTreeSet<Finding>` + `AuditReport::from_set` + `Monoid` |
+| **I4** | `SiteGraph` loại bỏ `noindex`/canonicalized khi tìm trùng lặp, bắt đủ chu trình redirect không đầu, loại `FetchClass::Blocked` khỏi link gãy và khóa `OrphanPage` khi crawl chưa hoàn tất. | `SlimPage::is_duplicate_candidate`, `find_redirect_chains_and_loops` 2 lượt, `find_broken_internal_links`, `find_orphan_pages` |
+| **I5** | `FrontierState` không để bẫy phân trang vô hạn đẩy `in_sitemap` ra khỏi ngân sách `max_pages`; `ThrottleState` cho tối đa `1` retry/URL và dừng hẳn khi `3` URL liên tiếp từ chối hoặc vượt `2` giờ chờ. | `step_frontier` (`pending_sitemap <= pages_left_after`), `ThrottleState::on_429` |
+| **I6** | GEO `ai_mention_spans` che URL/email và gập dấu NFC/NFD tiếng Việt mà mọi `TextSpan` luôn cắt trọn vẹn cụm Unicode gốc; `NullableSum` tách biệt `None` với `Some(0)`. | `mask_urls_and_emails`, `fold_diacritics_with_offsets` (`ends.last_mut()`), `NullableSum` |
+| **I7** | Toàn bộ hệ thống dùng `BTreeMap`/`BTreeSet` và `VirtualClock` nên replay khớp từng bit; `dispatch_mcp` chặn thiếu credit JS (`-32001`) trước khi chạy crawl. | `MockSiteFixture`, `dispatch_mcp`, `render_json_rpc_response` |
+
 ---
 
 ## 5. Xây dựng từng bước từ số không (Step 1 → Step 7)
@@ -133,11 +148,16 @@ Toàn bộ triển khai đầy đủ nằm trong một tệp [`code/ch118/src/ma
 
 ### Bước 1: `SafePublicUrl`, `RobotsRules` & Sitemap XML đệ quy
 
-`SafePublicUrl::parse` chuẩn hóa URL, kiểm tra giao thức HTTP(S), từ chối `user:pass@host`, dò `BLOCKED_HOSTS` và hậu tố nội bộ, kiểm tra IPv4/IPv6 (gồm `::ffff:` mapped) rồi đối chiếu toàn bộ bản ghi trả về từ `DnsResolver`. Ở phía discovery, `RobotsRules::parse` giới hạn đầu vào ở `500 KiB` và chọn nhóm `OpenSEO-Audit` nếu xuất hiện thay vì trộn lẫn với nhóm `*`.
+`SafePublicUrl::parse` đi theo quy trình 5 lớp nối tiếp trước khi cấp chứng chỉ Newtype hợp lệ:
+1. **Chuẩn hóa URL (`parse_http_url`):** tự động gắn `https://` nếu thiếu scheme, từ chối mọi giao thức ngoài `http`/`https` (`file://`, `ftp://`), chặn `user:pass@host` (`UrlPolicyError::HasUserInfo`), thu gọn đoạn đường dẫn `.`/`..` qua `normalize_dot_segments` trong khi **giữ nguyên dấu `/` cuối**, lọc bỏ `TRACKING_PARAMS` (`fbclid`, `gclid`, `utm_*`) và sắp xếp tham số query theo thứ tự từ điển.
+2. **Chặn tên miền nội bộ (`check_host_policy`):** từ chối `BLOCKED_HOSTS` (`localhost`, `169.254.169.254`, `metadata.google.internal`, `100.100.100.200`) và hậu tố `.local`, `.internal`, `.localdomain`, `.home.arpa`.
+3. **Kiểm tra dải IP riêng tư (`is_private_ipv4` & `is_private_ipv6`):** chặn RFC 1918 (`10/8`, `172.16/12`, `192.168/16`), loopback (`127/8`, `::1`), CGNAT (`100.64.0.0/10`), benchmark (`198.18.0.0/15`), link-local (`169.254/16`, `fe80::/10`), ULA (`fc00::/7`), multicast và giải mã địa chỉ IPv4 ánh xạ qua `to_ipv4_mapped()` (như `::ffff:127.0.0.1` và `::ffff:7f00:0001`).
+4. **Chống DNS Rebinding & kiểm tra từng hop (`resolve_start_url_redirects`):** nếu hostname không phải IP literal, kiểm tra mọi IP trả về từ `DnsResolver::resolve`; mỗi hop `3xx` tối đa `MAX_DISCOVERY_REDIRECT_HOPS = 5` đều gọi lại `SafePublicUrl::parse(&next_raw, dns)` và `crawler_headers_for` (chỉ gắn header nhạy cảm khi `scheme == "https"`, khớp exact-host không mở rộng `www.`, và `expires_at_ms > now_ms`).
+5. **Khám phá có giới hạn (`RobotsRules` & `discover_urls`):** `RobotsRules::parse` cắt văn bản tối đa `500 KiB` theo ranh giới ký tự UTF-8 (`is_char_boundary`), ưu tiên nhóm `OpenSEO-Audit` thay vì trộn lẫn với `*`, và chọn quy tắc khớp mẫu dài nhất (`Allow` thắng khi cùng độ dài). `discover_urls` duyệt BFS `<sitemapindex>` và `<urlset>` theo trần `SitemapLimits` (`max_depth = 3`, `max_docs = 300`, `max_bytes = 10 MiB`), chỉ giữ URL cùng origin (`is_same_origin`, cho phép `www.` tương đương và nâng cấp `http:80 -> https:443`) và được `robots.is_allowed` cho phép.
 
 ### Bước 2: Streaming `Iterator::fold` qua `HtmlTokenIter` & `SourceMap`
 
-Minh họa ngắn cơ chế không cấp phát cây DOM — `HtmlTokenIter` lướt qua chuỗi thô, chặn thẻ giả nằm trong `<script>` hoặc `<!-- ... -->` và đưa thẳng vào `Iterator::fold`:
+Minh họa ngắn cơ chế không cấp phát cây DOM — `HtmlTokenIter` lướt qua chuỗi thô, bật chế độ `raw_mode` khi gặp `<script>` hoặc `<style>` (chỉ tìm thẻ đóng `</script` / `</style` không phân biệt hoa thường), bỏ qua `<!-- ... -->` và đưa thẳng dòng sự kiện `HtmlEvent<'a>` (`OpenTag`, `CloseTag`, `Text`) vào `Iterator::fold`:
 
 ```rust
 fn count_img_tags_outside_script(html: &str) -> usize {
@@ -180,25 +200,113 @@ fn main() {
 }
 ```
 
+Khi `AnalyzerAcc::step` gập dòng `HtmlEvent`, năm cơ chế bảo vệ vận hành đồng thời ở bộ nhớ `O(1)`:
+- **Chặn rò rỉ thẻ ẩn (`suppress_depth` & `noscript_depth`):** bất kỳ thẻ nào nằm trong `<script>`, `<style>`, `<noscript>`, `<svg>` đều làm tăng `suppress_depth`, nên `<title>Icon</title>` bên trong `<svg>` bị bỏ qua và `<title>` đầu tiên bên ngoài mới trở thành tiêu đề trang kèm `title_pos`.
+- **Khoảng trắng thẻ khối & đóng ngầm `<a>`:** khi mở hoặc đóng thẻ trong `is_block_tag` (`<p>`, `<div>`, `<td>`, `<li>`, `<h1>`–`<h6>`...), `add_visible_text(" ")` chèn một dấu cách để `<p>one</p><p>two</p>` không dính thành `"onetwo"`; còn gặp thẻ `<a>` mới khi đang mở `open_anchor` lập tức gọi `close_anchor()` trước khi mở neo tiếp theo.
+- **Giới hạn chống OOM & `javascript_shell`:** dừng thu thập ở `1_000` liên kết (`links_by_target` khử trùng lặp giữ nguyên thứ tự `link_order`) và `1_000` ảnh; chỉ đánh dấu `javascript_shell = true` khi hội đủ cả 6 điều kiện: thấy `#root`/`#app`/`#__next`/`#__nuxt`/`<app-root>` ngoài `<head>`, có `<script>` thực thi, `word_count < 20`, không có heading, không có link và không có ảnh.
+- **Đếm từ CJK/SEA & `SourceMap`:** `count_words_multilingual` tách các chuỗi chữ không khoảng trắng (CJK, Hiragana, Katakana, Thái, Lào, Khmer, Myanmar) thành từ ước lượng `spaceless_run.div_ceil(2)` xen kẽ từ Latin; `SourceMap::position(offset)` lùi `offset` về ranh giới UTF-8 hợp lệ, tìm dòng bằng `line_starts.partition_point(|&s| s <= safe_offset)` rồi đếm cột bằng `.chars().count() + 1`.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba tình huống ở Bước 1 và Bước 2:
+1. Với `CrawlerAccess { host: "shop.example", headers: {"signature": "s1"}, expires_at_ms: Some(5_000) }`, nếu hop 1 là `https://shop.example/start` chuyển hướng 301 sang `https://www.shop.example/` tại `now_ms = 2_000`, hàm `is_same_origin` và `crawler_headers_for` ứng xử khác nhau thế nào? Và điều gì xảy ra nếu `resolve_url("/path/", Some("https://shop.example/"), false)` tự cắt dấu `/` cuối?
+2. Theo dõi trạng thái `AnalyzerAcc` qua chuỗi HTML sau: `<head><svg><title>Icon</title></svg><title>Main &amp; Co</title></head><body><noscript><p>JS off</p></noscript><p>A</p><p>B</p><a href="/x">First<a href="/y" rel="nofollow">Second</a></body>`. Kết quả `title`, `body_text` và `links` thu được là gì?
+3. Trên chuỗi nguồn `"héllo <h1>Xin</h1>"` (chỉ 1 dòng, `'é'` chiếm 2 byte UTF-8), `SourceMap::tag_offsets("h1")` trả offset byte bằng `9`. Gọi `map.position(9)` và `map.position(2)` (đúng vào byte thứ hai của `'é'`) trả về tọa độ `Position { line, column }` nào?
+
+- **Phân tích**:
+  1. `is_same_origin("https://www.shop.example/", "https://shop.example/")` trả **`true`** vì `are_equivalent_hosts` coi `www.` là cùng biên thu thập. Ngược lại, `crawler_headers_for` đòi **exact-host** (`url.host() == cred.host.to_ascii_lowercase()`) và `scheme == "https"`, nên chỉ gửi `"signature"` ở hop 1 và **thu hồi hoàn toàn** header bí mật ở hop 2 sang `www.shop.example` để chống rò rỉ token. Còn `ParsedUrl::path` giữ nguyên dấu `/` cuối để `https://shop.example/path` và `https://shop.example/path/` phân biệt rõ, tránh lặp vô tận 301 `/path -> /path/` trên CMS.
+  2. Khi vào `<svg>`, `suppress_depth` tăng từ `0` lên `1`, nên `<title>Icon</title>` bị bỏ qua và `title_done` vẫn là `false`; ra khỏi `</svg>`, `suppress_depth` về `0` và `<title>Main &amp; Co</title>` gán `title = "Main & Co"`. Bên trong `<noscript>`, `noscript_depth == 1` bỏ qua toàn bộ `<p>JS off</p>`. Hai thẻ `<p>` là block tag nên chèn khoảng trắng thành `body_text = "A B First Second"`. Khi gặp `<a href="/y">`, `open_anchor` đang giữ `/x` được đóng ngầm ngay lập tức, nên thu được 2 liên kết rời: `(/x, Some("First"), is_nofollow=false)` và `(/y, Some("Second"), is_nofollow=true)`.
+  3. Tại offset byte `9`: trước vị trí `9` là `"héllo "` gồm 6 ký tự Unicode (`h`, `é`, `l`, `l`, `o`, `' '`), nên `chars().count() + 1 = 7`, trả `Position { line: 1, column: 7 }` (không bị lệch sang cột 8 do `'é'` dài 2 byte). Tại offset `2`: byte `1..3` là `'é'`, nên `safe_offset` lùi về ranh giới ký tự `1` (`"h"`), trả `Position { line: 1, column: 2 }` mà không bao giờ panic.
+</details>
+
 ### Bước 3: `AuditReport` Monoid & `RenderDiff`
 
-`run_page_reporters` ngắn mạch sạch khi gặp `FetchClass::Blocked`, `FetchClass::RateLimited`, `5xx`, `4xx`, `3xx` hoặc tài liệu không phải HTML, đồng thời phát `JavascriptRenderingSuspected` thay cho `ThinContent`/`MissingTitle` khi phát hiện vỏ SPA rỗng (`javascript_shell == true`). Sau đó, `RenderDiff::compare` đối chiếu bản HTML thô với DOM sau render và bỏ qua khác biệt do khoảng trắng chia từ (`"SpringSale"` và `"Spring Sale"` coi như bằng nhau) hoặc phần `#fragment` trên URL.
+Hệ thống phát hiện phân tầng thành 37 biến thể `AuditIssueType` (`33` quy tắc cốt lõi từ `every-app/open-seo` cộng `4` quy tắc chuyên sâu `ViewportMissing`, `ZoomDisabled`, `HstsMissing`, `LazyFirstImage` từ `TahaHachana/OpenSEO`). Toàn bộ siêu dữ liệu quy tắc được đóng gói vào hàm hằng biên dịch `pub const fn descriptor(self) -> IssueDescriptor`.
+
+Trong `run_page_reporters`:
+- **Ngắn mạch sạch theo lớp fetch & mã HTTP:** nếu trang là `FetchClass::Blocked` (WAF 403) chỉ phát `BlockedPage`; nếu `FetchClass::RateLimited` chỉ phát `RateLimitedPage`; `FetchClass::Error` trả `AuditReport::empty()`; `>= 500` trả `ServerError`; `>= 400` trả `BrokenPage`; `3xx` trả rỗng để nhường bước cho `SiteGraph`.
+- **Phát hiện SPA thay thế thin-content:** với trang `2xx` HTML, nếu `a.javascript_shell == true`, hàm gắn `JavascriptRenderingSuspected` và trả về ngay — tránh báo nhầm `MissingTitle`, `MissingH1` hay `ThinContent` trước khi hydration chạy.
+- **Lũy đẳng trên `AuditReport`:** dù `Finding` mang thêm `message` và `position`, `PartialEq`/`Ord` chỉ dùng khóa `(severity, issue_type, page_url, dedupe_key)`. Nhờ vậy `AuditReport::combine` thực hiện phép hợp `self.findings.union(&other.findings)` rồi tính lại đồng cấu `counts` và `penalty` qua `AuditReport::from_set`.
+- **`RenderDiff::compare`:** đối chiếu 6 trường (`Url`, `Title`, `MetaDescription`, `Canonical`, `Robots`, `H1`) bằng `same_squashed` (gộp hết khoảng trắng để `"<span>Spring</span><span>Sale</span>"` tương đương `"Spring Sale"`), chuẩn hóa URL bỏ `#fragment` qua `strip_fragment`, và tính `links_added`/`links_removed` qua `BTreeSet::difference`.
 
 ### Bước 4: `SiteGraph` — 4 bộ phân tích liên trang
 
-Trong `find_redirect_chains_and_loops`, nhiều cài đặt ngây thơ chỉ đi từ từng nút có bậc vào bằng `0` nên bỏ sót hoàn toàn chu trình khép kín (`loop-a <-> loop-b` hoặc tự trỏ `self -> self`). `SiteGraph` giải quyết bằng 2 lượt trên `BTreeMap`:
-1. **Lượt 1:** xuất phát từ mọi nút redirect không nằm trong tập đích (`in-degree == 0`), theo dõi `walked` để một chuỗi `h1 -> h2 -> h3` chỉ phát đúng 1 `RedirectChain`, hoặc `RedirectLoop` nếu đuôi chuỗi quay lại nút đã đi qua.
-2. **Lượt 2:** quét mọi nút redirect chưa nằm trong `walked` — đó chính xác là tập các chu trình không đầu — để ghi nhận mỗi chu trình đúng 1 lỗi `RedirectLoop`.
+`SiteGraph` nhận danh sách trang gọn `SlimPage` và bản đồ cạnh nội bộ `out_links: BTreeMap<String, BTreeSet<String>>`, chạy 4 bộ phân tích thuần túy gộp lại qua `fold_monoid`:
+1. **`find_duplicates`:** chỉ xét `is_duplicate_candidate()` (`2xx`, `is_indexable == true`, không canonicalize sang URL khác) để gom nhóm `DuplicateTitle`, `DuplicateMetaDescription` và `DuplicateContent` (dùng `fnv1a_hex` khi `word_count > 0`).
+2. **`find_redirect_chains_and_loops` (2 lượt):** nhiều cài đặt chỉ đi từ các đỉnh bậc vào bằng `0`, bỏ sót hoàn toàn chu trình khép kín. Thuật toán 2 lượt khắc phục triệt để:
+
+```text
+  Lượt 1 (từ đỉnh bậc vào == 0, !redirect_targets.contains(head)):
+    /h1 ──301──▶ /h2 ──301──▶ /h3 (200)   ==> hops.len() = 3 > 2  ==> 1 RedirectChain tại /h1
+    /single ──301──▶ /h3 (200)            ==> hops.len() = 2      ==> 0 lỗi (redirect 1 bước hợp lệ)
+    /entry ──301──▶ /x ──302──▶ /y ──302──▶ /x  ==> seen.contains(/x) ==> 1 RedirectLoop tại /entry
+    (tập `walked` ghi nhận: /h1, /h2, /single, /entry, /x, /y)
+
+  Lượt 2 (quét mọi nút redirect chưa nằm trong `walked`):
+    /loop-a ──302──▶ /loop-b ──302──▶ /loop-a  ==> chưa trong `walked` ==> 1 RedirectLoop
+    /self   ──301──▶ /self                     ==> chưa trong `walked` ==> 1 RedirectLoop
+```
+
+3. **`find_broken_internal_links`:** duyệt các cặp `(source_url, target_url)` trong `out_links`; chỉ báo `BrokenInternalLink` (khóa `dedupe_key = target_url`) khi `target_page.fetch_class == FetchClass::Ok && target_page.status_code >= 400`, nhờ đó trang `403` do WAF (`FetchClass::Blocked`) không bị báo nhầm là liên kết gãy.
+4. **`find_orphan_pages`:** khóa cứng bằng `if !self.crawl_complete || !self.link_graph_complete { return AuditReport::empty(); }` để cắt ngang crawl giữa chừng không sinh hàng loạt dương tính giả. Khi tính tập `inbound`, bỏ qua tự liên kết (`target != source_url`) nhưng giữ lại mọi `page.redirect_url` vì redirect nội bộ vẫn dẫn bot vào trang đích.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Phân tích ba tình huống ở `AuditReport`, `RenderDiff` và `SiteGraph`:
+1. Giả sử worker chunk 1 tạo `f_a = Finding::new(BrokenInternalLink, "/p", "/404", "msg v1", Some(L10:C5))`, còn chunk 2 retry cùng trang tạo `f_b = Finding::new(BrokenInternalLink, "/p", "/404", "msg v2", None)`. Khi gọi `AuditReport::from_finding(f_a).combine(&AuditReport::from_finding(f_b))`, tập `findings()` chứa mấy phần tử và `health_score()` bị trừ mấy lần?
+2. Một `SiteGraph` có 4 trang `3xx`: `/a -> /b -> /ok (200)`, `/s -> /ok (200)`, `/loop1 <-> /loop2`. Hãy truy vết Lượt 1 và Lượt 2 của `find_redirect_chains_and_loops`: mỗi lượt thăm những đỉnh nào, đưa đỉnh nào vào `walked`, và tổng báo cáo có bao nhiêu `RedirectChain` / `RedirectLoop`?
+3. Trên `SiteGraph` hoàn chỉnh, trang `/landing` (200 OK, `!= start_url`) có đúng một thẻ `<a href="/landing">Tự trỏ</a>` trên chính nó và không có trang nào khác trỏ tới; trong khi `/new-home` chỉ được trỏ tới bởi một redirect `301` từ `/old-home`. Trang nào bị gắn `OrphanPage`?
+
+- **Phân tích**:
+  1. `PartialEq`/`Ord` của `Finding` chỉ so sánh 4 trường `(severity, issue_type, page_url, dedupe_key)` và cố ý bỏ qua `message`/`position`. Vì vậy `f_a == f_b`, phép `union` giữ đúng **1** phần tử (`findings().len() == 1`), `counts()` đếm `1 critical`, và `health_score()` chỉ trừ đúng `12` điểm (`88/100`) — đảm bảo bất biến lũy đẳng khi retry hoặc ghép các chunk chồng chéo.
+  2. `redirect_targets = {/b, /ok, /loop2, /loop1}`. Trong **Lượt 1**, chỉ `/a` và `/s` không nằm trong `redirect_targets` (`in-degree == 0`): đi từ `/a` qua `/b -> /ok` (`hops.len() == 3`) phát **1 `RedirectChain`** và đánh dấu `/a, /b` vào `walked`; đi từ `/s` tới `/ok` (`hops.len() == 2`) không phát lỗi và đánh dấu `/s` vào `walked`. Sang **Lượt 2**, `/loop1` và `/loop2` chưa có trong `walked`: bắt đầu từ `/loop1` đi vòng qua `/loop2`, đánh dấu cả hai vào `walked` và phát đúng **1 `RedirectLoop`**.
+  3. `/landing` bị gắn **`OrphanPage`** còn `/new-home` thì **không**. Điều kiện `if target != source_url` ngăn một trang mồ côi tự "cứu" mình bằng tự liên kết, trong khi vòng lặp thứ hai của `find_orphan_pages` thêm mọi `page.redirect_url` vào tập `inbound`, công nhận chuyển hướng `301` là một đường dẫn hợp lệ tới `/new-home`.
+</details>
 
 ### Bước 5: `FrontierState` chống đói sitemap & `ThrottleState` 429
 
-Khi hàm `step_frontier` nhận `FrontierEvent::ClaimChunk { chunk_no, limit }`, nó tính `pages_left_after = pages_left.saturating_sub(effective_limit)` và `pending_sitemap = state.pending_sitemap_count()`. Một URL phát hiện qua liên kết thông thường (`in_sitemap == false` và `depth != Some(0)`) chỉ được bốc khi `pending_sitemap <= pages_left_after`. Nếu `pending_sitemap > pages_left_after`, các slot còn lại được giữ cứng cho URL sitemap để bẫy phân trang vô hạn không thể đẩy sitemap ra ngoài ngân sách `max_pages`.
+Toàn bộ hàng đợi lập lịch và điều tiết tốc độ là hàm thuần `(FrontierState, FrontierEvent) -> (FrontierState, Vec<FrontierEffect>)`:
+- **Chống đói sitemap khi `ClaimChunk`:** trước tiên, nếu `chunk_no` đã có các mục ở trạng thái `Leased { chunk_no }`, hàm phát lại chính danh sách đó (`FetchUrls`) để đảm bảo retry idempotent. Nếu chưa, nó tính `pages_left = max_pages.saturating_sub(committed_count())`, `effective_limit = limit.min(pages_left)` và `pages_left_after = pages_left.saturating_sub(effective_limit)`. Một URL thường chỉ được bốc khi `pending_sitemap <= pages_left_after`; nếu không, chỗ trống buộc phải dành cho URL `in_sitemap` để bẫy phân trang vô tận không đẩy mất danh sách sitemap.
+- **Nâng cấp độ sâu (`enqueue_link`):** một URL có thể xuất hiện trước trong sitemap với `depth = None, source = FrontierSource::Sitemap`; khi crawler gặp liên kết trỏ tới nó ở bước sau, `enqueue_link` nâng cấp `depth = Some(child_depth)` và `source = FrontierSource::Link` trong khi giữ nguyên `in_sitemap = true`.
+- **Hồi phục & đóng mạch `429` (`ThrottleState`):** `parse_retry_after_ms` đọc cả số giây nguyên lẫn chuẩn HTTP-date IMF-fixdate (`days_from_civil`). Mỗi URL được phép thử lại tối đa `MAX_429_RETRIES = 1`; lần `429` thứ hai xóa khỏi `refusals` và tăng `given_up_run`. Thời gian tạm dừng giãn theo `FIRST_429_DELAY_MS << given_up_run.min(10)` (hoặc `Retry-After`) và cộng dồn vào `cooldown_ms` không reset; trạng thái chuyển sang `stopped = true` ngay khi `given_up_run >= 3` hoặc `cooldown_ms > 2 giờ`, trong khi cứ mỗi trang non-429 thành công đặt lại `given_up_run = 0` và sau `20` trang phục hồi sẽ trả `interval_ms` về `1_000 ms`.
 
 ### Bước 6: GEO `ai_mention_spans` & `NullableSum`
 
-Hàm `fold_diacritics_with_offsets` gập chữ hoa/thường và dấu tiếng Việt (cả dạng dựng sẵn NFC như `'Đ'`, `'à'` lẫn dạng tổ hợp NFD như `'e' + '\u{0301}'`) về ký tự Latin cơ bản, đồng thời lưu mảng `starts` và `ends` trỏ ngược về byte offset UTF-8 ban đầu. Khi dấu tổ hợp xuất hiện sau ký tự gốc, phần tử cuối của `ends` được nới rộng để `&text[span.start..span.end]` luôn cắt trọn vẹn cả cụm Unicode mà không bao giờ cắt đôi ký tự.
+Bộ so khớp hiển thị thương hiệu AI vận hành qua 4 bước bảo toàn tọa độ byte gốc:
+1. **`mask_urls_and_emails`:** thay thế mọi `http://`, `https://`, `www.` và `local@domain.tld` bằng khoảng trắng ASCII để tên miền trong URL/email không bị nhận nhầm là lời nhắc thương hiệu, trong khi giữ nguyên chỉ số ký tự.
+2. **`fold_diacritics_with_offsets`:** gập chữ hoa/thường và dấu tiếng Việt — hỗ trợ cả dạng dựng sẵn NFC (`'Đ'`, `'à'`, `'ệ'`) lẫn dạng tổ hợp NFD (`'e' + '\u{0301}'`) — về ASCII cơ bản, đồng thời lưu mảng `starts` và `ends` trỏ về vị trí byte gốc. Khi gặp dấu tổ hợp (`0x0300..=0x036F`), phần tử cuối của `ends` được nới rộng để `&text[span.start..span.end]` luôn lấy trọn cụm ký tự.
+3. **Khớp ranh giới từ & tỉa bao trùm:** `match_tokens_with_flexible_ws` khớp các từ tách bởi khoảng trắng bất kỳ kèm kiểm tra `is_word_boundary_char` ở hai đầu, sắp xếp theo `(start tăng dần, end giảm dần)` rồi loại bỏ span ngắn nằm lọt bên trong span dài hơn (ví dụ `"OpenSEO"` bị bao trùm bởi `"OpenSEO Pro"`). Ngoài ra `ai_prompt_is_branded` kiểm tra ký tự biên `.`/`-` để từ chối tên miền giả mạo kiểu `openseo.so.evil.example`.
+4. **Share of Voice qua `NullableSum`:** `compute_share_of_voice` khử trùng lặp đối thủ (loại luôn đối thủ trùng `target`), gấp các `CrossPlatformOutcome` thành công bằng `NullableSum` để tính `denominator`: đối thủ không có số liệu giữ nguyên `mentions: None, share_pct: None` (không kéo tụt hay làm sai mẫu số), còn đối thủ có `Some(0)` vẫn hiện diện rõ với `share_pct: Some(0.0)`.
 
-### Bước 7: Chạy mô phỏng kiểm toán & MCP server (`cargo run`)
+### Bước 7: Điều phối MCP, Xuất báo cáo & Chạy mô phỏng kiểm toán (`cargo run`)
+
+`run_site_audit` nối liền 5 chặng thuần deterministic: `resolve_start_url_redirects` -> `RobotsRules::parse` + `discover_urls` -> vòng lặp `ClaimChunk` qua `step_frontier` -> `run_page_reporters` + `SiteGraph::analyze_all` (khóa `crawl_complete = stop_reason.is_none() && pending_count() == 0`). Lớp giao tiếp ngoài qua `dispatch_mcp(state, req, fetcher, dns, clock)` dùng ADT `McpToolCall` có kiểm tra giới hạn (`max_pages` thuộc `1..=10_000`, `<= 20 exclude_paths`), cổng credit JS (`-32001`), kiểm tra trạng thái chưa có audit (`-32004`), rồi xuất phản hồi chuẩn JSON-RPC 2.0 (`render_json_rpc_response`) hoặc báo cáo Markdown/HTML tự chứa `< 80 KB` không `<script>`.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba tình huống ở `FrontierState`, GEO `ai_mention_spans` và MCP:
+1. Khởi tạo `FrontierState::new(3)`, nạp `SeedStart("/")`, `SeedSitemap(["/important"])`, claim chunk 1 (`limit: 1`) lấy `/`, rồi `RecordSuccess` nạp 3 link bẫy `/tag/1..3`. Khi gọi `ClaimChunk { chunk_no: 2, limit: 2 }`, công thức `pending_sitemap <= pages_left_after` nhận giá trị gì và `FetchUrls` trả ra URL nào?
+2. Trên chuỗi `"Mail dev@Cafe.vn khi dùng Cafe\u{0301} Pro tại Đà Nẵng"`, gọi `ai_mention_spans(text, &["Cafe", "Cafe Pro", "Đà Nẵng"])`. Vì sao `"dev@Cafe.vn"` bị bỏ qua, vì sao lát cắt cho `"Cafe Pro"` vẫn giữ trọn dấu sắc tổ hợp `\u{0301}`, và vì sao `"Cafe"` không xuất hiện trùng với `"Cafe\u{0301} Pro"`?
+3. Trong `compute_share_of_voice`, với một nền tảng thành công báo cáo `"OpenSEO": Some(20)`, `"CompZero": Some(0)` và không có dữ liệu cho `"CompMissing"`, kết quả `denominator`, `CompZero` và `CompMissing` là bao nhiêu? Nếu gọi `McpToolCall::RunSiteAudit { max_pages: 10, render_js: true }` khi `AuditCredits { available: 5, per_rendered_page: 2 }`, `dispatch_mcp` trả mã lỗi JSON-RPC nào và crawl có chạy không?
+
+- **Phân tích**:
+  1. Trước chunk 2, `committed_count() == 1` (`/`), nên `pages_left = 3 - 1 = 2`, `effective_limit = min(2, 2) = 2`, và `pages_left_after = 2 - 2 = 0`. Vì `pending_sitemap_count() == 1 > 0`, bộ lọc từ chối toàn bộ `/tag/1..3` (`in_sitemap == false`) và bắt buộc `FetchUrls` chỉ nhận `["https://shop.example/important"]` — giữ trọn ngân sách cho trang sitemap trọng yếu.
+  2. `mask_urls_and_emails` biến `"dev@Cafe.vn"` thành khoảng trắng cùng độ dài trước khi gấp dấu; khi gặp dấu tổ hợp `\u{0301}` sau chữ `'e'`, `fold_diacritics_with_offsets` mở rộng `ends.last_mut()` để byte kết thúc của `'e'` bao trùm cả `\u{0301}`; cuối cùng bước tỉa bao trùm giữ span dài `"Cafe\u{0301} Pro"` và loại bỏ span con `"Cafe"` nằm gọn bên trong.
+  3. Nhờ `NullableSum`, `denominator = 20`, `"CompZero"` có `mentions: Some(0), share_pct: Some(0.0)`, còn `"CompMissing"` giữ nguyên `mentions: None, share_pct: None` (không bị biến giả thành `0%`). Với MCP, `10 * 2 = 20 > 5`, nên `dispatch_mcp` ngắn mạch ngay trước `run_site_audit` với mã lỗi JSON-RPC **`-32001`** và không tiêu tốn đồng nào từ `available`.
+</details>
+
+### Cấu trúc tổng thể `code/ch118/src/main.rs` & Kết quả chạy thực tế
+
+| Khối trong `src/main.rs` | Các kiểu & hàm chính (`pub`) |
+|---|---|
+| **0. Nền tảng tất định** | `VirtualClock`, `fnv1a_hex`, `Monoid`, `fold_monoid` |
+| **1. URL, SSRF & Discovery** | `ParsedUrl`, `SafePublicUrl`, `CrawlerAccess`, `crawler_headers_for`, `resolve_start_url_redirects`, `RobotsRules`, `discover_urls`, `SitemapLimits` |
+| **2. Streaming HTML & SourceMap** | `Position`, `SourceMap`, `HtmlEvent`, `HtmlTokenIter`, `decode_html_entities`, `count_words_multilingual`, `PageAnalysis`, `analyze_html` |
+| **3. Đại số kiểm toán & RenderDiff** | `IssueSeverity`, `AuditIssueType` (37 biến thể), `Finding`, `SeverityCounts`, `PenaltySum`, `AuditReport`, `CrawledPage`, `run_page_reporters`, `RenderDiff` |
+| **4. Đồ thị liên kết** | `SlimPage`, `SiteGraph` (`find_duplicates`, `find_redirect_chains_and_loops`, `find_broken_internal_links`, `find_orphan_pages`, `analyze_all`) |
+| **5. Frontier & Throttle 429** | `parse_retry_after_ms`, `ThrottleState`, `FrontierEntry`, `FrontierState`, `FrontierEvent`, `FrontierEffect`, `step_frontier` |
+| **6. GEO & Share of Voice** | `TextSpan`, `mask_urls_and_emails`, `fold_diacritics_with_offsets`, `ai_mention_spans`, `match_ai_brand`, `ai_prompt_is_branded`, `NullableSum`, `compute_share_of_voice` |
+| **7. MCP, Báo cáo & Fixture** | `run_site_audit`, `AuditCredits`, `McpToolCall`, `McpRequest`, `McpPayload`, `McpError`, `McpServerState`, `dispatch_mcp`, `render_json_rpc_response`, `render_markdown_report`, `render_html_report`, `MockSiteFixture`, `main()` |
 
 Chạy trực tiếp kịch bản kiểm toán tổng hợp trên `MockSiteFixture::standard_8_page()` (gồm 8 đích nội dung cốt lõi cùng chuỗi redirect 2 bước, chu trình không đầu `loop-a <-> loop-b`, trang `404`, trang WAF `403`, vỏ SPA `#__next`, trang mồ côi chỉ có trong sitemap và trang `429` phục hồi ở lần thử lại):
 
@@ -237,27 +345,303 @@ Crate `code/ch118` đi kèm **48 unit tests** chạy thuần trong bộ nhớ (`
 ```bash
 cargo clippy --manifest-path code/Cargo.toml -p ch118 --all-targets --locked -- -D warnings
 cargo test --manifest-path code/Cargo.toml -p ch118 --locked
+rustc --edition 2024 --test -D warnings -o /tmp/wf_ch118 code/ch118/src/main.rs && /tmp/wf_ch118 && rm -f /tmp/wf_ch118
 ```
 
 ---
 
-## 7. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp
+## 7. Đối chiếu liên ngôn ngữ, kiến trúc & Chuẩn mực *Effective Rust*
+
+Việc tái dựng động cơ `every-app/open-seo` (`v0.1.34`, Cloudflare Workers + Durable Object SQLite) và `TahaHachana/OpenSEO` sang lõi Rust 2024 thuần `std` bộc lộ rõ cách hệ thống kiểu tĩnh, Newtype và cấu trúc đại số thay thế các lớp kiểm tra runtime trong những hệ sinh thái khác.
+
+### 7.1. Bảng đối chiếu liên ngôn ngữ & kiến trúc
+
+| Khía cạnh thiết kế | `C / C++` | `TypeScript (every-app/open-seo v0.1.34)` | `Go` | `Rust 2024 (ch118 thuần std)` |
+|---|---|---|---|---|
+| **Chính sách URL & Chặn SSRF** | Chuỗi `char*`/`std::string` trần; dễ sót kiểm tra IPv4-mapped `::ffff:` ở hop redirect | Chuỗi `string` đi qua `isCrawlableUrl` & `resolveStartUrlRedirects`; vẫn phụ thuộc kỷ luật người gọi | `net/url.URL` + `net.IP.IsPrivate()` (chỉ thêm từ Go 1.17, dễ quên CGNAT `100.64.0.0/10`) | Newtype **`SafePublicUrl`** (*Parse, Don't Validate*) khóa trường `canonical` private + `resolve_start_url_redirects` kiểm từng hop |
+| **Tách HTML & Tọa độ lỗi** | Thư viện C (libxml2/gumbo) cấp phát cả cây nút DOM dễ gây rò rỉ hoặc tràn RAM | `cheerio`/`parse5` dựng cây DOM (ngốn 5–10x RAM HTML), còn chuỗi JS dùng **UTF-16 code unit** | `golang.org/x/net/html` tokenizer ít cấp phát nhưng thiếu kiểu tổng `AnalyzerAcc` bất biến | **`HtmlTokenIter` + `Iterator::fold`** bộ nhớ `O(1)` kèm `SourceMap` tính `line`/`column` chuẩn ký tự **UTF-8** |
+| **Tổng hợp phát hiện (Monoid)** | `std::vector` phải tự viết vòng lặp loại trùng; cộng bộ đếm thủ công dễ nhân đôi khi retry | Gửi từng lô lên SQLite với `INSERT OR IGNORE` / `ON CONFLICT` ở tầng I/O | `map[string]Finding` thiếu thứ tự xác định và không bảo đảm đồng cấu bộ đếm | **`AuditReport` Commutative Idempotent Monoid** (`BTreeSet<Finding>` + đồng cấu `SeverityCounts`/`PenaltySum`) |
+| **Đồ thị liên kết & Frontier** | Tự quản lý con trỏ cạnh dễ tạo chu trình vô tận hoặc thiếu dữ liệu khi duyệt | Truy vấn SQL đệ quy/nhiều lượt trên `AuditScratchpad` (Durable Object SQLite) | `map` có thứ tự lặp **ngẫu nhiên hóa theo thiết kế**, làm lệch thứ tự xuất lỗi & frontier | **`SiteGraph` & `FrontierState`** thuần trên `BTreeMap`/`BTreeSet` (bắt chu trình không đầu 2 lượt, chống đói sitemap) |
+| **GEO Span & Share of Voice** | Thao tác `char*` thô dễ cắt đôi ký tự tiếng Việt đa byte hoặc dấu tổ hợp NFD | RegExp JS dùng chỉ số UTF-16 và `number \| null` dễ trượt giữa `null` với `0` ở phép `?? 0` | `[]byte`/`[]rune` phải tự ánh xạ bảng offset; `nil` vs `0` đòi `*uint64` nhiều nhánh kiểm | `fold_diacritics_with_offsets` nới `ends` cho NFD + vị nhóm **`NullableSum(Option<u64>)`** tách `None` khỏi `Some(0)` |
+
+### 7.2. Hộp Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (*Effective Rust*, `✅`)
+
+Năm cặp đối mẫu dưới đây tóm lược những lỗi phổ biến nhất khi hiện thực lại OpenSEO bằng Rust 2024:
+
+**1. Cắt lát cắt `&text[s..e]` theo index chuỗi đã chuẩn hóa trên tiếng Việt (`panic!`) vs Ánh xạ bảng `starts`/`ends` giữ trọn cụm Unicode:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Tính offset trên chuỗi chữ thường/bỏ dấu rồi đem index đó cắt vào `&text` gốc — panic ngay trên chữ có dấu!
+fn bad_extract_span(text: &str, needle_ascii: &str) -> &str {
+    let folded = text.to_lowercase().replace('đ', "d").replace('à', "a");
+    let start = folded.find(needle_ascii).unwrap();
+    let end = start + needle_ascii.len();
+    &text[start..end] // Lệch byte vì 'Đ' (2B) -> 'd' (1B), cắt giữa ký tự UTF-8 gây panic!
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Ghi nhận bảng ánh xạ byte gốc theo từng byte của `folded` và nới `ends` qua dấu tổ hợp NFD
+fn good_fold_slice<'a>(text: &'a str, needle: &str) -> Option<&'a str> {
+    let mut folded = String::new();
+    let mut starts = Vec::new();
+    let mut ends = Vec::new();
+    for (b_start, ch) in text.char_indices() {
+        let b_end = b_start + ch.len_utf8();
+        if ('\u{0300}'..='\u{036F}').contains(&ch) {
+            if let Some(last) = ends.last_mut() {
+                *last = b_end;
+            }
+            continue;
+        }
+        let mapped = match ch {
+            'đ' | 'Đ' => Some('d'),
+            'à' | 'á' | 'À' | 'Á' => Some('a'),
+            c if c.is_ascii() => Some(c.to_ascii_lowercase()),
+            _ => None,
+        };
+        if let Some(ascii) = mapped {
+            folded.push(ascii);
+            starts.push(b_start);
+            ends.push(b_end);
+        } else {
+            let mut buf = [0u8; 4];
+            let encoded = ch.encode_utf8(&mut buf);
+            folded.push_str(encoded);
+            for _ in 0..encoded.len() {
+                starts.push(b_start);
+                ends.push(b_end);
+            }
+        }
+    }
+    let m_start = folded.find(needle)?;
+    let m_end = m_start + needle.len();
+    Some(&text[starts[m_start]..ends[m_end - 1]])
+}
+
+fn main() {
+    let text = "Tại Đà Nẵng: Cafe\u{0301} Pro";
+    assert_eq!(good_fold_slice(text, "da"), Some("Đà"));
+    assert_eq!(good_fold_slice(text, "cafe"), Some("Cafe\u{0301}"));
+}
+```
+
+**2. Cộng dồn thẳng `counts` khi ghép `AuditReport` (phá luật lũy đẳng) vs Dùng `BTreeSet<Finding>` làm gốc chân lý:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Cộng trực tiếp `counts` khi ghép báo cáo — chạy lại cùng trang làm gấp đôi số lỗi & điểm phạt!
+struct BadReport {
+    findings: Vec<(&'static str, &'static str)>,
+    critical: usize,
+}
+impl BadReport {
+    fn combine(&self, other: &Self) -> Self {
+        let mut all = self.findings.clone();
+        all.extend(other.findings.iter().copied());
+        Self { findings: all, critical: self.critical + other.critical } // Phá luật r.combine(&r) == r!
+    }
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Hợp tập `BTreeSet` theo khóa dedup rồi tính lại bộ đếm đồng cấu
+use std::collections::BTreeSet;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct GoodReport {
+    findings: BTreeSet<(&'static str, &'static str, &'static str)>,
+    total: usize,
+}
+
+impl GoodReport {
+    fn combine(&self, other: &Self) -> Self {
+        let merged: BTreeSet<_> = self.findings.union(&other.findings).copied().collect();
+        let total = merged.len();
+        Self { findings: merged, total }
+    }
+}
+
+fn main() {
+    let r = GoodReport {
+        findings: BTreeSet::from([("missing-title", "https://shop.example/", "")]),
+        total: 1,
+    };
+    assert_eq!(r.combine(&r), r);
+}
+```
+
+**3. Dùng `&str` trần cho URL & tự cắt `/` cuối vs Newtype `SafePublicUrl` + giữ nguyên trailing `/`:**
+- ❌ **Đối mẫu**: Nhận URL dưới dạng `&str` ở `fetcher.fetch(...)` và ép `path.trim_end_matches('/')` trong `normalize_dot_segments`, dẫn tới rò lọt SSRF qua hop chuyển hướng và vòng lặp vô tận 301 `/path -> /path/` trên CMS.
+- ✅ **Chuẩn mực**: Khóa `SafePublicUrl::canonical` là trường riêng tư, chỉ khởi tạo qua `SafePublicUrl::parse` (kèm DNS check ở mỗi hop), và giữ nguyên dấu `/` cuối trong `ParsedUrl::path`.
+
+**4. Chỉ duyệt chuỗi redirect từ đỉnh bậc vào `0` & phát `OrphanPage` khi crawl chưa hoàn tất:**
+- ❌ **Đối mẫu**: Tin rằng mọi chu trình redirect đều có ít nhất một đỉnh bậc vào `0`, hoặc tính anti-join tìm trang mồ côi khi `crawl_complete == false`.
+- ✅ **Chuẩn mực**: Quét **2 lượt** trong `find_redirect_chains_and_loops` (lượt 2 dọn mọi đỉnh chưa nằm trong `walked`), loại `FetchClass::Blocked` khỏi link gãy, và khóa cứng `find_orphan_pages` sau điều kiện `crawl_complete && link_graph_complete`.
+
+**5. Ép `None` thành `0` trong Share of Voice & dùng `HashMap` cho đồ thị/JSON-RPC:**
+- ❌ **Đối mẫu**: Dùng `.unwrap_or(0)` trên `Option<u64>` trước khi tính tỷ lệ phần trăm (khiến đối thủ thiếu dữ liệu bị ghi thành `0.0%`), hoặc lưu `SiteGraph::pages` và `FrontierState::entries` trong `HashMap` làm kết quả crawl thay đổi ngẫu nhiên.
+- ✅ **Chuẩn mực**: Giữ `NullableSum(Option<u64>)` tách biệt `None` với `Some(0)`, và dùng **`BTreeMap`/`BTreeSet`** xuyên suốt 7 bước để `run_site_audit` cho đầu ra giống nhau từng bit.
+
+---
+
+## 8. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp
 
 Để đảm bảo an toàn khi chạy giáo trình và tính tất định từng bit trên Linux, macOS và Windows, `code/ch118` chủ ý đặt ra các rào chắn:
 - **Không socket & DNS thật:** thay bằng trait `PageFetcher` và `DnsResolver` nhằm tránh phát sinh lưu lượng quét web ra Internet hoặc phụ thuộc môi trường mạng.
 - **Không nhúng engine trình duyệt hay SQLite ngoài:** `RenderDiff` nhận `PageAnalysis` từ hai nguồn thô và đã render; trạng thái frontier nằm gọn trong `BTreeMap` thuần `std` thay vì Durable Object SQLite như production.
 - **Không gọi DataForSEO / OpenAI API thật:** dữ liệu AI Visibility và Share of Voice mô phỏng qua `CrossPlatformOutcome` tĩnh.
 
-Khi nâng cấp kiến trúc này thành dịch vụ kiểm toán thật:
-1. Gắn `PageFetcher` với `reqwest` tắt tự động redirect (`Policy::none()`), tự cài hàm tra DoH trước khi mở kết nối TCP và tái sử dụng nguyên vẹn `SafePublicUrl` ở mỗi hop.
-2. Lưu `FrontierState`, `ThrottleState` và `SiteGraph` vào SQLite (`WITHOUT ROWID` cho bảng ánh xạ link để tối ưu lượt ghi giống `AuditScratchpad`).
-3. Nối `RenderDiff::compare` với Playwright/Chromium headless để tự động chụp DOM sau hydration đối với các trang bị gắn cờ `javascript_shell`.
+| Lớp trong `ch118` (`std` thuần) | Thành phần thay thế ở Production | Tương ứng trong OpenSEO thật |
+|---|---|---|
+| `PageFetcher` + `DnsResolver` + `SafePublicUrl` | `reqwest` tắt auto-redirect (`Policy::none()`) + hàm tra DoH kiểm từng hop trước khi mở TCP | `url-policy.ts`, `discovery.ts` |
+| `FrontierState` + `ThrottleState` + `SiteGraph` | SQLite (`WITHOUT ROWID` cho bảng ánh xạ link) / Durable Object lưu checkpoint theo chunk | `AuditScratchpad.ts`, `scratchpad-sql.ts` |
+| `RenderDiff::compare` (đối chiếu 2 bản `PageAnalysis`) | Playwright / Chromium headless chạy hydration cho các trang bị gắn cờ `javascript_shell` | `TahaHachana/OpenSEO` `render.rs` |
+| `CrossPlatformOutcome` tĩnh + `dispatch_mcp` | Bộ thu thập đa nền tảng LLM API + máy chủ MCP `stdio`/SSE (`rmcp`) | `aiVisibilityMatching.ts`, `shareOfVoice.ts`, `mcp/server.ts` |
 
 ---
 
-## 8. Bảng tra cứu lỗi biên dịch `rustc` / `clippy` & bẫy thiết kế
+## 9. Bảng tra cứu lỗi biên dịch `rustc` (`E0xxx`), Clippy & bẫy thiết kế
 
-| Triệu chứng / Mã lỗi | Nguyên nhân gốc rễ | Cách sửa chuẩn Rust 2024 |
+### 9.1. Bảng mã lỗi `rustc` (`E0xxx`) & Clippy tiêu biểu trong `ch118`
+
+| Triệu chứng / Mã lỗi | Nguyên nhân gốc rễ trong `ch118` | Cách sửa chuẩn Rust 2024 |
+|---|---|---|
+| **`E0308`** (`mismatched types: expected &SafePublicUrl, found &str`) | Truyền URL chuỗi thô trực tiếp vào `crawler_headers_for` hoặc `discover_urls` bỏ qua bước kiểm tra SSRF | Phân tích qua `SafePublicUrl::parse(raw, &dns)` hoặc `SafePublicUrl::parse_crawlable(raw)` ở biên |
+| **`E0277`** (`the trait bound f64: Eq is not satisfied` / `Finding: Ord`) | Gắn `#[derive(Eq)]` lên struct chứa `share_pct: Option<f64>` (`ShareOfVoiceEntry`) hoặc quên cài `Ord` cho khóa `BTreeSet<Finding>` | Chỉ derive `PartialEq` cho kiểu chứa `f64`, và cài đủ `PartialEq + Eq + PartialOrd + Ord` cho `Finding` |
+| **`E0502`** (`cannot borrow *entries as mutable because it is also borrowed as immutable`) | Giữ tham chiếu `&str` từ `entries.get(...)` hoặc duyệt `state.entries.values()` trong lúc chèn phần tử mới vào `state.entries` | Clone khóa/chuỗi cần thiết hoặc thu thập vector khóa tạm trước khi đột biến `BTreeMap` |
+| **`E0382`** (`borrow of moved value: state` / `acc`) | Truyền `FrontierState` vào `step_frontier(state, ...)` hoặc `ThrottleState` vào `on_429(...)` theo giá trị rồi đọc lại biến cũ | Gán lại kết quả `(next_state, effects) = step_frontier(state, ...)` theo luồng sở hữu tuyến tính |
+| **`E0038`** (`the trait PageFetcher is not dyn compatible`) | Thêm phương thức generic `<F>` vào `PageFetcher` hoặc `DnsResolver` đang được truyền dưới dạng `&dyn PageFetcher` | Giữ chữ ký phương thức trên trait dùng kiểu cụ thể (`&SafePublicUrl`, `&BTreeMap<String, String>`) |
+| **`dead_code` / `clippy::collapsible_if`** | Biên dịch binary `-D warnings` không có `#![allow(dead_code)]` với hàm `pub` chưa nối vào `main()`, hoặc `if` lồng nhau sau `let Some(...)` | Đưa API công khai vào luồng trình diễn trong `fn main()` và dùng `let ... && ...` chuẩn Rust 2024 |
+
+### 9.2. Thực nghiệm chẩn đoán trực tiếp từ `rustc --edition 2024` (`E0277`, `E0308`, `E0502`, `E0382`)
+
+Hai đoạn mã dưới đây tái hiện trực tiếp 4 lỗi biên dịch hay gặp nhất khi mở rộng `ShareOfVoiceEntry`, `SafePublicUrl` và `FrontierState` (dùng ```` ```rust,ignore ```` để minh họa lỗi):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI KIỂU & NEWTYPE (minh họa E0277 và E0308):
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ShareEntry {
+    label: String,
+    share_pct: Option<f64>,
+}
+
+struct SafeUrl(String);
+
+fn send_headers(url: &SafeUrl) -> usize {
+    url.0.len()
+}
+
+fn bad_type_usage() -> usize {
+    send_headers("https://shop.example/")
+}
+```
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI MƯỢN & DI CHUYỂN (minh họa E0502 và E0382):
+use std::collections::BTreeMap;
+
+fn bad_borrow_and_move(entries: &mut BTreeMap<String, String>, state: Vec<String>) -> usize {
+    let cur = entries.get("https://shop.example/").unwrap();
+    entries.insert("https://shop.example/next".to_string(), format!("{cur}/2"));
+    let n = cur.len();
+
+    drop(state);
+    n + state.len()
+}
+```
+
+Đầu ra chẩn đoán thực tế quan sát từ `rustc --edition 2024`:
+
+```text
+error[E0277]: the trait bound `f64: Eq` is not satisfied
+ --> src/main.rs:5:5
+  |
+2 | #[derive(Debug, Clone, PartialEq, Eq)]
+  |                                   -- in this derive macro expansion
+...
+5 |     share_pct: Option<f64>,
+  |     ^^^^^^^^^^^^^^^^^^^^^^ the trait `Eq` is not implemented for `f64`
+
+error[E0308]: mismatched types
+  --> src/main.rs:15:18
+   |
+15 |     send_headers("https://shop.example/")
+   |     ------------ ^^^^^^^^^^^^^^^^^^^^^^^ expected `&SafeUrl`, found `&str`
+
+error[E0502]: cannot borrow `*entries` as mutable because it is also borrowed as immutable
+ --> src/main.rs:5:5
+  |
+4 |     let cur = entries.get("https://shop.example/").unwrap();
+  |               ------- immutable borrow occurs here
+5 |     entries.insert("https://shop.example/next".to_string(), format!("{cur}/2"));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+6 |     let n = cur.len();
+  |             --- immutable borrow later used here
+
+error[E0382]: borrow of moved value: `state`
+ --> src/main.rs:9:9
+  |
+3 | fn bad_borrow_and_move(entries: &mut BTreeMap<String, String>, state: Vec<String>) -> usize {
+  |                                                                ----- move occurs because `state` has type `Vec<String>`, which does not implement the `Copy` trait
+...
+8 |     drop(state);
+  |          ----- value moved here
+9 |     n + state.len()
+  |         ^^^^^ value borrowed here after move
+```
+
+Cách sửa chuẩn Rust 2024 biên dịch sạch `0` cảnh báo:
+
+```rust
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq)]
+struct GoodShareEntry {
+    label: String,
+    share_pct: Option<f64>,
+}
+
+struct SafeUrl(String);
+
+impl SafeUrl {
+    fn parse(raw: &str) -> Result<Self, &'static str> {
+        if raw.starts_with("https://") {
+            Ok(Self(raw.to_string()))
+        } else {
+            Err("chỉ nhận https")
+        }
+    }
+}
+
+fn send_headers(url: &SafeUrl) -> usize {
+    url.0.len()
+}
+
+fn good_borrow_and_move(
+    entries: &mut BTreeMap<String, String>,
+    state: Vec<String>,
+) -> (Vec<String>, usize) {
+    let cur = entries.get("https://shop.example/").cloned().unwrap_or_default();
+    let n = cur.len();
+    entries.insert("https://shop.example/next".to_string(), format!("{cur}/2"));
+    let total = n + state.len();
+    (state, total)
+}
+
+fn main() {
+    let safe = SafeUrl::parse("https://shop.example/").unwrap();
+    let mut entries = BTreeMap::from([(safe.0.clone(), "ok".to_string())]);
+    let (state, total) = good_borrow_and_move(&mut entries, vec!["seed".to_string()]);
+    let entry = GoodShareEntry { label: state[0].clone(), share_pct: Some(100.0) };
+    assert_eq!(send_headers(&safe), 21);
+    assert_eq!(total, 3);
+    assert_eq!(entry.share_pct, Some(100.0));
+}
+```
+
+### 9.3. Bẫy thiết kế & logic đặc thù OpenSEO
+
+| Triệu chứng / Bẫy logic | Nguyên nhân gốc rễ | Cách sửa chuẩn Rust 2024 |
 |---|---|---|
 | **Cắt chuỗi `&text[s..e]` hoảng loạn trên tiếng Việt** | Tính vị trí từ chuỗi đã bỏ dấu hoặc gộp khoảng trắng rồi đem index byte đó cắt vào chuỗi UTF-8 gốc | Dùng bảng ánh xạ `starts`/`ends` theo từng byte từ `fold_diacritics_with_offsets` và nới `ends` khi gặp dấu tổ hợp |
 | **Điểm sức khỏe bị trừ gấp đôi khi ghép lại báo cáo** | Cộng trực tiếp `SeverityCounts` khi union hai `AuditReport` chứa phát hiện trùng khóa | Coi `BTreeSet<Finding>` là gốc chân lý và tính lại `counts`/`penalty` đồng cấu sau phép hợp hai tập |
@@ -269,7 +653,7 @@ Khi nâng cấp kiến trúc này thành dịch vụ kiểm toán thật:
 
 ---
 
-## 9. Bài tập thực hành
+## 10. Bài tập thực hành
 
 Mỗi bài tập dưới đây biên dịch trực tiếp cùng `code/ch118/src/main.rs` dưới `rustc --edition 2024`.
 
@@ -281,13 +665,13 @@ Viết hàm `pub fn exercise_ssrf_redirect_and_credential_scope()`:
 3. Tạo `CrawlerAccess` cho `"shop.example"` với header `"signature" = "sig-ok"` và `expires_at_ms = Some(5_000)`. Xác nhận `crawler_headers_for` chỉ gửi `"signature"` khi URL là `https://shop.example/...` tại `now_ms = 1_000`, và tự động bỏ header này trên `https://www.shop.example/...`, `http://shop.example/...`, hoặc khi `now_ms = 5_000`.
 4. Cài một `PageFetcher` giả chuyển hướng `https://shop.example/go` → `http://169.254.169.254/latest` và chứng minh `resolve_start_url_redirects` chặn ở hop chuyển hướng bằng `Err(UrlPolicyError::BlockedHost)`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `SafePublicUrl::parse(..., &dns)` để tạo các URL đích hợp lệ trước khi truyền vào `crawler_headers_for`. Trong `PageFetcher` giả, trả `status: 302` kèm khóa `"location"` viết thường trong `BTreeMap` headers.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_ssrf_redirect_and_credential_scope() {
@@ -377,13 +761,13 @@ Viết hàm `pub fn exercise_streaming_html_sourcemap_and_render_diff()`:
 2. Dùng `SourceMap::new("héllo <h1>Xin chào</h1>")` để tìm `tag_offsets("h1")` và xác nhận vị trí tính theo ký tự Unicode là `Position { line: 1, column: 7 }`.
 3. Phân tích vỏ SPA `<div id="__next">Loading</div><script src="/app.js"></script>` (xác nhận `javascript_shell == true`), rồi so với DOM sau render `<h1><span>Open</span> <span>SEO</span></h1><a href="/pricing">Pricing</a>` qua `RenderDiff::compare`, xác nhận `links_added == vec!["https://shop.example/pricing"]`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Gọi `analyze_html(html, url, 200, 10, None)` cho cả tài liệu thô và tài liệu sau render; nhớ rằng `SourceMap::position` trả chỉ số dòng và cột bắt đầu từ `1`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_streaming_html_sourcemap_and_render_diff() {
@@ -442,13 +826,13 @@ Viết hàm `pub fn exercise_audit_monoid_and_headless_cycles()`:
 2. Dựng `SiteGraph` gồm: chuỗi 2 redirect `c1 -> c2 -> home`, chu trình không đầu `x <-> y`, trang `404` và trang WAF `403` (`FetchClass::Blocked`) đều được `home` liên kết tới, cùng một trang `200` mồ côi `orphan`.
 3. Xác nhận `find_redirect_chains_and_loops` phát đúng 1 `RedirectChain` và 1 `RedirectLoop`, `find_broken_internal_links` chỉ báo trang `404`, và `find_orphan_pages` chỉ phát hiện `orphan` khi `crawl_complete && link_graph_complete`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Dùng `SlimPage` trực tiếp khi dựng `BTreeMap<String, SlimPage>` và giữ `word_count > 0`, `fetch_class: FetchClass::Ok`, `status_code: 200` cho các trang `200` bình thường (ngoại trừ trang WAF `403` đặt `fetch_class: FetchClass::Blocked`).
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_audit_monoid_and_headless_cycles() {
@@ -610,13 +994,13 @@ Viết hàm `pub fn exercise_frontier_anti_starvation_and_429_halt()`:
 3. Claim chunk 2 (`limit: 2`): chứng minh vì `pending_sitemap_count == 1 > pages_left_after (0)`, hiệu ứng `FetchUrls` bắt buộc phải lấy `"https://shop.example/important"` trước bẫy tag.
 4. Trên `ThrottleState::default()`, đẩy 3 URL khác nhau mỗi URL gặp 429 liên tiếp 2 lần (`Retry-After: Some("10")`), chứng minh `retry_allowed` bằng `true` ở lần đầu rồi `false` ở lần 2, và sau URL thứ 3 bị từ chối hẳn thì `stopped == true` và `next_ready_at` trả `None`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Với `ThrottleState`, mỗi cuộc gọi `on_429` tiêu thụ sở hữu `self` và trả về `(ThrottleState, bool)`, giúp kiểm tra trực tiếp không cần biến đổi tại chỗ.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_frontier_anti_starvation_and_429_halt() {
@@ -707,13 +1091,13 @@ Viết hàm `pub fn exercise_geo_mentions_sov_monoid_and_mcp()`:
 3. Chạy `compute_share_of_voice` cho mục tiêu `"Brand"` (`Some(20)`) và 2 đối thủ `"ZeroComp"` (`Some(0)`), `"NoDataComp"` (không có trong response); xác nhận `denominator == 20`, `"ZeroComp"` có `share_pct == Some(0.0)`, còn `"NoDataComp"` có `mentions == None`.
 4. Gọi `dispatch_mcp` với `McpToolCall::RunSiteAudit` có `render_js: true` khi `AuditCredits { available: 5, per_rendered_page: 2 }` và `max_pages: 10`; kiểm tra chuỗi trả về từ `render_json_rpc_response` chứa mã lỗi `"-32001"`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
 Dùng `MockSiteFixture::standard_8_page()` làm cả `fetcher` và `dns` cho `dispatch_mcp`. Khi tìm mục nhập trong `ShareOfVoiceReport::entries`, lọc theo `entry.label == "ZeroComp"`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_geo_mentions_sov_monoid_and_mcp() {
@@ -787,7 +1171,7 @@ pub fn exercise_geo_mentions_sov_monoid_and_mcp() {
 
 ---
 
-## 10. Tóm tắt, Checklist áp dụng & Liên kết
+## 11. Tóm tắt, Checklist áp dụng & Liên kết
 
 - **An toàn ranh giới SSRF từng hop:** `SafePublicUrl` và `crawler_headers_for` bảo vệ trước IP nội bộ, `::ffff:` mapped, DNS rebinding và ngăn rò rỉ credential khi chuyển hướng sang host khác hoặc HTTP.
 - **Tách HTML một lượt không DOM:** `HtmlTokenIter` + `Iterator::fold` giữ bộ nhớ O(1), xử lý đúng `<svg><title>`, `<noscript>`, khoảng trắng thẻ khối, đóng ngầm `<a>`, đếm từ CJK/Việt và vỏ SPA `javascript_shell`.

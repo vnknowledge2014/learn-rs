@@ -30,10 +30,13 @@ Thay vì để các module tự ý ghi đĩa, gọi mạng hay giữ tham chiế
 
 Hoàn tất chương này và chạy xanh toàn bộ 50 bài kiểm thử đơn vị của `code/ch120`, bạn có thể:
 
-1. **Hợp nhất 7 miền dữ liệu vào một hàm `step(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)`** không tác dụng phụ, đạt **phát lại tất định khớp từng byte** qua 2 lần chạy độc lập (`digest_sha256`, `vfs`, `event_log`, `SessionTree` JSONL).
-2. **Kết nối chuỗi kiểm soát tiền-thực-thi (`OpenCode` + `Oh-My-OpenCode`):** dùng `PlanWork` Typestate (`PlanDraft` → `PlanApproved` → `PlanExecuting` → `PlanCompleted`), định tuyến mô hình qua `ModelGate` nghiêm ngặt, gộp bão lời nhắc bằng `PromptAsyncGate`, và cưỡng chế `Policy` (`Allow` < `Ask` < `Deny`) cùng `ReachableSet` trước khi sửa bất kỳ tệp nào.
-3. **Vận hành chu trình sáng tạo & chỉnh sửa an toàn (`OpenDesign` + `Oh-My-Pi`):** biên dịch `TOKEN_SCHEMA` 4 tầng (`<= 2 --accent`), giải Figma Capture IR `Rc<DesignNode>`, vá trực tiếp qua Huet `NodeZipper`, chấm điểm `CritiqueJuryState` (`>= 8.0`), chặn rác AI giữa luồng bằng TTSR `ttsr_discard_rollback` bảo toàn hàng đợi `User`, trộn delta `WorkspaceOverlay` 3 chiều, và vá tệp nguyên tử với Hashline v2 `[path#4HEX]`.
-4. **Khóa cổng phát hành & dựng giao diện kết xuất (`OpenSEO` + `Pi` + `OpenCode Rune`):** tách HTML 0-DOM một lượt (`AuditReport` Monoid), bắt chu trình chuyển hướng không đầu & liên kết gãy trên `SiteGraph`, tính GEO Share of Voice với `NullableSum`, lưu vết rẽ nhánh JSONL v3 `SessionTree` (LCA), điều phối hàng đợi kép `Steering`/`FollowUp`, giải thứ tự hạt nhân 4 pha Kahn `StudioKernel`, lọc phản hồi quá hạn `Attempt`/`Seq`, và vẽ TUI vi sai `diff_screen` cùng thẻ `rune-parts`.
+1. Hợp nhất 7 kiến trúc vào hàm thuần `step(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` đạt phát lại khớp từng byte.
+2. Kết nối rào chắn `OpenCode` và `Oh-My-OpenCode`: `EventLog` Monoid, `Policy` Lattice, `RevertSession`, `ModelGate`, `PromptAsyncGate` và `PlanWork`.
+3. Biên dịch `TOKEN_SCHEMA` 4 tầng tối đa 2 `var(--accent)`, giải Figma IR, vá `NodeZipper` và chấm `CritiqueJuryState`.
+4. Áp dụng Hashline v2 `[path#4HEX]` từ dưới lên, ngắt TTSR bảo toàn `User` và trộn CoW `WorkspaceOverlay`.
+5. Kiểm toán HTML 0-DOM bằng `AuditReport` Monoid, bắt chu trình không đầu trên `SiteGraph` và tính GEO `NullableSum`.
+6. Lưu nhánh JSONL v3 với `SessionTree` LCA, ưu tiên `Steering` trước `FollowUp` và kết xuất TUI vi sai `diff_screen`.
+7. Lập lịch hạt nhân 4 pha Kahn qua `StudioKernel`, loại phản hồi trễ bằng `AttemptGuard` và kiểm thẻ `rune-parts`.
 
 ---
 
@@ -111,17 +114,17 @@ Thay vì để 7 module giữ 7 trạng thái tách rời khó kiểm chứng t�
 
 Toàn bộ phần cài đặt nằm trong một tệp thuần `std` duy nhất [`code/ch120/src/main.rs`](code/ch120/src/main.rs), tổ chức thành 9 phân đoạn rõ ràng:
 
-| Phân đoạn trong `code/ch120/src/main.rs` | Thành phần chính & API công khai | Vai trò trong quy trình ra mắt |
-|---|---|---|
-| **Mục 0 (Nền tảng)** | `VirtualClock`, `Monoid`, `fold_monoid`, `xxh32`, `sha256_hex`, `escape_html`, `escape_json`, `StudioError` | Đồng hồ ảo, hàm băm chuẩn FIPS 180-4 & XXH32, lỗi thống nhất |
-| **Mục 1 (`OpenCode`)** | `EventLog<E>`, `DurableStudioEvent`, `StudioProjection`, `PermEffect`, `Policy`, `ReachableSet`, `SnapshotStore`, `RevertSession<S>` | Nhật ký CQRS, dàn phân quyền + xấp xỉ trừu tượng, Merkle snapshot & hoàn tác 2 pha |
-| **Mục 2 (`Oh-My-OpenCode`)** | `TaskCategory`, `ModelGate`, `resolve_model`, `PromptAsyncGate`, `PlanWork<S>`, `BoulderState`, `GoalLoopState` | Kế hoạch Momus Typestate, định tuyến mô hình, gộp prompt, vòng lặp Goal có Oracle |
-| **Mục 3 (`OpenDesign`)** | `TOKEN_SCHEMA`, `TokenSet`, `DesignNode`, `solve_layout`, `emit_figma_ir_json`, `render_design_html`, `NodeZipper`, `CritiqueJuryState` | Token 4 tầng + giới hạn `--accent`, Figma IR 2 lượt, Huet Zipper, Jury `>= 8.0` |
-| **Mục 4 (`Oh-My-Pi`)** | `SnapshotTag`, `compute_file_tag`, `parse_hashline_v2`, `apply_hashline_v2`, `TtsrRule`, `ttsr_discard_rollback`, `WorkspaceOverlay`, `merge_workspace_overlays` | Vá `[path#4HEX]` nguyên tử, ngắt giữa luồng TTSR, trộn 3 chiều CoW |
-| **Mục 5 (`OpenSEO`)** | `stream_analyze_html`, `AuditReport`, `SiteGraph`, `NullableSum`, `compute_geo_share_of_voice`, `evaluate_seo_geo_gate` | Tách HTML 0-DOM, Monoid kiểm toán, đồ thị chu trình, cổng GEO Share-of-Voice |
-| **Mục 6 (`Pi`)** | `SessionTree`, `FifoQueue<T>`, `DualQueueState`, `step_dual_queue`, `TermOp`, `diff_screen`, `apply_term_ops` | Cây phiên JSONL v3 (LCA), hàng đợi kép `Steering`/`FollowUp`, TUI vi sai |
-| **Mục 7 (`OpenCode Rune`)** | `KernelPhase`, `kahn_topo_sort`, `StudioKernel`, `AttemptGuard`, `UiPartNode`, `fold_outline`, `check_card_budget` | Hạt nhân 4 pha Kahn, chống phản hồi quá hạn, thẻ UI `rune-parts` |
-| **Mục 8–9 (`Studio` & Kiểm thử)** | `StudioState`, `StudioEvent`, `StudioEffect`, `build_launch_summary_card`, `step`, `MockStudioShell`, `fn main()`, `50 unit tests` | Lõi thuần hàm thống nhất, kịch bản ra mắt end-to-end & 50 test bất biến |
+| Phân đoạn trong `code/ch120/src/main.rs` | Dòng mã | Thành phần chính & API công khai | Vai trò trong quy trình ra mắt |
+|---|---|---|---|
+| **Mục 0 (Nền tảng)** | `31–289` | `VirtualClock`, `Monoid`, `fold_monoid`, `xxh32`, `sha256_hex`, `escape_html`, `escape_json`, `StudioError` | Đồng hồ ảo, hàm băm chuẩn FIPS 180-4 & XXH32, lỗi thống nhất |
+| **Mục 1 (`OpenCode`)** | `290–785` | `EventLog<E>`, `DurableStudioEvent`, `StudioProjection`, `PermEffect`, `Policy`, `ReachableSet`, `SnapshotStore`, `RevertSession<S>` | Nhật ký CQRS, dàn phân quyền + xấp xỉ trừu tượng, Merkle snapshot & hoàn tác 2 pha |
+| **Mục 2 (`Oh-My-OpenCode`)** | `786–1260` | `TaskCategory`, `ModelGate`, `resolve_model`, `PromptAsyncGate`, `PlanWork<S>`, `BoulderState`, `GoalLoopState` | Kế hoạch Momus Typestate, định tuyến mô hình, gộp prompt, vòng lặp Goal có Oracle |
+| **Mục 3 (`OpenDesign`)** | `1261–2213` | `TOKEN_SCHEMA`, `TokenSet`, `DesignNode`, `solve_layout`, `emit_figma_ir_json`, `render_design_html`, `NodeZipper`, `CritiqueJuryState` | Token 4 tầng + giới hạn `--accent`, Figma IR 2 lượt, Huet Zipper, Jury `>= 8.0` |
+| **Mục 4 (`Oh-My-Pi`)** | `2214–2805` | `SnapshotTag`, `compute_file_tag`, `parse_hashline_v2`, `apply_hashline_v2`, `TtsrRule`, `ttsr_discard_rollback`, `WorkspaceOverlay`, `merge_workspace_overlays` | Vá `[path#4HEX]` nguyên tử, ngắt giữa luồng TTSR, trộn 3 chiều CoW |
+| **Mục 5 (`OpenSEO`)** | `2806–3498` | `stream_analyze_html`, `AuditReport`, `SiteGraph`, `NullableSum`, `compute_geo_share_of_voice`, `evaluate_seo_geo_gate` | Tách HTML 0-DOM, Monoid kiểm toán, đồ thị chu trình, cổng GEO Share-of-Voice |
+| **Mục 6 (`Pi`)** | `3499–4098` | `SessionTree`, `FifoQueue<T>`, `DualQueueState`, `step_dual_queue`, `TermOp`, `diff_screen`, `apply_term_ops` | Cây phiên JSONL v3 (LCA), hàng đợi kép `Steering`/`FollowUp`, TUI vi sai |
+| **Mục 7 (`OpenCode Rune`)** | `4099–4398` | `KernelPhase`, `kahn_topo_sort`, `StudioKernel`, `AttemptGuard`, `UiPartNode`, `fold_outline`, `check_card_budget` | Hạt nhân 4 pha Kahn, chống phản hồi quá hạn, thẻ UI `rune-parts` |
+| **Mục 8–9 (`Studio` & Kiểm thử)** | `4399–7247` | `StudioState`, `StudioEvent`, `StudioEffect`, `build_launch_summary_card`, `step`, `MockStudioShell`, `fn main()`, `50 unit tests` | Lõi thuần hàm thống nhất, kịch bản ra mắt end-to-end & 50 test bất biến |
 
 ### Minh họa mẫu phối hợp lõi thuần hàm (biên dịch độc lập với `rustc --edition 2024`)
 
@@ -164,6 +167,77 @@ impl CombinedIssueSet {
     }
 }
 ```
+
+### Cụm A (Mục 0–2, dòng `31–1260`): Tiền-thực-thi & Kiểm soát Quyền/Kế hoạch (`OpenCode` + `Oh-My-OpenCode`)
+
+Cụm đầu tiên khóa chặt mọi rủi ro trước khi bất kỳ tác tử nào được phép sinh thiết kế hay sửa mã:
+
+1. **Nền tảng tất định (`Mục 0`, dòng `31–289`):** Mọi dấu thời gian đi qua `VirtualClock`, băm nội dung ngắn qua `xxh32`, băm mật mã qua `sha256_hex` (FIPS 180-4) kèm đóng khung độ dài `push_lp` (`{len}:{field};`), và mọi lỗi của 7 miền quy về một enum đóng `StudioError` có 10 biến thể tường minh.
+2. **Nhật ký CQRS, Chính sách Dàn & Hoàn tác Merkle (`Mục 1`, dòng `290–785`):** `EventLog<DurableStudioEvent>` cài `Monoid` tự do (`empty`, `combine`) để `StudioProjection::replay` gấp lại toàn bộ trạng thái đọc từ đầu mà không lưu bản sao khả biến ẩn. Hệ phân quyền `Policy` phân tách rõ `Override` (luật sau thắng luật trước theo `wildcard_match`) với `Fallback` (chỉ chuyển sang nhánh phụ khi nhánh chính trả `None` hoặc `Some(PermEffect::Ask)`), còn `reachable_effects` tính xấp xỉ trên `ReachableSet` theo từng `action` để chứng minh tính an toàn (soundness). Cuối cùng, `SnapshotStore` lưu blob/tree SHA-256 bất biến cho `RevertSession<RevertIdle>` chuyển pha qua `stage` sang `RevertStaged`, bảo đảm `staged.clear(&store)? == current_vfs`.
+3. **Định tuyến Mô hình, Gộp Lời nhắc & Kế hoạch Typestate (`Mục 2`, dòng `786–1260`):** `resolve_model` dò lần lượt 4 tầng `Override -> CategoryDefault -> ProviderFallback -> SystemDefault` qua bộ lọc `available_models.contains(c) && gate.allows(c)`. Ở tầng kích hoạt, `PromptAsyncGate::try_dispatch` dọn các đặt chỗ đã hết hạn so với `now_ms`, chặn trùng lặp đặt chỗ (`SkippedReserved`), chặn phiên đang chạy (`SkippedSessionBusy`), và gộp trùng ngữ nghĩa bằng băm `xxh32` chuỗi đã chuẩn hóa khoảng trắng (`SkippedSemanticDedupe`). Ở lớp điều phối dài hạn, `PlanWork<S>` khóa luồng `PlanDraft -> PlanApproved (MomusReview) -> PlanExecuting (Boulder) -> PlanCompleted`, kết hợp `BoulderState::reconcile_stale_works` hạ cấp tác vụ treo quá `threshold_ms` và `GoalLoopState::advance_on_idle` cắt vòng lặp khi Oracle xác nhận hoặc chạm trần trì trệ `max_stagnation` / `max_iterations`.
+
+```text
+  PlanWork<PlanDraft> ──approve_with_momus──▶ PlanWork<PlanApproved> ──start_boulder──▶ PlanExecuting
+         ▲                                                                                   │
+         │ (từ chối nếu thiếu dependency_graph / parallel_waves / qa_criteria)               ▼
+   Err(PlanValidation)                                                               finalize(ok, ts)
+                                                                                             │
+  Policy::evaluate("edit", ".env") == Deny ──▶ chặn TRƯỚC apply_hashline_v2 / seen_tags ◀────┘
+```
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba câu hỏi cơ chế ở Cụm A (`OpenCode` + `Oh-My-OpenCode`):
+1. Trong `Policy::reachable_effects`, khi gặp nút `Policy::Fallback { base, secondary }` và tập hiệu ứng của `base` chứa `PermEffect::Ask`, vì sao thuật toán phải gọi `b.without(PermEffect::Ask).union(secondary.reachable_effects(action))` thay vì giữ lại `Ask` của `base`? Và trong `step(StudioState, StudioEvent::ApplyHashlineEdit { .. })`, lớp nào chạy trước giữa `state.policy.evaluate` và `apply_hashline_v2`?
+2. Trên `PromptAsyncGate`, nếu gửi hai yêu cầu liên tiếp cùng `session_id = "ex2"`, `prompt_body` lần lượt là `"Audit   Aurora   Site"` và `"Audit Aurora Site"`, đặt `post_dispatch_hold_ms = 0` và `semantic_dedupe_hold_ms = 500` ở `t = 1000` rồi `t = 1200`, kết quả trả về là gì? Điều gì xảy ra nếu `is_continuation = true`?
+3. Khi `RevertSession::<RevertIdle>::new().stage(&mut store, &v2, &t1)` thành công, gọi `.clear(&store)` trả về `v2` hay `t1`? Còn trong `GoalLoopState::new(5, 2)`, chuỗi hai lần gọi `advance_on_idle(false, false)` liên tiếp kết thúc ở biến thể nào của `GoalStepOutcome`?
+
+- **Phân tích:**
+  1. Theo ngữ nghĩa cụ thể của `Policy::Fallback`, bất cứ khi nào `base` trả `Ask` (hoặc không khớp luật nào nên mặc định là `Ask`), quyền quyết định được chuyển sang `secondary`; vì vậy `Ask` của `base` chỉ còn có thể xuất hiện nếu chính `secondary` cũng trả `Ask`, nên `b.without(PermEffect::Ask).union(secondary.reachable_effects(action))` vừa chặt chẽ hơn vừa bảo toàn định lý soundness (`reachable_effects` luôn bao phủ mọi `evaluate`). Trong `step`, `ApplyHashlineEdit` phân tích cú pháp DSL rồi kiểm tra `state.policy.evaluate("edit", &fp.path) == PermEffect::Deny` cho mọi tệp **trước khi** gọi `apply_hashline_v2` kiểm tra `seen_tags` — nhờ đó `.env` bị chặn bằng `ActionDeniedByPolicy` ngay từ cổng chính sách.
+  2. Vì `post_dispatch_hold_ms = 0`, bảng `reservations` không khóa phiên, nên yêu cầu thứ hai vượt qua kiểm tra `SkippedReserved` và `SkippedSessionBusy` để tới `recent_dedupes`. Hàm `dedupe_key` tách từ bằng `split_whitespace().collect::<Vec<_>>().join(" ")` khiến cả hai chuỗi đều băm về cùng khóa `semantic:...` (`1200 < 1000 + 500`), nên lượt 1 trả `Dispatched` và lượt 2 trả `SkippedSemanticDedupe`. Nếu `is_continuation = true`, `dedupe_key` trả thẳng hằng `"semantic:continuation"` để gom mọi lời nhắc tiếp nối bất kể nội dung chữ.
+  3. `stage` lưu `original_snapshot = store.capture(&v2)` trước khi khôi phục tạm `v1`, nên `.clear(&store)` trả lại nguyên vẹn `v2` (`clear(stage(vfs)) == vfs`). Trong `GoalLoopState::new(5, 2)`, hai lần `advance_on_idle(false, false)` liên tiếp làm `stagnation_count` tăng lên `2 == max_stagnation`, khiến lần gọi thứ hai chuyển `active = false` và trả `GoalStepOutcome::StoppedStagnated` dù `iteration` mới là `2 < 5`.
+</details>
+
+### Cụm B (Mục 3–4, dòng `1261–2805`): Sáng tạo Thiết kế & Chỉnh sửa Nguyên tử (`OpenDesign` + `Oh-My-Pi`)
+
+Cụm thứ hai kết nối trực tiếp quá trình thiết kế thị giác có kiểm soát với cơ chế sửa mã an toàn và cô lập song song:
+
+1. **Token 4 tầng, Figma IR, Huet `NodeZipper` & Critique Jury (`Mục 3`, dòng `1261–2213`):** `TOKEN_SCHEMA` định nghĩa 12 token cốt lõi qua các tầng `A1Identity`, `A1Structure`, `A2Fallback`, `BSlotAlias`, cộng tầng mở rộng `CExtension` bị khóa bởi `c_allowlist`. `TokenSet::validate` kiểm tra đủ schema, kiểm tra allowlist tầng C, chạy DFS 3 màu (`0`/`1`/`2`) phát hiện chu trình `var()`, và đếm `var(--accent)` bảo đảm `<= 2`. Ở tầng cảnh, `solve_layout` chạy 2 lượt (`measure_subtree` đo từ dưới lên qua catamorphism `fold_design_node`, rồi `allocate_layout` gán tọa độ `abs`/`rel` từ trên xuống) để xuất `emit_figma_ir_json`. Khi cần chỉnh sửa không gọi LLM, Huet `NodeZipper` (`FrameCrumb { left, right, ... }`) tập trung vào nút đích qua `focus_path` hoặc `focus_by_id`, thay nút mới rồi dựng lại đường đi về gốc bằng `Rc::clone` các nhánh anh chị em không đổi (`Rc::ptr_eq`), đồng thời cấm xóa nút gốc và con cuối cùng của gốc. Kết thúc mỗi vòng, `reduce_critique_round` chuẩn hóa trọng số các giám khảo có mặt (`Critic=0.4`, `Brand=0.2`, `A11y=0.2`, `Copy=0.2`), cô lập lịch sử vòng trong `BTreeMap<u32, RoundRecord>`, và khóa pha dính `CritiquePhase::Shipped` ngay khi `composite >= threshold - 1e-9 && must_fixes.is_empty()`.
+2. **Hashline v2, TTSR Rollback & CoW `WorkspaceOverlay` (`Mục 4`, dòng `2214–2805`):** `compute_file_tag` chuẩn hóa bỏ `' '`, `'\t'`, `'\r'` cuối mỗi dòng rồi lấy 16 bit thấp của `xxh32` làm `SnapshotTag` (`4HEX`). `apply_hashline_v2` buộc tệp phải có mặt trong `seen_tags` và khớp thẻ trực tiếp `live_tag == fp.expected_tag`, giải phóng thanh ghi `@register` từ ảnh gốc, kiểm tra chồng lấn khoảng 0-indexed (`if s0 == e0 && s1 == e1 { s0 == s1 } else { s1 < e0 }`), rồi áp dụng các hunk theo thứ tự từ dưới lên (`.into_iter().rev()`). Khi luồng sinh nháp phát sinh mẫu cấm trong `feed_ttsr_stream` (mỗi luật tối đa một lần qua `injected_rules`), `ttsr_discard_rollback` cắt duy nhất lượt `Assistant` vi phạm, các `ToolResult` mồ côi gắn `call_id` của nó, và lượt `aborted_empty` rỗng kế sau, nhưng giữ trọn mọi tin nhắn `User` (kể cả `queued_live: true`). Song song đó, nhiều worker làm việc trên `WorkspaceOverlay` (`base` bất biến + `upper` hỗ trợ tombstone `None`) và hợp nhất qua `merge_workspace_overlays` (sắp xếp theo `worker_id` để giao hoán trên tệp rời nhau, trộn 3 chiều theo `line_hunks` trên dòng không chồng lấn).
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng ba bất biến cốt lõi ở Cụm B (`OpenDesign` + `Oh-My-Pi`):
+1. Trên `sample_product_scene()`, khi dùng `apply_design_patch` với `DesignPatch::SetText { id: "hero-title", .. }`, vì sao `Rc::ptr_eq(&scene.children()[1], &patched.children()[1])` trả `true` còn `Rc::ptr_eq(&scene.children()[0], &patched.children()[0])` trả `false`? Và nếu gọi `reduce_critique_round` ở vòng 3 với điểm `1.0` sau khi vòng 2 đã vào `CritiquePhase::Shipped`, trạng thái hội đồng có bị hạ cấp về `Rejected` không?
+2. Xét bản vá Hashline v2 trên `"app.txt"` gồm `"A\nB\nC\n"` với chuỗi lệnh `CUT 2.=2 @r`, `PUT 1.=1` (`+A1`), và `PUT 3.=3 @r`. Tại sao `apply_hashline_v2` đọc `@r` ngay ở vòng duyệt `fp.hunks` (trước `splice`) và sắp xếp rồi đảo ngược `.into_iter().rev()` khi áp dụng? Nếu đổi thứ tự áp từ trên xuống dưới thì hậu quả gì xảy ra?
+3. Vì sao `ttsr_discard_rollback` xóa cả `ToolResult` mang `call_id` của lượt `Assistant` bị ngắt nhưng lại bảo toàn `User { queued_live: true }` nằm sau nó? Và trong `merge_workspace_overlays`, biểu thức `if s0 == e0 { s0 == s1 } else { s1 < e0 }` phân biệt trường hợp nào so với viết gộp `s1 < e0`?
+
+- **Phân tích:**
+  1. `"hero-title"` là con ở chỉ số `0` của `hero-root`, nên `NodeZipper::go_down(0)` cất `children[1..]` vào `FrameCrumb::right` bằng `Rc::clone`; khi `go_up()` dựng lại `hero-root` mới, chỉ nút `hero-title` (và nút cha `hero-root`) được cấp phát mới, còn `children[1]` (`hero-subtitle`) và `children[2]` (`hero-cta-row`) chia sẻ đúng cùng địa chỉ heap nên `Rc::ptr_eq` là `true`. Đối với `reduce_critique_round`, câu lệnh `if matches!(state.phase, CritiquePhase::Shipped { .. }) { return state; }` khóa cứng tính chất dính (*sticky*), nên vòng 3 điểm `1.0` bị bỏ qua hoàn toàn.
+  2. Vòng duyệt đầu giải quyết `CUT` trên `lines` gốc (chưa sửa) để nạp `registers["r"] = vec!["B"]` và tạo ba khoảng 0-indexed rời nhau `(1, 2, [])`, `(0, 1, ["A1"])`, `(2, 3, ["B"])`. Sau khi sắp theo `(start, end)` và kiểm tra không chồng lấn, `.into_iter().rev()` vá từ chỉ số cao nhất xuống thấp nhất (`2..3`, rồi `1..2`, rồi `0..1`) nên chỉ số dòng của các hunk nằm phía trên không bao giờ bị dịch chuyển; nếu vá từ trên xuống (`1..2` xóa dòng 2 trước), vị trí `2..3` sẽ lệch ra ngoài hoặc ghi đè sai dòng.
+  3. Giữ lại `ToolResult` mà không còn lượt `Assistant` chứa `tool_call_id` tương ứng sẽ tạo kết quả công cụ mồ côi làm API LLM từ chối (`400 Bad Request`), trong khi `User { queued_live: true }` là chỉ dẫn mới của người dùng cần chạy ở lượt sửa kế tiếp. Trong kiểm tra chồng lấn hunk giữa hai worker, một phép chèn thuần túy tại khe dòng `s` có biểu diễn nửa mở `s0 == e0 == s`: hai worker cùng chèn tại cùng một khe (`s0 == s1`) thực sự xung đột (`true`), trong khi viết `s1 < e0` sẽ đánh giá `s < s` là `false` và bỏ lọt xung đột chèn trùng vị trí!
+</details>
+
+### Cụm C (Mục 5–8, dòng `2806–5934`): Cổng SEO/GEO, Phiên Cây, Hạt nhân Kahn 4 pha & Lõi `step` (`OpenSEO` + `Pi` + `OpenCode Rune`)
+
+Cụm cuối cùng hợp nhất cổng kiểm định phát hành, hộp đen hội thoại phân nhánh và vòng lặp kết xuất hạt nhân:
+
+1. **Tách HTML 0-DOM, `SiteGraph` & Cổng GEO `NullableSum` (`Mục 5`, dòng `2806–3498`):** `stream_analyze_html` quét chuỗi HTML trong một lượt dùng biến đếm `suppress_depth` để bỏ qua nội dung bên trong `<svg>`, `<noscript>`, `<script>`, `<style>`, đồng thời `attr_value` bắt buộc ranh giới khoảng trắng (`abs == 0 || lower.as_bytes()[abs - 1].is_ascii_whitespace()`) trước `attr=`. Mọi phát hiện gom vào `AuditReport` (`BTreeSet<AuditFinding>`), tạo thành Vị nhóm giao hoán lũy đẳng với điểm sức khỏe `100 - min(penalty, 100)`. Trên toàn đồ thị, `SiteGraph::find_redirect_chains_and_loops` chạy **hai lượt** (lượt 1 đi từ các nút bậc vào bằng `0`, lượt 2 đi qua các nút chưa thăm `!walked.contains(node)` để bắt chu trình không đầu `loop-a <-> loop-b`); `find_broken_internal_links` bỏ qua trang `waf_blocked` (`403`); `find_orphan_pages` chỉ chạy khi `crawl_complete && link_graph_complete`. Cuối cùng, `compute_geo_share_of_voice` dùng `NullableSum` phân tách `None` (loại khỏi mẫu số) với `Some(0)` (`0.0%`) trước khi `evaluate_seo_geo_gate` quyết định `Passed` hoặc `Blocked`.
+2. **Sổ Phiên JSONL v3, Hàng đợi Kép & TUI Vi sai (`Mục 6`, dòng `3499–4098`):** `SessionTree` là cây bất biến chỉ-thêm xuất/nhập JSONL `"version":3`, hỗ trợ `branch_with_summary` và `common_ancestor` (LCA). `step_dual_queue` bảo đảm hàng đợi `Steering` (`FifoQueue<String>`) luôn được rút hết tại `StartTurn`, `ToolLoopDone` và trước `FollowUp` tại `ModelDone`. Ở lớp đầu cuối, `diff_screen` sinh dãy `TermOp` tối thiểu được bao bởi `BeginSync`/`EndSync` (`CSI ?2026h/l`), rơi về `FullRedraw` nếu thay đổi vượt lên vùng scrollback `first < viewport_top` hoặc đổi bề rộng, và thỏa đẳng thức `apply_term_ops(prev, diff_screen(prev, next, ...)) == next`.
+3. **Hạt nhân Kahn 4 pha, `AttemptGuard`, `rune-parts` & Lõi `step` (`Mục 7–8`, dòng `4099–5934`):** `build_studio_kernel` phân nhóm hệ thống vào 4 pha `Ingest -> Derive -> React -> Persist` rồi dùng `kahn_topo_sort` trên `BTreeSet<&'static str>` để cố định thứ tự thực thi và từ chối chu trình/thiếu phụ thuộc. `AttemptGuard` chỉ chấp nhận phản hồi có `attempt == latest_issued`, ghi mọi gói đến muộn vào `dropped_stale`. Catamorphism `fold_outline` biến đổi cùng AST `UiPartNode` sang HTML (`HtmlCardAlgebra`) và văn bản đếm từ (`PlainTextAlgebra`) sau khi `check_card_budget` kiểm soát số từ và độ sâu khung. Tất cả 7 phân hệ hội tụ về hàm thuần duy nhất `step(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` do `MockStudioShell::run_end_to_end` điều khiển theo nhịp `VirtualClock`.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba tình huống hợp nhất ở Cụm C (`OpenSEO` + `Pi` + `OpenCode Rune`):
+1. Trong `SiteGraph::find_redirect_chains_and_loops`, vì sao vòng lặp lượt 1 (`if targets.contains(head) { continue; }`) bỏ sót cặp `loop-a (302 -> loop-b)` và `loop-b (302 -> loop-a)`, và lượt 2 xử lý nó ra sao? Ngoài ra, nếu một đối thủ `"UnmeasuredComp"` mang giá trị `None` trong `GeoBrandOutcome`, mẫu số `denominator` và phần trăm của đối thủ `"Zero"` (`Some(0)`) tính được là gì?
+2. Trên `DualQueueState`, người dùng đẩy lần lượt `FollowUp("Generate final report")` rồi `Steer("Verify SEO score first")` trước khi gọi `FlushQueueStep { tool_loop_done: true }`. Mục nào chạy trước? Và trong `diff_screen`, điều gì xảy ra nếu dòng thay đổi đầu tiên `first` nhỏ hơn `viewport_top`?
+3. Nếu một lập trình viên thêm cạnh `.after("react_tui_frame")` (thuộc `KernelPhase::React`) vào hệ thống `sys_derive_card` (thuộc `KernelPhase::Derive`) trong `build_studio_kernel`, hàm trả về kết quả gì? Và vì sao `AttemptGuard::accept_reply(Attempt(1))` trả `false` sau khi `issue()` được gọi hai lần?
+
+- **Phân tích:**
+  1. Trong chu trình khép kín `loop-a <-> loop-b`, cả `loop-a` lẫn `loop-b` đều xuất hiện trong tập đích `targets`, nên không có nút nào có bậc vào bằng `0` để lượt 1 khởi chạy! Lượt 2 duyệt mọi khóa trong `redirects` chưa nằm trong `walked` để bắt trọn chu trình không đầu bằng `AuditIssueType::RedirectLoop`. Với GEO, `NullableSum` coi `None` là phần tử đơn vị không đóng góp vào tổng, nên `"UnmeasuredComp"` bị loại khỏi `denominator` và giữ cặp `(None, None)`, trong khi `"Zero"` có `Some(0)` vẫn đóng góp `0` vào mẫu số và nhận `(Some(0), Some(0.0))`.
+  2. Tại `FlushQueueStep { tool_loop_done: true }`, nhánh `ToolLoopDone` chỉ kiểm tra và rút hàng đợi `steering`, đẩy `"Verify SEO score first"` vào `dispatched_order`, còn `"Generate final report"` trong `follow_up` phải đợi tới lúc `ModelDone` khi `steering` đã rỗng — bảo toàn bất biến `Steering` luôn ưu tiên trước `FollowUp`. Trong `diff_screen`, khi `first < viewport_top`, việc di chuyển con trỏ ngược lên trên vùng cuộn cũ có thể làm hỏng lịch sử scrollback đầu cuối, nên hàm lập tức phát `[BeginSync, FullRedraw(next), EndSync]`.
+  3. `build_studio_kernel` gom các hệ thống vào 4 thùng `by_phase[0..4]` riêng biệt và gọi `kahn_topo_sort` trên từng pha; vì `"react_tui_frame"` nằm ở pha `React` chứ không có mặt trong `by_phase[Derive]`, `kahn_topo_sort` phát hiện `!in_deg.contains_key("react_tui_frame")` và trả ngay `Err(StudioError::KernelTopoCycle("hệ thống 'derive_launch_card' phụ thuộc vào nút không tồn tại 'react_tui_frame'"))`. Với `AttemptGuard`, hai lần `issue()` nâng `latest_issued` lên `Some(Attempt(2))`; mọi gói tin mang `Attempt(1)` không bằng `latest_issued` đều bị ghi vào `dropped_stale` và trả `false`.
+</details>
 
 ### Luồng vận hành End-to-End trong `MockStudioShell::run_end_to_end`
 
@@ -218,7 +292,133 @@ RUSTFLAGS="-D warnings" cargo test --manifest-path code/Cargo.toml -p ch120 --lo
 
 ---
 
-## 7. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp lên Production
+## 7. Đối chiếu liên ngôn ngữ, kiến trúc & Chuẩn mực *Effective Rust*
+
+Việc hợp nhất bảy công cụ AI vốn được viết trên nhiều hệ sinh thái khác nhau (TypeScript/Bun, Rust+N-API, WebGPU, Python/DOM) vào một lõi Rust 2024 thuần `std` bộc lộ rõ cách kiểu đại số, quyền sở hữu và tập hợp có thứ tự của Rust thay thế các rào chắn chạy lúc runtime:
+
+### 7.1. Bảng đối chiếu liên ngôn ngữ & kiến trúc hợp nhất
+
+| Miền bài toán hợp nhất | `C / C++` | `TypeScript / Python (gốc 7 dự án)` | `Go` | `Rust 2024` (`code/ch120` thuần `std`) |
+|---|---|---|---|---|
+| **Hợp nhất trạng thái & Replay tất định (`step`)** | Biến toàn cục hoặc struct có con trỏ chéo dễ rò rỉ dữ liệu khi replay nhiều phân hệ | Event bus bất đồng bộ + `Date.now()` + `Object.keys` khó tái lập khớp từng bit giữa 2 lần chạy | Goroutine chia sẻ `map` (thứ tự duyệt ngẫu nhiên) và đồng hồ tường `time.Now()` | Hàm thuần `step(StudioState, StudioEvent) -> (StudioState, Vec<StudioEffect>)` + `BTreeMap`/`BTreeSet` + `VirtualClock` cho chữ ký SHA-256 trùng từng byte |
+| **Kiểm soát luồng & Giao thức an toàn** | Cờ `bool approved` dễ bị gọi nhầm thứ tự trước khi kiểm duyệt | Kiểm tra điều kiện tại runtime (`if (!plan.approved) throw`), dễ lọt nhánh phụ | Struct gắn cờ trạng thái có thể chỉnh trực tiếp từ ngoài gói nếu quên kiểm | Typestate `PlanWork<PlanDraft..PlanCompleted>`, `RevertSession<RevertIdle\|RevertStaged>`, `Policy` Lattice (`Allow < Ask < Deny`) & `ReachableSet` |
+| **Chỉnh sửa cây & tệp nguyên tử** | Con trỏ thô tới nút cây cảnh hoặc ghi đè tệp tại chỗ dễ hỏng nửa chừng | `structuredClone` tốn chi phí sao chép toàn cây; hash dòng rời rạc ở tầng JS | Đệ quy sao chép slice thiếu kiểm soát bất biến cấu trúc khi hoàn tác | `Rc<DesignNode>` + Huet `NodeZipper` (`Rc::ptr_eq`), `CritiqueJuryState` pha dính `Shipped`, Hashline v2 `[path#4HEX]` vá `.into_iter().rev()` & CoW `WorkspaceOverlay` |
+| **Phân tích luồng & Ngắt giữa chừng** | Phân tích chuỗi bằng con trỏ `char*` dễ vượt biên; callback mạng trễ ghi đè biến chung | Dựng cây DOM đầy đủ (Cheerio/JSDOM) tốn RAM; `Array.filter` dễ xóa nhầm tin nhắn `User` | Parser XML/HTML nặng hoặc `context.WithCancel` vẫn dễ sót gói đến muộn | Bộ tách HTML 0-DOM `O(1)` `suppress_depth`, `ttsr_discard_rollback` giữ `User`, `AttemptGuard` đơn điệu loại gói quá hạn |
+| **Đồ thị & Kết xuất vi sai** | Quản lý bậc vào bằng `std::unordered_map` làm trôi thứ tự hệ thống và thẻ UI | `toposort` JS thiếu tổng thứ tự cố định; diff DOM/ANSI dựa trên đối chiếu chuỗi lỏng lẻo | Duyệt `map[string]Node` ngẫu nhiên hóa thứ tự tô-pô ở mỗi tiến trình | `kahn_topo_sort` trên `BTreeSet`, `SiteGraph` 2 lượt bắt chu trình không đầu, `AuditReport` Monoid, `fold_outline` + `diff_screen` (`apply_term_ops(prev, diff) == next`) |
+
+### 7.2. Hộp Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (*Effective Rust*, `✅`)
+
+Năm cặp đối mẫu dưới đây tổng hợp các bẫy biên dịch và thiết kế quan trọng nhất khi hợp nhất cả bảy kiến trúc trong Rust 2024:
+
+**1. Dẫn xuất `Eq` trên kiểu chứa `f64` (`E0277`) vs `PartialEq` kết hợp số nguyên định chuẩn khi vào `Monoid: Eq`:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: `f64` không cài `Eq` (vì NaN != NaN), nên `#[derive(Eq)]` báo lỗi E0277!
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BadStudioMetrics {
+    sov_pct: f64,
+    health: u8,
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Chỉ derive `PartialEq` ở tầng báo cáo `f64`, quy đổi sang `u64` (`composite_milli`) cho `EventLog: Monoid`
+#[derive(Debug, Clone, PartialEq)]
+struct GoodStudioMetrics {
+    sov_pct: f64,
+    health: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DurableMetricEvent {
+    sov_milli: u64,
+    health: u8,
+}
+
+fn to_durable(m: &GoodStudioMetrics) -> Result<DurableMetricEvent, &'static str> {
+    if !m.sov_pct.is_finite() || m.sov_pct < 0.0 {
+        return Err("sov_pct phải hữu hạn và không âm");
+    }
+    Ok(DurableMetricEvent {
+        sov_milli: (m.sov_pct * 1000.0).round() as u64,
+        health: m.health,
+    })
+}
+
+fn main() {
+    let m = GoodStudioMetrics { sov_pct: 75.0, health: 100 };
+    assert_eq!(
+        to_durable(&m),
+        Ok(DurableMetricEvent { sov_milli: 75_000, health: 100 })
+    );
+    assert!(to_durable(&GoodStudioMetrics { sov_pct: f64::NAN, health: 0 }).is_err());
+}
+```
+
+**2. Giữ mượn `&str` từ `vfs` qua lời gọi `&mut vfs` (`E0502`) & tiêu thụ `StudioState` không gán lại (`E0382`):**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Vừa giữ lát cắt `&str` từ `vfs.get(...)` vừa gọi `vfs.insert(...)` -> E0502,
+// hoặc truyền `state` theo giá trị vào `step(state, ...)` rồi đọc lại `state` cũ -> E0382!
+use std::collections::BTreeMap;
+
+fn bad_update(vfs: &mut BTreeMap<String, String>) -> usize {
+    let old = vfs.get("index.html").unwrap();
+    vfs.insert("index.html".to_string(), format!("{old}\n<!-- ok -->"));
+    old.len() // Lỗi E0502
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Kết thúc mượn bằng `.cloned()` trước khi ghi VFS và nhận lại `(next_st, ...)` từ `step`
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq)]
+struct GoodStudioState {
+    vfs: BTreeMap<String, String>,
+    launched: bool,
+}
+
+fn good_vfs_borrow(vfs: &mut BTreeMap<String, String>) -> usize {
+    let old = vfs.get("index.html").cloned().unwrap_or_default();
+    let next = format!("{old}\n<!-- ok -->");
+    vfs.insert("index.html".to_string(), next);
+    old.len()
+}
+
+fn good_step(mut st: GoodStudioState) -> (GoodStudioState, usize) {
+    let n = good_vfs_borrow(&mut st.vfs);
+    st.launched = true;
+    (st, n)
+}
+
+fn main() {
+    let mut st = GoodStudioState {
+        vfs: BTreeMap::from([("index.html".to_string(), "<h1>Aurora</h1>".to_string())]),
+        launched: false,
+    };
+    let (next_st, old_len) = good_step(st);
+    st = next_st;
+    assert_eq!(old_len, 15);
+    assert!(st.launched);
+}
+```
+
+**3. `HashMap` / `HashSet` vs `BTreeMap` / `BTreeSet` xuyên suốt 7 phân hệ:**
+- ❌ **Đối mẫu**: Dùng `HashMap` cho `vfs`, `SnapshotStore`, `TokenSet`, `SiteGraph`, `kahn_topo_sort`, khiến `emit_css()`, thứ tự nút Kahn, danh sách xung đột CoW và `digest_sha256` dao động theo seed ngẫu nhiên của `RandomState`.
+- ✅ **Chuẩn mực**: Dùng **`BTreeMap` / `BTreeSet`** đồng bộ trên mọi cấu trúc để hai lần phát lại độc lập khớp từng bit (`digest = 7b47aa1390dde454`).
+
+**4. Vá Hashline v2 trước khi kiểm `Policy` hoặc vá từ trên xuống dưới:**
+- ❌ **Đối mẫu**: Để `apply_hashline_v2` đọc/sửa VFS trước rồi mới kiểm `Policy`, hoặc `splice` các hunk theo thứ tự từ đầu tệp xuống cuối tệp làm trôi chỉ số các hunk phía sau.
+- ✅ **Chuẩn mực**: Cưỡng chế `Policy::evaluate("edit", &fp.path)` **ngay trong `step`** trước khi chạm `apply_hashline_v2`, giải phóng `@register` từ ảnh gốc, kiểm tra chồng lấn nửa mở `[start..end)`, rồi `splice` **từ dưới lên** (`.into_iter().rev()`).
+
+**5. Dùng `#![allow(dead_code)]` để giấu API chưa nối vs Vận hành đầy đủ qua `step` & `MockStudioShell`:**
+- ❌ **Đối mẫu**: Gắn `#![allow(dead_code)]` ở đầu `main.rs` khiến các module chết trôi lệch khỏi đường ống tích hợp chính mà không hay biết.
+- ✅ **Chuẩn mực**: Không dùng `#![allow(dead_code)]`; nối toàn bộ 7 miền API qua `step(...)`, `MockStudioShell::run_end_to_end()` và `fn main()` để `RUSTFLAGS="-D warnings"` xác nhận 100% mã nguồn đều sống.
+
+---
+
+## 8. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp lên Production
 
 Để giữ tính tất định 100% và biên dịch sạch không phụ thuộc ngoài, `code/ch120` thiết lập các rào chắn mô phỏng chủ ý:
 
@@ -233,10 +433,16 @@ Lộ trình nâng cấp `Functional Agentic Studio` lên sản phẩm thật mà
 
 ---
 
-## 8. Bảng tra cứu lỗi biên dịch `rustc` / `clippy` & bẫy tích hợp đa kiến trúc
+## 9. Bảng tra cứu lỗi biên dịch `rustc` (`E0xxx`), Clippy & bẫy tích hợp đa kiến trúc
+
+### 9.1. Bảng mã lỗi `rustc` (`E0xxx`), Clippy & bẫy tích hợp
 
 | Triệu chứng / Mã lỗi | Nguyên nhân gốc rễ khi ghép 7 hệ thống | Cách sửa chuẩn trong Rust 2024 |
 |---|---|---|
+| **`E0277`** (`the trait bound f64: Eq is not satisfied`) | Gắn `#[derive(Eq)]` lên kiểu trạng thái hoặc báo cáo chứa điểm số `f64` (`CritiquePhase`, `GeoShareReport`, `StudioState`) | Chỉ dẫn xuất `PartialEq` cho kiểu chứa `f64`; khi ghi vào `EventLog: Monoid` (`Eq`), quy đổi sang `u64` (`composite_milli`) |
+| **`E0502`** (`cannot borrow *vfs as mutable because it is also borrowed as immutable`) | Giữ tham chiếu `&str` từ `vfs.get(...)` qua lời gọi `vfs.insert(...)` hoặc giữ `&state.rules` khi gọi `&mut state` | Chốt bản sao sở hữu (`.cloned()`) hoặc tính xong `SnapshotTag` trước khi đột biến `vfs` |
+| **`E0382`** (`borrow of moved value: state`) | Truyền `StudioState` theo giá trị vào `step(state, ev)` rồi đọc tiếp `state.launched` ở dòng sau | Gán lại `(state, effects) = step(state, ev);` theo chuẩn Lõi Thuần Hàm |
+| **`E0308`** (`mismatched types: expected SnapshotTag, found u16 / &str`) | Truyền thô `u16` hoặc `&str` vào API Hashline v2 đòi `SnapshotTag` hoặc nhầm `TreeHash` với `BlobHash` | Dùng các kiểu bọc newtype (`SnapshotTag`, `EntryId`, `Attempt`, `TreeHash`) và hàm phân tích tại biên |
 | **`clippy::chunks_exact_to_as_chunks` ở bộ băm `xxh32`** | Dùng `input.chunks_exact(16)` trên lát cắt `&[u8]` với hằng số `16` ở Rust 2024 | Thay bằng `for chunk in input.as_chunks::<16>().0` để trình biên dịch kiểm chứng kích thước mảng tĩnh |
 | **`clippy::if_same_then_else` khi kiểm chồng lấn CoW** | Tách hai nhánh `s0 == e0 && s1 == e1` và `s0 == e0` có cùng biểu thức thân `s0 == s1` | Gộp thành `if s0 == e0 { s0 == s1 } else { s1 < e0 }` |
 | **Vá nhiều hunk Hashline v2 làm lệch chỉ số dòng** | Áp dụng tuần tự các lệnh `PUT`/`CUT` từ trên xuống dưới làm dời số dòng của hunk sau | Phân giải mọi `HashLocator` sang khoảng 0-indexed trên ảnh gốc, kiểm tra chồng lấn rồi `splice` **từ dưới lên** (`.into_iter().rev()`) |
@@ -245,9 +451,105 @@ Lộ trình nâng cấp `Functional Agentic Studio` lên sản phẩm thật mà
 | **Cảnh báo `dead_code` khi không dùng `#![allow(dead_code)]`** | Khai báo các kiểu/hàm `pub` chỉ gọi trong `#[cfg(test)]` trên crate nhị phân | Vận hành toàn bộ các API lõi qua `step(...)` và `MockStudioShell::run_end_to_end()` trong `fn main()` |
 | **Vỡ KaTeX trong văn bản Markdown** | Để ký tự đô-la trần (ví dụ ký hiệu cuối tệp) trong văn xuôi hoặc inline backticks | Đẩy ký hiệu chứa đô-la vào trong khối mã hàng rào ```` ```text ```` / ```` ```rust ```` hoặc mô tả bằng lời |
 
+### 9.2. Thực nghiệm chẩn đoán trực tiếp từ `rustc --edition 2024` (`E0277`, `E0502`, `E0382`)
+
+Đoạn mã dưới đây tái hiện đồng thời ba lỗi biên dịch đặc trưng nhất khi hợp nhất `GeoShareReport` (`f64`), `vfs` (`BTreeMap`) và Lõi Thuần Hàm `step`:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa E0277, E0502, E0382):
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BadStudioMetrics {
+    sov_pct: f64,
+    health: u8,
+}
+
+fn bad_vfs_borrow(vfs: &mut BTreeMap<String, String>) -> usize {
+    let old = vfs.get("index.html").unwrap();
+    vfs.insert("index.html".to_string(), format!("{old}\n<!-- ok -->"));
+    old.len()
+}
+
+fn bad_move_state(state: Vec<String>) -> usize {
+    let _consumed = state;
+    state.len()
+}
+```
+
+Đầu ra chẩn đoán thực tế thu được từ `rustc --edition 2024`:
+
+```text
+error[E0277]: the trait bound `f64: Eq` is not satisfied
+   --> src/main.rs:5:5
+    |
+  3 | #[derive(Debug, Clone, PartialEq, Eq)]
+    |                                   -- in this derive macro expansion
+  4 | struct BadStudioMetrics {
+  5 |     sov_pct: f64,
+    |     ^^^^^^^^^^^^ the trait `Eq` is not implemented for `f64`
+
+error[E0502]: cannot borrow `*vfs` as mutable because it is also borrowed as immutable
+  --> src/main.rs:11:5
+   |
+10 |     let old = vfs.get("index.html").unwrap();
+   |               --- immutable borrow occurs here
+11 |     vfs.insert("index.html".to_string(), format!("{old}\n<!-- ok -->"));
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+12 |     old.len()
+   |     --- immutable borrow later used here
+
+error[E0382]: borrow of moved value: `state`
+  --> src/main.rs:17:5
+   |
+15 | fn bad_move_state(state: Vec<String>) -> usize {
+   |                   ----- move occurs because `state` has type `Vec<String>`, which does not implement the `Copy` trait
+16 |     let _consumed = state;
+   |                     ----- value moved here
+17 |     state.len()
+   |     ^^^^^ value borrowed here after move
+```
+
+Cách sửa chuẩn Rust 2024 (tách `PartialEq` cho `f64`, kết thúc mượn trước khi ghi `vfs` và trả lại giá trị mới sau mỗi bước):
+
+```rust
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq)]
+struct FixedStudioMetrics {
+    sov_pct: f64,
+    health: u8,
+}
+
+fn fixed_vfs_borrow(vfs: &mut BTreeMap<String, String>) -> usize {
+    let old = vfs.get("index.html").cloned().unwrap_or_default();
+    let updated = format!("{old}\n<!-- ok -->");
+    vfs.insert("index.html".to_string(), updated);
+    old.len()
+}
+
+fn fixed_move_state(state: Vec<String>) -> (Vec<String>, usize) {
+    let len = state.len();
+    (state, len)
+}
+
+fn main() {
+    let mut vfs = BTreeMap::from([("index.html".to_string(), "<h1>Aurora</h1>".to_string())]);
+    assert_eq!(fixed_vfs_borrow(&mut vfs), 15);
+    let (next_state, count) = fixed_move_state(vec!["step".to_string()]);
+    assert_eq!(count, 1);
+    assert_eq!(next_state.len(), 1);
+    let m = FixedStudioMetrics {
+        sov_pct: 75.0,
+        health: 100,
+    };
+    assert_eq!(m.health, 100);
+}
+```
+
 ---
 
-## 9. Bài tập thực hành (Kèm Gợi ý & Lời giải khớp API Crate)
+## 10. Bài tập thực hành (Kèm Gợi ý & Lời giải khớp API Crate)
 
 Mỗi bài tập dưới đây biên dịch trực tiếp cùng `code/ch120/src/main.rs` bên trong `mod sol { use super::*; ... }` dưới `rustc --edition 2024`.
 
@@ -258,13 +560,13 @@ Viết hàm `pub fn exercise_opencode_policy_merkle_and_cqrs() -> Result<(), Box
 2. Tạo `SnapshotStore`, chụp hai ảnh `v1` và `v2`, chạy `RevertSession::new().stage(&mut store, &v2, &t1)?` rồi chứng minh `staged.clear(&store)? == v2` (`clear(stage(vfs)) == vfs`).
 3. Kết hợp `EventLog` qua `combine` và phát lại bằng `StudioProjection::replay` để xác nhận `launched == true` và `shipped_round == Some(2)`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `PermRule::new`, `Policy::studio_default()`, `SnapshotStore::capture` và `RevertSession::new().stage(...)`. Với `EventLog`, dùng `EventLog::empty().append(...)` và `combine`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_opencode_policy_merkle_and_cqrs() -> Result<(), Box<dyn std::error::Error>> {
@@ -327,13 +629,13 @@ Viết hàm `pub fn exercise_omo_model_gate_typestate_and_async_gate() -> Result
 2. Trên `PromptAsyncGate::new()`, gửi 2 `PromptGateRequest` giống nhau về ngữ nghĩa (khác khoảng trắng) trong cùng cửa sổ `semantic_dedupe_hold_ms` và `post_dispatch_hold_ms = 0`, chứng minh lượt 1 là `Dispatched` và lượt 2 là `SkippedSemanticDedupe`.
 3. Kiểm chứng `PlanWork::new` bị `approve_with_momus` từ chối khi `has_dependency_graph = false`, rồi duyệt hợp lệ → `start_boulder` → `complete_step` → `finalize(true, 5_000)`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Đặt `post_dispatch_hold_ms: 0` và `semantic_dedupe_hold_ms: 500` trên `PromptGateRequest` để kiểm tra nhánh `GateDispatchOutcome::SkippedSemanticDedupe` tách biệt khỏi đặt chỗ thời gian.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_omo_model_gate_typestate_and_async_gate() -> Result<(), Box<dyn std::error::Error>> {
@@ -436,13 +738,13 @@ Viết hàm `pub fn exercise_opendesign_tokens_zipper_and_critique_jury() -> Res
 2. Trên `sample_product_scene()`, kiểm tra `NodeZipper::focus_path(Rc::clone(&scene), "path-2-0")?.to_root() == scene`, áp dụng `DesignPatch::SetText` vào `"hero-title"` và chứng minh `Rc::ptr_eq(&scene.children()[1], &patched.children()[1])`.
 3. Chạy `reduce_critique_round`: vòng 1 bị từ chối khi còn `must_fixes`, vòng 2 đạt `>= 8.0` và rỗng `must_fixes` chuyển sang `CritiquePhase::Shipped`, và vòng 3 điểm `1.0` không thể ghi đè trạng thái `Shipped`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Sửa trực tiếp `tokens.bindings.get_mut("--fg-2")` và `tokens.bindings.get_mut("--meta")` trước khi gọi `detect_var_cycles()`. Với `sample_product_scene()`, con ở chỉ số `[1]` và `[2]` không bị chỉnh sửa khi vá `"hero-title"`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_opendesign_tokens_zipper_and_critique_jury() -> Result<(), Box<dyn std::error::Error>> {
@@ -515,13 +817,13 @@ Viết hàm `pub fn exercise_oh_my_pi_hashline_ttsr_and_cow_merge() -> Result<()
 2. Cho `feed_ttsr_stream` quét mẫu `"#6366f1"` và gọi `ttsr_discard_rollback` trên danh sách gồm `User`, `Assistant` vi phạm (`tool_call_ids = ["c1"]`), `ToolResult { call_id: "c1" }`, và `User { queued_live: true }`; xác nhận cả hai tin nhắn `User` được bảo toàn và `ToolResult` mồ côi bị xóa.
 3. Tạo hai `WorkspaceOverlay` sửa các dòng không chồng lấn trên cùng `"shared.txt"` và kiểm chứng `merge_workspace_overlays` trộn sạch giao hoán; sau đó cho cả hai cùng sửa dòng 2 để kiểm chứng `clean == false`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Với chuỗi `"A\nB\nC\n"`, các khoảng `1.=1`, `2.=2`, `3.=3` lần lượt là `[0..1)`, `[1..2)` và `[2..3)` — hoàn toàn rời nhau nên vá bottom-up sẽ cắt dòng 2 (`B`) và chèn xuống dòng 3.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_oh_my_pi_hashline_ttsr_and_cow_merge() -> Result<(), Box<dyn std::error::Error>> {
@@ -613,13 +915,13 @@ Viết hàm `pub fn exercise_openseo_pi_and_rune_end_to_end_gate() -> Result<(),
 2. Dựng `SessionTree` rẽ nhánh kèm `BranchSummary`, kiểm tra `common_ancestor` và khứ hồi `from_jsonl(&tree.to_jsonl())`, kèm `apply_term_ops(&prev, &diff_screen(&prev, &next, 0, false)) == next`.
 3. Kiểm tra `kahn_topo_sort` bắt chu trình, `AttemptGuard` từ chối `Attempt(1)` sau khi phát `Attempt(2)`, và `step(StudioState::initial(100), StudioEvent::TickKernelAndRender { timestamp_ms: 200, viewport_top: 0 })` giữ ngân sách thẻ `check_card_budget(&st.launch_card, 150, 3)?`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
 Để kiểm tra khứ hồi JSONL v3 của `SessionTree`, so sánh `decoded.entries() == tree.entries()` và `decoded.leaf() == tree.leaf()`. Dùng `diff_screen(&prev, &next, 0, false)` trên lát cắt `Vec<String>`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_openseo_pi_and_rune_end_to_end_gate() -> Result<(), Box<dyn std::error::Error>> {
@@ -693,7 +995,7 @@ pub fn exercise_openseo_pi_and_rune_end_to_end_gate() -> Result<(), Box<dyn std:
 
 ---
 
-## 10. Tóm tắt, Checklist hoàn thành & Khép lại Chủ đề 30
+## 11. Tóm tắt, Checklist hoàn thành & Khép lại Chủ đề 30
 
 Chương 120 hoàn tất hành trình **Chủ đề 30** bằng việc chứng minh bảy kiến trúc công cụ AI thực chiến hoàn toàn có thể chung sống trong **một Lõi Thuần Hàm thuần `std` Rust 2024 duy nhất**:
 
@@ -703,11 +1005,11 @@ Chương 120 hoàn tất hành trình **Chủ đề 30** bằng việc chứng m
 
 ### Checklist hoàn thành Chủ đề 30 (`ch113`–`ch120`)
 
-- [ ] `cargo fmt --manifest-path code/Cargo.toml --check` xanh sạch toàn workspace.
-- [ ] `RUSTFLAGS="-D warnings" cargo clippy --manifest-path code/Cargo.toml -p ch120 --all-targets --locked -- -D warnings` đạt `0` cảnh báo (không dùng `#![allow(dead_code)]`).
-- [ ] `RUSTFLAGS="-D warnings" cargo test --manifest-path code/Cargo.toml -p ch120 --locked` pass toàn bộ `50` unit tests và `cargo run` chứng minh phát lại khớp từng byte.
-- [ ] `python3 scripts/check-book-code.py --chapters 120` biên dịch sạch các đoạn Rust và cả 5 lời giải trong `mod sol`.
-- [ ] `python3 scripts/check-katex.py --chapters 120`, `python3 scripts/check-docs.py` và `./scripts/build-book.sh` xanh không cảnh báo.
+- [x] Hoàn thiện 3/3 điểm kiểm tra tư duy chủ động, bảng đối chiếu liên ngôn ngữ, hộp đối mẫu *Effective Rust* (`❌` vs `✅`), bảng tra cứu `rustc` (`E0xxx`) và 5/5 bài tập biên dịch sạch.
+- [x] `rustc --edition 2024 --test -D warnings` pass toàn bộ `50` unit tests và bản chạy nhị phân tất định không dùng `#![allow(dead_code)]`.
+- [x] `python3 scripts/check-book-code.py --chapters 120` biên dịch sạch toàn bộ khối mã Rust và cả 5 lời giải trong `mod sol`.
+- [x] `python3 scripts/check-katex.py --chapters 120` và `python3 scripts/check-docs.py` đạt `0` lỗi.
+- [ ] `cargo fmt --manifest-path code/Cargo.toml --check`, `RUSTFLAGS="-D warnings" cargo clippy --manifest-path code/Cargo.toml -p ch120 --all-targets --locked -- -D warnings`, `cargo test --manifest-path code/Cargo.toml -p ch120 --locked` và `./scripts/build-book.sh` xanh khi chạy Wave Gate toàn workspace.
 
 ### Nguồn kiến trúc hợp nhất & đọc tiếp
 

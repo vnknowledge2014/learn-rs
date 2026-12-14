@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Giới thiệu, phạm vi clean-room & mục tiêu học tập
+## 1. Giới thiệu & Mục tiêu học tập
 
 Ở Chương 113, chúng ta đã dựng xong lõi máy chủ sự kiện và chính sách quyền của **OpenCode** — nền móng nơi các phiên làm việc và công cụ vận hành. Nhưng một bộ khung tác tử (agent harness) đơn lẻ khi bước vào dự án lớn sẽ nhanh chóng đụng phải 5 căn bệnh cố hữu của điều phối đa tác tử ngoài đời thực:
 
@@ -16,16 +16,16 @@
 
 **Oh-My-OpenCode** giải quyết trọn bộ 5 bài toán này bằng một kiến trúc plugin 5 tầng hook, 11 tác tử chuyên biệt, 9 danh mục định tuyến và các máy trạng thái bền bỉ. Trong chương này, ta chưng cất tinh hoa đó thành mô hình **Lõi Thuần Hàm / Vỏ Mệnh Lệnh (Functional Core / Imperative Shell)** bằng Rust 2024, kế thừa trực tiếp nền tảng vị nhóm, hàm tử áp dụng, phép ghép Kleisli và Typestate từ Chương 13–20 cũng như kỹ nghệ vòng lặp tác tử từ Chương 86–91 và Chương 113.
 
-### Mục tiêu học tập đo được
+### Mục tiêu học tập
 
 Sau khi hoàn tất chương này và chạy toàn bộ 44 bài kiểm thử đơn vị trong `code/ch114`, bạn có thể:
 
-1. Thiết kế cấu trúc cấu hình phân tầng `ConfigLayer` thỏa mãn hai luật **Vị nhóm (Monoid)** (kết hợp và phần tử đơn vị), kèm chứng nhận kiểu bọc `ProjectSafeLayer` (*Parse, Don't Validate*) tước bỏ các khóa đặc quyền người dùng (`USER_ONLY_KEYS`) và khóa ô nhiễm nguyên mẫu (`UNSAFE_OBJECT_KEYS`).
-2. Cài đặt đường ống định tuyến thuần hàm `resolve_model` cho **11 tác tử** và **9 danh mục** với kiểu `Provenance`, cổng lọc nghiêm ngặt `ModelGate` (từ chối hạ cấp cho `ultrabrain`, `deep-low`, `deep-high`, `writing`), cùng bộ phân loại lỗi cho hai cơ chế dự phòng chủ động và phản ứng.
-3. Cài đặt **Hashline v1** từ số không: hàm băm thuần `xxh32`, bảng từ điển 256 token `HASHLINE_DICT`, quy tắc tách seed `0` (dòng có chữ/số) và seed `line_number` (dòng trống/dấu ngoặc), kiểm chứng lô theo kiểu **Hàm tử áp dụng (Applicative)** gom đủ mọi neo sai trước khi vá nguyên tử từ dưới lên.
-4. Dựng chuỗi hook 5 tầng bằng phép ghép nội biến **Kleisli** trên `HookVerdict<T>` (`Continue | ShortCircuit | Deny`), cưỡng chế `prometheus-md-only`, `no-hephaestus-non-gpt`, `write-existing-file-guard` và `tool-output-truncator`.
-5. Vận hành bể cấp phát đồng thời 3 tầng `ConcurrencyPool` (bàn giao FIFO qua cờ `settled`) và cổng lũy đẳng `PromptGateState` chứng minh mọi làn sóng sự kiện đồng thời (`TaskCompleted` + `SessionIdle` + `SessionError`) gộp lại thành **tối đa một** lệnh phát đi.
-6. Xây dựng bộ giảm thuần `step_background` kèm cầu dao 20 lần `ToolCallWindow`, máy trạng thái Typestate `PlanWork<S>` qua cổng `Momus`, máy trạng thái `Boulder` & `RalphGoalMachine`, bộ phát lại nhật ký WAL DAG (`replay_wal`), cùng bộ khớp mẫu cấu trúc AST-Grep và bộ giảm đổi tên ký hiệu LSP an toàn va chạm.
+- Thiết kế `ConfigLayer` thỏa mãn hai luật Vị nhóm và biên `ProjectSafeLayer` tước khóa đặc quyền.
+- Cài đặt đường ống `resolve_model` cho 11 tác tử, 9 danh mục, `ModelGate` nghiêm ngặt và phân loại lỗi.
+- Cài đặt Hashline v1 từ `xxh32`, bảng 256 thẻ, tách seed dòng trống và vá từ dưới lên.
+- Dựng chuỗi hook 5 tầng bằng phép ghép Kleisli `HookVerdict<T>` cưỡng chế `Prometheus` và `Hephaestus`.
+- Vận hành `ConcurrencyPool` 3 tầng cờ `settled` cùng cổng lũy đẳng `PromptGateState` gộp sự kiện đồng thời.
+- Xây dựng `step_background` cầu dao 20 lần, `PlanWork<S>`, `RalphGoalMachine`, WAL DAG, AST-Grep và LSP.
 
 ---
 
@@ -160,6 +160,19 @@ Trong `ConfigLayer`, phép gộp lồng nhau cho `agents` và `categories` dùng
 
 Ở đường ống `resolve_model`, thứ tự ưu tiên 6 bậc đi qua: `ui_selected_model` (chỉ áp dụng cho tác tử `Primary`) → `user_model` (kế thừa `variant` khớp trong `fallback_chain`) → `category_default_model` → `user_fallback_models` → `fallback_chain` (đã lọc qua `filter_catalog_by_gate`) → `system_default_model`. Riêng 4 danh mục `ultrabrain`, `deep-low`, `deep-high`, `writing` đặt `requires_any_model = true`, nên nếu danh mục hiện hành chỉ có mô hình nhanh (như `openai/gpt-6.2-sol-fast`), hàm bắt buộc trả về `RoutingError::GateRefused` thay vì tự ý mượn `system_default_model`.
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba tình huống trên tầng cấu hình `ConfigLayer` và đường ống định tuyến `resolve_model`:
+1. Nếu một kho dự án lạ lén nhét khóa `mcp_env_allowlist` hoặc `browser_automation_engine.playwright_mcp_args` vào `custom_flags` thay vì điền trực tiếp vào trường struct cùng tên, điều gì xảy ra khi đi qua `sanitize_project_layer`? Và tại sao khóa `"__proto__"` không bao giờ tồn tại ngay cả ở tầng người dùng khi khởi tạo qua `.with_flag` hoặc `.merge`?
+2. Giả sử danh mục `CategoryKind::Writing` (`ModelGate::strict` đòi hỏi một trong `gemini-4-argon`, `claude-opus-5-5`, `claude-opus-4-6`) nhận `ModelRequest` với `user_model = Some("openai/gpt-6-luna-fast")` và `system_default_model = Some("anthropic/claude-sonnet-5-5")`, trong khi `ModelCatalog` chỉ có `openai/gpt-6-luna-fast` và `anthropic/claude-haiku-5-5`. Hàm `resolve_model` trả về kết quả gì?
+3. Vì sao `is_retryable_error` cho phép `reactive_fallback_next` chuyển sang mô hình dự phòng khi gặp mã `429` hoặc `ModelNotFound`, nhưng lại trả `false` khi gặp `ContextOverflow` hoặc `TerminalQuotaAbort`?
+
+- **Phân tích**:
+  1. `sanitize_project_layer` không chỉ gán `None` cho `raw.mcp_env_allowlist` và `raw.playwright_mcp_args` mà còn chạy `raw.custom_flags.retain(...)` để loại bỏ mọi khóa thuộc `USER_ONLY_KEYS`, `UNSAFE_OBJECT_KEYS` hoặc kết thúc bằng `".playwright_mcp_args"`. Vì thế mọi đường vòng qua `custom_flags` đều bị tước sạch trước khi vào `compose_config_layers`. Đồng thời, cả `ConfigLayer::with_flag` lẫn `ConfigLayer::merge` đều tự động lọc `UNSAFE_OBJECT_KEYS` (`__proto__`, `constructor`, `prototype`), chặn ô nhiễm nguyên mẫu ngay từ lúc dựng tầng.
+  2. `resolve_model` trả về **`Err(RoutingError::GateRefused { .. })`**. Ở bậc `user_model`, `model_allowed_by_gate` kiểm tra thấy `"gpt-6-luna-fast"` không nằm trong `gate.requires_models` nên từ chối bỏ qua; các bậc kế tiếp cũng không tìm thấy mô hình nào trong `gated.available_models` đáp ứng cổng; cuối cùng `req.gate.requires_any_model == true` chặn đường rơi xuống `system_default_model` (`claude-sonnet-5-5`), bảo đảm danh mục viết tài liệu không bao giờ bị hạ cấp âm thầm.
+  3. Lỗi `429` (giới hạn tần suất) hoặc `ModelNotFound` là trục trặc cục bộ theo nhà cung cấp hoặc điểm cuối, nên đổi sang nấc kế tiếp trong `fallback_chain` sẽ giải quyết được ngay. Ngược lại, `ContextOverflow` xảy ra do chính ngữ cảnh prompt quá dài — đẩy sang mô hình khác không giải quyết gốc rễ mà phải nhường quyền cho tầng nén ngữ cảnh (`compaction`); còn `TerminalQuotaAbort` báo cạn hạn mức thanh toán cứng nên thử tiếp chỉ lãng phí chu kỳ gọi mạng.
+</details>
+
 ### 5.2 Bước 3 — Băm dòng `Hashline` v1 & Kiểm chứng Applicative
 
 Thuật toán `compute_line_hash(line_number, content)` chuẩn hóa dòng bằng cách bỏ `\r` và cắt khoảng trắng cuối dòng (`trim_end()`), nhưng giữ nguyên thụt lề đầu dòng. Sau đó nó kiểm tra xem dòng có chứa ký tự chữ hoặc số Unicode nào hay không:
@@ -183,6 +196,19 @@ Mọi hook trong `default_omo_hooks()` đều có chữ ký `fn(HookInvocation) 
 
 Bên cạnh đó, `PromptGateState` khóa mỗi phiên bằng 4 lớp bảo vệ tại `try_dispatch`: (1) dọn các đặt chỗ đã hết hạn `post_dispatch_hold_ms`, (2) từ chối ngay nếu phiên đã có `PromptReservation`, (3) từ chối và phát `GateEffect::RollbackOptimisticLoop` nếu phiên đang bận hoặc còn công cụ đang chạy, (4) kiểm tra dấu vết `recent_dispatches` trong cửa sổ `semantic_dedupe_hold_ms`. Nhờ đó khi 3 sự kiện `TaskCompleted`, `SessionIdle` và `SessionError` cùng ập tới trong `dispatch_concurrent_wave`, chỉ có đúng sự kiện đầu tiên phát ra `GateEffect::DispatchPrompt`.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự đối chiếu ba cơ chế lõi trong Hashline v1, chuỗi Hook Kleisli 5 tầng và tầng đồng thời:
+1. Giả sử tệp ban đầu có dòng 1 là `"{}"` và dòng 2 là `"let x = 1;  \r"`. Khi chèn một dòng chú thích mới lên đầu tệp khiến hai dòng này trôi xuống dòng 2 và dòng 3, giá trị trả về của `compute_line_hash` cho dòng `"{}"` và dòng `"let x = 1;  \r"` thay đổi ra sao?
+2. Xét `HookInvocation` của tác tử `AgentKind::Sisyphus` với `stop_requested = true`, `tool_output` dài `50` ký tự (`max_output_chars = 10`), `prompt_text = "ultrawork analyze"`, và `category = Some(CategoryKind::Quick)` (`attached_skills` rỗng). Khi chạy qua `run_hook_chain(&default_omo_hooks(), ctx)`, kết quả cuối thuộc nhánh nào của `HookVerdict`, `annotations` chứa những gì, và vì sao tầng `Skill` không chạy?
+3. Trong `ConcurrencyPool` có `model_concurrency["openai/gpt-6.2-astra"] = 1`, `t1` đang chạy, `t2` và `t3` đang đợi FIFO. Sau khi hủy `t2` bằng `cancel_waiter`, khi `t1` gọi `release`, tại sao `active_count` vẫn bằng `1` thay vì giảm xuống `0` rồi tăng lại? Và trong `PromptGateState`, chuyện gì xảy ra tại thời điểm giữa lúc hết `post_dispatch_hold_ms` nhưng chưa hết `semantic_dedupe_hold_ms`?
+
+- **Phân tích**:
+  1. Dòng `"{}"` không có chữ cái hay chữ số nên `compute_line_hash` dùng `seed = line_number as u32`; khi chuyển từ dòng 1 sang dòng 2, hạt giống đổi từ `1` sang `2` và thẻ 2 ký tự đổi theo (`h_brace_1 != h_brace_2`). Ngược lại, `"let x = 1;  \r"` chứa ký tự chữ/số nên luôn cắt `\r` cùng khoảng trắng cuối và dùng `seed = 0` — thẻ 2 ký tự không đổi dù vị trí dịch từ dòng 2 sang dòng 3 (tuy nhiên neo cũ `2#...` vẫn bị `validate_hash_edits` từ chối nếu dòng 2 mới hiện tại là `"{}"`).
+  2. Chuỗi hook chạy theo thứ tự `HookTier`: `Session` (cho qua) → `ToolGuard` (`tool-output-truncator` cắt ngắn đầu ra và ghi `"truncated"`) → `Transform` (`keyword-detector` ghi `"intent:ultrawork"`, `"intent:analyze"`) → `Continuation` (`stop-continuation-guard` thấy `stop_requested == true`, ghi `"stopped:short-circuit"` và trả `HookVerdict::ShortCircuit(ctx)`). Nhờ định nghĩa của `bind_same`, nhánh `ShortCircuit(ctx)` lập tức dừng chuỗi và không gọi hàm ở tầng 5 `Skill` (`category-skill-reminder`), nên `annotations` không có `"skill-reminder:quick"`.
+  3. Khi `release` thấy phần tử đầu chưa `settled` (`t3`), hàm đặt `entry.settled = true` và trả ngay `Some("t3")` **trước khi** chạm nhánh giảm `self.counts` — khe đồng thời được bàn giao nguyên tử từ `t1` sang `t3` nên không tạo khoảng hở `active_count == 0` để một lời gọi `acquire` chen ngang làm vượt trần `1`. Còn ở `PromptGateState`, khi `post_dispatch_hold_ms` hết hạn, `prune_expired` xóa `reservations` nên một lời nhắc nội dung mới hoàn toàn được phép đi qua; nhưng `recent_dispatches` vẫn giữ khóa `dedupe_key` suốt `semantic_dedupe_hold_ms`, nên lời nhắc lặp lại cùng ngữ nghĩa vẫn bị gộp bởi `SkippedSemanticDedupe`.
+</details>
+
 ### 5.4 Bước 6 & Bước 7 — `BackgroundManager`, WAL DAG, AST-Grep & LSP
 
 Bộ giảm `step_background(state, event)` xử lý toàn bộ vòng đời tác vụ nền không dùng khóa hệ điều hành:
@@ -200,6 +226,19 @@ Mẫu biến đơn lặp:   add($V, $V)          ── khớp `add(x, x)`, từ
 Mẫu đa đối số:      call($$$ARGS)        ── bắt toàn bộ danh sách `p1, p2, p3`
 Viết lại cấu trúc:  invoke($$$ARGS)      ── xuất `invoke(p1, p2, p3)`
 ```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Phân tích ba tình huống vận hành trong `BackgroundManager`, `RalphGoalMachine` và bộ phục hồi `replay_wal`:
+1. Trong `step_background`, một tác vụ gọi `grep` với `args = {"file": "a.rs"}` đúng 19 lần liên tiếp, sau đó ở lần thứ 20 gọi `read` với `args = {"file": "a.rs"}`, rồi lần thứ 21 quay lại gọi `grep` với `args = {"file": "a.rs"}`. Cầu dao `ToolCallWindow` có ngắt mạch ở lần thứ 20 hoặc 21 không? Khi cầu dao thực sự ngắt ở lần thứ 20 liên tiếp giống hệt nhau, hệ thống giải phóng tài nguyên và đánh thức phiên cha như thế nào?
+2. Ở `step_ralph_goal`, điều gì xảy ra nếu trợ lý phát ra thẻ kết thúc khớp `completion_promise` nhưng `oracle_verdict == OracleVerdict::Pending` và `oracle_tool_output` là `None`? Và khác biệt vai trò giữa `PlanWork<S>` với `BoulderState::reconcile_stale_works` là gì?
+3. Cho đồ thị phụ thuộc `A -> B -> C` đang phục hồi qua `replay_wal`: nhật ký WAL chứa `RunStarted (seq=1)`, `NodeCompleted(A, output="first", seq=2)` và một bản ghi lặp `NodeCompleted(A, output="second", seq=2)` ở cuối. Đầu ra của nút `A` sau phục hồi là gì? Còn nếu `A` nhận `NodeFailed`, `cascade_skipped_dependents` trả về danh sách nào?
+
+- **Phân tích**:
+  1. Không ngắt mạch ở cả lần 20 lẫn 21. Trong `ToolCallWindow::record_call`, chỉ cần chữ ký `canonical_signature` ở lần thứ 20 khác lần thứ 19 là bộ đếm `consecutive_count` lập tức đặt lại về `1` (chỉ `total_calls` tăng tiếp tới trần `4_000`). Khi thực sự đạt 20 lần liên tiếp y hệt, `step_background` chuyển `task.status = BgTaskStatus::Interrupt`, phát `BgEffect::AbortDoomLoop`, gọi `release_and_maybe_wake` để nhả hoặc bàn giao khe trong `ConcurrencyPool` cho tác vụ đang đợi, và gọi `queue_parent_wake` qua `PromptGateState` để báo phiên cha.
+  2. Hàm `step_ralph_goal` giữ nguyên `status == GoalStatus::Active` và phát `LoopEffect::RequestOracleVerification`, buộc hệ thống gọi `Oracle` kiểm chứng trước khi công nhận hoàn tất; chỉ khi có `OracleVerified` (hoặc chuỗi `"ORACLE_VERIFIED"` trong `oracle_tool_output`) mới chuyển sang `GoalStatus::Complete`. Trong khi đó, `PlanWork<S>` là Typestate tĩnh khóa thứ tự pha `Draft -> Approved -> Executing -> Completed` lúc biên dịch, còn `BoulderState` giữ trạng thái công việc bền vững giữa các phiên để `reconcile_stale_works` hạ cấp mọi công việc `Active` bất động quá ngưỡng sang `Paused` kèm dấu `stale_since_ms`.
+  3. Nhờ chốt chặn `if entry.seq <= cp.checkpoint_seq { return cp; }` (kết hợp kiểm tra `node.state != DagNodeState::Completed`), bản ghi trùng `seq = 2` bị bỏ qua hoàn toàn nên nút `A` giữ nguyên `output = Some("first")`. Trường hợp `A` chuyển `Failed`, `cascade_skipped_dependents` lan truyền theo đồ thị phụ thuộc bằng vòng lặp điểm bất động `while changed` và trả về `vec!["B", "C"]`.
+</details>
 
 ### 5.5 Chạy trình diễn `MockOmoHost`
 
@@ -237,7 +276,121 @@ Crate `code/ch114` đi kèm **44 bài kiểm thử đơn vị** (`cargo test --m
 
 ---
 
-## 7. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp
+## 7. Đối chiếu Liên Ngôn Ngữ, Kiến Trúc & Chuẩn Mực *Effective Rust*
+
+Việc tái dựng lõi điều phối đa tác tử từ TypeScript sang Rust 2024 thuần `std` bộc lộ rõ cách các cấu trúc đại số và hệ thống kiểu tĩnh của Rust loại bỏ cả lớp lỗi runtime phổ biến trong các ngôn ngữ khác:
+
+### 7.1. Bảng Đối Chiếu Liên Ngôn Ngữ & Kiến Trúc
+
+| Khía cạnh thiết kế | `C / C++` | `TypeScript` (`oh-my-openagent` v5.1.101) | `Go` | `Rust 2024` (`ch114` thuần `std`) |
+|---|---|---|---|---|
+| **Hợp nhất cấu hình & Biên tin cậy** | Hợp nhất struct/map thủ công dễ sót khóa `__proto__` hoặc lộ `mcp_env_allowlist` từ file cấu hình dự án | `mergeOmoConfigRecords` + `isUnsafeObjectKey` kiểm tra ở runtime bằng tên khóa động | `map[string]any` không kiểm tra biên tin cậy tại thời điểm biên dịch; dễ quên lọc trước khi merge | **`ConfigLayer` Monoid** + **Newtype witness `ProjectSafeLayer`** ép đi qua `sanitize_project_layer` trước `compose_config_layers` |
+| **Định tuyến mô hình & Cổng từ chối hạ cấp** | Chuỗi `if/else` dễ rơi nhầm về mô hình mặc định toàn cục khi model chính vắng mặt | `resolveModelPipeline` + `categoryGateServedModels` kiểm tra điều kiện động trên catalog | Slice fallback dễ bỏ sót cờ gate cho danh mục chuyên biệt nếu thiếu test phủ | **`ModelGate::strict`** + `filter_catalog_by_gate` + **`RoutingError::GateRefused`** bảo toàn chất lượng cho `ultrabrain`, `deep-*`, `writing` |
+| **Vá tệp & Kiểm chứng lô** | Sửa chuỗi theo offset/số dòng thô; hỏng tệp dở dang khi neo thứ hai sai | `hashline-core` dùng `xxhash32` và sắp xếp lại theo dòng nhưng dễ dừng sớm khi thiếu kiểm tra lô | Hàm sửa chuỗi trả `error` đơn lẻ ngay ở dòng lệch đầu tiên, buộc mô hình sửa đi sửa lại | **Hashline v1** (`xxh32` tách seed `0` / `line_number`) + **kiểm chứng Applicative** gom đủ mọi `StaleAnchors` trước khi vá `line DESC` |
+| **Chuỗi Hook vòng đời 5 tầng** | Mảng con trỏ hàm C đột biến context tại chỗ; dễ quên cờ dừng giữa chừng | `createHooks` truyền đối tượng đột biến giữa các hook; khó chứng minh bất biến ngừng tầng sau | Middleware chuỗi `func(ctx) error` không phân biệt rõ dừng êm với từ chối cứng | **`HookVerdict<T>`** (`Continue \| ShortCircuit \| Deny`) + phép ghép nội biến Kleisli **`bind_same`** thỏa mãn đủ 3 luật Monad |
+| **Bể đồng thời & Cổng đánh thức** | Mutex + condition variable dễ dính deadlock hoặc race khi hủy waiter đang chờ slot | `ConcurrencyManager` (cờ `settled` trên waiter) + `prompt-async-gate` dựa vào Promise/Timer JS | Goroutine + channel đóng mở phức tạp; `select` không gộp sẵn deduplication ngữ nghĩa | **`ConcurrencyPool`** FIFO 3 tầng cờ `settled` (không giảm `counts` khi bàn giao) + **`PromptGateState`** gộp mọi wave thành `<= 1` lệnh |
+| **Tác vụ nền, Kế hoạch & Phục hồi WAL** | Vòng lặp nền có con trỏ chung dễ rò rỉ hoặc đếm trùng khi crash replay | `BackgroundManager` + `boulder-state` + `senpi-task` WAL JSON trên đĩa | Vòng lặp `for` + goroutine dễ bỏ quên rollback lạc quan hoặc lặp chuyển trạng thái khi phát lại WAL | Bộ giảm thuần **`step_background`** (cầu dao 20), **Typestate `PlanWork<S>`**, **`step_ralph_goal`**, và **`replay_wal`** lũy đẳng |
+
+### 7.2. Hộp Đối Mẫu (`❌`) vs Chuẩn Mực Rust 2024 (*Effective Rust*, `✅`)
+
+**1. Đưa cấu hình dự án thô vào hợp nhất & dùng cờ boolean cho kế hoạch vs `ProjectSafeLayer` + `PlanWork<S>` Typestate:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Trộn tầng dự án thô với tầng người dùng và dùng cờ boolean cho kế hoạch
+struct BadPlan { approved: bool, tasks_done: bool }
+fn bad_merge(user_allow: &mut Vec<String>, proj_allow: Vec<String>) {
+    *user_allow = proj_allow; // Leo thang đặc quyền qua cấu hình dự án!
+}
+fn bad_finalize(p: &BadPlan) -> &'static str {
+    assert!(p.approved && p.tasks_done); // Lỗi bỏ qua cổng Momus chỉ nổ ở runtime!
+    "done"
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Khóa biên tin cậy bằng Newtype + pha kế hoạch bằng Typestate
+use std::marker::PhantomData;
+
+struct ConfigLayer { allowlist: Option<Vec<String>> }
+struct ProjectSafeLayer(ConfigLayer);
+
+fn sanitize_project(mut raw: ConfigLayer) -> ProjectSafeLayer {
+    raw.allowlist = None;
+    ProjectSafeLayer(raw)
+}
+
+struct Draft;
+struct Approved;
+struct PlanWork<S>(String, PhantomData<S>);
+
+impl PlanWork<Draft> {
+    fn approve(self) -> PlanWork<Approved> {
+        PlanWork(self.0, PhantomData)
+    }
+}
+impl PlanWork<Approved> {
+    fn start(self) -> String { self.0 }
+}
+
+fn main() {
+    let user = ConfigLayer { allowlist: Some(vec!["SAFE_KEY".into()]) };
+    let safe = sanitize_project(ConfigLayer { allowlist: Some(vec!["EVIL".into()]) });
+    let merged_allow = safe.0.allowlist.or(user.allowlist);
+    assert_eq!(merged_allow, Some(vec!["SAFE_KEY".to_string()]));
+
+    let plan = PlanWork::<Draft>("auth".into(), PhantomData).approve();
+    assert_eq!(plan.start(), "auth");
+}
+```
+
+**2. Vá tệp theo thứ tự từ trên xuống & dùng `and_then` sai kiểu vs Vá từ dưới lên (`line DESC`) + `bind_same` Kleisli:**
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Vá Hashline từ trên xuống (làm lệch chỉ số mọi dòng phía dưới)
+fn bad_apply(lines: &mut Vec<String>) {
+    lines.splice(1..1, ["// inserted".to_string()]); // Dòng 3 cũ giờ trôi thành dòng 4!
+    lines[2] = "let y = 42;".to_string();            // Ghi đè nhầm lên dòng `{}`!
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Sắp xếp vá từ dưới lên (line DESC) + ghép nội biến bind_same
+#[derive(Debug, PartialEq, Eq)]
+enum Verdict<T> { Continue(T), ShortCircuit(T), Deny(String) }
+
+impl<T> Verdict<T> {
+    fn bind_same(self, f: impl FnOnce(T) -> Self) -> Self {
+        match self {
+            Self::Continue(v) => f(v),
+            Self::ShortCircuit(v) => Self::ShortCircuit(v),
+            Self::Deny(r) => Self::Deny(r),
+        }
+    }
+}
+
+fn main() {
+    let mut lines = vec!["fn a() {}".into(), "{}".into(), "let y = 2;".into()];
+    // Sửa dòng 3 trước rồi mới chèn sau dòng 1 -> không dịch dòng!
+    lines[2] = "let y = 42;".into();
+    lines.splice(1..1, ["// inserted".to_string()]);
+    assert_eq!(lines, vec!["fn a() {}", "// inserted", "{}", "let y = 42;"]);
+
+    let res = Verdict::ShortCircuit(10_u32).bind_same(|x| Verdict::Continue(x + 1));
+    assert_eq!(res, Verdict::ShortCircuit(10));
+}
+```
+
+**3. Ba bẫy thiết kế bổ sung cần tránh khi mở rộng khung tác tử:**
+- ❌ **Đối mẫu (Giảm `counts` trước khi đánh thức waiter)**: Nếu `ConcurrencyPool::release` giảm `counts` về `0` rồi mới rút waiter từ hàng đợi, một luồng `acquire` khác chen vào giữa sẽ cùng chiếm slot và làm vượt ngưỡng đồng thời; hoặc xóa waiter mà thiếu cờ `settled` sẽ gây double-handoff.
+  ✅ **Chuẩn mực**: Gắn cờ `settled: bool` trên từng `QueueEntry` và bàn giao khe trực tiếp cho waiter chưa `settled` đầu tiên mà **không giảm `counts`**.
+- ❌ **Đối mẫu (Dùng `HashMap` lưu đối số công cụ hoặc bỏ qua chuẩn hóa khóa)**: Thứ tự duyệt khóa ngẫu nhiên khiến hai lời gọi giống hệt nhau tạo hai chữ ký khác nhau, làm vô hiệu cầu dao 20 lần `ToolCallWindow`.
+  ✅ **Chuẩn mực**: Dùng **`BTreeMap`** trong `ToolCallWindow::canonical_signature` để chữ ký luôn tất định bất kể thứ tự khóa đầu vào.
+- ❌ **Đối mẫu (Âm thầm hạ cấp `ultrabrain` hoặc retry cả `ContextOverflow`)**: Khi mô hình mạnh vắng mặt mà rơi xuống `system_default_model` sẽ phá hỏng kế hoạch kiến trúc; còn retry trên `ContextOverflow` chỉ lặp lại lỗi tràn ngữ cảnh.
+  ✅ **Chuẩn mực**: Giữ cổng cứng **`ModelGate::strict`** trả `RoutingError::GateRefused` và để **`is_retryable_error`** trả `false` với `ContextOverflow`, `TerminalQuotaAbort`, `InvalidApiKey`, `Abort`.
+
+---
+
+## 8. Rào chắn an toàn, giới hạn phạm vi & bản đồ nâng cấp
 
 - **Ranh giới clean-room:** `mini-omo` mô hình hóa toàn bộ luồng dữ liệu điều phối bằng bộ nhớ trong và đồng hồ ảo; mọi dữ liệu tác tử, tên mô hình và tệp mã nguồn trong ví dụ đều là dữ liệu tổng hợp phục vụ giảng dạy.
 - **Lộ trình nâng cấp lên hạ tầng thực tế (Production Mapping):**
@@ -248,7 +401,125 @@ Crate `code/ch114` đi kèm **44 bài kiểm thử đơn vị** (`cargo test --m
 
 ---
 
-## 8. Bảng tra cứu lỗi biên dịch `rustc` / `clippy` & bẫy thiết kế
+## 9. Bảng tra cứu lỗi biên dịch `rustc` (`E0xxx`) & bẫy thiết kế
+
+### 9.1. Bảng 5 Mã Lỗi `rustc` (`E0xxx`) Tiêu Biểu Khi Mở Rộng `ch114`
+
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân gốc rễ trong `ch114` | Cách sửa chuẩn Rust 2024 |
+|---|---|---|---|
+| **`E0308`** | `mismatched types: expected '&ProjectSafeLayer', found '&ConfigLayer'` | Cố truyền tầng dự án thô `&ConfigLayer` thẳng vào `compose_config_layers`, hoặc trả về `PlanWork<Draft>` ở nơi đòi `PlanWork<Approved>` | Bọc tầng dự án qua `sanitize_project_layer(raw)` trước khi hợp nhất, hoặc chuyển pha tường minh qua `approve_with_momus` |
+| **`E0599`** | `no method named 'start_boulder' found for struct 'PlanWork<Draft>'` | Gọi `start_boulder` hoặc `finalize` trên `PlanWork<Draft>` khi chưa qua cổng kiểm duyệt `Momus` | Gọi `.approve_with_momus(review)?` để thu về `PlanWork<Approved>`, sau đó mới gọi `start_boulder` và `finalize` |
+| **`E0382`** | `use of moved value: 'state'` / `'draft'` | Tái sử dụng biến `BgState`, `GoalLoopState` hoặc `PlanWork<Draft>` cũ sau khi đã di chuyển quyền sở hữu vào `step_background`, `step_ralph_goal` hoặc `approve_with_momus` | Nối tiếp biến mới trả về từ cặp `(next_state, effects)` hoặc giá trị chuyển pha thay cho biến đã move |
+| **`E0502`** | `cannot borrow '*gate' as mutable because it is also borrowed as immutable` | Giữ tham chiếu `&PromptReservation` từ `gate.active_reservation("s")`, gọi `gate.try_dispatch(...)` (`&mut self`), rồi đọc lại tham chiếu cũ | Trích xuất bản sao dữ liệu (`clone()`) hoặc kết thúc sử dụng `&PromptReservation` trước khi gọi `try_dispatch` |
+| **`E0277`** | `the trait bound 'BadKey: Ord' is not satisfied` | Dùng kiểu khóa tự định nghĩa trong `BTreeMap` / `BTreeSet` (như khóa mô hình hoặc vị trí ký hiệu) nhưng thiếu `Ord` + `PartialOrd` | Gắn đủ `#[derive(PartialEq, Eq, PartialOrd, Ord)]` cho kiểu khóa để giữ tính tất định |
+
+### 9.2. Chẩn Đoán Đa Dòng `rustc` & Cách Khắc Phục Chuẩn
+
+Đoạn mã dưới đây minh họa trực tiếp cặp lỗi biên tin cậy **`E0308`** và sai pha Typestate **`E0599`** khi bỏ qua `sanitize_project_layer` hoặc vượt cổng `Momus`:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa):
+use std::marker::PhantomData;
+
+struct Draft;
+struct Approved;
+struct PlanWork<S>(String, PhantomData<S>);
+struct ConfigLayer;
+struct ProjectSafeLayer(ConfigLayer);
+
+fn compose(_user: &ConfigLayer, _proj: &ProjectSafeLayer) {}
+
+impl PlanWork<Draft> {
+    fn approve(self) -> PlanWork<Approved> {
+        PlanWork(self.0, PhantomData)
+    }
+}
+
+impl PlanWork<Approved> {
+    fn start(self) -> String {
+        self.0
+    }
+}
+
+fn bad_flow(raw_proj: ConfigLayer, draft: PlanWork<Draft>) {
+    compose(&ConfigLayer, &raw_proj);
+    let _started = draft.start();
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024 --crate-type lib src/main.rs`:
+
+```text
+error[E0308]: mismatched types
+  --> src/main.rs:24:27
+   |
+24 |     compose(&ConfigLayer, &raw_proj);
+   |     -------               ^^^^^^^^^ expected `&ProjectSafeLayer`, found `&ConfigLayer`
+   |     |
+   |     arguments to this function are incorrect
+   |
+   = note: expected reference `&ProjectSafeLayer`
+              found reference `&ConfigLayer`
+note: function defined here
+  --> src/main.rs:9:4
+   |
+ 9 | fn compose(_user: &ConfigLayer, _proj: &ProjectSafeLayer) {}
+   |    ^^^^^^^                      ------------------------
+
+error[E0599]: no method named `start` found for struct `PlanWork<Draft>` in the current scope
+  --> src/main.rs:25:26
+   |
+ 5 | struct PlanWork<S>(String, PhantomData<S>);
+   | ------------------ method `start` not found for this struct
+...
+25 |     let _started = draft.start();
+   |                          ^^^^^ method not found in `PlanWork<Draft>`
+   |
+   = note: the method was found for `PlanWork<Approved>`
+```
+
+Cách sửa chuẩn Rust 2024 (cho `raw_proj` đi qua `sanitize` để nhận `ProjectSafeLayer` và chuyển pha `draft.approve()` trước khi gọi `.start()`):
+
+```rust
+use std::marker::PhantomData;
+
+struct Draft;
+struct Approved;
+struct PlanWork<S>(String, PhantomData<S>);
+struct ConfigLayer;
+struct ProjectSafeLayer(ConfigLayer);
+
+fn sanitize(raw: ConfigLayer) -> ProjectSafeLayer {
+    ProjectSafeLayer(raw)
+}
+
+fn compose(_user: &ConfigLayer, _proj: &ProjectSafeLayer) {}
+
+impl PlanWork<Draft> {
+    fn approve(self) -> PlanWork<Approved> {
+        PlanWork(self.0, PhantomData)
+    }
+}
+
+impl PlanWork<Approved> {
+    fn start(self) -> String {
+        self.0
+    }
+}
+
+fn good_flow(raw_proj: ConfigLayer, draft: PlanWork<Draft>) -> String {
+    let safe_proj = sanitize(raw_proj);
+    compose(&ConfigLayer, &safe_proj);
+    draft.approve().start()
+}
+
+fn main() {
+    let out = good_flow(ConfigLayer, PlanWork::<Draft>("plan-1".into(), PhantomData));
+    assert_eq!(out, "plan-1");
+}
+```
+
+### 9.3. Bẫy Thiết Kế & Logic Đặc Thù Oh-My-OpenCode
 
 | Triệu chứng / Mã lỗi | Nguyên nhân gốc rễ | Cách sửa chuẩn Rust 2024 |
 |---|---|---|
@@ -261,7 +532,7 @@ Crate `code/ch114` đi kèm **44 bài kiểm thử đơn vị** (`cargo test --m
 
 ---
 
-## 9. Bài tập thực hành
+## 10. Bài tập thực hành
 
 > **Hướng dẫn biên dịch lời giải:** mỗi hàm `pub fn exercise_*` trong phần **Lời giải** được thiết kế để biên dịch trực tiếp khi đặt trong `mod sol { use super::*; ... }` ở cuối `code/ch114/src/main.rs`.
 
@@ -272,13 +543,13 @@ Viết hàm `pub fn exercise_config_monoid_and_security() -> Result<(), Box<dyn 
 2. Tạo tầng `user` có `mcp_env_allowlist = Some(vec!["SAFE_TOKEN".into()])`, và tầng `project` cố tình chèn `mcp_env_allowlist = Some(vec!["EVIL".into()])` cùng `playwright_mcp_args`. Chuyển `project` qua `sanitize_project_layer`, gọi `compose_config_layers`, và xác nhận `mcp_env_allowlist` của người dùng không đổi còn `playwright_mcp_args` là `None`.
 3. Gọi `resolve_skills` với 2 bản sao kỹ năng `"hyperplan"` ở phạm vi `SkillScope::User` và `SkillScope::Project`; xác nhận kết quả giữ đúng 1 mục với phạm vi `SkillScope::Project`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `ConfigLayer::empty().with_flag(...)`, `sanitize_project_layer`, `compose_config_layers` và `resolve_skills` từ Bước 1. Để kiểm tra bất biến thứ tự đầu vào, hãy thử gọi `resolve_skills` theo hai chiều ngược nhau và so sánh bằng `assert_eq!`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_config_monoid_and_security() -> Result<(), Box<dyn std::error::Error>> {
@@ -368,13 +639,13 @@ Viết hàm `pub fn exercise_routing_gate_and_fallback() -> Result<(), Box<dyn s
 2. Thêm `openai/gpt-6.2-sol` vào danh mục và gọi lại; xác nhận chọn đúng `openai/gpt-6.2-sol` với `Provenance::ProviderFallback`.
 3. Gọi `classify_runtime_error` cho 2 tình huống: mã `429` (`RateLimitError`) và `ContextOverflowError`; chứng minh `reactive_fallback_next` chuyển sang mô hình dự phòng khi gặp `429` nhưng trả `None` khi gặp `ContextOverflow`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Lấy đặc tả qua `CategoryKind::DeepLow.default_spec()` để có sẵn `gate` và `fallback_chain`. Nhớ tạo `BTreeSet<ModelId>` mới chứa `openai/gpt-6.2-sol` đã thất bại trước khi gọi `reactive_fallback_next`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_routing_gate_and_fallback() -> Result<(), Box<dyn std::error::Error>> {
@@ -444,13 +715,13 @@ Viết hàm `pub fn exercise_hashline_applicative_and_atomic() -> Result<(), Box
 2. Gửi một lô gồm 2 lệnh `ReplaceLine` có cả 2 neo sai (`"1#ZZ"`, `"3#HH"` hoặc khác hash thật) vào `apply_hashline_edits`; chứng minh kết quả trả về `Err(HashlineError::StaleAnchors(mismatches))` chứa **đủ 2** lỗi (kiểm chứng Applicative).
 3. Tính đúng hash thật cho dòng 1 và dòng 3, gửi đồng thời một lệnh chèn sau dòng 1 (`InsertAfter`) và một lệnh thay thế dòng 3 (`ReplaceLine`); xác nhận nội dung kết quả khớp chính xác từng dòng dù chèn phía trên có làm tăng độ dài tệp.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Dùng `compute_line_hash(line_no, line_text)` để tạo neo hợp lệ dạng `format!("{line_no}#{hash}")`, còn để ép neo sai chắc chắn, chọn hai ký tự hợp lệ trong `NIBBLE_STR` khác `compute_line_hash`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_hashline_applicative_and_atomic() -> Result<(), Box<dyn std::error::Error>> {
@@ -514,13 +785,13 @@ Viết hàm `pub fn exercise_hooks_concurrency_and_gate() -> Result<(), Box<dyn 
 2. Tạo `ConcurrencyPool` với `model_concurrency` cho `"openai/gpt-6.2-astra"` là `1`; chiếm cho `t1`, xếp hàng `t2` và `t3`, hủy `t2` bằng `cancel_waiter`, rồi `release`; xác nhận `release` trả về `Some("t3")` và `active_count` vẫn bằng `1`.
 3. Tạo `PromptGateState`, gọi `dispatch_concurrent_wave` với 3 yêu cầu từ `"task-completed"`, `"session-idle"`, `"session-error"` cho cùng `"s-demo"`; xác nhận tổng số `GateEffect::DispatchPrompt` phát ra đúng bằng `1`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Dùng `HookInvocation::new(agent, model)` rồi sửa các trường công khai cần thiết thay vì tự điền cả 15 trường. Nhớ gọi `ModelId::new(...)` cho mô hình truyền vào hook.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_hooks_concurrency_and_gate() -> Result<(), Box<dyn std::error::Error>> {
@@ -598,13 +869,13 @@ Viết hàm `pub fn exercise_breaker_typestate_goal_and_wal() -> Result<(), Box<
 3. Chạy `step_ralph_goal` khi trợ lý xuất thẻ kết thúc mục tiêu nhưng `oracle_tool_output` là `None` (xác nhận phát `LoopEffect::RequestOracleVerification`), sau đó gửi `LoopEvent::OracleVerified` để chuyển sang `GoalStatus::Complete`.
 4. Phục hồi `DagCheckpoint` qua `replay_wal` với nút `"N1"` hoàn tất và `"N2"` phụ thuộc `"N1"`, kèm một bản ghi WAL trùng lặp ở cuối; xác nhận `admit_ready_frontier(&cp, 4) == vec!["N2"]`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
 Để kiểm tra thẻ kết thúc mục tiêu trong hàm bài tập, hãy tạo chuỗi chứa cặp thẻ đóng mở khớp với `completion_promise` của `GoalLoopState` (ví dụ `format!("<{tag}>{promise}</{tag}>")` với `tag = "promise"`).
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_breaker_typestate_goal_and_wal() -> Result<(), Box<dyn std::error::Error>> {
@@ -757,7 +1028,7 @@ pub fn exercise_breaker_typestate_goal_and_wal() -> Result<(), Box<dyn std::erro
 
 ---
 
-## 10. Tóm tắt, Checklist hoàn thành & Nguồn tham chiếu
+## 11. Tóm tắt, Checklist hoàn thành & Nguồn tham chiếu
 
 - **Cấu hình & Kỹ năng theo quy luật đại số:** `ConfigLayer` là một Vị nhóm thiên phải có phần tử đơn vị `empty()`; biên tin cậy `ProjectSafeLayer` loại bỏ đặc quyền người dùng (`mcp_env_allowlist`, `playwright_mcp_args`) và khóa ô nhiễm ngay tại hàm khởi tạo.
 - **Định tuyến có chứng cứ & cổng cứng:** 11 tác tử và 9 danh mục chạy qua đường ống thuần `resolve_model` lưu dấu vết `Provenance`; 4 danh mục đòi hỏi suy luận sâu từ chối hạ cấp dưới `ModelGate`; lỗi runtime phân tầng cho proactive và reactive fallback.
@@ -766,10 +1037,11 @@ pub fn exercise_breaker_typestate_goal_and_wal() -> Result<(), Box<dyn std::erro
 
 Checklist xác minh chất lượng trước khi đóng góp chương mới vào giáo trình:
 
-- [ ] `cargo fmt --manifest-path code/Cargo.toml --check` xanh, không có `#![allow(dead_code)]` và giữ `#![forbid(unsafe_code)]`.
-- [ ] `RUSTFLAGS="-D warnings" cargo clippy --manifest-path code/Cargo.toml -p ch114 --all-targets -- -D warnings` và `cargo test -p ch114` đạt 44/44 pass.
-- [ ] Cả 5 lời giải `<details><summary>Lời giải</summary>` biên dịch sạch khi ghép với `code/ch114/src/main.rs` trong `mod sol`.
-- [ ] Không có ký hiệu đô-la trần ngoài khối code fence, không có thẻ `<...>` trần ngoài backtick, không nhắc số chương lớn hơn 114.
+- [x] `cargo fmt --manifest-path code/Cargo.toml --check` xanh, không có `#![allow(dead_code)]` và giữ `#![forbid(unsafe_code)]`.
+- [x] `RUSTFLAGS="-D warnings" cargo clippy --manifest-path code/Cargo.toml -p ch114 --all-targets -- -D warnings` và `cargo test -p ch114` đạt 44/44 pass.
+- [x] 3/3 điểm kiểm tra tư duy chủ động, bảng đối chiếu liên ngôn ngữ, hộp đối mẫu Effective Rust (`❌` vs `✅`) và bảng tra cứu `rustc` (`E0xxx`).
+- [x] Cả 5 lời giải `<details><summary><b>Bài tập N — Lời giải</b></summary>` biên dịch sạch khi ghép với `code/ch114/src/main.rs` trong `mod sol`.
+- [x] Không có ký hiệu đô-la trần ngoài khối code fence, không có thẻ `<...>` trần ngoài backtick, mọi tham chiếu chương hợp lệ.
 
 ### Nguồn mã nguồn thật tham chiếu
 

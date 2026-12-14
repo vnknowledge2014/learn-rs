@@ -29,7 +29,6 @@
 //! **Lưu ý đạo đức**: mọi kiểm tra chạy trên dữ liệu tổng hợp tất định trong bộ nhớ
 //! (`MockFilesystem`, `MockRegistry`, `MockShell`). Chương này **không** chạm vào bất kỳ hệ
 //! thống thật nào, không mở socket ra ngoài và không đọc/ghi tệp trên đĩa.
-#![allow(dead_code)]
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

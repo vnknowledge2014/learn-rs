@@ -2,16 +2,13 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
-Chào mừng bạn đến với **Chương 103** — chương mở đầu **Chủ đề 28 — Mạng & Xâm nhập: Bảo mật Ứng dụng & Tấn công**.
+Chào mừng bạn đến với **Chương 103** — chương cốt lõi về hạ tầng xoay chiều mạng trong **Chủ đề 28 — Mạng & Xâm nhập: Bảo mật Ứng dụng & Tấn công** (tiếp nối [Chương 102](./chuong_102.md)).
 
 Trong 102 chương trước, chúng ta đã đi qua nền tảng ngôn ngữ (ownership, borrow checker, trait, async), kiến trúc phần mềm (pattern, module, error handling), hệ thống hiệu năng (cache, lock-free, SIMD), bảo mật ứng dụng (mã hoá, xác thực, quản lý bí mật) và cuối cùng là cả một thế giới AI/LLM tự chứa. Nếu bạn đang đọc được dòng này thì bạn đã quen với cách viết Rust **không dùng một crate ngoài nào** — và chương này sẽ là bài kiểm tra cuối cùng cho nguyên tắc đó.
 
-Chương 103 mở ra một nhịp thở mới: **mạng không chỉ là nơi truyền dữ liệu, mà còn là công cụ để điều hướng lưu lượng và điều khiển máy tính từ xa**. Đây là hai kỹ năng then chốt của mọi kỹ sư an ninh mạng:
-
-- **Xoay chiều (Pivoting)**: khi bạn đã đứng ở một máy trong mạng nội bộ nhưng chưa chạm tới máy khác, bạn dựng một "đường hầm" (tunnel) để đưa lưu lượng của mình đi qua máy đó. Ba kiểu kinh điển là chuyển tiếp cục bộ (`-L`), chuyển tiếp từ xa (`-R`) và proxy SOCKS động (`-D`).
-- **Chỉ huy-Kiểm soát (Command & Control — C2)**: một máy chủ tập trung giao việc cho các tác tử (agent) đã cài đặt, thu thập kết quả và điều khiển chúng. Kênh điều khiển phải **mã hoá** và phải **giấu hình dạng** để tránh bị phát hiện.
+Chương 103 mở ra một nhịp thở mới: **mạng không chỉ là nơi truyền dữ liệu, mà còn là công cụ để điều hướng lưu lượng và điều khiển máy tính từ xa**. Hai kỹ năng then chốt tạo nên xương sống của mọi kỹ sư an ninh mạng và đội đỏ là **Xoay chiều (Pivoting)** — dựng đường hầm cục bộ (`-L`), chuyển tiếp từ xa (`-R`) và proxy SOCKS động (`-D`) qua máy trung gian để chạm tới phân đoạn mạng cô lập — cùng với **Chỉ huy-Kiểm soát (Command & Control — C2)**, nơi máy chủ trung tâm điều phối tác tử thông qua kênh đã mã hoá và nguỵ trang hình dạng lưu lượng.
 
 Toàn bộ crate `ch103` được viết bằng **100% Rust 2024 thuần `std`**, không một crate ngoài nào (`[dependencies]` rỗng tuyệt đối). Điều đó có nghĩa là chúng ta phải **tự cài** toàn bộ nguyên lý mật mã mà một hệ thống C2 thật cần đến:
 
@@ -24,7 +21,17 @@ Toàn bộ crate `ch103` được viết bằng **100% Rust 2024 thuần `std`**
 | X25519 | RFC 7748 | Trao đổi khoá ECDH trên Montgomery ladder, chống rò rỉ qua thời gian |
 | Base64 | RFC 4648 | Lớp vỏ để nhét payload nhị phân vào HTTP/DNS |
 
-Điểm **đạo đức** được nói rõ ngay từ đầu: mọi thứ trong chương này chạy trên **dữ liệu tổng hợp tất định**. Không có socket thật nào được mở ra ngoài loopback, không có lệnh nào được thực thi trên máy thật. "Tác tử" của chúng ta là một `MockShell` chỉ biết đáp `whoami`, `id`, `ls`, `uname -a`... và trả về những chuỗi cố định. Toàn bộ mã nguồn trong `code/ch103/src/main.rs` là **clean-room**, chỉ tham khảo các RFC công khai (8439, 7748, 5869, 4231, 4648) — không sao chép dòng nào từ Metasploit, Impacket hay bất kỳ framework tấn công nào.
+Điểm **đạo đức** được nói rõ ngay từ đầu: mọi thứ trong chương này chạy trên **dữ liệu tổng hợp tất định**. Không có socket thật nào được mở ra ngoài loopback, không có lệnh nào được thực thi trên máy thật. "Tác tử" của chúng ta là một `MockShell` chỉ biết đáp `whoami`, `id`, `ls`, `uname -a`, `pwd`, `hostname` và trả về những chuỗi cố định. Toàn bộ mã nguồn trong `code/ch103/src/main.rs` là **clean-room**, chỉ tham khảo các RFC công khai (8439, 7748, 5869, 4231, 4648) — không sao chép dòng nào từ Metasploit, Impacket hay bất kỳ framework tấn công nào.
+
+### Mục tiêu học tập
+
+- Mô phỏng ba chế độ đường hầm SSH cục bộ, từ xa và SOCKS động qua hình học mạng tất định.
+- Dựng chuỗi chuyển tiếp SOCKS nhiều bước và tính tổng độ trễ tích luỹ qua các trạm trung gian.
+- Xây dựng máy trạng thái C2 mini quản lý phiên đăng ký, beacon có jitter và hàng đợi nhiệm vụ.
+- Cài đặt thuần `std` hàm băm SHA-256, HMAC-SHA256 và dẫn khoá HKDF-SHA256 khớp vector chuẩn RFC.
+- Hiện thực hoá mã hoá luồng ChaCha20, HChaCha20 và kênh XChaCha20 theo chuẩn RFC 8439.
+- Cài đặt trao đổi khoá X25519 trên Montgomery ladder bằng số học trường năm limb 51-bit.
+- Bọc và tháo lớp nguỵ trang lưu lượng HTTP hoặc DNS kết hợp góc nhìn phát hiện phòng thủ.
 
 ### 1.1 Bức tranh toàn cảnh
 
@@ -94,10 +101,10 @@ Mọi hệ thống lớn trong `learn-rs` đều được định nghĩa thông 
 
 Chương này mô tả **cơ chế** của các kỹ thuật xoay chiều mạng và điều khiển từ xa, nhưng **không một dòng mã nào** trong crate `ch103` chạm tới hệ thống thật:
 
-- Không mở socket — mọi "địa chỉ" chỉ là giá trị `SocketAddr` dùng để **mô tả hình học** đường đi.
-- Không chạy tiến trình con — vỏ lệnh `MockShell` chỉ **mô phỏng** đầu ra của `whoami`, `id`, `ls`, `uname -a` bằng một `match` trên chuỗi.
-- Không có đoạn mã nào sao chép từ Metasploit, Impacket hay bất kỳ framework khai thác nào; toàn bộ mật mã được **biên soạn lại** từ các RFC công khai.
-- Không có mã độc, không có cơ chế tự lan truyền, không có tệp tải về và chạy.
+- Không mở socket thật: mọi địa chỉ `SocketAddr` chỉ dùng để mô tả hình học đường đi.
+- Không chạy tiến trình con: vỏ lệnh `MockShell` chỉ mô phỏng đầu ra bằng `match` trên chuỗi.
+- Mã nguồn clean-room từ RFC công khai, không sao chép từ bất kỳ framework khai thác nào.
+- Không có mã độc, không cơ chế tự lan truyền, không tệp tải về hay thực thi.
 
 > **Nguyên tắc:** mọi "payload" trong chương này chỉ là **chuỗi văn bản mô phỏng**, được thi hành bởi bộ dòng lệnh giả. Chúng được dùng để *chứng minh tính đúng đắn của thuật toán*, chứ không để tấn công bất kỳ ai. Nếu bạn muốn luyện tập trên hệ thống thật, hãy làm trong môi trường cô lập (máy ảo, container) mà bạn sở hữu, và chỉ trên máy ảo đó.
 
@@ -255,9 +262,9 @@ $$
 
 Trong đó $c$ là client, $h_i$ là các trạm trung gian, $t$ là đích và $\ell_i$ là độ trễ của trạm $i$. `SocksRelayChain::total_latency_ms` hiện thực đúng tổng này; trạm nào không có phép đo thì được tính bằng 0 (quy ước "không đo = không nghẽn").
 
-#### Bảng byte-level: bắt tay SOCKS5
+#### Bảng byte-level: bắt tay SOCKS5 (RFC 1928, tầng phiên — tầng 5 OSI)
 
-Đây là phần protocol thật mà chương này **chưa** cài đặt đầy đủ (bài tập 1 sẽ bạn tự làm), nhưng đây là byte-level tham chiếu để bạn hiểu "chuỗi SOCKS" thực sự là gì:
+Đây là phần giao thức chuẩn **tầng phiên (tầng 5 OSI)** do Marcus Leech và cộng sự đặc tả trong RFC 1928 mà phần lõi chương này mô phỏng ở cấp đường đi (Bài tập 1 sẽ giúp bạn tự viết bộ phân tích bắt tay thật). Bảng dưới đây là byte-level tham chiếu để bạn hiểu "chuỗi SOCKS" thực sự là gì:
 
 | Giai đoạn | Byte | Ý nghĩa | Quy tắc bắt buộc |
 |---|---|---|---|
@@ -265,8 +272,8 @@ Trong đó $c$ là client, $h_i$ là các trạm trung gian, $t$ là đích và 
 | Client → Server | `0x01` | `NMETHODS` — số phương thức xác thực được đề nghị | Phải lớn hơn 0, nếu bằng 0 thì server đóng kết nối |
 | Client → Server | `0x00` | `METHOD` — "no authentication required" | Giá trị `0x00` nghĩa là không cần mật khẩu |
 | Server → Client | `0x05 0x00` | Phản hồi chọn phương thức | Byte đầu lặp lại `VER`, byte sau là phương thức đã chọn |
-| Client → Server | `0x05 0x01 0x00` | `CMD` = `CONNECT`, `RSV`, `ATYP` = IPv4 | `CMD` phải là `0x01` cho đường hần TCP |
-| Client → Server | `0x00 0x00 0x00 0x01` | `DST.ADDR` — IPv4 4 byte | Địa chỉ đích cuối cùng |
+| Client → Server | `0x05 0x01 0x00 0x01` | `VER=5`, `CMD=CONNECT`, `RSV=0`, `ATYP=IPv4` | `CMD` phải là `0x01` cho đường hầm TCP; `ATYP=0x01` báo trước 4 byte IPv4 |
+| Client → Server | `0x0A 0x00 0x00 0x05` | `DST.ADDR` — IPv4 4 byte (`10.0.0.5`) | Địa chỉ đích cuối cùng cần nối qua đường hầm |
 | Client → Server | `0x01 0xBB` | `DST.PORT` — cổng đích, big-endian | Cổng 443 nằm ở byte `0x01 0xBB` |
 
 Nhìn bảng trên, ta thấy ngay: **mỗi bước trong chuỗi là một lần bắt tay SOCKS5 đầy đủ**. Một chuỗi 3 trạm sẽ có 3 lần bắt tay, và điểm mấu chốt là mỗi trạm chỉ biết trạm kế tiếp — không trạm nào biết toàn bộ đường đi. Đó là lý do pivoting khó phát hiện: mỗi bước trông giống một kết nối SOCKS hợp lệ.
@@ -283,6 +290,16 @@ Nhìn bảng trên, ta thấy ngay: **mỗi bước trong chuỗi là một lầ
 | Số cổng đề nghị | 4 byte | Cổng phía đích mà máy chủ sẽ lắng nghe |
 
 Đối chiếu với SOCKS: hai giao thức này *khác nhau về hình thức* nhưng *giống nhau về bản chất* — cả hai đều là cách để một bên thứ ba "làm trung gian" mở kết nối tới một địa chỉ mà nó không muốn công khai.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Trong một bài lab OSCP, bạn đứng tại máy điều khiển (`192.168.1.50`) và đã có quyền SSH vào máy trung gian hai card mạng `jump` (`10.0.0.9`). Bạn cần đạt hai mục tiêu đồng thời: (a) truy cập web quản trị nội bộ tại `10.0.0.5:80` qua cổng `127.0.0.1:8080` trên máy mình, và (b) mở cổng `0.0.0.0:8443` trên `jump` để hứng kết nối ngược từ mạng trong về cổng `127.0.0.1:8443` của máy bạn. Ngoài ra, nếu bạn đẩy lưu lượng qua `SocksRelayChain` gồm 2 trạm `hopA` → `hopB`, trạm `hopA` có biết đích cuối cùng `victim.internal:445` hay không?
+
+- **Phân tích**:
+  1. Mục tiêu (a) cần **chuyển tiếp cục bộ `-L`** (`sim.local_forward(addr("127.0.0.1:8080"), addr("10.0.0.5:80"))`), sinh lệnh `ssh -L 8080:10.0.0.5:80 user@jump`: client lắng nghe tại `8080`, còn phía `jump` gửi gói `0x5A` (`SSH_MSG_CHANNEL_OPEN` kiểu `direct-tcpip`) để mở TCP tới `10.0.0.5:80`.
+  2. Mục tiêu (b) cần **chuyển tiếp từ xa `-R`** (`sim.remote_forward(addr("10.0.0.9:8443"), addr("127.0.0.1:8443"))`), sinh lệnh `ssh -R 8443:127.0.0.1:8443 user@jump`: client gửi `0x50` (`SSH_MSG_GLOBAL_REQUEST` `tcpip-forward`) để `jump` lắng nghe cổng `8443` và đẩy kết nối ngược về bạn.
+  3. Trong chuỗi SOCKS nhiều bước (`client -> hopA -> hopB -> victim.internal:445`), khi client bắt tay SOCKS5 với `hopA`, `DST.ADDR` gửi cho `hopA` **chính là địa chỉ của `hopB`**, không phải `victim.internal`. Sau khi kênh qua `hopA` mở xong, client tiếp tục gửi gói bắt tay SOCKS5 thứ hai xuyên qua kênh đó để nói chuyện với `hopB` về `victim.internal:445`. Vì vậy `hopA` chỉ thấy `hopB` — độ trễ tích luỹ là $\ell_A + \ell_B$, còn thông tin về đích cuối được bọc kín qua từng lớp bắt tay.
+</details>
 
 ### 3.3 Khung C2 mini: máy trạng thái, không phải script
 
@@ -347,6 +364,19 @@ Trong đó $\sigma_t$ là trạng thái của máy chủ tại thời điểm $t
 
 Với `beacon_interval_ms = 5000` và `jitter_ms = 750`, tác tử sẽ gõ cửa trong khoảng **5000 ms đến 5750 ms** — không bao giờ đúng nhịp. Một hệ thống phát hiện dựa trên "nhịp gần như đều" sẽ trượt qua cả khoảng này.
 
+#### Dấu vết trạng thái (State Trace) qua 1 chiến dịch `run_c2_demo(2026)`
+
+Bảng dưới đây ghi lại đúng chuỗi chuyển đổi trạng thái $\sigma_0 \to \sigma_1 \to \sigma_2 \to \sigma_3$ khi thực thi `run_c2_demo(2026)` trên `MockShell` với `C2_HEADER_LEN = 9` byte và `XCHACHA_NONCE_LEN = 12` byte (tổng cộng thêm `21` byte khung bảo mật trên mỗi bản tin):
+
+| Nhịp (`tick`) | Độ trễ beacon (`ms`) | Lệnh được chọn | `TaskRequest` (mã hoá / vỏ bọc) | Kết quả `MockShell` (`TaskResult` mã hoá) | Tổng byte mã hoá tích luỹ |
+|---|---|---|---|---|---|
+| `clock = 0` | — | *(đăng ký)* | `agent-alpha` (`user`, `alive = true`) | — | `0` B |
+| `clock = 1` | `5201` | `"id"` (`2` B) | `23` B → `HttpRequest` (`227` B) | `uid=1000(agent)...` (`50` B → `71` B) | `94` B |
+| `clock = 2` | `5543` | `"uname -a"` (`8` B) | `29` B → `DnsQuery` (`87` B) | `Linux mock-agent-host ...` (`57` B → `78` B) | `201` B |
+| `clock = 3` | `5201` | `"ls"` (`2` B) | `23` B → `HttpResponse` (`172` B) | `agent.log  notes.txt  payloads` (`30` B → `51` B) | `275` B |
+
+Nhìn cột thứ 4 và 5: ở mỗi bước, `23 = 2 + 9 + 12`, `29 = 8 + 9 + 12`, `71 = 50 + 9 + 12`, `78 = 57 + 9 + 12`, `51 = 30 + 9 + 12`, khớp chính xác tổng `275` byte trong báo cáo `C2DemoReport` của `test_44`.
+
 ### 3.4 ChaCha20 và XChaCha20: mã hoá dòng theo phép ARX
 
 ChaCha20 là mã hoá luồng (stream cipher) thuộc họ ARX (**A**ddition, **R**otation, **X**OR). Toàn bộ trạng thái là 16 từ 32-bit:
@@ -397,7 +427,7 @@ $$
 
 #### HChaCha20 và XChaCha20: nonce mở rộng
 
-Nonce chuẩn của ChaCha20 chỉ 96 bit. Với tốc độ mạng hiện đại (hàng trăm gigabit/giây), 96 bit có thể bị **tái sử dụng** nếu một máy gửi quá nhiều bản tin — hậu quả là **thỏng mã (catastrophic keystream reuse)**. XChaCha20 (draft-irtf-cfrg-xchacha) giải quyết bằng cách dùng **nonce 24 byte**:
+Nonce chuẩn của ChaCha20 chỉ 96 bit. Với tốc độ mạng hiện đại (hàng trăm gigabit/giây), 96 bit có thể bị **tái sử dụng** nếu một máy gửi quá nhiều bản tin — hậu quả là **sụp đổ bảo mật hoàn toàn (catastrophic keystream reuse)**. XChaCha20 (draft-irtf-cfrg-xchacha) giải quyết bằng cách dùng **nonce 24 byte**:
 
 $$
 \text{nonce 24 byte} = \underbrace{n_{16}}_{\text{16 byte}} \Vert \underbrace{c_{8}}_{\text{8 byte bộ đếm}},\qquad \text{subkey} = \text{HChaCha20}(k, n_{16}),\quad \text{nonce}_{\text{ChaCha}} = 0^{32} \Vert c_{8}
@@ -439,6 +469,15 @@ RFC 8439 đưa ra **hai** vector liên quan tới cùng một khoá `00:01:02:�
 | §2.4.2 — bản mã 114 byte | `00:00:00:00:00:00:00:4a:00:00:00:00` | 1 | `6e2e359a2568f980…` |
 
 Bài học ở đây rất đáng giá cho người làm bảo mật: **đừng bao giờ trích dẫn vector kiểm thử từ trí nhớ**. Bản đặc tả của chương này (SPEC) ban đầu ghép *nonce của §2.3.2* với *bản mã của §2.4.2* — một sự ghép sai. Cách duy nhất để phát hiện là **kiểm chứng độc lập hai vector**, mỗi vector với đúng bộ tham số của nó. Crate `ch103` vì vậy kiểm chứng **cả hai** vector RFC 8439, và mã nguồn được ghi chú rõ để người đọc không bị nhầm lẫn.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Giả sử một lập trình viên quên tăng `nonce_counter` và dùng cùng một cặp `(key, nonce)` cho hai thông điệp C2 $P_1$ và $P_2$ qua `chacha20`. Bên nghe lén bắt được cả hai bản mã $C_1$ và $C_2$ trên dây. Thứ nhất, kẻ nghe lén rút ra được quan hệ toán học gì chỉ từ phép XOR? Thứ hai, tại sao trait `ChannelCipher::encrypt(&self, plaintext: &[u8])` trong `code/ch103/src/main.rs` vẫn tránh được thảm hoạ keystream reuse giữa hai bản rõ khác nhau dù chỉ nhận tham chiếu bất biến `&self`?
+
+- **Phân tích**:
+  1. Vì ChaCha20 là mã hoá luồng cộng XOR với dòng khoá $\text{KS}(k, n)$, nếu dùng chung `(k, n)` thì $C_1 \oplus C_2 = (P_1 \oplus \text{KS}) \oplus (P_2 \oplus \text{KS}) = P_1 \oplus P_2$. Dòng khoá triệt tiêu hoàn toàn, cho phép kẻ nghe lén khai thác cấu trúc văn bản rõ (`TaskRequest`, tiền tố `Linux `, phần đầu C2 9 byte) để giải mã cả hai bản tin.
+  2. Khi triển khai `ChannelCipher` cho `XChaCha20Channel`, hàm `encrypt(&self, plaintext)` dẫn nonce theo kiểu SIV: `nonce = SHA-256(key || nonce_counter || plaintext)[0..12]`, rồi gọi `derive_subkey` qua `HChaCha20` (lấy `state[0..4]` và `state[12..16]`) trước khi chạy ChaCha20. Hai bản rõ **khác nhau** chắc chắn cho hai nonce và hai khoá phụ khác nhau (`test_14`). Lưu ý đánh đổi: hai bản rõ **giống hệt nhau** dưới cùng `&self` sẽ cho cùng bản mã — vì vậy trong giao thức thực tế luôn cần thêm bộ đếm đồng hồ `clock` trong phần đầu `C2_HEADER_LEN = 9` byte để tách biệt hai lần gửi cùng lệnh.
+</details>
 
 ### 3.5 X25519 ECDH + HKDF: từ bí mật chung tới khoá phiên
 
@@ -551,7 +590,7 @@ $$
 \text{HMAC}(K, m) = H\big((K' \oplus \text{opad}) \Vert H\big((K' \oplus \text{ipad}) \Vert m\big)\big),\qquad K' = \text{pad}_{64}(K)
 $$
 
-SHA-256 (FIPS 180-4) là hàm băm Merkle–Damgård: khối 512 bit, 64 vòng, hằng số thập lục phân khai $\lfloor 2^{32}\sqrt[3]{2} \rfloor$.
+SHA-256 (FIPS 180-4) là hàm băm Merkle–Damgård: khối 512 bit, 64 vòng, 64 hằng số 32-bit lấy từ phần thập phân căn bậc ba của 64 số nguyên tố đầu tiên ($\lfloor 2^{32}\operatorname{frac}(\sqrt[3]{p_i}) \rfloor$).
 
 #### Bảng byte-level: chuỗi dẫn khoá phiên hoàn chỉnh
 
@@ -631,10 +670,10 @@ $$
 
 #### Bảng byte-level: ánh xạ 3 byte → 4 ký tự Base64
 
-| Byte đầu | Bit cao | Bit thấp | Ký tự 1 | Ký tự 2 | Ký tự 3 | Ký tự 4 |
+| Nhóm 3 byte | Bit cao | Bit thấp | Ký tự 1 | Ký tự 2 | Ký tự 3 | Ký tự 4 |
 |---|---|---|---|---|---|---|
-| `0xFF` | `111111` | `111111` | `/` | `/` | `/` | `/` |
-| `0x00` | `000000` | `000000` | `A` | `A` | `A` | `A` |
+| `0xFF 0xFF 0xFF` | `111111` | `111111` | `/` | `/` | `/` | `/` |
+| `0x00 0x00 0x00` | `000000` | `000000` | `A` | `A` | `A` | `A` |
 | `0xFB 0xEF 0xBE` | `111110` | `111110` | `+` | `7` | `v` | `+` |
 
 Ba quy tắc đệm: nếu còn 1 byte thì thêm **hai** ký tự `=`; nếu còn 2 byte thì thêm **một** ký tự `=`; nếu đủ 3 byte thì không đệm.
@@ -660,6 +699,15 @@ bản rõ  : [mã lệnh 1B][đồng hồ 8B][payload UTF-8]
 ```
 
 Nhớ rằng **bước `unwrap` không thay thế bước `open`**: lớp vỏ chỉ làm cho lưu lượng *khó nhận diện*, không làm cho nó *an toàn hơn về mật mã*. Một kênh C2 nghiêm túc luôn mã hoá đầu-cuối *và* xác thực toàn vẹn.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Xem xét hai mắt xích cuối của kênh truyền trong chương: (1) trong `fe_pow(base, &FE_P_MINUS_2)` dùng để tính nghịch đảo $z_2^{\,p-2} \pmod p$ của X25519, vì sao phải viết `for byte in exp.iter().rev()` thay vì `for byte in exp.iter()`? (2) Khi thông điệp đã được mã hoá bằng `XChaCha20Channel::seal` rồi bọc qua `TrafficObfuscator::wrap(HttpRequest)` hoặc `DnsQuery`, vì sao đội phòng thủ (Blue Team) vẫn có thể phát hiện kênh C2 này dù **không phá được** ChaCha20 hay X25519?
+
+- **Phân tích**:
+  1. Hằng số `FE_P_MINUS_2` lưu $2^{255} - 21$ theo thứ tự **little-endian** (`exp[0] = 0xEB`, `exp[31] = 0x7F`). Thuật toán bình phương-nhân (*square-and-multiply*) duyệt từng bit từ **MSB xuống LSB**; nếu duyệt xuôi từ `exp[0]`, số mũ bị đảo ngược theo byte thành giá trị hoàn toàn sai (lỗi âm thầm mà `test_16` bắt được ngay).
+  2. Lớp `TrafficObfuscator` chỉ đổi **hình dạng bên ngoài** (HTTP GET tới `/static/img/px.gif?d=...` hoặc bản ghi DNS TXT dài trên `tunnel.example.com`) chứ không thay đổi phân bố thống kê và độ dài payload. Đội phòng thủ không cần giải mã XChaCha20: họ chỉ cần quét **bất thường giao thức** — ví dụ tham số `?d=` mang Base64 dài bất thường cho một ảnh pixel 1×1, hoặc bản ghi DNS TXT có `RDLENGTH` lớn bất thường và entropy cao (như chính Bộ dò bất thường trong Bài tập 4).
+</details>
 
 ---
 
@@ -730,11 +778,60 @@ Ba khuyến nghị thực tế dành cho người đọc:
 2. **Ghi rõ mục đích.** Trong mọi báo cáo lỗ hổng, mô tả chính xác hình thức pivoting bạn đã dùng và mức độ thiệt hại; đây là chuẩn mực đạo đức của ngành (ví dụ: `PTY` / `SA` trong khung điểm CVSS).
 3. **Đừng tin vào lớp vỏ.** Obfuscate lưu lượng **không** thay thế mã hoá thật. Một kênh C2 nghiêm túc luôn mã hoá đầu-cuối (ChaCha20/XChaCha20 ở đây) *và* xác thực toàn vẹn (HMAC/Poly1305). Lớp vỏ chỉ làm cho lưu lượng **khó nhận diện**, không làm cho nó **an toàn hơn về mật mã**.
 
+### 3.10 Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi tự tay xây dựng cả bộ định tuyến pivoting, trình đóng gói HTTP/DNS và bộ mật mã X25519/HKDF/XChaCha20 không phụ thuộc ngoài, cách thiết kế kiểu dữ liệu và số học của từng ngôn ngữ lập trình tạo ra khác biệt trực tiếp về tính đúng đắn lẫn độ an toàn bộ nhớ:
+
+| Chiều kỹ thuật | `Python` (`impacket` / `scapy` / `cryptography`) | `C / C++` (`OpenSSH` / `proxychains` / `libsodium`) | `Go` (`chisel` / `ligolo-ng` / `sliver`) | `Rust 2024` (`ch103` thuần `std`) |
+|---|---|---|---|---|
+| **Số học ARX & Xoay bit (ChaCha20 / SHA-256)** | Phải viết `(a + b) & 0xffffffff` ở mọi bước cộng; vòng quay bit chậm hơn C/Rust hàng trăm lần. | Tràn số nguyên có dấu là **Undefined Behavior (UB)**; dễ lỗi lệch kiểu ngầm nếu trộn `int` với `uint32_t`. | `uint32` tràn im lặng nhưng thiếu `rotate_left` tự nhiên nếu không dùng `math/bits`; dễ lẫn slice byte với mảng cố định. | `u32::wrapping_add` và `rotate_left` tường minh ở cấp kiểu dữ liệu; đồng nhất giữa `debug` và `release`, 0 UB. |
+| **Trường $GF(2^{255}-19)$ & Constant-time Ladder** | `int` độ chính xác tuỳ ý cấp phát trên Heap, thời gian thực thi phụ thuộc độ dài bit (lộ kênh bên thời gian). | Tối ưu cao nhưng dễ lỗi tràn limb hoặc viết nhánh `if (kt)` làm rò rỉ khoá bí mật qua bộ đệm/nhánh CPU. | Dùng `math/big` chậm hoặc mảng limb thủ công dễ đọc/ghi ngoài biên khi tính carry. | `Fe = [u64; 5]` (51-bit/limb) + tích `u128` trên Stack; `fe_cswap` dùng mặt nạ `0u64.wrapping_sub(swap)` không rẽ nhánh. |
+| **Kích thước Khóa, Nonce & Kênh `C2Server`** | `bytes` có độ dài động; sai kích thước 12 byte nonce hay 32 byte khoá chỉ nổ ngoại lệ lúc chạy. | Con trỏ `const uint8_t*` không mang thông tin kích thước; truyền nhầm buffer ngắn gây đọc tràn bộ nhớ. | `[]byte` cho phép truyền sai độ dài vào hàm mật mã; cần kiểm tra `len()` thủ công ở mọi nơi. | `&[u8; 32]` và `&[u8; 12]` khoá cứng độ dài lúc biên dịch (`E0308`); `Box<dyn ChannelCipher>` trừu tượng hoá kênh trên `C2Server`. |
+| **Phân tích gói DNS & HTTP Obfuscator** | Dễ tạo nhiều chuỗi/bản sao trung gian; xử lý con trỏ nén DNS `0xC0` dễ rơi vào vòng lặp vô hạn nếu thiếu kiểm tra. | Lỗi phân tích tên miền DNS (tràn bộ đệm / đọc ngoài giới hạn khi gặp con trỏ `0xC0` hoặc `rdlength` giả) là nguồn CVE kinh điển. | Có bounds check ở runtime nhưng dễ phát sinh `panic` nếu cắt lát `data[pos..pos+rdlength]` không kiểm biên trước. | `dns_skip_name` và `dns_parse_rdata` kiểm tra `pos + 10 <= data.len()` và `pos + rdlength <= data.len()` trước khi cắt, trả `Result`. |
+| **Mô phỏng Tất định & Ranh giới Đạo đức** | Dựa vào `random` hoặc gọi `subprocess`/socket thật khiến kiểm thử không tái lập và khó cô lập an toàn. | Dễ kéo theo phụ thuộc hệ điều hành (`fork`, `socket`, POSIX `poll`), khó chạy test đồng nhất trên Windows/macOS/Linux. | Goroutine + `net.Conn` dễ dính race nếu chia sẻ bản đồ phiên mà thiếu mutex, khó tái lập nhịp beacon chính xác. | `SplitMix64` + đồng hồ logic `clock` + `MockShell` thuần `std`: tái lập 100% ở `test_44`, không mở socket thật, không `unsafe`. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Dùng `+` / `-` thông thường trong ChaCha20, SHA-256 hoặc `fe_cswap`**:
+   - ❌ **Đối mẫu**: Viết `state[a] = state[a] + state[b]` trong `quarter_round` hay `0u64 - swap` trong `fe_cswap` — chạy `--release` thì lọt qua nhưng ở chế độ `debug` sẽ `panic` vì tràn số học.
+   - ✅ **Chuẩn mực**: Dùng **`wrapping_add`** và **`0u64.wrapping_sub(swap)`** xuyên suốt tầng mật mã ARX, hàm băm và hàm hoán đổi hằng thời.
+2. **Rẽ nhánh `if` theo bit bí mật trong Montgomery ladder hoặc duyệt xuôi mảng số mũ little-endian**:
+   - ❌ **Đối mẫu**: Viết `if kt == 1 { std::mem::swap(&mut x2, &mut x3); }` (tạo rẽ nhánh phụ thuộc khoá bí mật) hoặc viết `for byte in exp.iter()` trong `fe_pow` khiến số mũ little-endian $p-2$ bị đảo ngược thành giá trị sai hoàn toàn.
+   - ✅ **Chuẩn mực**: Hoán đổi không rẽ nhánh bằng **`fe_cswap(swap, ...)`** trên bitmask, và duyệt **`exp.iter().rev()`** từ byte cao nhất xuống byte thấp nhất trong phép bình phương-nhân.
+3. **Truyền `&Vec<u8>` vào tham số mảng cố định hoặc giữ `&mut Task` chồng chéo với `&mut C2Server`**:
+   - ❌ **Đối mẫu**: Truyền thẳng `Vec<u8>` từ `hkdf_sha256` vào `XChaCha20Channel::new` (`E0308`), hoặc giữ tham chiếu `&mut Task` từ `server.next_task(id)` rồi gọi ngay `server.complete_task(task.id, ...)` (`E0499`).
+   - ✅ **Chuẩn mực**: Sao chép tường minh vào `[u8; 32]` bằng `copy_from_slice`, và rút `let task_id = ...` trong một scope hẹp để kết thúc mượn `&mut` trước khi gọi `complete_task`.
+4. **Duyệt `HashMap` không sắp xếp hoặc dùng `assert_eq!` với `f64` độ trễ chuỗi SOCKS**:
+   - ❌ **Đối mẫu**: Trả trực tiếp thứ tự `self.sessions.values()` (ngẫu nhiên theo `RandomState` của Rust) hoặc viết `assert_eq!(chain.total_latency_ms(&[...]), 41.75)` dễ sập do sai số bit cuối của dấu phẩy động.
+   - ✅ **Chuẩn mực**: Gọi `list.sort_by(|a, b| a.id.cmp(&b.id))` trong `C2Server::sessions()` và so sánh dấu phẩy động bằng dung sai `(total - 41.75).abs() < 1e-9`.
+5. **Đánh đồng nguỵ trang hình dạng (`TrafficObfuscator`) với bảo mật đầu-cuối**:
+   - ❌ **Đối mẫu**: Gửi thẳng lệnh C2 qua `TrafficObfuscator::wrap` mà không mã hoá hoặc bỏ qua thẻ xác thực toàn vẹn — bất kỳ proxy trung gian nào tách Base64 là đọc và sửa được toàn bộ lệnh.
+   - ✅ **Chuẩn mực**: Luôn đi đúng tầng **`C2Server` → `XChaCha20Channel` (`nonce ‖ ciphertext`) → `TrafficObfuscator`**, và bổ sung thẻ xác thực HMAC-SHA256 (`seal_with_mac` / `verify_message` ở Bài tập 2) cho kênh chống giả mạo.
+
 ---
 
 ## 4. Mã nguồn minh hoạ thực chiến
 
-Toàn bộ mã nguồn đã được cài đặt, định dạng (`cargo fmt`) và vượt qua 100% cổng kiểm thử tại `code/ch103/src/main.rs`. Dưới đây là phân tích chi tiết từng khối mã nguồn đại diện.
+Toàn bộ mã nguồn đã được định dạng chuẩn (`rustfmt`), kiểm tra sạch cảnh báo (`-D warnings`) và vượt qua 100% bộ kiểm thử tại [`code/ch103/src/main.rs`](./code/ch103/src/main.rs).
+
+### 4.0 Bản đồ 12 Phân hệ trong `code/ch103/src/main.rs` (`Section Walkthrough Signposts`)
+
+Thay vì chèn cả tệp nguồn gần `2.800` dòng thành một khối duy nhất khó đọc, các mục trích dẫn §4.1–§4.10 bám sát **12 phân hệ đánh dấu `// ====`** trong [`code/ch103/src/main.rs`](./code/ch103/src/main.rs):
+
+| Phân hệ trong `main.rs` | Các kiểu & hàm trọng tâm | Vai trò kiến trúc & Mục trích tương ứng |
+|---|---|---|
+| **1. Bộ sinh số tất định** | `SplitMix64`, `new`, `next_u64`, `next_f64`, `next_signed`, `fill_bytes` | Sinh khoá, điểm ECDH và độ trễ jitter tái lập 100% (trích tại §4.1). |
+| **2. SHA-256, HMAC & HKDF** | `sha256`, `hmac_sha256`, `hkdf_extract`, `hkdf_expand`, `hkdf_sha256` | Hàm băm FIPS 180-4, xác thực RFC 2104 và dẫn khoá RFC 5869 (trích tại §4.2). |
+| **3. ChaCha20, HChaCha20 & XChaCha20** | `quarter_round`, `chacha20_block`, `chacha20`, `ChaCha20`, `hchacha20`, `ChannelCipher`, `XChaCha20Channel` | Mã hoá luồng RFC 8439 và kênh C2 dẫn khoá phụ theo nonce (§4.3–§4.4). |
+| **4. Trao đổi khoá X25519** | `Fe`, `fe_carry`, `fe_mul`, `fe_pow`, `fe_cswap`, `x25519`, `X25519` | Số học trường 5 limb 51-bit và Montgomery ladder hằng thời RFC 7748 (trích tại §4.5). |
+| **5. Mã hoá Base64** | `BASE64_ALPHABET`, `base64_encode`, `base64_decode` | Làm phẳng byte nhị phân theo RFC 4648 kèm kiểm tra đệm chặt chẽ (trích tại §4.6). |
+| **6. Nguỵ trang HTTP / DNS** | `ObfuscationMode`, `TrafficObfuscator`, `dns_parse_rdata`, `unwrap_http_request`, `unwrap_http_response` | Đeo/tháo mặt nạ HTTP GET/200 và DNS TXT + kiểm tra hình dạng (trích tại §4.7). |
+| **7. Mô phỏng đường hầm SSH** | `TunnelType`, `SshTunnel`, `SshTunnelSimulator`, `ssh_command_line` | Quản lý vòng đời phiên `-L`, `-R`, `-D` và sinh lệnh `ssh` chuẩn (trích tại §4.8). |
+| **8. Chuỗi relay SOCKS** | `SocksRelayChain`, `resolve_path`, `total_latency_ms`, `simulate_chain` | Tính đường đi nhiều bước và độ trễ cộng dồn qua từng trạm trung gian (trích tại §4.8). |
+| **9. Khung C2 mini** | `C2Command`, `AgentSession`, `Task`, `C2Server`, `MockShell`, `C2Agent`, `C2Session` | Máy trạng thái đăng ký, beacon, hàng đợi nhiệm vụ và vỏ lệnh giả lập (trích tại §4.9). |
+| **10. Demo tổng hợp** | `C2DemoReport`, `run_c2_demo` | Kịch bản tích hợp đầy đủ pivot + mã hoá XChaCha20 + obfuscate (trích tại §4.10). |
+| **11. Chương trình trình diễn** | `addr`, `hex_prefix`, `fn main()` | Chạy 5 phân đoạn minh hoạ trực tiếp từ đường hầm tới báo cáo demo. |
+| **12. Bộ kiểm thử tất định** | `mod tests` (`test_01` .. `test_44`) | 44 unit test chứng minh 8 bất biến toán học và hệ thống (bảng tra cứu §4.11). |
 
 ### 4.1 Bộ sinh số tất định `SplitMix64`
 
@@ -1143,7 +1240,7 @@ pub fn base64_encode(data: &[u8]) -> String {
 }
 ```
 
-Vì sao phải Base64 mới nhét được payload vào URL? Vì **URL chỉ chứa được một tập ký tự an toàn** (`A–Z a–z 0–9 - _ . ~`). Byte `0x00` hay `0xFF` nếu đưa thẳng vào query string sẽ phá vỡ cú pháp và thường bị server hoặc proxy cắt bỏ. Base64 "làm phẳng" mọi byte thành ký tự in được được.
+Vì sao phải Base64 mới nhét được payload vào URL? Vì **URL chỉ chứa được một tập ký tự an toàn** (`A–Z a–z 0–9 - _ . ~`). Byte `0x00` hay `0xFF` nếu đưa thẳng vào query string sẽ phá vỡ cú pháp và thường bị server hoặc proxy cắt bỏ. Base64 "làm phẳng" mọi byte thành ký tự in được.
 
 ### 4.7 Bọc lưu lượng `TrafficObfuscator`
 
@@ -1524,18 +1621,142 @@ Khi tự cài đặt một kênh C2 hoàn chỉnh bằng Rust 2024 thuần `std`
 |---|---|---|---|
 | `error[E0308]: mismatched types` — *expected `[u8; 32]`, found `Vec<u8>`* | Gọi `XChaCha20Channel::new(hkdf_sha256(...))` | `hkdf_sha256` trả về `Vec<u8>` còn `new` nhận mảng cố định `[u8; 32]` — `Vec` và mảng là hai kiểu khác nhau, không tự động chuyển đổi | Tạo mảng rồi `copy_from_slice`: `let mut k = [0u8; 32]; k.copy_from_slice(&okm);` — hoặc đổi chữ ký sang `&[u8]` nếu không cần khoá cố định |
 | `error[E0277]: the trait bound Box<dyn ChannelCipher>: Debug is not satisfied` | `#[derive(Debug)]` cho `C2Server` (chứa `Option<Box<dyn ChannelCipher>>`) | Trait object **không** tự động có `Debug`; `derive` không thể suy ra impl cho `dyn ChannelCipher` | Viết `impl std::fmt::Debug for C2Server` thủ công, chỉ in số lượng phiên/thông điệp chứ không in khoá (xem mục 4.9) |
-| `error[E0502]: cannot borrow server as mutable more than once` | Giữ `let task = server.next_task(id)` rồi gọi `server.complete_task(...)` | `next_task` trả về `&mut Task` **mượn từ `server`**, nên `server` vẫn bị vay suốt thời gian sống của `task` | Chép `task.id` ra biến `u32` trước, để `&mut Task` rơi vào scope hẹp: `let id = { let t = server.next_task(..).unwrap(); t.id };` |
+| `error[E0499]: cannot borrow server as mutable more than once` | Giữ `let task = server.next_task(id)` rồi gọi `server.complete_task(...)` | `next_task` trả về `&mut Task` **mượn từ `server`**, nên `server` vẫn bị vay `&mut` suốt thời gian sống của `task` | Chép `task.id` ra biến `u32` trước, để `&mut Task` rơi vào scope hẹp: `let id = { let t = server.next_task(..).unwrap(); t.id };` |
 | `error[E0596]: cannot borrow *self as mutable` | Viết `pub fn next_signed(&self, ...)` nhưng trong đó gọi `self.next_f64()` | `next_f64` cần `&mut self` (vì `next_u64` cập nhật trạng thái thanh ghi) | Đổi chữ ký thành `&mut self`, hoặc dùng `Cell<u64>` nếu bắt buộc giữ `&self` |
 | `clippy::new_without_default` | Có `pub fn new()` không tham số cho `C2Server` | Clippy yêu cầu mọi `new()` không tham số đều có `impl Default` tương ứng | Thêm `impl Default for C2Server { … }` và cho `new()` gọi `Self::default()` |
 | `clippy::chunks_exact_to_as_chunks` | `for (i, chunk) in key.chunks_exact(4).enumerate()` | Clippy khuyến nghị API `as_chunks::<N>()` vì tránh phép chia lần chạy | `key.as_chunks::<4>().0.iter().enumerate()` — lưu ý `as_chunks` trả về cả phần dư, nên phải kiểm tra độ dài nếu dữ liệu không cố định |
 | `clippy::manual_is_multiple_of` | `if bytes.len() % 4 != 0 { … }` | Clippy phát hiện cách viết `%` thay cho API chuẩn | `if !bytes.len().is_multiple_of(4) { … }` |
 | `clippy::type_complexity` | Khai báo `Vec<(String, Vec<(String, String)>)>` cho lịch sử lệnh | Cấu trúc lồng nhau khó đọc, vượt ngưỡng độ phức tạp của clippy | Đặt `type alias`: `type CmdHistory = Vec<(String, String)>;` |
-| `dead_code` warning | Có hàm `pub` nhưng chưa dùng trong `main()` hay test | Trong crate gốc (binary), `pub` **không** có tác dụng bảo vệ khỏi cảnh báo — `pub` chỉ có ý nghĩa khi crate là thư viện | Dùng `#![allow(dead_code)]` ở đầu file (như `ch103`) hoặc viết test cho hàm đó |
+| `dead_code` warning | Có hàm/hằng số nội bộ chưa được gọi trong `main()` hay `tests` | Các mục riêng tư (private) không dùng trong crate binary sẽ bị `rustc` báo cảnh báo `dead_code` | Kết nối mọi hàm trợ giúp vào luồng thực thi và viết test bao phủ đầy đủ API công khai — nhờ vậy `ch103` biên dịch sạch `-D warnings` mà **không** cần `#![allow(dead_code)]` |
 | Vector X25519 **không khớp** dù thuật toán "trông đúng" | `fe_pow` dùng `exp.iter()` thay vì `exp.iter().rev()` | Mảng số mũ lưu **little-endian** nhưng "bình phương-nhân" phải duyệt bit từ cao xuống thấp, nên phải duyệt byte ngược lại | Duyệt `exp.iter().rev()`; luôn kiểm chứng bằng **hai** vector RFC độc lập (ở đây là §5.2 và §6.1) |
 | `assert_eq!` thất bại trên `f64` | So sánh tổng độ trễ `41.75` với giá trị tính được | Sai số làm tròn dấu phẩy động (`41.749999999999996`) — hai giá trị "bằng nhau về lý thuyết" vẫn khác ở bit cuối | Dùng sai số dung sai: `assert!((total - 41.75).abs() < 1e-9);` — tuyệt đối **không** so sánh trực tiếp hai `f64` bằng `assert_eq!` |
 | Lỗi **RFC 8439 vector bị ghép nhầm nonce** | Test dùng nonce của §2.3.2 nhưng lại so với bản mã 114 byte của §2.4.2 | Hai vector của RFC dùng **cùng một khoá** nhưng **khác nonce**; trích từ trí nhớ dễ ghép nhầm | Kiểm chứng **độc lập từng vector** với đúng bộ tham số của nó, và ghi chú rõ trong mã nguồn (xem mục 3.4 và `test_02` / `test_03`) |
 
 > **Ghi chú về E0308 thứ hai.** Một biến thể rất hay gặp của `E0308` là truyền `&extended[..16]` (một lát cắt) vào hàm yêu cầu `&[u8; 16]`. Cách khắc phục "đúng bản chất" là đổi chữ ký hàm nhận `&[u8]` kèm một `assert_eq!(nonce.len(), 16)` để kiểm tra điều kiện tiên quyết một cách tường minh — đó chính là cách crate `ch103` xử lý tham số của `hchacha20`.
+
+### 5.1 Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0277`, `E0308`, `E0596`, `E0499`)
+
+Hai đoạn mã rút gọn dưới đây tái hiện chính xác bốn lỗi biên dịch hay gặp nhất khi tự cài khung C2 và tầng mật mã trong `ch103` (đều đánh dấu `rust,ignore` để minh hoạ lỗi có chủ đích):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh hoạ E0277, E0308, E0596 trong ch103):
+trait ChannelCipher {
+    fn encrypt(&self, plaintext: &[u8]) -> Vec<u8>;
+}
+
+struct XChaChaStub {
+    key: [u8; 32],
+}
+impl XChaChaStub {
+    fn new(key: [u8; 32]) -> Self {
+        Self { key }
+    }
+}
+impl ChannelCipher for XChaChaStub {
+    fn encrypt(&self, plaintext: &[u8]) -> Vec<u8> {
+        let _ = self.key;
+        plaintext.to_vec()
+    }
+}
+
+#[derive(Debug)]
+struct BadC2Server {
+    encryption: Option<Box<dyn ChannelCipher>>,
+}
+
+struct BadRng {
+    state: u64,
+}
+impl BadRng {
+    fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(1);
+        self.state
+    }
+    fn next_f64(&self) -> f64 {
+        self.next_u64() as f64
+    }
+}
+
+fn main() {
+    let okm: Vec<u8> = vec![0xAA; 32];
+    let _chan = XChaChaStub::new(okm);
+    let _srv = BadC2Server {
+        encryption: Some(Box::new(XChaChaStub::new([0u8; 32]))),
+    };
+    let rng = BadRng { state: 1 };
+    let _ = rng.next_f64();
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0277]: `(dyn ChannelCipher + 'static)` doesn't implement `Debug`
+  --> ch103_diag.rs:23:5
+   |
+21 | #[derive(Debug)]
+   |          ----- in this derive macro expansion
+22 | struct BadC2Server {
+23 |     encryption: Option<Box<dyn ChannelCipher>>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `(dyn ChannelCipher + 'static)`
+
+error[E0308]: mismatched types
+  --> ch103_diag.rs:41:34
+   |
+41 |     let _chan = XChaChaStub::new(okm);
+   |                 ---------------- ^^^ expected `[u8; 32]`, found `Vec<u8>`
+   |                 |
+   |                 arguments to this function are incorrect
+
+error[E0596]: cannot borrow `*self` as mutable, as it is behind a `&` reference
+  --> ch103_diag.rs:35:9
+   |
+35 |         self.next_u64() as f64
+   |         ^^^^ `self` is a `&` reference, so it cannot be borrowed as mutable
+```
+
+Sau khi sửa xong ba lỗi kiểu ở trên, vòng kiểm tra vay mượn (*borrow checker*) tiếp tục bắt lỗi `E0499` nếu bạn giữ `&mut Task` từ `next_task` khi gọi `complete_task`:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh hoạ E0499 trong C2Server):
+struct TaskQueueStub {
+    tasks: Vec<(u32, bool)>,
+}
+
+impl TaskQueueStub {
+    fn next_task(&mut self) -> Option<&mut (u32, bool)> {
+        self.tasks.iter_mut().find(|t| !t.1)
+    }
+    fn complete_task(&mut self, id: u32) -> bool {
+        if let Some(t) = self.tasks.iter_mut().find(|t| t.0 == id) {
+            t.1 = true;
+            return true;
+        }
+        false
+    }
+}
+
+fn main() {
+    let mut srv = TaskQueueStub { tasks: vec![(1, false)] };
+    if let Some(task) = srv.next_task() {
+        srv.complete_task(task.0);
+    }
+}
+```
+
+```text
+error[E0499]: cannot borrow `srv` as mutable more than once at a time
+  --> ch103_borrow.rs:21:9
+   |
+20 |     if let Some(task) = srv.next_task() {
+   |                         --- first mutable borrow occurs here
+21 |         srv.complete_task(task.0);
+   |         ^^^               ------ first borrow later used here
+   |         |
+   |         second mutable borrow occurs here
+```
+
+Bốn chẩn đoán trên lý giải trực tiếp thiết kế của `code/ch103/src/main.rs`: cài `impl std::fmt::Debug for C2Server` thủ công để không in khoá phiên, giữ khoá cố định `[u8; 32]` cho `XChaCha20Channel::new`, đặt `&mut self` cho `SplitMix64::next_f64`, và sao chép `task.id` trước khi kết thúc scope của `next_task`.
 
 ---
 
@@ -1570,8 +1791,12 @@ Một chuỗi SOCKS chỉ "chạy" được nếu hai bên nói đúng ngôn ng�
 
 Yêu cầu: hàm phải trả về `Err` khi `VER != 5`, khi `NMETHODS == 0`, hoặc khi gói bị cắt cụt; đồng thời phải sinh được **gói phản hồi** hợp lệ (`05 00`).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Kiểm tra `packet.len() < 2` trước khi đọc `VER` (`0x05`) và `NMETHODS`, sau đó xác minh độ dài tối thiểu `2 + nmethods` rồi kiểm tra mảng phương thức có chứa `0x00` hay không trước khi trả về `[0x05, 0x00]`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 /// Kết quả phân tích gói lời chào SOCKS5.
@@ -1630,8 +1855,12 @@ ChaCha20 chỉ bảo đảm **bảo mật** (không đọc được), chưa bả
 
 Yêu cầu: định dạng thông điệp mới là `thẻ (16 byte) ‖ thông điệp`, và `verify_message` phải trả về `false` nếu thẻ sai (kể cả khi thông điệp bị sửa 1 byte).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Gọi `hmac_sha256(mac_key, message)` và cắt `16` byte đầu làm thẻ, nối vào trước thông điệp; khi xác thực hãy so sánh hằng thời (`diff |= a ^ b`) thay vì dùng `==` để tránh kênh bên thời gian.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 /// Độ dài thẻ xác thực (byte) dùng cho thông điệp C2.
@@ -1696,8 +1925,12 @@ Máy chủ C2 thật thường phục vụ **nhiều tác tử cùng lúc**. Hã
 
 Yêu cầu: sau khi hoàn tất nhiệm vụ của tác tử A, lần gọi kế tiếp phải trả nhiệm vụ của tác tử B (và ngược lại).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Tìm vị trí đầu tiên có `!t.completed` bằng `iter().position(...)`, gọi `self.tasks.remove(index)` rồi `self.tasks.push(task)` xuống cuối hàng đợi và trả `self.tasks.last_mut()`.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 impl C2Server {
@@ -1754,8 +1987,12 @@ Học sinh của `learn-rs` nên nhìn sự việc từ **cả hai phía**. Hãy
 
 Yêu cầu: hàm trả về danh sách cảnh báo (mỗi cảnh báo là một chuỗi mô tả), và **không được báo động** với lưu lượng HTTP/DNS bình thường.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Tách nhánh HTTP (`?d=` dài hơn `SUSPICIOUS_BASE64_LEN`), nhánh DNS (đọc qua nhãn `QNAME` rồi kiểm tra `rdlength > SUSPICIOUS_TXT_LEN`) và nhánh dữ liệu thô để cảnh báo kênh chưa bọc vỏ.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 /// Ngưỡng độ dài tham số Base64 bị coi là bất thường.
@@ -1841,8 +2078,12 @@ Khi phát hiện một tác tử bị xâm nhập, máy chủ phải **dừng c�
 
 Yêu cầu: sau khi `kill_agent`, `next_task` của tác tử đó phải trả về `None`, còn các tác tử khác vẫn nhận nhiệm vụ bình thường.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
+
+Đặt `session.alive = false` trong `self.sessions`, sau đó duyệt các nhiệm vụ chưa hoàn tất của `id` để gán `completed = true` và `result = Some("KILL".to_string())`.
+</details>
+
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 impl C2Server {
@@ -1906,8 +2147,12 @@ fn test_kill_switch_revokes_pending_tasks() {
 
 Yêu cầu: vòng `wrap` → `unwrap` phải trả về đúng bản gốc, và kết quả phải **vẫn trông giống HTTP** (bắt đầu bằng `POST `).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 6 — Gợi ý</b></summary>
+
+Đóng gói payload Base64 vào phần thân `--{MULTIPART_BOUNDARY}` với `Content-Disposition: form-data; name="data"`; khi tháo vỏ hãy tách `\r\n\r\n` hai lần để tới đúng phần Base64 trước `\r\n`.
+</details>
+
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 /// Boundary cố định của lớp vỏ multipart.
@@ -1971,6 +2216,42 @@ fn test_multipart_obfuscation_roundtrip() {
 ```
 </details>
 
+### 6.3 Câu hỏi ôn tập nhanh
+
+Trước khi chuyển chương, hãy tự kiểm tra nhanh các nguyên lý cốt lõi (không nhìn lại mục 3):
+
+1. Khác biệt về hướng lắng nghe giữa `ssh -L 8080:10.0.0.5:80 user@jump` và `ssh -R 8443:127.0.0.1:8443 user@jump` là gì, và loại thông điệp RFC 4254 nào khởi tạo mỗi chế độ?
+2. Tại sao giao thức SOCKS5 được xếp ở **tầng phiên (tầng 5 OSI)**, và trong một `SocksRelayChain` 3 bước, trạm đầu tiên có biết địa chỉ đích cuối cùng hay không?
+3. Tại sao `HChaCha20` lấy `working[0..4]` và `working[12..16]` thay vì cộng lại `state` ban đầu như `chacha20_block`?
+4. Trong `X25519`, bước `clamp` tác động lên những bit nào của scalar 32 byte, và điều gì xảy ra nếu `fe_pow` duyệt xuôi `exp.iter()` thay vì `exp.iter().rev()`?
+5. Tại sao `TrafficObfuscator` giúp vượt qua một số quy tắc chữ ký đơn giản nhưng **không** thể thay thế `XChaCha20Channel` và thẻ xác thực MAC?
+
+<details><summary><b>Gợi ý tự kiểm tra</b></summary>
+
+1. `-L` mở cổng lắng nghe tại **client** và máy chủ SSH gửi `0x5A` (`SSH_MSG_CHANNEL_OPEN`) tới `10.0.0.5:80`; `-R` bắt đầu bằng `0x50` (`SSH_MSG_GLOBAL_REQUEST` `tcpip-forward`) để máy chủ **jump** lắng nghe `8443` và chuyển ngược kết nối về client.
+2. SOCKS5 thiết lập và điều phối phiên chuyển tiếp độc lập với giao thức ứng dụng (tầng phiên — tầng 5 OSI theo RFC 1928 của Marcus Leech và cộng sự). Trong chuỗi nhiều bước, trạm thứ $i$ chỉ nhận `DST.ADDR` là địa chỉ trạm $i+1$, không thấy đích cuối.
+3. `HChaCha20` xuất ra một **khoá phụ 32 byte** không thể đảo ngược về khoá chính từ đầu ra; bỏ phép cộng lại trạng thái ban đầu ngăn việc suy ngược lại vật liệu đầu vào.
+4. `clamp` xoá 3 bit thấp (`&= 248`), xoá bit 255 (`&= 127`) và bật bit 254 (`|= 64`) để đảm bảo nhóm con an toàn và độ dài thang leo cố định. Nếu `fe_pow` duyệt `exp.iter()`, số mũ little-endian $2^{255}-21$ bị đọc ngược theo byte, cho kết quả nghịch đảo sai hoàn toàn.
+5. `TrafficObfuscator` chỉ mã hoá Base64 và bọc vỏ HTTP/DNS dễ phân tích lại ngay bằng `unwrap`; nó không cung cấp bí mật hay toàn vẹn nếu thiếu `XChaCha20Channel` và HMAC.
+
+</details>
+
+### 6.4 Tài liệu tham khảo & Lộ trình tiếp theo
+
+| Tài liệu chuẩn công khai | Nội dung trọng tâm | Phần liên quan trong `ch103` |
+|---|---|---|
+| [RFC 4254](https://www.rfc-editor.org/rfc/rfc4254.txt) | SSH Connection Protocol (`CHANNEL_OPEN`, `CHANNEL_DATA`, `GLOBAL_REQUEST`) | §3.1, `SshTunnelSimulator` |
+| [RFC 1928](https://www.rfc-editor.org/rfc/rfc1928.txt) | Giao thức SOCKS5 (tầng 5 OSI — Marcus Leech và cộng sự) | §3.2, `SocksRelayChain`, Bài tập 1 |
+| [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439.txt) | ChaCha20 & Poly1305 (vector §2.3.2 và §2.4.2) | §3.4, `chacha20_block`, `test_02`–`test_04` |
+| [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha) | HChaCha20 & XChaCha20 nonce mở rộng 24 byte | §3.4, `hchacha20`, `XChaCha20Channel` |
+| [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748.txt) | X25519 ECDH trên Montgomery ladder (vector §5.2 và §6.1) | §3.5, `x25519`, `test_16`–`test_20` |
+| [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869.txt) / [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104.txt) | HKDF-SHA256 & HMAC-SHA256 | §3.5, `hkdf_sha256`, `test_08`–`test_10` |
+| [FIPS 180-4](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf) / [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.txt) | SHA-256 & Base64 | §3.5–§3.6, `sha256`, `base64_encode` |
+
+Lộ trình tiếp theo trong **Chủ đề 28**:
+1. Ôn lại mô hình leo thang đặc quyền trên đồ thị ở [Chương 102](./chuong_102.md) để kết nối trực tiếp bước pivoting với leo thang quyền sau khi đặt tác tử.
+2. Tiếp tục sang [Chương 104](./chuong_104.md) để tích hợp trinh sát, khai thác, xoay chiều mạng và C2 vào dự án tổng hợp Red Team Capstone I.
+
 ---
 
-**Chúc mừng bạn đã hoàn thành Chương 103!** Giờ đây bạn đã tự tay dựng được cả hai vế của một hệ thống mạng tấn công — phía "đi vào" (đường hầm SSH, chuỗi SOCKS) và phía "điều khiển" (khung C2, kênh mã hoá, lớp vỏ giấu hình dạng) — với toàn bộ mật mã tự cài theo đúng RFC, và đủ 44 bài kiểm thử tất định để chứng minh rằng mọi thứ hoạt động đúng như đặc tả.
+**Chúc mừng bạn đã hoàn thành Chương 103!** Giờ đây bạn đã tự tay dựng được cả hai vế của một hệ thống mạng mô phỏng hoàn chỉnh — phía "đi vào" (đường hầm SSH, chuỗi SOCKS) và phía "điều khiển" (khung C2, kênh mã hoá XChaCha20 + X25519/HKDF, lớp vỏ giấu hình dạng) — với toàn bộ mật mã tự cài theo đúng RFC, biên dịch sạch `-D warnings` và đủ 44 bài kiểm thử tất định chứng minh mọi bất biến hoạt động đúng như đặc tả.

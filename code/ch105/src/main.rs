@@ -20,7 +20,7 @@
 //!   [ PentestStateGraph ]   -> đồ thị 8 nút điều phối pha
 //!   [ RL ]                  -> AttackRewardFunction + AttackPathOptimizer (tabular Q-learning)
 //!   [ Red-vs-Blue ]        -> RedVsBlueSim với lòng phản xạ đối kháng hai bên cùng tiến bộ
-//!   [ SessionManager ]      -> lưu/nôi phiên kiểm thử theo kiểu PentestGPT
+//!   [ SessionManager ]      -> lưu/nối tiếp phiên kiểm thử theo kiểu PentestGPT
 //! ```
 //!
 //! ## 11 bất biến hệ thống được chứng minh bằng 54 bài kiểm thử
@@ -40,8 +40,6 @@
 //! **Lưu ý đạo đức**: toàn bộ mọi "khai thác" trong crate này chạy trên mạng giả lập
 //! tất định `MockNetwork` (5 máy ảo) và vỏ `MockShell` giả lập; không một byte nào
 //! chạm tới hệ thống thật, không có mã khai thác lấy từ framework ngoài.
-
-#![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::net::Ipv4Addr;
@@ -867,7 +865,7 @@ pub struct PentestStateGraph {
     pub phase: PentestPhase,
     /// Lịch sử các pha đã đi qua.
     pub history: Vec<PentestPhase>,
-    /// Cờ bị gián tiếp (do yêu cầu dừng của con người).
+    /// Cờ bị gián đoạn (do yêu cầu dừng của con người).
     pub interrupted: bool,
     /// Số bước chuyển trạng thái tối đa cho phép.
     pub max_steps: usize,
@@ -940,7 +938,7 @@ impl PentestStateGraph {
     /// Chuyển sang pha kế tiếp; trả về lỗi nếu chuyển dịch không hợp lệ.
     pub fn transition(&mut self, next: PentestPhase) -> Result<(), String> {
         if self.interrupted {
-            return Err("Đồ thị trạng thái đang bị gián tiếp, không thể chuyển pha.".to_string());
+            return Err("Đồ thị trạng thái đang bị gián đoạn, không thể chuyển pha.".to_string());
         }
         if self.steps >= self.max_steps {
             return Err(format!(
@@ -961,7 +959,7 @@ impl PentestStateGraph {
         Ok(())
     }
 
-    /// Gián tiếp chiến dịch (yêu cầu dừng từ con người); trả về `true` nếu trạng thái đổi.
+    /// Tạm dừng (gián đoạn) chiến dịch (yêu cầu dừng từ con người); trả về `true` nếu trạng thái đổi.
     pub fn interrupt(&mut self) -> bool {
         if self.interrupted {
             return false;
@@ -970,7 +968,7 @@ impl PentestStateGraph {
         true
     }
 
-    /// Tiếp tục chiến dịch sau khi gián tiếp; trả về `true` nếu trạng thái đổi.
+    /// Tiếp tục chiến dịch sau khi gián đoạn; trả về `true` nếu trạng thái đổi.
     pub fn resume(&mut self) -> bool {
         if !self.interrupted {
             return false;
@@ -3404,7 +3402,7 @@ impl AutonomousPentestAgent {
         report.evidence = self.orchestrator.evidence.entries.clone();
 
         // Bất biến Clean Exit: đóng toàn bộ phiên shell còn treo.
-        shell.open_session("phiên-khảo-sat");
+        shell.open_session("phiên-khảo-sát");
         let closed = shell.close_all();
         let clean_exit = closed > 0
             && self.orchestrator.graph.completed()
@@ -3583,7 +3581,7 @@ fn phase_name(phase: &PentestPhase) -> &'static str {
 fn remediation_for(severity: &Severity) -> &'static str {
     match severity {
         Severity::Critical => "vá khẩn cấp, bật xác thực mạnh và đổi toàn bộ thông tin bí mật",
-        Severity::High => "vá lỗi trong lòng thời gian ngắn và giới hạn truy cập mạng",
+        Severity::High => "vá lỗi trong thời gian ngắn và giới hạn truy cập mạng",
         Severity::Medium => "lên kế hoạch vá và siết cấu hình mặc định",
         Severity::Low => "theo dõi và cập nhật định kỳ",
         Severity::Info => "ghi nhận để đối chiếu",

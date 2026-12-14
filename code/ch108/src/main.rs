@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-#![allow(dead_code)]
 
 //! Active Directory attack paths trên fixture hoàn toàn tổng hợp.
 //! Không có credential thật, cryptography, network/RPC, OS command, process injection
