@@ -20,20 +20,20 @@ Mục tiêu học tập của chương này:
 Hãy rũ bỏ suy nghĩ rằng `'a` là một công thức toán học trừu tượng. Trong Rust, vòng đời thực chất là bài toán **kiểm tra hợp đồng thời hạn** cực kỳ gần gũi với một trung tâm triển lãm và kho bãi cho thuê phân vùng:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                 MÔ HÌNH TƯ DUY VỀ VÒNG ĐỜI THAM CHIẾU (LIFETIMES)                │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  VÉ VÀO CỔNG & MẶT BẰNG │   CỔNG SOÁT VÉ (Borrow Checker)│  BIA ĐÁ vs SỞ HỮU RIÊNG│
-│     (&'a str vs String) │      (Kiểm tra lúc biên dịch) │  (&'static vs T: 'static)│
-│                         │                               │                        │
-│ - Khu triển lãm thuê    │ - So khớp hai thước đo trước  │ - Dòng chữ tạc trên    │
-│   mặt bằng từ 8h -> 17h │   khi phát hành bất kỳ vé nào │   vách núi tồn tại suốt│
-│ - Tấm vé (&'a) KHÔNG    │ - Hạn vé <= Hạn thuê nhà ->   │   đời công viên:       │
-│   kéo dài giờ đóng cửa  │   Cấp phép chạy (Zero runtime)│   &'static str           │
-│ - Dùng vé sau 17h là    │ - Hạn vé đòi sống qua 19h ->  │ - Chiếc ba-lô tự mua   │
-│   bước vào bãi đất trống│   Chặn đứng bằng E0597/E0515  │   không mượn ai cũng   │
-│   (Dangling Reference)  │   ngay trên bàn biên dịch!    │   đạt chuẩn T: 'static │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│                 MÔ HÌNH TƯ DUY VỀ VÒNG ĐỜI THAM CHIẾU (LIFETIMES)                      │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│  VÉ VÀO CỔNG & MẶT BẰNG  │   CỔNG SOÁT VÉ (Borrow Checker) │  BIA ĐÁ vs SỞ HỮU RIÊNG   │
+│     (&'a str vs String)  │      (Kiểm tra lúc biên dịch)   │  (&'static vs T: 'static) │
+│                          │                                 │                           │
+│ - Khu triển lãm thuê     │ - So khớp hai thước đo trước    │ - Dòng chữ tạc trên       │
+│   mặt bằng từ 8h -> 17h  │   khi phát hành bất kỳ vé nào   │   vách núi tồn tại suốt   │
+│ - Tấm vé (&'a) KHÔNG     │ - Hạn vé <= Hạn thuê nhà ->     │   đời công viên:          │
+│   kéo dài giờ đóng cửa   │   Cấp phép chạy (Zero runtime)  │   &'static str            │
+│ - Dùng vé sau 17h là     │ - Hạn vé đòi sống qua 19h ->    │ - Chiếc ba-lô tự mua      │
+│   bước vào bãi đất trống │   Chặn đứng bằng E0597/E0515    │   không mượn ai cũng      │
+│   (Dangling Reference)   │   ngay trên bàn biên dịch!      │   đạt chuẩn T: 'static    │
+└──────────────────────────┴─────────────────────────────────┴───────────────────────────┘
 ```
 
 - **Tấm vé tham quan (`&'a T`) và Khu triển lãm (Chủ sở hữu `T`)**: Khi bạn mua vé vào hội chợ sách mở cửa từ 8 giờ sáng đến 5 giờ chiều, **tấm vé không có quyền lực kéo dài giờ đóng cửa của hội chợ**. Dù trên vé ghi gì đi nữa, đúng 17 giờ ban tổ chức tháo dỡ gian hàng (`Drop::drop`). Vòng đời `'a` ghi trên tấm vé chỉ là **nhãn mô tả khoảng thời gian hợp lệ**: bất kỳ lúc nào bạn còn rút vé ra quẹt (sử dụng tham chiếu), khu hội chợ phải chắc chắn còn đang mở cửa!

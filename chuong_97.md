@@ -12,19 +12,19 @@ Tuy nhiên, trong kỹ nghệ phần mềm và hệ thống trí tuệ nhân t�
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│               ĐƯỜNG ỐNG MICRO-REASONING LLM PIPELINE (6 CHẶNG TỰ CHỨA)                │
+│               ĐƯỜNG ỐNG MICRO-REASONING LLM PIPELINE (6 CHẶNG TỰ CHỨA)                 │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
 │  [CHẶNG 1] Byte-Level BPE Tokenizer                                                    │
-│  ├─ 256 byte UTF-8 cơ sở (không bao giờ gặp lỗi <unk>)                                  │
-│  ├─ Hàng đợi ưu tiên BinaryHeap phá hòa tất định theo cặp (left, right)                 │
+│  ├─ 256 byte UTF-8 cơ sở (không bao giờ gặp lỗi <unk>)                                 │
+│  ├─ Hàng đợi ưu tiên BinaryHeap phá hòa tất định theo cặp (left, right)                │
 │  └─ Tích hợp token đặc biệt nội sinh: <think>, <call:calc>, <result>, <answer>         │
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 2] Tiền huấn luyện Nhân quả (Causal Pretraining)                               │
 │  ├─ Kiến trúc Transformer vi mô: d_model = 24, 4 Query Heads, 2 KV Heads, 2 Layers     │
 │  ├─ RmsNorm giải tích, RoPE bảo toàn chuẩn Euclid, GQA chú ý nhóm, SwiGLU MLP          │
-│  └─ Bộ tối ưu hỗn hợp: Muon (Newton-Schulz 5 bước cho 2D) + AdamW (1D) + Lịch WSD     │
+│  └─ Bộ tối ưu hỗn hợp: Muon (Newton-Schulz 5 bước cho 2D) + AdamW (1D) + Lịch WSD      │
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 3] Tinh chỉnh có Giám sát Mặt nạ (Masked SFT)                                  │
@@ -33,7 +33,7 @@ Tuy nhiên, trong kỹ nghệ phần mềm và hệ thống trí tuệ nhân t�
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 4] Căn chỉnh Sở thích (Preference Alignment)                                   │
-│  ├─ DPO với làm mịn nhãn (Label Smoothing epsilon) kiểm soát gradient cực đoan        │
+│  ├─ DPO với làm mịn nhãn (Label Smoothing epsilon) kiểm soát gradient cực đoan         │
 │  └─ ORPO với hàm log1mexp ổn định số học hai nhánh tại -ln(2)                          │
 │         │                                                                              │
 │         ▼                                                                              │
@@ -41,7 +41,7 @@ Tuy nhiên, trong kỹ nghệ phần mềm và hệ thống trí tuệ nhân t�
 │  ├─ Phạt phân kỳ KL không âm k3_kl(p, r) >= 0 của John Schulman                        │
 │  ├─ Bộ chấm toán học tất định MathAnswerVerifier đánh giá khuôn thẻ và kết quả         │
 │  ├─ DrGRPO khử thiên kiến độ dài (mẫu số max_gen_len) & DAPO kẹp bất đối xứng          │
-│  └─ Tín dụng hiệu suất gọt ngữ cảnh an toàn (khóa điều kiện >= 2 quỹ đạo thắng)       │
+│  └─ Tín dụng hiệu suất gọt ngữ cảnh an toàn (khóa điều kiện >= 2 quỹ đạo thắng)        │
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 6] Phục vụ Suy luận & Vòng lặp Tác tử Tự hành (Serving & Native Agent)         │

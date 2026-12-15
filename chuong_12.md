@@ -20,21 +20,21 @@ Mục tiêu học tập của chương này:
 Hãy hình dung kiến trúc của một **tổng hành dinh tự động hóa tòa nhà thông minh** nơi ba khái niệm Generics, Traits và Modules phối hợp chặt chẽ giống ba quy trình tổ chức công nghiệp ngoài đời thực:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│            MÔ HÌNH ĐỜI SỐNG VỀ GENERICS, TRAITS (STATIC/DYN) & MODULES           │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  KHUÔN ĐÚC CÔNG NGHIỆP  │    CHUẨN CỔNG USB TYPE-C      │  TÒA NHÀ PHÒNG BAN     │
-│   (Generics <T> & Mono) │  (Trait Bounds vs dyn Trait)  │  (Modules, pub & New)  │
-│                         │                               │                        │
-│ - 1 bản thiết kế khuôn  │ - Giao ước chân cắm cố định   │ - Nội bộ phòng (private)│
-│   kèm tiêu chuẩn vật    │ - Hàn thẳng chân đồng lên     │ - Thẻ nội bộ công ty   │
-│   liệu (Trait Bounds)   │   bo mạch -> Tĩnh (0 overhead)│   (pub(crate))         │
-│ - Đúc ra dây chuyền     │ - Cắm qua ổ cắm vạn năng kèm  │ - Cửa tiếp tân xuất    │
-│   riêng cho từng loại   │   bảng hướng dẫn (vtable) ->  │   khẩu (pub / pub use) │
-│   cảm biến lúc biên dịch│   Động (gắn nhiều hãng chung) │ - Con dấu sở hữu       │
-│   nhưng quá nhiều khuôn │                               │   (Orphan Rule/Newtype)│
-│   to sẽ chật nhà xưởng  │                               │                        │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────┐
+│            MÔ HÌNH ĐỜI SỐNG VỀ GENERICS, TRAITS (STATIC/DYN) & MODULES               │
+├──────────────────────────────────────────────────────────────────────────────────────┤
+│  KHUÔN ĐÚC CÔNG NGHIỆP   │    CHUẨN CỔNG USB TYPE-C       │  TÒA NHÀ PHÒNG BAN       │
+│   (Generics <T> & Mono)  │  (Trait Bounds vs dyn Trait)   │  (Modules, pub & New)    │
+│                          │                                │                          │
+│ - 1 bản thiết kế khuôn   │ - Giao ước chân cắm cố định    │ - Nội bộ phòng (private) │
+│   kèm tiêu chuẩn vật     │ - Hàn thẳng chân đồng lên      │ - Thẻ nội bộ công ty     │
+│   liệu (Trait Bounds)    │   bo mạch -> Tĩnh (0 overhead) │   (pub(crate))           │
+│ - Đúc ra dây chuyền      │ - Cắm qua ổ cắm vạn năng kèm   │ - Cửa tiếp tân xuất      │
+│   riêng cho từng loại    │   bảng hướng dẫn (vtable) ->   │   khẩu (pub / pub use)   │
+│   cảm biến lúc biên dịch │   Động (gắn nhiều hãng chung)  │ - Con dấu sở hữu         │
+│   nhưng quá nhiều khuôn  │                                │   (Orphan Rule/Newtype)  │
+│   to sẽ chật nhà xưởng   │                                │                          │
+└──────────────────────────┴────────────────────────────────┴──────────────────────────┘
 ```
 
 - **Khuôn đúc có kiểm định chất lượng (`Generics <T>` + `Trait Bounds`)**: Trong một nhà máy sản xuất thiết bị, bạn không thiết kế lại dây chuyền kiểm tra từ đầu cho từng dòng cảm biến mới; bạn thiết kế một **khuôn quy trình tổng quát `<T>`**. Điểm khác biệt then chốt của Rust so với khuôn đúc thô sơ là **bản thiết kế khuôn ghi sẵn điều kiện vật liệu đầu vào** (`where T: Sensor`). Nếu kỹ sư thử đưa một khối gỗ không chịu nhiệt vào khuôn đòi hỏi hợp kim đạt chuẩn `Sensor`, bản vẽ lập tức bị từ chối ngay trên bàn thiết kế trước khi mở lò đúc. Khi mọi tiêu chuẩn đều đạt, dây chuyền sản xuất tạo riêng từng máy chuyên dụng cho từng loại vật liệu (đơn hình hóa) để lúc vận hành thực tế đạt tốc độ tối đa không cần kiểm tra lại chuẩn nữa.

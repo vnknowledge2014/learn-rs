@@ -22,11 +22,11 @@ Hãy hình dung một **căn bếp công nghiệp tốc độ cao**, nơi mỗi 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
 │                  PHÂN TẦNG TỐC ĐỘ PHẦN CỨNG TRONG 1 NHỊP THỜI GIAN         │
-├────────────────────────────────────────┬───────────────────────────────────┤
+├────────────────────────────────────────────────────────────────────────────┤
 │  Bàn tay đầu bếp (CPU Registers)       │  ~0.3 ns · vài chục đến trăm byte │
-│  Thớt ngay trước mặt (Cache L1/L2/L3) │  1–15 ns · vài chục KB tới vài MB │
-│  Tủ lạnh cạnh bếp (RAM)               │  60–100 ns · 8 GB – 128 GB        │
-│  Kho đông lạnh cuối phố (NVMe SSD)     │  20.000–100.000 ns · TB dữ liệu    │
+│  Thớt ngay trước mặt (Cache L1/L2/L3)  │  1–15 ns · vài chục KB tới vài MB │
+│  Tủ lạnh cạnh bếp (RAM)                │  60–100 ns · 8 GB – 128 GB        │
+│  Kho đông lạnh cuối phố (NVMe SSD)     │  20.000–100.000 ns · TB dữ liệu   │
 └────────────────────────────────────────┴───────────────────────────────────┘
 ```
 
@@ -45,9 +45,9 @@ Mọi máy tính phổ thông ngày nay (x86-64, Apple Silicon ARM64, RISC-V và
 ```
    ┌──────────────┐     1. Fetch      ┌────────────────────────────────┐
    │  Bộ nhớ RAM  │ ────────────────► │ CPU Control Unit + Thanh ghi   │
-   │  (Địa chỉ 0  │ ◄──────────────── │  - Đọc mã lệnh từ địa chỉ PC  │
+   │  (Địa chỉ 0  │ ◄──────────────── │  - Đọc mã lệnh từ địa chỉ PC   │
    │   tới 2^N-1) │   3. Writeback    │  - Giải mã (Decode) & Thực thi │
-   └──────────────┘                   │    phép toán trên ALU           │
+   └──────────────┘                   │    phép toán trên ALU          │
           ▲                           └────────────────────────────────┘
           │ Cache Line 64 byte (L1/L2/L3)
           ▼

@@ -41,7 +41,7 @@ Trước khi phân tích từng rào chắn nguyên tử `Acquire`/`Release` hay
 │        đúng lúc bão giá ập đến, đơn hàng đó biến thành khoản lỗ lớn hơn lãi của 999 đơn trước.│
 │                                                                                               │
 │  [2] CHIA SẺ GIẢ (FALSE SHARING) = HAI THƯ KÝ GIÀNH CÙNG MỘT TRANG SỔ GHI CHÉP                │
-│      Dòng cache 64 byte = một tờ giấy A4 duy nhất:                                           │
+│      Dòng cache 64 byte = một tờ giấy A4 duy nhất:                                            │
 │      ┌────────────────────────────────────────────────────────────────────────┐               │
 │      │  cột trái: write_pos (8B)  │  cột phải: read_pos (8B)  │  ... 48B ...  │               │
 │      └────────────────────────────────────────────────────────────────────────┘               │
@@ -64,8 +64,8 @@ Trước khi phân tích từng rào chắn nguyên tử `Acquire`/`Release` hay
 │        đúng ngăn vừa trả — ngăn đó VẪN CÒN NÓNG trong bộ nhớ đệm L1!                          │
 │                                                                                               │
 │  [5] AoS vs SoA = TỦ SÁCH ĐÓNG BỘ THEO TẬP vs XẾP THEO CHUYÊN ĐỀ                              │
-│      • AoS: [GiáMua, GiáBán, Giờ, Cờ, Mã][GiáMua, GiáBán, ...] ← Đọc trọn 1 phiếu rất gọn.   │
-│      • SoA: [GiáMua, GiáMua, GiáMua, ...][GiáBán, GiáBán, ...] ← Quét mọi GiáMua nhanh 6×!  │
+│      • AoS: [GiáMua, GiáBán, Giờ, Cờ, Mã][GiáMua, GiáBán, ...] ← Đọc trọn 1 phiếu rất gọn.    │
+│      • SoA: [GiáMua, GiáMua, GiáMua, ...][GiáBán, GiáBán, ...] ← Quét mọi GiáMua nhanh 6×!    │
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -325,17 +325,17 @@ SO SÁNH BĂNG THÔNG DÒNG CACHE 64 BYTE KHI QUÉT `bid_price`: AoS vs SoA
 
   [A] QuoteAoS (48 byte/bản ghi) — Lãng phí 83% dòng cache khi chỉ đọc `bid_price`:
       Dòng Cache #0 (64B):
-      ┌──────────┬──────────┬─────┬───────┬─────┬─────┬─────┬────┬──────────┬──────────┐
-      │ bid_px[0]│ ask_px[0]│ts[0]│flags0 │sym0 │bqty0│aqty0│pad0│ bid_px[1]│ ask_px[1]│
-      └──────────┴──────────┴─────┴───────┴─────┴─────┴─────┴────┴──────────┴──────────┘
+      ┌───────────┬───────────┬──────┬───────┬─────┬──────┬──────┬─────┬───────────┬───────────┐
+      │ bid_px[0] │ ask_px[0] │ts[0] │flags0 │sym0 │bqty0 │aqty0 │pad0 │ bid_px[1] │ ask_px[1] │
+      └───────────┴───────────┴──────┴───────┴─────┴──────┴──────┴─────┴───────────┴───────────┘
        ▲ DÙNG 8B   ▲─────────────── 40 byte bỏ phí! ───────────▲  ▲ DÙNG 8B  ▲ bị cắt nửa!
       → Quét 100.000 bản ghi: phải kéo 4.800.000 byte qua bus RAM!
 
   [B] QuoteTableSoA (cột `bid_price: Vec<i64>` riêng) — Đạt 100% mật độ dòng cache:
       Dòng Cache #0 (64B):
-      ┌──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┬──────────┐
-      │ bid_px[0]│ bid_px[1]│ bid_px[2]│ bid_px[3]│ bid_px[4]│ bid_px[5]│ bid_px[6]│ bid_px[7]│
-      └──────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┴──────────┘
+      ┌───────────┬───────────┬───────────┬───────────┬───────────┬───────────┬───────────┬───────────┐
+      │ bid_px[0] │ bid_px[1] │ bid_px[2] │ bid_px[3] │ bid_px[4] │ bid_px[5] │ bid_px[6] │ bid_px[7] │
+      └───────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────┘
        ▲─────────── 100% cả 64 byte đều là dữ liệu cần tính! 8 phần tử / 1 lần nạp RAM ──────▲
       → Quét 100.000 bản ghi: chỉ kéo 800.000 byte (ÍT HƠN 6,0×!) + sẵn sàng nạp SIMD AVX2/NEON!
 ```

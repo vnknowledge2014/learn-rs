@@ -29,7 +29,7 @@ Hãy hình dung một **Trung tâm Tiếp nhận Hồ sơ Hành chính Tự đ�
 │     HÌNH TƯỢNG: TRUNG TÂM TIẾP NHẬN HỒ SƠ & ĐƯỜNG ỐNG XỬ LÝ YÊU CẦU TRONG AXUM           │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
-│  [Phong bì HTTP đến] ──► (Lớp vỏ Middleware: Gắn số thứ tự `x-request-id`, đếm lượt)    │
+│  [Phong bì HTTP đến] ──► (Lớp vỏ Middleware: Gắn số thứ tự `x-request-id`, đếm lượt)     │
 │         │                                                                                │
 │         ▼                                                                                │
 │  [1. QUẦY PHÂN LUỒNG — Router (Radix Tree)]                                              │
@@ -38,7 +38,7 @@ Hãy hình dung một **Trung tâm Tiếp nhận Hồ sơ Hành chính Tự đ�
 │      • Có quầy nhưng sai cửa nộp (vd POST vào GET) ───► 405 Method Not Allowed (+ Allow) │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [2. CỬA KIỂM TRA VỎ PHONG BÌ — FromRequestParts]  (CHỈ ĐỌC BÌA, KHÔNG XÉ NIÊM PHONG)   │
+│  [2. CỬA KIỂM TRA VỎ PHONG BÌ — FromRequestParts]  (CHỈ ĐỌC BÌA, KHÔNG XÉ NIÊM PHONG)    │
 │      • `State`: Tra chìa khóa kho tài liệu dùng chung (`FromRef`).                       │
 │      • `Path<u64>`: Đọc mã hồ sơ `{id}` trên nhãn; viết chữ thay số ──► 400 Bad Request. │
 │      • `Query`: Đọc ghi chú lọc `?min_price=100`; sai định dạng ──────► 400 Bad Request. │

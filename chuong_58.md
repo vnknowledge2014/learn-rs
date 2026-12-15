@@ -27,28 +27,28 @@ Mục tiêu học tập của chương này:
 Hãy tưởng tượng bạn là quản lý kho dữ liệu của một chuỗi bán lẻ toàn quốc cần trả lời hai loại câu hỏi hoàn toàn trái ngược nhau mỗi ngày. Câu hỏi thứ nhất đến từ quầy thu ngân: *"Lấy toàn bộ hóa đơn số `#98241` của chị Lan gồm tên khách, địa chỉ, danh sách món và tổng tiền để in ngay cho khách."* Câu hỏi thứ hai đến từ giám đốc tài chính: *"Cộng tổng doanh thu của tất cả `10` triệu hóa đơn trong quý vừa qua và tìm `3` khu vực cao nhất."*
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│        HÌNH TƯỢNG: SỔ GIAO DỊCH THEO HÀNG (OLTP) VS KHO DỮ LIỆU THEO CỘT (OLAP)          │
-├────────────────────────────────────────────┬─────────────────────────────────────────────┤
-│ 1. LƯU THEO HÀNG (Sổ ghi chép từng đơn)    │ 2. LƯU THEO CỘT (Ngăn tủ chuyên biệt)       │
-│                                            │                                             │
-│  Hàng 1: [Tên: An  | Vùng: HN | Tiền: 150] │  Ngăn Tên  : [An, Bình, Chi, Dũng, ...]     │
-│  Hàng 2: [Tên: Bình| Vùng: HCM| Tiền: 220] │  Ngăn Vùng : [HN, HCM, HN, ĐN, ...]         │
-│  Hàng 3: [Tên: Chi | Vùng: HN | Tiền: 80 ] │  Ngăn Tiền : [150, 220, 80, 600, ...]       │
-│                                            │  Ngăn Bit  : [1, 1, 1, 1, ...] (0.125 B/ô!) │
-│                                            │                                             │
-│  Tính TỔNG Tiền của 10 triệu đơn?          │  Tính TỔNG Tiền của 10 triệu đơn?           │
-│  -> Xe nâng phải mở từng hồ sơ, vác cả Tên  │  -> Mở DUY NHẤT ngăn Tiền! Hàng triệu con  │
-│     và Vùng qua băng chuyền chỉ để đọc mỗi │     số xếp khít vai nhau; xe xúc 1 lần hốt  │
-│     con số Tiền ở cuối mỗi trang!          │     trọn 8 số vào 1 dòng cache 64 byte!     │
-│  -> Tốt cho giao dịch đơn lẻ (OLTP).       │  -> Tốt cho phân tích hàng loạt (OLAP).     │
-├────────────────────────────────────────────┴─────────────────────────────────────────────┤
-│ 3. BỐN TRẠM ĐƯỜNG ỐNG PHÂN TÍCH DỮ LIỆU                                                  │
-│  • Extract + Cách ly : Đón kiện hàng ngoài cảng; kiện rách/sai mẫu đưa vào kho cách ly. │
-│  • Transform         : Điền ô trống, thêm cột giá đơn vị bằng phép chiếu không đụng thừa.│
-│  • Group-By (Monoid) : Mỗi tổ đếm (số đơn, tổng, min, max) riêng rồi ghép 2 bảng lại.   │
-│  • Hash Join         : Dựng danh bạ tra nhanh bảng dân số; phiếu vô danh (NULL) bỏ qua.  │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│        HÌNH TƯỢNG: SỔ GIAO DỊCH THEO HÀNG (OLTP) VS KHO DỮ LIỆU THEO CỘT (OLAP)           │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│ 1. LƯU THEO HÀNG (Sổ ghi chép từng đơn)     │ 2. LƯU THEO CỘT (Ngăn tủ chuyên biệt)       │
+│                                             │                                             │
+│  Hàng 1: [Tên: An  | Vùng: HN | Tiền: 150]  │  Ngăn Tên  : [An, Bình, Chi, Dũng, ...]     │
+│  Hàng 2: [Tên: Bình| Vùng: HCM| Tiền: 220]  │  Ngăn Vùng : [HN, HCM, HN, ĐN, ...]         │
+│  Hàng 3: [Tên: Chi | Vùng: HN | Tiền: 80 ]  │  Ngăn Tiền : [150, 220, 80, 600, ...]       │
+│                                             │  Ngăn Bit  : [1, 1, 1, 1, ...] (0.125 B/ô!) │
+│                                             │                                             │
+│  Tính TỔNG Tiền của 10 triệu đơn?           │  Tính TỔNG Tiền của 10 triệu đơn?           │
+│  -> Xe nâng phải mở từng hồ sơ, vác cả Tên  │  -> Mở DUY NHẤT ngăn Tiền! Hàng triệu con   │
+│     và Vùng qua băng chuyền chỉ để đọc mỗi  │     số xếp khít vai nhau; xe xúc 1 lần hốt  │
+│     con số Tiền ở cuối mỗi trang!           │     trọn 8 số vào 1 dòng cache 64 byte!     │
+│  -> Tốt cho giao dịch đơn lẻ (OLTP).        │  -> Tốt cho phân tích hàng loạt (OLAP).     │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│ 3. BỐN TRẠM ĐƯỜNG ỐNG PHÂN TÍCH DỮ LIỆU                                                   │
+│  • Extract + Cách ly : Đón kiện hàng ngoài cảng; kiện rách/sai mẫu đưa vào kho cách ly.   │
+│  • Transform         : Điền ô trống, thêm cột giá đơn vị bằng phép chiếu không đụng thừa. │
+│  • Group-By (Monoid) : Mỗi tổ đếm (số đơn, tổng, min, max) riêng rồi ghép 2 bảng lại.     │
+│  • Hash Join         : Dựng danh bạ tra nhanh bảng dân số; phiếu vô danh (NULL) bỏ qua.   │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sự đối lập giữa hai cách xếp tủ hồ sơ trên lý giải trọn vẹn ranh giới kiến trúc trong thế giới cơ sở dữ liệu:

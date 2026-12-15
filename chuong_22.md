@@ -23,26 +23,26 @@ Mục tiêu học tập của chương này:
 Hãy hình dung toàn bộ bộ máy mở rộng `macro_rules!` của trình biên dịch Rust như một **nhà máy sản xuất vi mạch phòng sạch tự động**, vận hành trên ba nguyên tắc vật lý nghiêm ngặt để bảo đảm không một tạp chất nào lọt ra sản phẩm cuối cùng:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG ĐỜI SỐNG: PHÒNG SẠCH VÔ TRÙNG · ĐÀN XẾP ĐỒNG BỘ · BĂNG CHUYỀN THEO LÔ     │
-├──────────────────────────────┬─────────────────────────────┬─────────────────────────────┤
-│ 1. PHÒNG SẠCH ÁP SUẤT ÂM     │ 2. ĐÀN XẾP ACCORDION        │ 3. BĂNG CHUYỀN CHIA LÔ 8    │
-│    (Macro Hygiene & $crate)  │    (Repetition Algebra)     │    (Chunked TT Muncher)     │
-│                              │                             │                             │
-│  Ngoài hành lang (Caller):   │  • Ép sát = 0 nếp   (*)     │  Thay vì bốc từng con ốc    │
-│   [Khay `temp_value = 999`]  │  • Ít nhất 1 nếp    (+)     │  một (128 lần = kẹt dây     │
-│        ║ (Cửa kính cách ly)  │  • Nắp khóa cuối    (?)     │  chuyền, tốn O(N^2) công):  │
-│  Trong phòng sạch (Macro):   │                             │                             │
-│   [Khay `temp_value = 20`]   │  Hai hàng phím song song:   │  • Cánh tay robot gắp LÔ 8  │
-│                              │   [GET, POST]  <=>  [1, 2]  │    thẻ bài mỗi nhịp, bỏ vào │
-│  • Biến cục bộ được đóng dấu │   Nếu lệch nhịp -> TỪ CHỐI  │    giỏ gom đẩy xuống `[acc]`│
-│    màu riêng theo phòng!     │   ngay trước lúc sản xuất!  │  • Đến trạm `@finish` mới   │
-│  • Muốn lấy khay ngoài hành  │                             │    đúc trọn khối hoàn chỉnh │
-│    lang -> phải đưa tận tay  │  Ma trận lồng nhau: mỗi hộp │    thay vì xuất bán thành   │
-│    qua cửa chuyển (`ident`)! │  con co giãn độc lập bên    │    phẩm dang dở!            │
-│  • Phụ tùng nội bộ luôn ghi  │  trong dãy hộp mẹ!          │                             │
-│    địa chỉ kho gốc `$crate`! │                             │                             │
-└──────────────────────────────┴─────────────────────────────┴─────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG ĐỜI SỐNG: PHÒNG SẠCH VÔ TRÙNG · ĐÀN XẾP ĐỒNG BỘ · BĂNG CHUYỀN THEO LÔ      │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│ 1. PHÒNG SẠCH ÁP SUẤT ÂM     │ 2. ĐÀN XẾP ACCORDION        │ 3. BĂNG CHUYỀN CHIA LÔ 8     │
+│    (Macro Hygiene & $crate)  │    (Repetition Algebra)     │    (Chunked TT Muncher)      │
+│                              │                             │                              │
+│  Ngoài hành lang (Caller):   │  • Ép sát = 0 nếp   (*)     │  Thay vì bốc từng con ốc     │
+│   [Khay `temp_value = 999`]  │  • Ít nhất 1 nếp    (+)     │  một (128 lần = kẹt dây      │
+│        ║ (Cửa kính cách ly)  │  • Nắp khóa cuối    (?)     │  chuyền, tốn O(N^2) công):   │
+│  Trong phòng sạch (Macro):   │                             │                              │
+│   [Khay `temp_value = 20`]   │  Hai hàng phím song song:   │  • Cánh tay robot gắp LÔ 8   │
+│                              │   [GET, POST]  <=>  [1, 2]  │    thẻ bài mỗi nhịp, bỏ vào  │
+│  • Biến cục bộ được đóng dấu │   Nếu lệch nhịp -> TỪ CHỐI  │    giỏ gom đẩy xuống `[acc]` │
+│    màu riêng theo phòng!     │   ngay trước lúc sản xuất!  │  • Đến trạm `@finish` mới    │
+│  • Muốn lấy khay ngoài hành  │                             │    đúc trọn khối hoàn chỉnh  │
+│    lang -> phải đưa tận tay  │  Ma trận lồng nhau: mỗi hộp │    thay vì xuất bán thành    │
+│    qua cửa chuyển (`ident`)! │  con co giãn độc lập bên    │    phẩm dang dở!             │
+│  • Phụ tùng nội bộ luôn ghi  │  trong dãy hộp mẹ!          │                              │
+│    địa chỉ kho gốc `$crate`! │                             │                              │
+└──────────────────────────────┴─────────────────────────────┴──────────────────────────────┘
 ```
 
 1. **Phòng sạch áp suất âm và dấu màu (*Macro Hygiene* & *SyntaxContext*)**: Hãy tưởng tượng đội ngũ phẫu thuật trong phòng mổ vô trùng dùng một chiếc khay thép ghi nhãn `"temp_value"`. Ngay bên ngoài hành lang, y tá trực ban cũng đang để một tập hồ sơ trên chiếc khay ghi nhãn `"temp_value"`. Trong thế giới C/C++, bức tường ngăn giữa hai phòng không hề tồn tại: khi bác sĩ nói *"đổ dung dịch vào `temp_value`"*, y tá ngoài hành lang bị đổ ướt hết bệnh án! Trái lại, Rust đóng lên mỗi thẻ bài nguồn một **con dấu ngữ cảnh vô hình** (*SyntaxContext*): chiếc khay `"temp_value"` được tạo ra bên trong phòng sạch mang dấu màu của phòng sạch (`#C1`), còn chiếc khay của người gọi mang dấu màu hành lang (`#C0`). Hai thực thể có mặt chữ giống hệt nhau nhưng trình phân giải tên của `rustc` nhìn chúng như hai tọa độ tách biệt tuyệt đối. Tuy nhiên, nếu một kiến trúc sư dùng macro để xây **một căn phòng mới công khai** (tức khai báo `struct`, `fn` hoặc truyền tên qua mảnh `ident`), tên gọi mới đó được phép đi qua cửa chuyển vật tư ra hành lang để người dùng bên ngoài nhìn thấy và sử dụng trực tiếp. Đồng thời, bất cứ khi nào macro cần gọi một công cụ chuyên dụng trong kho riêng của thư viện gốc, nó không thể hô chung chung *"lấy cho tôi cái kìm `record_probe`"* (vì phòng của người gọi có thể đang dùng một chiếc kìm giả cùng tên), mà phải ghi rõ địa chỉ kho xuất phát qua **biến crate gốc (\$crate)**.
@@ -91,24 +91,24 @@ Mã nguồn người gọi (Call-Site — ngữ cảnh #C0):
   }
 
   BỐ CỤC NGĂN XẾP (STACK FRAME CỦA `main` SAU KHI NỘI TUYẾN):
-  ┌─────────────────────────┬─────────────────────────┬─────────────────────────┐
-  │ temp_value#C0: i32 = 7777│ temp_value#C1: i32 = 20 │ score#C0: i32 = 42      │
-  └─────────────────────────┴─────────────────────────┴─────────────────────────┘
+  ┌───────────────────────────┬─────────────────────────┬─────────────────────────┐
+  │ temp_value#C0: i32 = 7777 │ temp_value#C1: i32 = 20 │ score#C0: i32 = 42      │
+  └───────────────────────────┴─────────────────────────┴─────────────────────────┘
    (Hai ô nhớ độc lập hoàn toàn trên Stack — 0 xung đột dù trùng tên `temp_value`!)
 
   QUY TẮC BẤT ĐỐI XỨNG (MIXED-SITE HYGIENE TRONG MACRO_RULES!):
-  ┌───────────────────────────┬──────────────────────┬────────────────────────────────────────┐
-  │ Thực thể sinh trong macro │ Ngữ cảnh áp dụng     │ Hệ quả thực tế                         │
-  ├───────────────────────────┼──────────────────────┼────────────────────────────────────────┤
-  │ Biến `let x`, nhãn `'lbl` │ Def-site (#C1)       │ Cách ly tuyệt đối với biến trùng tên ở │
-  │                           │                      │ nơi gọi; không đọc trộm biến nơi gọi!  │
-  ├───────────────────────────┼──────────────────────┼────────────────────────────────────────┤
-  │ Mảnh truyền vào `$v:ident`│ Giữ nguyên #C0       │ Mang theo ngữ cảnh gốc của người gọi   │
-  │                           │ (Call-site gốc)      │ -> đọc/ghi trực tiếp vào biến nơi gọi! │
-  ├───────────────────────────┼──────────────────────┼────────────────────────────────────────┤
-  │ Định nghĩa `struct`, `fn`,│ Theo phạm vi nơi gọi │ Thoát ra phạm vi người gọi nếu mở rộng │
-  │ `enum`, `trait`, `impl`   │ (Transparent items)  │ ở tầm item (`define_typed_counter!`)!  │
-  └───────────────────────────┴──────────────────────┴────────────────────────────────────────┘
+  ┌────────────────────────────┬──────────────────────┬────────────────────────────────────────┐
+  │ Thực thể sinh trong macro  │ Ngữ cảnh áp dụng     │ Hệ quả thực tế                         │
+  ├────────────────────────────┼──────────────────────┼────────────────────────────────────────┤
+  │ Biến `let x`, nhãn `'lbl`  │ Def-site (#C1)       │ Cách ly tuyệt đối với biến trùng tên ở │
+  │                            │                      │ nơi gọi; không đọc trộm biến nơi gọi!  │
+  ├────────────────────────────┼──────────────────────┼────────────────────────────────────────┤
+  │ Mảnh truyền vào `$v:ident` │ Giữ nguyên #C0       │ Mang theo ngữ cảnh gốc của người gọi   │
+  │                            │ (Call-site gốc)      │ -> đọc/ghi trực tiếp vào biến nơi gọi! │
+  ├────────────────────────────┼──────────────────────┼────────────────────────────────────────┤
+  │ Định nghĩa `struct`, `fn`, │ Theo phạm vi nơi gọi │ Thoát ra phạm vi người gọi nếu mở rộng │
+  │ `enum`, `trait`, `impl`    │ (Transparent items)  │ ở tầm item (`define_typed_counter!`)!  │
+  └────────────────────────────┴──────────────────────┴────────────────────────────────────────┘
 ```
 
 Nhìn vào sơ đồ trên, ta thấy rõ **hai hệ quả kiến trúc sống còn**:

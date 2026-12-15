@@ -20,17 +20,17 @@ Mục tiêu học tập của chương này:
 Hãy hình dung một **bệnh viện dã chiến có dây chuyền khám sức khỏe chuẩn hóa**, tương ứng chặt chẽ với Hàm, Stack, Heap và I/O đệm:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│               MÔ HÌNH HÀM, STACK, HEAP VÀ I/O CHUẨN TRONG RUST                   │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  TRẠM ĐO CHỈ SỐ (`fn`)  │   CHỒNG KHAY THÉP (`Stack`)   │  BÃI KHO MỞ RỘNG (`Heap`)│
-│                         │                               │                        │
-│ - Nhận đúng phiếu ghi   │ - Mỗi lần gọi hàm -> đặt 1 khay│ - Chứa văn bản dài chưa│
-│   kiểu (`weight: f64`)  │   mới lên đỉnh chồng (O(1))   │   biết trước dung lượng│
-│ - Xử lý sạch bên trong  │ - Hàm xong -> nhấc khay trên  │ - Tủ nhỏ (Stack) giữ   │
-│ - Trả đúng kết quả rõ   │   đỉnh ra ngay lập tức (POP)  │   thẻ định vị + độ dài │
-│   (`Result<f64, String>`)│ - Kích thước mỗi biến CỐ ĐỊNH│   + sức chứa (`ptr|len|cap`)│
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│               MÔ HÌNH HÀM, STACK, HEAP VÀ I/O CHUẨN TRONG RUST                             │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│  TRẠM ĐO CHỈ SỐ (`fn`)    │   CHỒNG KHAY THÉP (`Stack`)     │  BÃI KHO MỞ RỘNG (`Heap`)    │
+│                           │                                 │                              │
+│ - Nhận đúng phiếu ghi     │ - Mỗi lần gọi hàm -> đặt 1 khay │ - Chứa văn bản dài chưa      │
+│   kiểu (`weight: f64`)    │   mới lên đỉnh chồng (O(1))     │   biết trước dung lượng      │
+│ - Xử lý sạch bên trong    │ - Hàm xong -> nhấc khay trên    │ - Tủ nhỏ (Stack) giữ         │
+│ - Trả đúng kết quả rõ     │   đỉnh ra ngay lập tức (POP)    │   thẻ định vị + độ dài       │
+│   (`Result<f64, String>`) │ - Kích thước mỗi biến CỐ ĐỊNH   │   + sức chứa (`ptr|len|cap`) │
+└───────────────────────────┴─────────────────────────────────┴──────────────────────────────┘
 ```
 
 - **Hàm (`fn`) là một trạm kiểm tra khép kín có hợp đồng đầu vào/đầu ra nghiêm ngặt**: Bác sĩ trực trạm đo BMI không tự đi đoán xem phiếu khám là kg hay gram — bản thân chữ ký `compute_bmi(weight_kg: f64, height_m: f64) -> Result<f64, String>` buộc bên ngoài phải nộp đúng hai số `f64` và sẵn sàng xử lý cả trường hợp lỗi.
@@ -109,16 +109,16 @@ Rất nhiều người mới thắc mắc: *"Tại sao `size_of_val(&String::fro
 
 ```text
 TRÊN STACK                                          TRÊN HEAP (hoặc RODATA)
-┌────────────────────────────────────┐              ┌──────────────────────────────────┐
-│ String ("Rust 2024", cap=16)       │              │ [ R u s t   2 0 2 4 | _ _ _ _ _ _ ] │
-│  ptr: 0x6000_01a0_0000  (8B) ──────┼─────────────►│   ↑ 9 byte dùng     ↑ 7 byte dự phòng
-│  len: 9                 (8B)       │              └──────────────────────────────────┘
+┌────────────────────────────────────┐              ┌───────────────────────────────────────┐
+│ String ("Rust 2024", cap=16)       │              │ [ R u s t   2 0 2 4 | _ _ _ _ _ _ ]   │
+│  ptr: 0x6000_01a0_0000  (8B) ──────┼─────────────►│   ↑ 9 byte dùng     ↑ 7 byte dự phòng │
+│  len: 9                 (8B)       │              └───────────────────────────────────────┘
 │  cap: 16                (8B)       │
-└────────────────────────────────────┘              ┌───────────────────────────┐
-                                                    │ RODATA (Tĩnh trong binary)│
-┌────────────────────────────────────┐              │ [ R O D A T A ]           │
-│ &str ("RODATA") — Fat Pointer      │              │   ↑ chỉ đọc suốt đời app  │
-│  ptr: 0x0001_0420_0810  (8B) ──────┼─────────────►└───────────────────────────┘
+└────────────────────────────────────┘              ┌────────────────────────────┐
+                                                    │ RODATA (Tĩnh trong binary) │
+┌────────────────────────────────────┐              │ [ R O D A T A ]            │
+│ &str ("RODATA") — Fat Pointer      │              │   ↑ chỉ đọc suốt đời app   │
+│  ptr: 0x0001_0420_0810  (8B) ──────┼─────────────►└────────────────────────────┘
 │  len: 6                 (8B)       │
 └────────────────────────────────────┘
 ```

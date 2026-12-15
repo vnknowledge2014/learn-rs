@@ -30,14 +30,14 @@ Hãy hình dung một **Trung tâm Tiếp vận Quốc tế** xử lý hai dòng
 │     HÌNH TƯỢNG: TRẠM TIẾP NHẬN THỦ CÔNG (REST/HTTP1.1) VS CAO TỐC TỰ ĐỘNG (gRPC/HTTP2)   │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
-│ [1. CỔNG BIÊN REST/JSON QUA HTTP/1.1: QUẦY GIAO DỊCH VIẾT TAY TỪNG LƯỢT]                  │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
-│ │ Khách ngoài phố ──► Trạm gác Tower (Đếm lượt 429, Khống chế hàng chờ 503, Hạn chót)  │ │
-│ │   • Hồ sơ viết bằng chữ thường: {"id":101,"name":"Rust Masterclass...","in_stock":..}│ │
-│ │   • Thủ thư phải đọc từng chữ, kiểm lỗi chính tả (400), sai mẫu đơn (422), thiếu bì  │ │
-│ │     (415) trước khi chuyển tiếp vào quầy.                                            │ │
-│ │   • Trên 1 quầy HTTP/1.1: Phải giải quyết xong khách A mới tới lượt khách B!         │ │
-│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│ [1. CỔNG BIÊN REST/JSON QUA HTTP/1.1: QUẦY GIAO DỊCH VIẾT TAY TỪNG LƯỢT]                 │
+│ ┌───────────────────────────────────────────────────────────────────────────────────────┐│
+│ │ Khách ngoài phố ──► Trạm gác Tower (Đếm lượt 429, Khống chế hàng chờ 503, Hạn chót)   ││
+│ │   • Hồ sơ viết bằng chữ thường: {"id":101,"name":"Rust Masterclass...","in_stock":..} ││
+│ │   • Thủ thư phải đọc từng chữ, kiểm lỗi chính tả (400), sai mẫu đơn (422), thiếu bì   ││
+│ │     (415) trước khi chuyển tiếp vào quầy.                                             ││
+│ │   • Trên 1 quầy HTTP/1.1: Phải giải quyết xong khách A mới tới lượt khách B!          ││
+│ └───────────────────────────────────────────────────────────────────────────────────────┘│
 │                                                                                          │
 │ [2. MẠNG NỘI BỘ gRPC/PROTOBUF QUA HTTP/2: ĐẠI LỘ ĐA LÀN KHÔNG DỪNG ETC]                  │
 │ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
@@ -283,10 +283,10 @@ SO SÁNH BỐ CỤC BYTE TRÊN DÂY: JSON VĂN BẢN (83 B) VS PROTOBUF (36 B) +
              └─ key: (1<<3)|0 = 0x08 (trường 1, Varint)
 
 [3] Bọc thành Khung gRPC 5-byte chuẩn HTTP/2 DATA payload (tổng 41 byte):
-    ┌──────────┬────────────────────────┬─────────────────────────────────────────────┐
-    │ Flag (1B)│ Message-Length (4B BE) │       Protobuf Payload (36 byte)            │
-    │   0x00   │   00 00 00 24 (= 36)   │  08 65 10 F0 C8 21 18 01 22 19 ...          │
-    └──────────┴────────────────────────┴─────────────────────────────────────────────┘
+    ┌───────────┬────────────────────────┬─────────────────────────────────────────────┐
+    │ Flag (1B) │ Message-Length (4B BE) │       Protobuf Payload (36 byte)            │
+    │   0x00    │   00 00 00 24 (= 36)   │  08 65 10 F0 C8 21 18 01 22 19 ...          │
+    └───────────┴────────────────────────┴─────────────────────────────────────────────┘
     • Flag = 0x00: không nén (0x01 nếu bật gzip/zstd theo header `grpc-encoding`).
     • 4 byte Big-Endian cho biết chính xác biên thông điệp ngay bên trong luồng HTTP/2 DATA!
 ```

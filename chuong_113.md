@@ -62,8 +62,8 @@ Hãy hình dung toàn bộ OpenCode không phải là một "con bot trò chuy�
 │                                                                         │
 │  (1) Sổ Đen Chuyến Bay (EventLog<DurableEvent>) ──fold──► Bảng Điện Tử  │
 │  (2) Hòm Thư Biên (reach: Steer vs Queue)                               │
-│  (3) Trạm Soát Vé Đại Số (Policy AST · Lattice · ReachableSet · Shell) │
-│  (4) Dây Chuyền Plugin (Endo<S> Monoid · Kleisli HookChain · 7 Agents) │
+│  (3) Trạm Soát Vé Đại Số (Policy AST · Lattice · ReachableSet · Shell)  │
+│  (4) Dây Chuyền Plugin (Endo<S> Monoid · Kleisli HookChain · 7 Agents)  │
 │  (5) Kho Ảnh Bóng Merkle (TreeStore SHA-256 · Revert<Idle | Staged>)    │
 │  (6) Thợ Hàn 3 Tầng + LCS (edit CRLF/LF · patch nguyên tử · Truncator)  │
 │  (7) Kỹ Sư Nhiên Liệu (5-Level Compactor · SHRINK_STEPS · Precompute)   │

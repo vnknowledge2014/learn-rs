@@ -38,38 +38,38 @@ Mục tiêu học tập:
 Hãy tưởng tượng bạn cần gửi một hợp đồng chuyển tiền quốc tế tới một **ngân hàng tự động không có nhân viên người thật (EVM)** — một cỗ máy cơ khí lạnh lùng chỉ hiểu duy nhất các dòng mã nhị phân sắp xếp đúng vị trí từng milimet. Để giao dịch của bạn đi qua cổng máy, bức thư phải được chuẩn hóa qua năm quy trình nghiêm ngặt sau:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│   HÌNH TƯỢNG: BƯU KIỆN ETHEREUM — TỪ CON DẤU KECCAK ĐẾN PHONG BÌ PHÍ EIP-1559                │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                               │
-│  [1] KECCAK-256 vs SHA-3 = CÙNG KHUÔN ÉP SÁP, KHÁC ĐÚNG MỘT DẤU CHẤM ĐUÔI                     │
-│      • Thợ đóng dấu Ethereum nhỏ 1 giọt mực mã `0x01` rồi ép bọt biển 1600 bit 24 vòng.       │
-│      • Thợ tiêu chuẩn NIST lại nhỏ giọt mực mã `0x06`.                                        │
-│      • Khuôn giống hệt nhau nhưng 1 giọt mực khác khiến dấu vân tay đảo ~50% số bit!          │
-│                                                                                               │
-│  [2] FUNCTION SELECTOR (4 BYTE) = MÃ BƯU ĐIỆN RÚT GỌN TRÊN GÓC PHONG BÌ                       │
-│      • "transfer(address,uint256)" ──Keccak──► `a9059cbb` + 28 byte sau bị cắt bỏ.            │
-│      • Vì chỉ giữ 4 chữ số hex kép (4,29 tỷ mã), hai hàm khác nhau CÓ THỂ trùng mã!           │
-│      • Ngược lại, `topic0` của log sự kiện giữ cả 32 byte như số hồ sơ lưu trữ tuyệt đối.     │
-│                                                                                               │
-│  [3] SOLIDITY ABI = TỦ HỒ SƠ TOÀN NGĂN ĐỒNG NHẤT 32 BYTE                                      │
-│      ┌──────────┬────────────────────────────────┬─────────────────────────────────────────┐  │
-│      │ a9059cbb │ 000…000 742d…f44e (địa chỉ)    │ 000…000 000f4240 (1.000.000)            │  │
-│      └──────────┴────────────────────────────────┴─────────────────────────────────────────┘  │
-│        Selector         Ngăn 0 (32 byte)                 Ngăn 1 (32 byte)                     │
-│      • Còn dữ liệu dài bất định (`string`, `bytes`, mảng)? Ngăn Đầu (Head) chỉ đặt TẤM THẺ    │
-│        GHI SỐ PHÒNG (`offset` tính từ VÁCH NGĂN SAU SELECTOR!), nội dung nằm ở kho Đuôi (Tail)│
-│                                                                                               │
-│  [4] RLP = THÙNG HÀNG TỐI GIẢN KHÔNG CHO NHÉT GIẤY ĐỘN                                        │
-│      • Số 0? KHÔNG ĐƯỢC bọc thành `[0x00]`; phải gửi hộp RỖNG `0x80`!                         │
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│   HÌNH TƯỢNG: BƯU KIỆN ETHEREUM — TỪ CON DẤU KECCAK ĐẾN PHONG BÌ PHÍ EIP-1559                  │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                                │
+│  [1] KECCAK-256 vs SHA-3 = CÙNG KHUÔN ÉP SÁP, KHÁC ĐÚNG MỘT DẤU CHẤM ĐUÔI                      │
+│      • Thợ đóng dấu Ethereum nhỏ 1 giọt mực mã `0x01` rồi ép bọt biển 1600 bit 24 vòng.        │
+│      • Thợ tiêu chuẩn NIST lại nhỏ giọt mực mã `0x06`.                                         │
+│      • Khuôn giống hệt nhau nhưng 1 giọt mực khác khiến dấu vân tay đảo ~50% số bit!           │
+│                                                                                                │
+│  [2] FUNCTION SELECTOR (4 BYTE) = MÃ BƯU ĐIỆN RÚT GỌN TRÊN GÓC PHONG BÌ                        │
+│      • "transfer(address,uint256)" ──Keccak──► `a9059cbb` + 28 byte sau bị cắt bỏ.             │
+│      • Vì chỉ giữ 4 chữ số hex kép (4,29 tỷ mã), hai hàm khác nhau CÓ THỂ trùng mã!            │
+│      • Ngược lại, `topic0` của log sự kiện giữ cả 32 byte như số hồ sơ lưu trữ tuyệt đối.      │
+│                                                                                                │
+│  [3] SOLIDITY ABI = TỦ HỒ SƠ TOÀN NGĂN ĐỒNG NHẤT 32 BYTE                                       │
+│      ┌──────────┬────────────────────────────────┬─────────────────────────────────────────┐   │
+│      │ a9059cbb │ 000…000 742d…f44e (địa chỉ)    │ 000…000 000f4240 (1.000.000)            │   │
+│      └──────────┴────────────────────────────────┴─────────────────────────────────────────┘   │
+│        Selector         Ngăn 0 (32 byte)                 Ngăn 1 (32 byte)                      │
+│      • Còn dữ liệu dài bất định (`string`, `bytes`, mảng)? Ngăn Đầu (Head) chỉ đặt TẤM THẺ     │
+│        GHI SỐ PHÒNG (`offset` tính từ VÁCH NGĂN SAU SELECTOR!), nội dung nằm ở kho Đuôi (Tail) │
+│                                                                                                │
+│  [4] RLP = THÙNG HÀNG TỐI GIẢN KHÔNG CHO NHÉT GIẤY ĐỘN                                         │
+│      • Số 0? KHÔNG ĐƯỢC bọc thành `[0x00]`; phải gửi hộp RỖNG `0x80`!                          │
 │      • 1 byte nhỏ < 128 (`0x0f`)? Đi trần thẳng luôn `0x0f`, cấm dán nhãn độ dài `0x81 0x0f`!  │
-│      • Ràng buộc tối giản bảo đảm MỘT món hàng chỉ có DUY NHẤT một mã bưu kiện (song ánh).    │
-│                                                                                               │
-│  [5] EIP-1559 = GIÁ NIÊM YẾT CỐNG HIẾN + TIỀN BO + TRẦN BẢO HIỂM                              │
-│      • Tổng giá tối đa trả mỗi gas = `max_fee` (trần không bao giờ bị vượt).                  │
-│      • Phí thực trả = `base_fee` (BỊ ĐỐT SẠCH!) + `min(max_priority_fee, max_fee - base_fee)`.│
-│      • Nếu `base_fee > max_fee`: thư KHÔNG được nhận lên xe (hàm trả `None`), nằm chờ tiếp!   │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+│      • Ràng buộc tối giản bảo đảm MỘT món hàng chỉ có DUY NHẤT một mã bưu kiện (song ánh).     │
+│                                                                                                │
+│  [5] EIP-1559 = GIÁ NIÊM YẾT CỐNG HIẾN + TIỀN BO + TRẦN BẢO HIỂM                               │
+│      • Tổng giá tối đa trả mỗi gas = `max_fee` (trần không bao giờ bị vượt).                   │
+│      • Phí thực trả = `base_fee` (BỊ ĐỐT SẠCH!) + `min(max_priority_fee, max_fee - base_fee)`. │
+│      • Nếu `base_fee > max_fee`: thư KHÔNG được nhận lên xe (hàm trả `None`), nằm chờ tiếp!    │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sức mạnh của hình tượng này nằm ở chỗ nó tách bạch rõ hai mục tiêu hoàn toàn khác nhau của tầng dữ liệu Ethereum mà người mới hay đánh đồng làm một:
@@ -127,14 +127,14 @@ SƠ ĐỒ BỘ NHỚ & DẤU VẾT BỌT BIỂN `keccak256` TRONG `code/ch73/src
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   STACK (`keccak256`)                               HEAP (`padded: Vec<u8>`)
-  ┌──────────────────────────────────────────┐      ┌────────────────────────────────────────┐
-  │ data: &[u8] (ptr, len = 135 hoặc 136)    │      │ TH1 (len=135): [d0..d134, 0x81]          │
-  │                                          │      │   └─ 135 + push(0x01) = 136!             │
-  │ a: [u64; 25]  (200 byte trên Stack!)     │      │      padded[135] |= 0x80 → 0x81 (1 khối) │
-  │   ├─ Rate     a[0..17]  (136 B = 1088 b) │      │                                        │
-  │   └─ Capacity a[17..25] ( 64 B =  512 b) │      │ TH2 (len=136): [d0..d135, 0x01, 0x00×135│
+  ┌──────────────────────────────────────────┐      ┌────────────────────────────────────────────┐
+  │ data: &[u8] (ptr, len = 135 hoặc 136)    │      │ TH1 (len=135): [d0..d134, 0x81]            │
+  │                                          │      │   └─ 135 + push(0x01) = 136!               │
+  │ a: [u64; 25]  (200 byte trên Stack!)     │      │      padded[135] |= 0x80 → 0x81 (1 khối)   │
+  │   ├─ Rate     a[0..17]  (136 B = 1088 b) │      │                                            │
+  │   └─ Capacity a[17..25] ( 64 B =  512 b) │      │ TH2 (len=136): [d0..d135, 0x01, 0x00×135   │
   │ bc: [u64; 5]  (40 B scratchpad trong f)  │      │                 ..., 0x80] (272 B = 2 khối)│
-  └──────────────────────────────────────────┘      └────────────────────────────────────────┘
+  └──────────────────────────────────────────┘      └────────────────────────────────────────────┘
          ▲                                                          │
          │  Hấp thụ (Absorb): chỉ XOR vào `a[0..17]` theo LE        │
          └──────────────────────────────────────────────────────────┘
@@ -198,19 +198,19 @@ BỐ CỤC BỘ NHỚ & ĐÓNG GÓI ĐẦU–ĐUÔI `abi_encode(&[Uint(42), Text
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   STACK (`abi_encode` & `build_calldata`)              HEAP (`head` + `tail` = 160 byte)
-  ┌─────────────────────────────────────────┐          ┌───────────────────────────────────────┐
-  │ values: &[AbiValue] (len = 3)           │          │ [VÙNG HEAD: 3 × 32 = 96 byte]         │
-  │ head_size = 3 * 32 = 96                 │          │  Ô 0 (0..32)  : 000…002a (Uint = 42)    │
-  │                                         │          │  Ô 1 (32..64) : 000…0060 (offset = 96!) │──┐
-  │ Lúc xử lý Text("xin chào"):             │          │  Ô 2 (64..96) : 000…0001 (Bool = true)  │  │
-  │   offset = head_size (96) + tail.len (0)│          ├───────────────────────────────────────┤  │
-  │   ghi 96 vào Ô 1; bơm 64 B vào `tail`   │          │ [VÙNG TAIL: 64 byte]                  │  │
-  └─────────────────────────────────────────┘          │  Ô 3 (96..128): 000…0009 (len = 9 byte!)│◄─┘
-                                                       │  Ô 4 (128..160):                      │
-  KHI `build_calldata("foo(uint256,string,bool)", ...)` │   [78 69 6e 20 63 68 c3 a0 6f | 00×23] │
-  GẮN 4 BYTE SELECTOR LÊN ĐẦU:                         │    "x  i  n     c  h  à     o"  đệm 0 │
-  ┌──────────┬─────────────────────────────────────┐   └───────────────────────────────────────┘
-  │ 4 B sel  │  Vùng tham số (byte 0 bắt đầu ở đây!)
+  ┌─────────────────────────────────────────┐          ┌───────────────────────────────────────────┐
+  │ values: &[AbiValue] (len = 3)           │          │ [VÙNG HEAD: 3 × 32 = 96 byte]             │
+  │ head_size = 3 * 32 = 96                 │          │  Ô 0 (0..32)  : 000…002a (Uint = 42)      │
+  │                                         │          │  Ô 1 (32..64) : 000…0060 (offset = 96!)   │──┐
+  │ Lúc xử lý Text("xin chào"):             │          │  Ô 2 (64..96) : 000…0001 (Bool = true)    │  │
+  │   offset = head_size (96) + tail.len (0)│          ├───────────────────────────────────────────┤  │
+  │   ghi 96 vào Ô 1; bơm 64 B vào `tail`   │          │ [VÙNG TAIL: 64 byte]                      │  │
+  └─────────────────────────────────────────┘          │  Ô 3 (96..128): 000…0009 (len = 9 byte!)  │◄─┘
+                                                       │  Ô 4 (128..160):                          │
+  KHI `build_calldata("foo(uint256,..)",..)`           │   [78 69 6e 20 63 68 c3 a0 6f | 00×23]    │
+  GẮN 4 BYTE SELECTOR LÊN ĐẦU:                         │    "x  i  n     c  h  à     o"  đệm 0     │
+  ┌──────────┬─────────────────────────────────────┐   └───────────────────────────────────────────┘
+  │ 4 B sel  │  Vùng tham số (byte 0 ở đây!)       │
   └──────────┴─────────────────────────────────────┘
        ▲         └── Ô 1 vẫn giữ offset = 96 (0x60), TUYỆT ĐỐI KHÔNG cộng thêm 4 thành 100!
        └─ Bỏ qua 4 byte này khi truyền `&calldata[4..]` cho `read_uint` / `read_address`.

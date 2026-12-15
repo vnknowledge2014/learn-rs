@@ -29,16 +29,16 @@ Trước khi bước vào các phép tính số học trên chỉ số ô nhớ 
 │                                           │                                            │
 │        Đẩy vào (push) / Rút ra (pop)      │   Phục vụ ra (pop_front)   Vào (push_back) │
 │                     ▲                     │         ▲                         ▲        │
-│                ┌────┴────┐                │     ┌───┴───┐    ┌───────┐    ┌───┴───┐    │
-│                │ Đĩa #3  │ (Mới nhất)     │     │Khách 1│ ◄─ │Khách 2│ ◄─ │Khách 3│    │
-│                ├─────────┤                │     └───────┘    └───────┘    └───────┘    │
+│                ┌────┴────┐                │     ┌───┴───┐    ┌───────┐    ┌───┴────┐   │
+│                │ Đĩa #3  │ (Mới nhất)     │     │Khách 1│ ◄─ │Khách 2│ ◄─ │Khách 3 │   │
+│                ├─────────┤                │     └───────┘    └───────┘    └────────┘   │
 │                │ Đĩa #2  │                │    (Đến sớm)                 (Mới đến)     │
 │                ├─────────┤                │                                            │
 │                │ Đĩa #1  │ (Ở đáy chồng)  │  Ai đến trước được phục vụ trước!          │
 │                └─────────┘                │                                            │
 ├───────────────────────────────────────────┴────────────────────────────────────────────┤
 │ 3. VECDEQUE — BĂNG CHUYỀN SUSHI VÒNG TRÒN KHÉP KÍN (CIRCULAR RING BUFFER)              │
-│   - Đầu bếp đặt món vào đầu trái (push_front) hoặc cuối phải (push_back) đều O(1).    │
+│   - Đầu bếp đặt món vào đầu trái (push_front) hoặc cuối phải (push_back) đều O(1).     │
 │   - Khi lấy món ở đầu ra, toàn bộ các đĩa phía sau KHÔNG HỀ bị đẩy xê dịch ghế ngồi!   │
 │   - Đường ray chạy khép vòng: đi qua ô cuối cùng lại quay về ô số 0 mượt mà.           │
 ├────────────────────────────────────────────────────────────────────────────────────────┤

@@ -39,7 +39,7 @@ Mục tiêu học tập của chương này:
 │                                        │  • Mỗi trạm kiểm tra là một ghi rẽ ray. │
 │  Xưởng sinh đầu chuyên dụng (Factory): │  • Nếu trạm 1 bẻ ghi xuống ray dưới:    │
 │  • 1 khuôn cố định -> `impl Fn`        │    Trạm 2 và Trạm 3 KHÔNG CHẠY NỮA!     │
-│  • Nhiều khuôn khác nhau theo công tắc │  • Chỉ trạm cứu hộ (`or_else`) mới bẻ  │
+│  • Nhiều khuôn khác nhau theo công tắc │  • Chỉ trạm cứu hộ (`or_else`) mới bẻ   │
 │    bật/tắt lúc chạy -> `Box<dyn Fn>`   │    ngược đoàn tàu lên ray trên trở lại. │
 └────────────────────────────────────────┴─────────────────────────────────────────┘
 ```
@@ -93,10 +93,10 @@ BỐ CỤC BỘ NHỚ ABI: MỤC HÀM vs CON TRỎ HÀM vs CLOSURE TĨNH vs Đ�
     │ data_ptr:   0x6000_b0  ┼────────────────►│ Các biến được closure bắt giữ    │
     ├────────────────────────┤                 └──────────────────────────────────┘
     │ vtable_ptr: 0x1090_10  ┼───► Bảng ảo `.rodata`:
-    └────────────────────────┘     ┌──────────────────────────────────────────────┐
-                                   │ drop_in_place | size | align                 │
-                                   │ FnOnce::call_once | FnMut::call_mut | Fn::call│
-                                   └──────────────────────────────────────────────┘
+    └────────────────────────┘     ┌────────────────────────────────────────────────┐
+                                   │ drop_in_place | size | align                   │
+                                   │ FnOnce::call_once | FnMut::call_mut | Fn::call │
+                                   └────────────────────────────────────────────────┘
 ```
 
 #### Sức mạnh ẩn sau tham chiếu trong HOF: Ràng buộc Bậc cao (*Higher-Ranked Trait Bounds — HRTB*)

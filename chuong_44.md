@@ -29,26 +29,26 @@ Mục tiêu học tập của chương này:
 Hãy tưởng tượng bạn thuê một **Bác thợ mộc cực kỳ khéo tay và làm việc siêu nhanh** (đại diện cho mô hình LLM) đến chế tác một chiếc bàn học gỗ sồi đạt chuẩn xuất khẩu. Trước mặt bác thợ mộc chỉ có duy nhất một **mặt bàn gia công kích thước cố định `100 cm × 100 cm`** — đây chính là **Cửa sổ ngữ cảnh (*Context Window*)** vật lý của mô hình.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            BÀN GIA CÔNG 100cm × 100cm CỦA BÁC THỢ MỘC (CỬA SỔ NGỮ CẢNH HỮU HẠN)          │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│  KỊCH BẢN A: NGƯỜI CHỦ BỪA BÃI — NHỒI NHÉT KHÔNG KIỂM SOÁT                               │
-│  [Quần áo cũ] [Chai nhựa] [Đĩa CD] [Lời dặn mơ hồ] [Đinh rỉ] ...                         │
-│   ├──► Tràn mặt bàn: Chừa 0 cm cho chỗ đặt ván cưa -> Đang đóng bàn thì hết chỗ!         │
-│   ├──► Lạc ở giữa: Bản vẽ kích thước nằm kẹt dưới đống rác -> Đóng nhầm gỗ mục, 3 chân! │
-│   └──► Mất ghi nhớ nền: Mỗi giờ xáo trộn lại chỗ để thước đo -> Bác mất 30 phút tìm lại! │
-│                                                                                          │
-│  KỊCH BẢN B: KỸ SƯ TRƯỞNG — 4 PHÂN KHU BẤT BIẾN + CHỪA VÙNG THÀNH PHẨM                   │
-│  ┌───────────────┬─────────────────┬──────────────────┬────────────────┬───────────────┐ │
-│  │ KHU 0 (GIM CỐ)│ KHU 1 (HỢP ĐỒNG)│ KHU 2 (GHI CHÚ)  │ KHU 3 (VIỆC ĐÍCH)│ VÙNG ĐẦU RA  │ │
-│  │ StaticPrefix  │ DomainContracts │ RollingHistory   │ ActiveTask     │ OutputReserve│ │
-│  │               │                 │                  │                │ (Bắt buộc giữ)│ │
-│  │ - Thẻ nội quy │ - Bản vẽ mặt cắt│ - Trao đổi phụ   │ - Đề bài mới   │ - Khoảng trống│ │
-│  │ - Cấm đinh sắt│   chuẩn xác     │   (đầy thì cất   │   nhất + Lỗi   │   đặt chiếc   │ │
-│  │ (Không bao giờ│   (Bỏ phoi bào  │   bớt đồ cũ!)    │   cắt gỗ vừa   │   bàn hoàn    │ │
-│  │  được xê dịch)│   & dăm gỗ thừa)│                  │   phát sinh    │   thiện!      │ │
-│  └───────────────┴─────────────────┴──────────────────┴────────────────┴───────────────┘ │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│            BÀN GIA CÔNG 100cm × 100cm CỦA BÁC THỢ MỘC (CỬA SỔ NGỮ CẢNH HỮU HẠN)                │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  KỊCH BẢN A: NGƯỜI CHỦ BỪA BÃI — NHỒI NHÉT KHÔNG KIỂM SOÁT                                     │
+│  [Quần áo cũ] [Chai nhựa] [Đĩa CD] [Lời dặn mơ hồ] [Đinh rỉ] ...                               │
+│   ├──► Tràn mặt bàn: Chừa 0 cm cho chỗ đặt ván cưa -> Đang đóng bàn thì hết chỗ!               │
+│   ├──► Lạc ở giữa: Bản vẽ kích thước nằm kẹt dưới đống rác -> Đóng nhầm gỗ mục, 3 chân!        │
+│   └──► Mất ghi nhớ nền: Mỗi giờ xáo trộn lại chỗ để thước đo -> Bác mất 30 phút tìm lại!       │
+│                                                                                                │
+│  KỊCH BẢN B: KỸ SƯ TRƯỞNG — 4 PHÂN KHU BẤT BIẾN + CHỪA VÙNG THÀNH PHẨM                         │
+│  ┌────────────────┬──────────────────┬──────────────────┬───────────────────┬────────────────┐ │
+│  │ KHU 0 (GIM CỐ) │ KHU 1 (HỢP ĐỒNG) │ KHU 2 (GHI CHÚ)  │ KHU 3 (VIỆC ĐÍCH) │ VÙNG ĐẦU RA    │ │
+│  │ StaticPrefix   │ DomainContracts  │ RollingHistory   │ ActiveTask        │ OutputReserve  │ │
+│  │                │                  │                  │                   │ (Bắt buộc giữ) │ │
+│  │ - Thẻ nội quy  │ - Bản vẽ mặt cắt │ - Trao đổi phụ   │ - Đề bài mới      │ - Khoảng trống │ │
+│  │ - Cấm đinh sắt │   chuẩn xác      │   (đầy thì cất   │   nhất + Lỗi      │   đặt chiếc    │ │
+│  │ (Không bao giờ │   (Bỏ phoi bào   │   bớt đồ cũ!)    │   cắt gỗ vừa      │   bàn hoàn     │ │
+│  │  được xê dịch) │   & dăm gỗ thừa) │                  │   phát sinh       │   thiện!       │ │
+│  └────────────────┴──────────────────┴──────────────────┴───────────────────┴────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 1. **Vùng đầu ra bắt buộc (*Output Reserve*)**: Dù mặt bàn gia công rộng đúng `100 cm`, bác thợ mộc **không bao giờ được phép chất vật liệu kín cả `100 cm`**. Nếu phủ kín từng milimet bằng bản vẽ và gỗ thô, bác sẽ không còn một khoảng trống nào để đặt cưa, bào và lắp ráp thành phẩm cuối cùng. Kỹ sư trưởng luôn khoanh cứng một vùng trống cố định ở rìa phải (`output_reserve`) trước khi tính phần diện tích tối đa cho nguyên liệu đầu vào (`input_budget = model_limit - output_reserve`).
@@ -126,12 +126,12 @@ Từ ba quy luật phần cứng và toán học đó, kiến trúc của `ch44`
 SƠ ĐỒ BỐN PHÂN VÙNG VẬT LÝ (`CacheZone`) TỐI ƯU CẢ KV-CACHE LẪN ĐỘ CHÚ Ý (ATTENTION)
 ──────────────────────────────────────────────────────────────────────────────────────────
   Vị trí đầu prompt (Độ chú ý RẤT CAO)           Giữa (Chú ý THẤP)      Cuối prompt (CAO)
-  ┌─────────────────────────┬──────────────────┬───────────────────┬─────────────────────┐
-  │ VÙNG 0: StaticPrefix    │ VÙNG 1: Contracts│ VÙNG 2: History   │ VÙNG 3: ActiveTask  │
-  │ • System Persona        │ • Struct / Trait │ • Chat cũ (Low)   │ • Đề bài trực tiếp  │
-  │ • Hard Constraints      │ • Few-shot mẫu   │ • Cắt lượt cũ nhất│ • Lỗi rustc vừa gặp │
-  │ • Global Rules (đã sort)│   (ổn định cao)  │   nếu thiếu budget│   (Đẩy xuống ĐUÔI!) │
-  └─────────────────────────┴──────────────────┴───────────────────┴─────────────────────┘
+  ┌──────────────────────────┬───────────────────┬────────────────────┬─────────────────────┐
+  │ VÙNG 0: StaticPrefix     │ VÙNG 1: Contracts │ VÙNG 2: History    │ VÙNG 3: ActiveTask  │
+  │ • System Persona         │ • Struct / Trait  │ • Chat cũ (Low)    │ • Đề bài trực tiếp  │
+  │ • Hard Constraints       │ • Few-shot mẫu    │ • Cắt lượt cũ nhất │ • Lỗi rustc vừa gặp │
+  │ • Global Rules (đã sort) │   (ổn định cao)   │   nếu thiếu budget │   (Đẩy xuống ĐUÔI!) │
+  └──────────────────────────┴───────────────────┴────────────────────┴─────────────────────┘
   ◄─────────── ĐƯỢC ĐÓNG DẤU `static_prefix_hash` (FNV-1a 64-bit) ────────►
                BẤT BIẾN 100% qua nhiều lượt chat/sửa lỗi -> TRÚNG KV-CACHE!
 ```

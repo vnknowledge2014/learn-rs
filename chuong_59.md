@@ -28,35 +28,35 @@ Mục tiêu học tập của chương này:
 Hãy tưởng tượng bạn điều hành một hệ thống nhà hàng chuỗi đang mở rộng cực nhanh vào giờ cao điểm trưa. Bạn không chỉ có một bếp mà có cả một dãy nhiều quầy bếp, một kho tủ giữ đồ ăn ấm, một lễ tân đứng ngoài sảnh và một quy định phòng cháy chữa cháy về số người tối đa trong sảnh chờ. Bốn mẫu thiết kế mở rộng của chương này tương ứng chính xác với bốn quy tắc vận hành giúp chuỗi nhà hàng phục vụ mượt mà thay vì vỡ trận:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│           HÌNH TƯỢNG: KIẾN TRÚC BỐN LỚP PHÒNG THỦ CỦA CHUỖI NHÀ HÀNG GIỜ CAO ĐIỂM        │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│  [1] GIỚI HẠN TẦN SUẤT (Rate Limiting = Thẻ Gọi Món Có Tái Nạp Theo Thời Gian)           │
-│      • Xô Token (Token Bucket): Mỗi khách vào giữ sẵn tối đa 3 thẻ; mỗi lần gọi tốn 1    │
-│        thẻ, cứ mỗi 1 giây được nạp lại 1 thẻ. Khách quen có thể gọi dồn 3 món lúc đầu    │
-│        (bùng nổ có kiểm soát), nhưng không thể hét 100 đơn/phút làm nghẽn quầy thu ngân. │
-│      • Cửa sổ trượt (Sliding Window): Kiểm sổ 60 giây gần nhất bất kể đồng hồ điểm giờ.  │
-│                                                                                          │
-│  [2] ÁP LỰC NGƯỢC (Back-Pressure = Sức Chứa Phòng Chờ Hữu Hạn & Biển "Tạm Ngưng Nhận")   │
-│      • Giá treo đơn ở cửa bếp chỉ có đúng 20 móc (BoundedQueue). Khi móc thứ 21 tới:     │
-│        - RejectNewest: Lễ tân từ chối ngay tại cửa ("Quán hết chỗ, quay lại sau 5s")     │
-│          thay vì nhét vô hạn đơn vào ngăn kéo làm bếp cháy và khách chờ 3 tiếng!         │
-│        - DropOldest  : Bảng điện tử hiển thị giá chứng khoán — bỏ bản tin cũ giữ bản mới.│
-│                                                                                          │
-│  [3] BĂM NHẤT QUÁN (Consistent Hashing = Sơ Đồ Tủ Gửi Đồ Trên Vòng Đồng Hồ)              │
-│      • Băm thường (khách_id % N): Có 4 tủ (0..3), thêm tủ thứ 5 → đổi chỗ gần như 90%    │
-│        túi đồ của khách. Hỗn loạn tìm kiếm!                                              │
-│      • Băm nhất quán: Đánh dấu các tủ tại nhiều vạch (nút ảo) trên mặt đồng hồ 64-bit.   │
-│        Khi 1 tủ bảo trì, CHỈ đồ nằm trong cung của tủ đó sang tủ kế tiếp theo chiều kim  │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│           HÌNH TƯỢNG: KIẾN TRÚC BỐN LỚP PHÒNG THỦ CỦA CHUỖI NHÀ HÀNG GIỜ CAO ĐIỂM         │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│  [1] GIỚI HẠN TẦN SUẤT (Rate Limiting = Thẻ Gọi Món Có Tái Nạp Theo Thời Gian)            │
+│      • Xô Token (Token Bucket): Mỗi khách vào giữ sẵn tối đa 3 thẻ; mỗi lần gọi tốn 1     │
+│        thẻ, cứ mỗi 1 giây được nạp lại 1 thẻ. Khách quen có thể gọi dồn 3 món lúc đầu     │
+│        (bùng nổ có kiểm soát), nhưng không thể hét 100 đơn/phút làm nghẽn quầy thu ngân.  │
+│      • Cửa sổ trượt (Sliding Window): Kiểm sổ 60 giây gần nhất bất kể đồng hồ điểm giờ.   │
+│                                                                                           │
+│  [2] ÁP LỰC NGƯỢC (Back-Pressure = Sức Chứa Phòng Chờ Hữu Hạn & Biển "Tạm Ngưng Nhận")    │
+│      • Giá treo đơn ở cửa bếp chỉ có đúng 20 móc (BoundedQueue). Khi móc thứ 21 tới:      │
+│        - RejectNewest: Lễ tân từ chối ngay tại cửa ("Quán hết chỗ, quay lại sau 5s")      │
+│          thay vì nhét vô hạn đơn vào ngăn kéo làm bếp cháy và khách chờ 3 tiếng!          │
+│        - DropOldest  : Bảng điện tử hiển thị giá chứng khoán — bỏ bản tin cũ giữ bản mới. │
+│                                                                                           │
+│  [3] BĂM NHẤT QUÁN (Consistent Hashing = Sơ Đồ Tủ Gửi Đồ Trên Vòng Đồng Hồ)               │
+│      • Băm thường (khách_id % N): Có 4 tủ (0..3), thêm tủ thứ 5 → đổi chỗ gần như 90%     │
+│        túi đồ của khách. Hỗn loạn tìm kiếm!                                               │
+│      • Băm nhất quán: Đánh dấu các tủ tại nhiều vạch (nút ảo) trên mặt đồng hồ 64-bit.    │
+│        Khi 1 tủ bảo trì, CHỈ đồ nằm trong cung của tủ đó sang tủ kế tiếp theo chiều kim   │
 │        đồng hồ; gần 75% khách khác không hề hay biết!                                     │
-│                                                                                          │
-│  [4] CÂN BẰNG TẢI (Load Balancing = Điều Phối Viên Cửa Bếp)                              │
-│      • Xoay vòng (Round-Robin): Bếp A → Bếp B → Bếp C (bỏ qua bếp đang hỏng).           │
-│      • Trọng số mượt Nginx (SWRR): Bếp trưởng giỏi nhận 3 phần, 2 bếp phụ mỗi người 1    │
-│        phần theo nhịp xen kẽ [B, A, B, C, B] — không bao giờ dồn 3 đơn liên tiếp vào B!  │
-│      • Hai lựa chọn ngẫu nhiên (P2C): Nhìn nhanh 2 bếp bất kỳ và giao cho bếp ít đơn hơn.│
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+│                                                                                           │
+│  [4] CÂN BẰNG TẢI (Load Balancing = Điều Phối Viên Cửa Bếp)                               │
+│      • Xoay vòng (Round-Robin): Bếp A → Bếp B → Bếp C (bỏ qua bếp đang hỏng).             │
+│      • Trọng số mượt Nginx (SWRR): Bếp trưởng giỏi nhận 3 phần, 2 bếp phụ mỗi người 1     │
+│        phần theo nhịp xen kẽ [B, A, B, C, B] — không bao giờ dồn 3 đơn liên tiếp vào B!   │
+│      • Hai lựa chọn ngẫu nhiên (P2C): Nhìn nhanh 2 bếp bất kỳ và giao cho bếp ít đơn hơn. │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Điều quan trọng nhất mà bức tranh trên phác họa là **thứ tự phòng tuyến và sự phối hợp giữa bốn lớp**. Bạn không đặt lễ tân đếm thẻ gọi món ở tận trong bếp sau khi bếp đã bắc chảo, mà phải đặt lớp giới hạn tần suất ở ngay ngoài cổng để chặn kẻ lạm dụng với chi phí gần như bằng không. Sau khi vượt qua cổng xác thực tốc độ, đơn hàng mới bước vào hàng đợi có giới hạn sức chứa nhằm giữ cho lượng việc chờ luôn nằm trong vùng trễ chấp nhận được. Chỉ những đơn hàng được tiếp nhận hợp lệ mới đi qua bộ định tuyến băm nhất quán để tìm đúng ngăn dữ liệu đệm và đi qua bộ cân bằng tải để hạ cánh xuống máy chủ ứng dụng đang khỏe mạnh nhất. Mở rộng hệ thống không phải là nghệ thuật nói "có" với mọi thứ bằng cách mua thêm RAM vô tận, mà là nghệ thuật **phân tán thông minh** kết hợp với bản lĩnh **biết nói "không" đúng lúc tại biên**.

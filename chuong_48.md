@@ -37,7 +37,7 @@ Mục tiêu học tập của chương này:
 │ │   • Rủi ro: Nhân viên Quầy Rau sửa nhầm cột tính thuế -> Cả siêu thị đóng cửa!       │ │
 │ └──────────────────────────────────────────────────────────────────────────────────────┘ │
 │                                                                                          │
-│ [2] MODULAR MONOLITH: TÒA NHÀ CHIA GIAN ĐỘC LẬP, CỬA CHỐNG CHÁY & SỔ RIÊNG TỪNG GIAN    │
+│ [2] MODULAR MONOLITH: TÒA NHÀ CHIA GIAN ĐỘC LẬP, CỬA CHỐNG CHÁY & SỔ RIÊNG TỪNG GIAN     │
 │ ┌─────────────────────────┐     Cổng giao ước      ┌───────────────────────────────────┐ │
 │ │ Gian Kho Hàng           │════(Hợp đồng Trait)═══►│ Gian Điều Phối Đơn Hàng           │ │
 │ │ (Sổ cái riêng, khóa cửa)│    Trao tay trong nhà  │ + Cầu dao Ngắt mạch (Breaker)     │ │

@@ -61,11 +61,11 @@ Tuy nhiên, khi một bài toán phần mềm quy mô lớn đòi hỏi sự ph�
 │                                     │                                                  │
 │                                     ▼                                                  │
 │                    ┌─────────────────────────────────┐                                 │
-│                    │    ĐIỀU PHỐI TRUNG GIAN HÌNH SAO │                                 │
+│                    │    ĐIỀU PHỐI TRUNG GIAN HÌNH SAO│                                 │
 │                    │     (MediatorOrchestrator)      │                                 │
-│                    │  - Chuyển tiếp nguyên văn byte   │                                 │
-│                    │  - Hàng đợi TopicEventBus        │                                 │
-│                    │  - Dấu vết SHA-256 TraceSpan     │                                 │
+│                    │  - Chuyển tiếp nguyên văn byte  │                                 │
+│                    │  - Hàng đợi TopicEventBus       │                                 │
+│                    │  - Dấu vết SHA-256 TraceSpan    │                                 │
 │                    └────────────────┬────────────────┘                                 │
 │                                     │                                                  │
 │         ┌───────────────────────────┼───────────────────────────┐                      │
@@ -125,7 +125,7 @@ Trong kỹ nghệ tác tử, khi cho phép hệ thống tự sửa mã và tự 
 
 ```
                          BÁNH CÓC TỰ TIẾN HÓA (RSI RATCHET)
-                               
+
                                Ứng viên cải tiến
                                       │
                  ┌────────────────────┴────────────────────┐
@@ -316,12 +316,12 @@ impl Drop for WorktreeSandbox {
 DẤU VẾT BỘ NHỚ & VÒNG ĐỜI RAII CỦA `WorktreeSandbox` & `PathLease`
 ───────────────────────────────────────────────────────────────────────────────────────────────
 STACK FRAME (`run_agent_task`)                 HEAP (`active_leases: Vec<PathLease>`)
-┌──────────────────────────────────┐
-│ sandbox: WorktreeSandbox         │
-│  ├─ sandbox_id: String (24 B)    │
-│  ├─ active_leases: Vec (ptr|len|cap) ──────► [0] { pattern: "src/*.rs", holder: "dep_agent",
-│  └─ dropped_cleanly: false       │                 priority: DepSweeper(10), expires: 100 }
-└──────────────────────────────────┘
+┌─────────────────────────────────────────┐
+│ sandbox: WorktreeSandbox                │
+│  ├─ sandbox_id: String (24 B)           │
+│  ├─ active_leases: Vec (ptr|len|cap)    ├────► [0] { pattern: "src/*.rs", holder: "dep_agent",
+│  └─ dropped_cleanly: false              │          priority: DepSweeper(10), expires: 100 }
+└─────────────────────────────────────────┘
    │
    ├─► Bước 1: `PrBabysitter (20)` xin khóa `"src/*.rs"`:
    │     20 > 10 ─► TIẾM QUYỀN tại chỗ `active_leases[0] = PathLease { holder: "pr_agent", 20 }`

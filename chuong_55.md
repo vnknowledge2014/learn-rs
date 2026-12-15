@@ -27,7 +27,7 @@ Hãy hình dung bạn đang điều hành một **Nhà máy Sản xuất Ô tô 
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│         HÌNH TƯỢNG HÓA: DÂY CHUYỀN KIỂM ĐỊNH Ô TÔ VS KIM TỰ THÁP KIỂM THỬ RUST          │
+│         HÌNH TƯỢNG HÓA: DÂY CHUYỀN KIỂM ĐỊNH Ô TÔ VS KIM TỰ THÁP KIỂM THỬ RUST           │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
 │                              ▲      TẦNG ĐỈNH: E2E (1–5%)                                │
@@ -101,7 +101,7 @@ KIẾN TRÚC BIÊN DỊCH 4 TẦNG KHI CHẠY `cargo test -p ch55`
   [4] E2E TEST (trong `tests/` nâng cao hoặc tiến trình thật có `#[ignore]`)
       ┌─────────────────────────────────────────────────────────────────────────┐
       │ Dựng toàn bộ chuỗi phụ thuộc từ biên đầu vào đến biên lưu trữ cuối cùng │
-      │ • E2E mô phỏng (Fakes in-memory): chạy mặc định trong vài mili-giây    │
+      │ • E2E mô phỏng (Fakes in-memory): chạy mặc định trong vài mili-giây     │
       │ • E2E thật (OS process / TCP / DB): gắn `#[ignore]` để tách khỏi vòng   │
       │   lặp gõ mã nhanh, chỉ chạy ở cổng CI đêm (`cargo test -- --ignored`)   │
       └─────────────────────────────────────────────────────────────────────────┘

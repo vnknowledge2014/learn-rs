@@ -43,19 +43,19 @@ Hãy hình dung **một dây chuyền xuất bản kỹ thuật tự động có
   [ Tệp & Ngữ cảnh: InMemoryVfs · UrlEnv · VirtualClock · MockJudge · MockAdvisor ]
             │                                                        ▲
             ▼                                                        │
-  ┌───────────────────────────────────────────────────────────────────────────────┐
-  │                 LÕI THUẦN HÀM OH-MY-PI (Pure std Rust 2024, Zero I/O)         │
-  │                                                                               │
-  │  Step 1 Hashline v2 : [path#4HEX] -> parse_hashline -> seen_lines / blocks    │
-  │                       -> check_boundary_echo -> relocate_lines -> stage/commit │
-  │  Step 2 TTSR 3-Tier : ConditionTraits -> feed_ttsr_delta ─▶ AST ─▶ judge 0.7  │
-  │                       -> rollback_and_inject (bảo toàn User + surviving rec)  │
-  │  Step 3 VFS URLs    : InternalUrlRouter (conflict / agent / skill / memory /pr)│
-  │  Step 4 Staged Edit : preview_ast_edit (0 VFS write) ─▶ resolve / reject       │
-  │  Step 5 CoW & Pool  : WorkspaceOverlay + merge_overlays + Workpool + Yield    │
-  │  Step 6 Advisor     : render_advisor_delta_chunks (secret guard) + Watcher    │
-  │  Step 7 Hot Path    : StablePrefix + LiveSteeringChannel + SpeculativeCoord   │
-  └───────────────────────────────────────────────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────────────────────────────────────┐
+  │                 LÕI THUẦN HÀM OH-MY-PI (Pure std Rust 2024, Zero I/O)           │
+  │                                                                                 │
+  │  Step 1 Hashline v2 : [path#4HEX] -> parse_hashline -> seen_lines / blocks      │
+  │                       -> check_boundary_echo -> relocate_lines -> stage/commit  │
+  │  Step 2 TTSR 3-Tier : ConditionTraits -> feed_ttsr_delta ─▶ AST ─▶ judge 0.7    │
+  │                       -> rollback_and_inject (bảo toàn User + surviving rec)    │
+  │  Step 3 VFS URLs    : InternalUrlRouter (conflict / agent / skill / memory /pr) │
+  │  Step 4 Staged Edit : preview_ast_edit (0 VFS write) ─▶ resolve / reject        │
+  │  Step 5 CoW & Pool  : WorkspaceOverlay + merge_overlays + Workpool + Yield      │
+  │  Step 6 Advisor     : render_advisor_delta_chunks (secret guard) + Watcher      │
+  │  Step 7 Hot Path    : StablePrefix + LiveSteeringChannel + SpeculativeCoord     │
+  └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---

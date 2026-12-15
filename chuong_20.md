@@ -266,11 +266,11 @@ let (paid, ev2) = err.order.pay(tx, full)?;  [ -  -  - ]  [ -  -  - ]  [ R  -  O
 let (delivered, ev3) = paid.ship(tracking);  [ -  -  - ]  [ -  -  - ]  [ -  -  - ] [ R  -  O ]
 
 BỐ CỤC BỘ NHỚ STACK CỦA `Order<S>` TRÊN HỆ 64-BIT (ĐỒNG NHẤT 200 BYTE Ở MỌI TRẠNG THÁI):
-┌──────────────┬──────────────┬──────────────┬───────────┬─────────┬─────────────┬──────────┬─────────┬───────────────┐
-│ id: OrderId  │ customer:    │ lines:       │ invoice:  │ payment │ paid_amount │ tracking │ cancel_ │ _state:       │
-│ (24B)        │ Email (24B)  │ Vec (24B)    │ Option    │ Option  │ Option      │ Option   │ reason  │ PhantomData<S>│
-│              │              │              │ (32B)     │ (24B)   │ (16B)       │ (24B)    │ (24B)   │ 0 BYTE!!      │
-└──────────────┴──────────────┴──────────────┴───────────┴─────────┴─────────────┴──────────┴─────────┴───────────────┘
+┌──────────────┬──────────────┬──────────────┬───────────┬─────────┬─────────────┬──────────┬─────────┬────────────────┐
+│ id: OrderId  │ customer:    │ lines:       │ invoice:  │ payment │ paid_amount │ tracking │ cancel_ │ _state:        │
+│ (24B)        │ Email (24B)  │ Vec (24B)    │ Option    │ Option  │ Option      │ Option   │ reason  │ PhantomData<S> │
+│              │              │              │ (32B)     │ (24B)   │ (16B)       │ (24B)    │ (24B)   │ 0 BYTE!!       │
+└──────────────┴──────────────┴──────────────┴───────────┴─────────┴─────────────┴──────────┴─────────┴────────────────┘
 ```
 
 #### Giải mã cơ chế `PhantomData<S>`, *E0392*, *Drop Check* và hai phương án thiết kế Typestate
@@ -331,11 +331,11 @@ LUỒNG DỮ LIỆU & KIỂM SOÁT TÁC DỤNG PHỤ: BIÊN HỆ THỐNG → LÕ
    Dữ liệu thô, có thể thiếu, sai định dạng, ác ý
                  │
                  ▼  (1) Giải mã vào DTO khoan dung (`OrderDto`, `OrderLineDto`: toàn String, u32, u64)
-   ┌────────────────────────────────────────────────────────────────────┐
-   │  CỔNG BIÊN HỆ THỐNG (`TryFrom<OrderDto> for Order<Draft>`)         │
-   │  · Phân tích từng trường bằng Smart Constructor (không ngắn mạch `?`)│
-   │  · Tích lũy MỌI lỗi thành `Vec<DomainError>` (Applicative, Ch. 19) │
-   └─────────────┬──────────────────────────────────────┬───────────────┘
+   ┌───────────────────────────────────────────────────────────────────────┐
+   │  CỔNG BIÊN HỆ THỐNG (`TryFrom<OrderDto> for Order<Draft>`)            │
+   │  · Phân tích từng trường bằng Smart Constructor (không ngắn mạch `?`) │
+   │  · Tích lũy MỌI lỗi thành `Vec<DomainError>` (Applicative, Ch. 19)    │
+   └─────────────┬──────────────────────────────────────┬──────────────────┘
                  │ Err(Vec<DomainError>)                │ Ok(Order<Draft>)
                  ▼                                      ▼
        [Vỏ trả lỗi 400 hàng loạt]       ┌───────────────────────────────────────────────┐

@@ -24,32 +24,32 @@ Mục tiêu học tập của chương này:
 Trước khi lật từng byte thập lục phân của tiêu đề IPv4 hay bảng phân đoạn ELF/PE, hãy neo chặt trực giác kỹ thuật thông qua ba hình ảnh đời sống dưới đây:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG HÓA: BĂNG CHUYỀN SÂN BAY ZERO-COPY, CON DẤU HỘ CHIẾU & THÙNG HÀNG GIAN    │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│ [1] SOI THẺ HÀNH LÝ TRÊN BĂNG CHUYỀN (ZERO-COPY SLICING `&'a [u8]`)                      │
-│     ├─ Cách sao chép cũ (`Vec::to_vec` / `memcpy`):                                      │
-│     │    Hành khách mang 100.000 vali/giờ -> nhân viên bưng từng vali sang kho mới,      │
-│     │    đổ hết đồ ra sàn mới, dán nhãn lại rồi mới đọc -> TẮC NGHẼN & CHÁY RAM!        │
-│     └─ Cách Zero-Copy của Rust (`EthernetFrame<'a>` -> `Ipv4Packet<'a>` -> `TcpSegment`)│
-│          Vali nằm yên trên băng chuyền gốc (`frame_bytes`). Nhân viên chỉ cầm khung      │
-│          kính trong suốt (`(ptr, len)`) áp lên đúng ô số 18..38 (IPv4) và ô 58..63       │
-│          (Payload) để soi trực tiếp -> 0 byte cấp phát Heap, 0 hạt bụi bị xê dịch!       │
-│                                                                                          │
-│ [2] CON DẤU QUỐC HUY & MỤC LỤC HỘ CHIẾU (MAGIC BYTES & OFFSET TABLES)                    │
-│     Một kẻ gian sửa vỏ bìa hộ chiếu từ `malware.exe` thành `anh_du_lich.jpg`:           │
-│     ├─ Mở trang bìa byte 0..4 thấy `0x7F 'E' 'L' 'F'` ──► Hộ chiếu Linux (ELF)!          │
-│     │    Trang 4 (`EI_CLASS`) = 1 (32-bit) hay 2 (64-bit) quyết định độ rộng cột số!     │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG HÓA: BĂNG CHUYỀN SÂN BAY ZERO-COPY, CON DẤU HỘ CHIẾU & THÙNG HÀNG GIAN     │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│ [1] SOI THẺ HÀNH LÝ TRÊN BĂNG CHUYỀN (ZERO-COPY SLICING `&'a [u8]`)                       │
+│     ├─ Cách sao chép cũ (`Vec::to_vec` / `memcpy`):                                       │
+│     │    Hành khách mang 100.000 vali/giờ -> nhân viên bưng từng vali sang kho mới,       │
+│     │    đổ hết đồ ra sàn mới, dán nhãn lại rồi mới đọc -> TẮC NGHẼN & CHÁY RAM!          │
+│     └─ Cách Zero-Copy của Rust (`EthernetFrame<'a>` -> `Ipv4Packet<'a>` -> `TcpSegment`)  │
+│          Vali nằm yên trên băng chuyền gốc (`frame_bytes`). Nhân viên chỉ cầm khung       │
+│          kính trong suốt (`(ptr, len)`) áp lên đúng ô số 18..38 (IPv4) và ô 58..63        │
+│          (Payload) để soi trực tiếp -> 0 byte cấp phát Heap, 0 hạt bụi bị xê dịch!        │
+│                                                                                           │
+│ [2] CON DẤU QUỐC HUY & MỤC LỤC HỘ CHIẾU (MAGIC BYTES & OFFSET TABLES)                     │
+│     Một kẻ gian sửa vỏ bìa hộ chiếu từ `malware.exe` thành `anh_du_lich.jpg`:             │
+│     ├─ Mở trang bìa byte 0..4 thấy `0x7F 'E' 'L' 'F'` ──► Hộ chiếu Linux (ELF)!           │
+│     │    Trang 4 (`EI_CLASS`) = 1 (32-bit) hay 2 (64-bit) quyết định độ rộng cột số!      │
 │     │    Trang 5 (`EI_DATA`)  = 1 (Little) hay 2 (Big) quyết định đọc từ trái hay phải!   │
-│     └─ Mở byte 0..2 thấy `'M' 'Z'`, nhảy theo chỉ mục trang `0x3C` (`e_lfanew`)          │
-│          thấy dấu triện `"PE\0\0"` ────────────────────► Hộ chiếu Windows (PE/COFF)!     │
-│                                                                                          │
-│ [3] CÁI BẪY "PHIẾU KHAI BÁO KHÔNG ĐÁNG TIN" (UNTRUSTED LENGTH & WRAPAROUND)              │
-│     Hộp giấy thật chỉ dài 20 cm, nhưng nhãn dán ngoài ghi "Nội dung dài 65.535 cm"!      │
-│     Hoặc mục lục ghi "Phụ lục bắt đầu ở trang 4.294.967.280 + 4" -> tràn vòng về trang 2!│
-│     ==> Bộ phân tích an toàn KHÔNG BAO GIỜ tin con số trên nhãn trước khi đo hộp thật!  │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+│     └─ Mở byte 0..2 thấy `'M' 'Z'`, nhảy theo chỉ mục trang `0x3C` (`e_lfanew`)           │
+│          thấy dấu triện `"PE\0\0"` ────────────────────► Hộ chiếu Windows (PE/COFF)!      │
+│                                                                                           │
+│ [3] CÁI BẪY "PHIẾU KHAI BÁO KHÔNG ĐÁNG TIN" (UNTRUSTED LENGTH & WRAPAROUND)               │
+│     Hộp giấy thật chỉ dài 20 cm, nhưng nhãn dán ngoài ghi "Nội dung dài 65.535 cm"!       │
+│     Hoặc mục lục ghi "Phụ lục bắt đầu ở trang 4.294.967.280 + 4" -> tràn vòng về trang 2! │
+│     ==> Bộ phân tích an toàn KHÔNG BAO GIỜ tin con số trên nhãn trước khi đo hộp thật!    │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 1. Máy quét tia la-ze trên băng chuyền sân bay (Zero-Copy Borrowing)
@@ -88,10 +88,10 @@ BẢN ĐỒ KHÔNG SAO CHÉP (ZERO-COPY) & QUYỀN SỞ HỮU AQUASCOPE KHI SOI 
 ────────────────────────────────────────────────────────────────────────────────────────────
 VÙNG ĐỆM GỐC `net_frame: Vec<u8>` (Hoặc mảng tĩnh trên Stack / Ring Buffer của NIC, dài 71 byte)
 Offset:  0..14      14..18     18..38          38..58         58..63       63..71
-       ┌──────────┬──────────┬───────────────┬──────────────┬────────────┬──────────────┐
-       │ Eth II   │ 802.1Q   │ IPv4 Header   │ TCP Header   │ HTTP Data  │ Eth Padding  │
-       │ (14 B)   │ VLAN 100 │ (IHL=5 -> 20B)│ (DOff=5->20B)│ (b"GET /") │ (8 byte 0x00)│
-       └──────────┴──────────┴───────────────┴──────────────┴────────────┴──────────────┘
+       ┌──────────┬──────────┬────────────────┬───────────────┬────────────┬───────────────┐
+       │ Eth II   │ 802.1Q   │ IPv4 Header    │ TCP Header    │ HTTP Data  │ Eth Padding   │
+       │ (14 B)   │ VLAN 100 │ (IHL=5 -> 20B) │ (DOff=5->20B) │ (b"GET /") │ (8 byte 0x00) │
+       └──────────┴──────────┴────────────────┴───────────────┴────────────┴───────────────┘
                     ▲         ▲               ▲              ▲            ▲
                     │         │               │              └──── 5B ────┘ (CẮT TẠI TotalLen!)
                     │         │               └───────────────────────────┐
@@ -106,8 +106,8 @@ TRẠNG THÁI QUYỀN AQUASCOPE (`R W O`) TRÊN `net_frame`:
   1. let mut net_frame = build_demo_ethernet_ipv4_tcp();     │ net_frame: [R W O] (Độc quyền đầy đủ)
   2. let pkt = inspect_ethernet_ipv4(&net_frame)?;         │ net_frame: [R - -] (Khóa chia sẻ `'a`!)
      // Trong lúc `pkt` còn được dùng:                     │
-     //   net_frame[58] = b'X';                            │ ❌ LỖI E0502! Không được sửa đệm gốc!
-     //   drop(net_frame);                                 │ ❌ LỖI E0505! Không được hủy khi mượn!
+     //   net_frame[58] = b'X';                            │ [X] LỖI E0502! Không được sửa đệm gốc!
+     //   drop(net_frame);                                 │ [X] LỖI E0505! Không được hủy khi mượn!
   3. println!("{:?}", pkt.tcp_payload); // NLL kết thúc `'a`│ net_frame: [R W O] (Tự động mở khóa!)
 ```
 

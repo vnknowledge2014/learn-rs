@@ -64,9 +64,9 @@ Hãy tưởng tượng một chiếc máy bay cứu hộ chuyên dụng bay vào
                         │ (Đã flush xuống đĩa bền vững)
                         ▼
             PHI CÔNG / MÔ HÌNH LLM
-   ┌──────────────────────────────────────────┐
-   │  Đọc thông tin -> Quyết định hạ cánh khẩn│
-   └──────────────────────────────────────────┘
+   ┌───────────────────────────────────────────┐
+   │  Đọc thông tin -> Quyết định hạ cánh khẩn │
+   └───────────────────────────────────────────┘
 ```
 
 Trong ngành hàng không vũ trụ, có một quy tắc an toàn bất khả xâm phạm: **Không một thông tin hay cảnh báo nào được phép hiển thị lên màn hình của phi công trước khi tín hiệu đó được ghi nhận và đồng bộ an toàn vào bộ nhớ của hộp đen**. 
@@ -311,13 +311,13 @@ Sơ đồ bố cục bộ nhớ Stack/Heap theo chuẩn Aquascope và bất bi�
 BỐ CỤC BỘ NHỚ & QUYỀN SỞ HỮU [R W O] KHI GỌI `SessionTree::replay_path(4)`
 ──────────────────────────────────────────────────────────────────────────────────────────
   STACK                                      HEAP (`nodes: HashMap<u64, SessionNode>`)
-  ┌──────────────────────────────┐           ┌──────────────────────────────────────────┐
-  │ &self (mượn bất biến [R - -])│──────────►│ 1: { parent: None,    content: "System" }│
-  │ current_id: Option<u64>      │           │ 2: { parent: Some(1), content: "User X" }│
-  │ path: Vec<SessionNode>       │           │ 3: { parent: Some(2), content: "Asst A" }│
-  │   { ptr | len=4 | cap=4 }    │──┐        │ 4: { parent: Some(3), content: "User A" }│
-  └──────────────────────────────┘  │        │ 5: { parent: Some(2), content: "Asst B" }│
-                                    ▼        └──────────────────────────────────────────┘
+  ┌──────────────────────────────┐           ┌───────────────────────────────────────────┐
+  │ &self (mượn bất biến [R - -])│──────────►│ 1: { parent: None,    content: "System" } │
+  │ current_id: Option<u64>      │           │ 2: { parent: Some(1), content: "User X" } │
+  │ path: Vec<SessionNode>       │           │ 3: { parent: Some(2), content: "Asst A" } │
+  │   { ptr | len=4 | cap=4 }    │──┐        │ 4: { parent: Some(3), content: "User A" } │
+  └──────────────────────────────┘  │        │ 5: { parent: Some(2), content: "Asst B" } │
+                                    ▼        └───────────────────────────────────────────┘
   Vùng đệm Heap của `path`:
     Lần ngược:  [ Node#4 | Node#3 | Node#2 | Node#1 ]  (Mỗi nút được `.clone()` độc lập)
     `.reverse()`:[ Node#1 | Node#2 | Node#3 | Node#4 ]  (Trả quyền sở hữu Vec<SessionNode>)
@@ -435,7 +435,7 @@ Trong môi trường có nhiều Agent hoặc tiến trình chạy song song:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ TẦNG 3: ANP (Agent Network Protocol Discovery & Routing)   │
+│ TẦNG 3: ANP (Agent Network Protocol Discovery & Routing)    │
 │ Khám phá mạng lưới, công bố năng lực, định tuyến tải ít nhất│
 └──────────────────────────────┬──────────────────────────────┘
                                │
@@ -444,10 +444,10 @@ Trong môi trường có nhiều Agent hoặc tiến trình chạy song song:
 │ Trao đổi ủy quyền tác vụ ngang hàng: Submitted->Working->...│
 └──────────────────────────────┬──────────────────────────────┘
                                │
-┌──────────────────────────────▼──────────────────────────────┐
-│ TẦNG 1: MCP (Model Context Protocol qua JSON-RPC 2.0 Router)│
+┌──────────────────────────────▼───────────────────────────────┐
+│ TẦNG 1: MCP (Model Context Protocol qua JSON-RPC 2.0 Router) │
 │ Chuẩn hóa công cụ nội bộ: tools/list, tools/call, ping       │
-└─────────────────────────────────────────────────────────────┘
+└──────────────────────────────────────────────────────────────┘
 ```
 
 1. **MCP (Model Context Protocol)**: Giao thức mở do Anthropic khởi xướng, chuẩn hóa việc mô hình LLM tương tác với máy chủ công cụ cục bộ qua JSON-RPC 2.0. Router trong crate hỗ trợ các phương thức tiêu chuẩn: `tools/list` để mô hình tự khám phá các công cụ hiện có, `tools/call` để truyền tham số thực thi, và `ping` để kiểm tra độ trễ liveness.

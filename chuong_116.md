@@ -46,18 +46,18 @@ Hãy hình dung **một trạm điều phối dịch thuật sân khấu kiêm t
   [ Vỏ Mệnh Lệnh Tất Định: MockLlm · InMemoryFsOps · MockTerminal ]
                  │ AgentInput / StreamEvent        ▲ Vec<AgentEffect> / Vec<TermOp>
                  ▼                                 │
-  ┌────────────────────────────────────────────────────────────────────────────┐
-  │                 LÕI THUẦN HÀM PI (Pure std Rust 2024, Zero I/O)            │
-  │                                                                            │
-  │  Step 1 pi-ai     : FifoQueue<T> ─▶ reduce_stream_event (Mealy)            │
-  │                     SystemState Monoid + 2-Pass transform_messages         │
-  │  Step 2 pi-agent  : PendingQueue (Steering / FollowUp) ─▶ step_agent       │
-  │  Step 3 Session   : SessionTree JSONL v3 + ContextEdit + find_cut_point    │
-  │                     + LCA common_ancestor / abandoned_branch / FileOps     │
-  │  Step 4 4-Tools   : read / write / edit (BOM+CRLF+fuzzy) / bash over ToolOps│
-  │                     + SystemPrompt diff + ControlFlow restore_system_msgs  │
-  │  Step 5 pi-tui    : diff_screen(prev, next, viewport_top, width_changed)   │
-  └────────────────────────────────────────────────────────────────────────────┘
+  ┌──────────────────────────────────────────────────────────────────────────────┐
+  │                 LÕI THUẦN HÀM PI (Pure std Rust 2024, Zero I/O)              │
+  │                                                                              │
+  │  Step 1 pi-ai     : FifoQueue<T> ─▶ reduce_stream_event (Mealy)              │
+  │                     SystemState Monoid + 2-Pass transform_messages           │
+  │  Step 2 pi-agent  : PendingQueue (Steering / FollowUp) ─▶ step_agent         │
+  │  Step 3 Session   : SessionTree JSONL v3 + ContextEdit + find_cut_point      │
+  │                     + LCA common_ancestor / abandoned_branch / FileOps       │
+  │  Step 4 4-Tools   : read / write / edit (BOM+CRLF+fuzzy) / bash over ToolOps │
+  │                     + SystemPrompt diff + ControlFlow restore_system_msgs    │
+  │  Step 5 pi-tui    : diff_screen(prev, next, viewport_top, width_changed)     │
+  └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Bảng đối chiếu liên ngôn ngữ & kiến trúc

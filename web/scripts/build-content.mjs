@@ -335,7 +335,8 @@ function parseInline(input) {
   return nodes;
 }
 
-const BOX_DRAWING_RE = /[┌┐└┘│─┬┴┼▶▼▲◄═║╔╗╚╝╠╣╦╩╬]/;
+const BOX_DRAWING_RE = /[┌┐└┘├┤│─┬┴┼▶►▼▲◄═║╔╗╚╝╠╣╦╩╬╭╮╰╯]/;
+const DIAGRAM_LANGS = new Set(['', 'text', 'ascii', 'plaintext', 'txt', 'diagram']);
 
 function isSpecialBlockStart(lines, idx) {
   const line = lines[idx];
@@ -389,7 +390,7 @@ function parseBlocks(lines) {
         code.includes('❌') ||
         /\/\/\s*(LỖI|ERROR|BÁO LỖI|KHÔNG BIÊN DỊCH)/i.test(code);
       const isAsciiDiagram =
-        (lang === '' || lang === 'text' || lang === 'ascii') && BOX_DRAWING_RE.test(code);
+        DIAGRAM_LANGS.has(lang) && BOX_DRAWING_RE.test(code);
       const runnable =
         lang === 'rust' &&
         !isCompileFail &&
@@ -598,7 +599,7 @@ function parseBlocks(lines) {
             // Extract just one fenced block cleanly
             const fMatch = nxt.match(/^\s*(`{3,}|~{3,})(.*)$/);
             const fence = fMatch[1];
-            const lang = fMatch[2].trim().split(/\s+/)[0]?.toLowerCase() ?? 'rust';
+            const rawLang = (fMatch[2].trim().split(/\s+/)[0] ?? '').toLowerCase();
             const closeRe = new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`);
             const cLines = [];
             idx++;
@@ -608,13 +609,15 @@ function parseBlocks(lines) {
             }
             if (idx < lines.length) idx++;
             const code = cLines.join('\n');
+            const isAsciiDiagram = DIAGRAM_LANGS.has(rawLang) && BOX_DRAWING_RE.test(code);
+            const effectiveLang = rawLang || (isAsciiDiagram ? 'text' : 'rust');
             nestedCode.push({
               kind: 'code',
-              lang: lang || 'rust',
+              lang: effectiveLang,
               code,
-              isAsciiDiagram: false,
+              isAsciiDiagram,
               isCompileFail: code.includes('❌') || /LỖI/i.test(code),
-              runnable: lang === 'rust' && /\b(fn|let|println!)/.test(code),
+              runnable: !isAsciiDiagram && effectiveLang === 'rust' && /\b(fn|let|println!)/.test(code),
             });
             void parsedSub;
             continue;

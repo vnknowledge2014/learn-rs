@@ -24,38 +24,38 @@ Mục tiêu học tập của chương này:
 Để nắm trọn toàn bộ vòng đời của `MiniBitcask` từ lúc ghi, đọc, xóa, mất điện, cho tới lúc nén gộp và khởi động lại trong một bức tranh duy nhất, hãy hình dung cách một hiệu thuốc bắc lâu năm quản lý kho đơn thuốc bằng bốn vật dụng: **cuốn sổ cái đóng gáy chỉ ghi nối tiếp**, **tấm bảng mục lục kẹp ngoài bìa**, **con dấu niêm phong CRC trên từng dòng**, và **tờ tóm tắt mỏng dùng cho ca sáng hôm sau**.
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│       HÌNH TƯỢNG ĐỜI SỐNG: HIỆU THUỐC BẮC & KIẾN TRÚC MINI-BITCASK HOÀN CHỈNH        │
-├────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                        │
-│ [1] TẤM BẢNG MỤC LỤC NGOÀI BÌA (RAM: `KeyDir` HashMap) — Tra cứu O(1)                  │
-│ ┌────────────┬─────────────────┬──────────────────┬──────────────────┬───────────────┐ │
-│ │ Mã khách   │ Đầu dòng (rec)  │ Chỗ bốc thuốc    │ Dài đơn (val_sz) │ Giờ ghi (ts)  │ │
-│ ├────────────┼─────────────────┼──────────────────┼──────────────────┼───────────────┤ │
-│ │ "user:101" │ Byte #148       │ Byte #177        │ 31 byte          │ 08:15:02.110  │ │
-│ │ "user:103" │ Byte #62        │ Byte #91         │ 18 byte          │ 08:10:44.002  │ │
-│ │ ("user:102" đã bị gạch tên khỏi bảng vì có phiếu Hủy/Tombstone ở Byte #208!)         │ │
-│ └────────────┴─────────────────┴──────────────────┴──────────────────┴───────────────┘ │
-│       │                                                                                │
-│       │  Khách hỏi đơn "user:101": liếc bảng bìa mất 1 tích tắc -> nhảy thẳng Byte #148│
-│       ▼                                                                                │
-│ [2] CUỐN SỔ CÁI CHỈ GHI NỐI ĐUÔI (ĐĨA: `data.db` Append-Only Log)                      │
-│ ┌────────────────────────────────────────────────────────────────────────────────────┐ │
-│ │ Byte 0..62    : [Dấu CRC][ts][PUT][user:101 -> "Bản cũ"]   (BỊ GHI ĐÈ — RÁC)       │ │
-│ │ Byte 62..109  : [Dấu CRC][ts][PUT][user:103 -> "Charlie"]  ◄── Còn sống            │ │
-│ │ Byte 109..148 : [Dấu CRC][ts][PUT][user:102 -> "Bob"]      (BỊ XÓA — RÁC)          │ │
-│ │ Byte 148..208 : [Dấu CRC][ts][PUT][user:101 -> "Bản v2"]   ◄── ĐỌC TẠI ĐÂY (1 Seek)│ │
-│ │ Byte 208..237 : [Dấu CRC][ts][DEL][user:102 -> ""]         (Bia mộ Tombstone)      │ │
-│ │ Byte 237..244 : [7 byte mực nhòe do cúp điện giữa nét bút] ◄── CẮT BỎ KHI MỞ SỔ    │ │
-│ └────────────────────────────────────────────────────────────────────────────────────┘ │
-│       │                                                                                │
-│       │  Cuối tháng chạy Compaction: chép 2 dòng sống sang sổ mới + khóa két (sync)   │
-│       ▼                                                                                │
-│ [3] SỔ MỚI TINH + TỜ MỤC LỤC MỎNG (`data.db` mới + `data.db.hint`)                     │
-│   - `data.db` mới chỉ còn đúng dòng `user:101` và `user:103` (sạch 100% rác).          │
-│   - `data.db.hint` chỉ chép: [CRC | ts | rec_offset | tên khóa] — KHÔNG chép đơn thuốc!│
-│   - Sáng hôm sau mở cửa: chỉ cần đọc tờ `.hint` mỏng dính là dựng xong bảng bìa RAM!   │
-└────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│       HÌNH TƯỢNG ĐỜI SỐNG: HIỆU THUỐC BẮC & KIẾN TRÚC MINI-BITCASK HOÀN CHỈNH            │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                          │
+│ [1] TẤM BẢNG MỤC LỤC NGOÀI BÌA (RAM: `KeyDir` HashMap) — Tra cứu O(1)                    │
+│ ┌────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │ Mã khách   │ Đầu dòng (rec)  │ Chỗ bốc thuốc    │ Dài đơn (val_sz) │ Giờ ghi (ts)  │   │
+│ ├────────────┼─────────────────┼──────────────────┼──────────────────┼───────────────┤   │
+│ │ "user:101" │ Byte #148       │ Byte #177        │ 31 byte          │ 08:15:02.110  │   │
+│ │ "user:103" │ Byte #62        │ Byte #91         │ 18 byte          │ 08:10:44.002  │   │
+│ │ ("user:102" đã bị gạch tên khỏi bảng vì có phiếu Hủy/Tombstone ở Byte #208!)       │   │
+│ └────────────┴─────────────────┴──────────────────┴──────────────────┴───────────────┘   │
+│       │                                                                                  │
+│       │  Khách hỏi đơn "user:101": liếc bảng bìa mất 1 tích tắc -> nhảy thẳng Byte #148  │
+│       ▼                                                                                  │
+│ [2] CUỐN SỔ CÁI CHỈ GHI NỐI ĐUÔI (ĐĨA: `data.db` Append-Only Log)                        │
+│ ┌─────────────────────────────────────────────────────────────────────────────────────┐  │
+│ │ Byte 0..62    : [Dấu CRC][ts][PUT][user:101 -> "Bản cũ"]   (BỊ GHI ĐÈ — RÁC)        │  │
+│ │ Byte 62..109  : [Dấu CRC][ts][PUT][user:103 -> "Charlie"]  ◄── Còn sống             │  │
+│ │ Byte 109..148 : [Dấu CRC][ts][PUT][user:102 -> "Bob"]      (BỊ XÓA — RÁC)           │  │
+│ │ Byte 148..208 : [Dấu CRC][ts][PUT][user:101 -> "Bản v2"]   ◄── ĐỌC TẠI ĐÂY (1 Seek) │  │
+│ │ Byte 208..237 : [Dấu CRC][ts][DEL][user:102 -> ""]         (Bia mộ Tombstone)       │  │
+│ │ Byte 237..244 : [7 byte mực nhòe do cúp điện giữa nét bút] ◄── CẮT BỎ KHI MỞ SỔ     │  │
+│ └─────────────────────────────────────────────────────────────────────────────────────┘  │
+│       │                                                                                  │
+│       │  Cuối tháng chạy Compaction: chép 2 dòng sống sang sổ mới + khóa két (sync)      │
+│       ▼                                                                                  │
+│ [3] SỔ MỚI TINH + TỜ MỤC LỤC MỎNG (`data.db` mới + `data.db.hint`)                       │
+│   - `data.db` mới chỉ còn đúng dòng `user:101` và `user:103` (sạch 100% rác).            │
+│   - `data.db.hint` chỉ chép: [CRC | ts | rec_offset | tên khóa] — KHÔNG chép đơn thuốc!  │
+│   - Sáng hôm sau mở cửa: chỉ cần đọc tờ `.hint` mỏng dính là dựng xong bảng bìa RAM!     │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn quy tắc vận hành của tiệm thuốc bắc trên ánh xạ một đối một với mọi phương thức trong crate `ch36`:
@@ -147,7 +147,7 @@ TRẠNG THÁI BỘ NHỚ & QUYỀN [R W O] TRONG `MiniBitcask::get(&mut self, ke
     │ entry: KeyDirEntry [R-O]    │       │ "user:101" -> KeyDirEntry(32B)   │
     │  (32B copy độc lập từ RAM!) │       └──────────────────────────────────┘
     │  -> Mượn vào `self.keydir`  │        (KHÔNG còn tham chiếu nào giữ!)
-    │     ĐÃ CHẤM DỨT NGAY!      │
+    │     ĐÃ CHẤM DỨT NGAY!       │
     └─────────────────────────────┘
     Gọi `self.read_verified_value(key, entry)` -> `*self` rảnh toàn quyền [RW-]!
 

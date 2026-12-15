@@ -26,37 +26,37 @@ Mục tiêu học tập của chương này:
 Hãy hình dung toàn bộ `DistributedOrderEngine` và `OrderGateway` như một **Trung tâm Điều phối & Kho vận Tự động trong Đêm Siêu giảm giá (Black Friday)** — nơi mỗi quy tắc kỹ thuật trong mã nguồn Rust đều có một đối ứng vật lý hiển nhiên ngoài đời thực:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG HÓA: TRUNG TÂM ĐIỀU PHỐI ĐƠN HÀNG ĐÊM BLACK FRIDAY (CH54 CAPSTONE)       │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│ [1] CỬA TIẾP NHẬN CÓ BĂNG CHUYỀN GIỚI HẠN (OrderGateway + sync_channel Backpressure)     │
-│     Khách đặt hàng ──► Băng chuyền chỉ chứa tối đa K khay!                               │
-│       • Nếu băng chuyền đầy ──► Đèn đỏ báo "Quá tải, thử lại sau!" (`MailboxFull`)       │
-│       • Mỗi khay kẹp kèm PHONG BÌ HỒI ÂM DÙNG MỘT LẦN (`OrderReply` oneshot).            │
-│                                                                                          │
-│ [2] QUẦY AN NINH & VÉ LŨY ĐẲNG 3 TRẠNG THÁI (Input Validation + Idempotency Key)         │
-│     • Soi mã vé: cấm rỗng, cấm dài quá 64 ký tự, cấm dấu `|` hay ký tự xuống dòng!       │
-│     • Tra sổ vé:                                                                         │
-│         - Vé "ĐANG LÀM" (`InProgress`) ──► Báo chờ, không cho chen ngang xử lý đúp!      │
-│         - Vé "ĐÃ XONG" (`Completed`)  ──► Đối chiếu đúng món & số tiền?                  │
-│             + Khớp 100%: Đưa lại bản sao hóa đơn cũ (0 trừ kho, 0 thu tiền lại!).        │
-│             + Lệch số tiền/món hàng: Còi báo động gian lận (`IdempotencyMismatch`)!      │
-│                                                                                          │
-│ [3] THỦ KHO RAM & THẺ ĐẶT CỌC TỰ ĐỘNG HOÀN TRẢ (InventoryManager + RAII Guards)          │
-│     • Thủ kho nhặt tạm `quantity` chiếc áo vào giỏ giữ chỗ (`StockReservationGuard`).    │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG HÓA: TRUNG TÂM ĐIỀU PHỐI ĐƠN HÀNG ĐÊM BLACK FRIDAY (CH54 CAPSTONE)         │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│ [1] CỬA TIẾP NHẬN CÓ BĂNG CHUYỀN GIỚI HẠN (OrderGateway + sync_channel Backpressure)      │
+│     Khách đặt hàng ──► Băng chuyền chỉ chứa tối đa K khay!                                │
+│       • Nếu băng chuyền đầy ──► Đèn đỏ báo "Quá tải, thử lại sau!" (`MailboxFull`)        │
+│       • Mỗi khay kẹp kèm PHONG BÌ HỒI ÂM DÙNG MỘT LẦN (`OrderReply` oneshot).             │
+│                                                                                           │
+│ [2] QUẦY AN NINH & VÉ LŨY ĐẲNG 3 TRẠNG THÁI (Input Validation + Idempotency Key)          │
+│     • Soi mã vé: cấm rỗng, cấm dài quá 64 ký tự, cấm dấu `|` hay ký tự xuống dòng!        │
+│     • Tra sổ vé:                                                                          │
+│         - Vé "ĐANG LÀM" (`InProgress`) ──► Báo chờ, không cho chen ngang xử lý đúp!       │
+│         - Vé "ĐÃ XONG" (`Completed`)  ──► Đối chiếu đúng món & số tiền?                   │
+│             + Khớp 100%: Đưa lại bản sao hóa đơn cũ (0 trừ kho, 0 thu tiền lại!).         │
+│             + Lệch số tiền/món hàng: Còi báo động gian lận (`IdempotencyMismatch`)!       │
+│                                                                                           │
+│ [3] THỦ KHO RAM & THẺ ĐẶT CỌC TỰ ĐỘNG HOÀN TRẢ (InventoryManager + RAII Guards)           │
+│     • Thủ kho nhặt tạm `quantity` chiếc áo vào giỏ giữ chỗ (`StockReservationGuard`).     │
 │     • QUAN TRỌNG: Nhân viên KHÔNG giữ chìa khóa két sắt trong lúc đi ra cổng ngân hàng!   │
-│     • Nếu thẻ bị ngân hàng từ chối hoặc nhân viên ngất xỉu (`panic!`):                   │
-│       Dây rút tự động (`Drop`) lập tức trả áo về kệ và xé bỏ vé "ĐANG LÀM"!            │
-│                                                                                          │
-│ [4] SỔ CÁI CHỐNG CHÁY WAL, CON DẤU CRC32 & BÀN DỌN SỔ CUỐI CA (WAL + Compaction)         │
-│     • Ngân hàng báo thu tiền xong ──► Đóng dấu con lăn `CRC32` vào cuối Sổ cái kim loại, │
-│       chờ mực khắc sâu xuống thép (`sync_data()`) RỒI mới ghi nhận thành công lên bảng!  │
-│     • Nếu hủy đơn (`cancel_order`): Đóng dòng `CANCELLED` mới, hoàn áo về kho, gửi lệnh  │
+│     • Nếu thẻ bị ngân hàng từ chối hoặc nhân viên ngất xỉu (`panic!`):                    │
+│       Dây rút tự động (`Drop`) lập tức trả áo về kệ và xé bỏ vé "ĐANG LÀM"!               │
+│                                                                                           │
+│ [4] SỔ CÁI CHỐNG CHÁY WAL, CON DẤU CRC32 & BÀN DỌN SỔ CUỐI CA (WAL + Compaction)          │
+│     • Ngân hàng báo thu tiền xong ──► Đóng dấu con lăn `CRC32` vào cuối Sổ cái kim loại,  │
+│       chờ mực khắc sâu xuống thép (`sync_data()`) RỒI mới ghi nhận thành công lên bảng!   │
+│     • Nếu hủy đơn (`cancel_order`): Đóng dòng `CANCELLED` mới, hoàn áo về kho, gửi lệnh   │
 │       hoàn tiền (nếu ngân hàng nghẽn mạng -> ghi vào sổ nhắc `pending_refunds` trả sau!). │
 │     • Cuối ca (`compact_wal`): Chép riêng trạng thái cuối từng đơn ra sổ mới, niêm phong  │
 │       (`sync_all`), đóng sổ cũ rồi tráo sổ nguyên tử (`rename`)!                          │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn nguyên tắc vận hành của trung tâm kho vận trên giải thích trọn vẹn triết lý thiết kế của crate `ch54`:

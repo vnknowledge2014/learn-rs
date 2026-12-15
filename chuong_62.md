@@ -27,33 +27,33 @@ Mục tiêu học tập của chương này:
 Hãy hình dung giao diện người dùng giống như **bảng điện tử thông báo giờ bay khổng lồ đặt tại sảnh nhà ga sân bay quốc tế**. Mỗi khi dữ liệu chuyến bay trong hệ thống điều hành trung tâm thay đổi, làm thế nào để `500` ô chữ LED trên tấm bảng khổng lồ kia luôn khớp chính xác với thực tế mà không làm chớp nháy cả nhà ga hay khiến hành khách đọc nhầm giờ lệch nhau? Có đúng ba phương thức vận hành tương ứng với ba thế hệ kiến trúc frontend:
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────────┐
-│         HÌNH TƯỢNG: BẢNG ĐIỆN TỬ SÂN BAY & BA CHIẾN LƯỢC CẬP NHẬT GIAO DIỆN                │
-├────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                            │
-│  1. CÁCH MỆNH LỆNH CŨ (jQuery / Thao tác DOM thủ công):                                    │
-│     • Chuyến VN123 đổi giờ → Nhân viên tự bắc thang đi tìm dòng 47, tự rút phích cắm,      │
-│       tự xóa bảng phấn cũ, tự viết giờ mới. Quên sửa ô "cổng chờ" bên cạnh → lệch dữ liệu! │
-│                                                                                            │
-│  2. VIRTUAL DOM + KEYED DIFF (React / Yew / Dioxus):                                       │
-│     • Không leo lên bảng thật ngay. Bộ phận thiết kế VẼ NHANH bản nháp bảng mới trên giấy  │
-│       (cấp phát cây ảo nhẹ trong RAM). Sau đó thợ đối soát SO SÁNH bản nháp với bảng cũ:   │
-│       - Nếu dùng SỐ THỨ TỰ DÒNG (unkeyed) mà chèn 1 chuyến lên đầu → phải sửa cả 500 dòng! │
-│       - Nếu gắn MÃ CHUYẾN BAY (keyed) → nhận ra 499 bảng tên cũ giữ nguyên, chỉ treo thêm  │
-│         đúng 1 bảng mới lên đầu danh sách!                                                 │
-│                                                                                            │
-│  3. PHẢN ỨNG MỊN PUSH-PULL + BATCH (Leptos / SolidJS / Svelte 5):                          │
-│     • Bảng treo đúng MỘT LẦN lúc khai trương. Mỗi ô LED gắn dây điều khiển trực tiếp tới   │
-│       công tơ tín hiệu của riêng nó (theo dõi tự động).                                    │
-│     • Nếu "Giờ bay" VÀ "Cổng" cùng đổi trong một thông báo → trạm phát gom vào 1 phong bì  │
-│       (`batch`), bảng tổng hợp tính toán xong MỘT LƯỢT rồi mới nháy đúng 1 ô LED cần sửa!  │
-│                                                                                            │
-│  4. CỬA HẢI QUAN & XE TẢI CHỞ LỆNH (WASM Linear Memory + SafeHtml):                        │
-│     • Mọi chữ khách nhập đi qua máy soi chống mực tàng hình (`SafeHtml`, chặn URL độc).    │
-│     • Thay vì cử 500 xe máy chạy qua trạm gác mỗi người chở 1 chữ cái (500 lần vượt FFI),  │
-│       đóng gói toàn bộ lệnh sửa bảng vào MỘT xe container chạy qua cầu sang phòng điều khiển│
-│       bảng LED (`flush_batch`) đúng 1 lần duy nhất mỗi khung hình!                         │
-└────────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│         HÌNH TƯỢNG: BẢNG ĐIỆN TỬ SÂN BAY & BA CHIẾN LƯỢC CẬP NHẬT GIAO DIỆN                  │
+├──────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                              │
+│  1. CÁCH MỆNH LỆNH CŨ (jQuery / Thao tác DOM thủ công):                                      │
+│     • Chuyến VN123 đổi giờ → Nhân viên tự bắc thang đi tìm dòng 47, tự rút phích cắm,        │
+│       tự xóa bảng phấn cũ, tự viết giờ mới. Quên sửa ô "cổng chờ" bên cạnh → lệch dữ liệu!   │
+│                                                                                              │
+│  2. VIRTUAL DOM + KEYED DIFF (React / Yew / Dioxus):                                         │
+│     • Không leo lên bảng thật ngay. Bộ phận thiết kế VẼ NHANH bản nháp bảng mới trên giấy    │
+│       (cấp phát cây ảo nhẹ trong RAM). Sau đó thợ đối soát SO SÁNH bản nháp với bảng cũ:     │
+│       - Nếu dùng SỐ THỨ TỰ DÒNG (unkeyed) mà chèn 1 chuyến lên đầu → phải sửa cả 500 dòng!   │
+│       - Nếu gắn MÃ CHUYẾN BAY (keyed) → nhận ra 499 bảng tên cũ giữ nguyên, chỉ treo thêm    │
+│         đúng 1 bảng mới lên đầu danh sách!                                                   │
+│                                                                                              │
+│  3. PHẢN ỨNG MỊN PUSH-PULL + BATCH (Leptos / SolidJS / Svelte 5):                            │
+│     • Bảng treo đúng MỘT LẦN lúc khai trương. Mỗi ô LED gắn dây điều khiển trực tiếp tới     │
+│       công tơ tín hiệu của riêng nó (theo dõi tự động).                                      │
+│     • Nếu "Giờ bay" VÀ "Cổng" cùng đổi trong một thông báo → trạm phát gom vào 1 phong bì    │
+│       (`batch`), bảng tổng hợp tính toán xong MỘT LƯỢT rồi mới nháy đúng 1 ô LED cần sửa!    │
+│                                                                                              │
+│  4. CỬA HẢI QUAN & XE TẢI CHỞ LỆNH (WASM Linear Memory + SafeHtml):                          │
+│     • Mọi chữ khách nhập đi qua máy soi chống mực tàng hình (`SafeHtml`, chặn URL độc).      │
+│     • Thay vì cử 500 xe máy chạy qua trạm gác mỗi người chở 1 chữ cái (500 lần vượt FFI),    │
+│       đóng gói toàn bộ lệnh sửa bảng vào MỘT xe container chạy qua cầu sang phòng điều khiển │
+│       bảng LED (`flush_batch`) đúng 1 lần duy nhất mỗi khung hình!                           │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Hình tượng này làm lộ rõ bản chất đánh đổi của cả ba lớp bài toán:
@@ -76,16 +76,16 @@ KIẾN TRÚC BỘ NHỚ & RANH GIỚI FFI TRONG TRÌNH DUYỆT (WASM32 ↔ JAVAS
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
    [ KHÔNG GIAN RUST / WASM32 ]                          [ KHÔNG GIAN JAVASCRIPT / BROWSER ]
-   ┌──────────────────────────────────────────┐          ┌──────────────────────────────────┐
-   │ Linear Memory (Mảng byte liên tục 64KiB) │          │ Bảng tay cầm JS (Handle Slab)    │
-   │                                          │          │  #0 -> <h1> "Tổng: 10"           │
-   │  ptr=0x1000: [58,69,6e,...] ("Xin chào") │          │  #1 -> <p>  "Đếm: 42 🚀"       │
-   │  ptr=0x1009: [C4,90,E1,BA,BF,... UTF-8]  │          │                                  │
-   │                                          │          │ Cây DOM thật (Chuỗi UTF-16!):    │
-   │  Hàng đợi lô nhị phân (`pending_ops`):   │          │  • "Đếm: 42 🚀" = 9 B UTF-8      │
-   │   [SetText(h=#0, ptr=0x1000, len=8),     │          │    nhưng là 10 code unit UTF-16! │
-   │    SetText(h=#1, ptr=0x1009, len=13)]    │          │    (🚀 là cặp thay thế 2 đơn vị) │
-   └────────────────────┬─────────────────────┘          └────────────────▲─────────────────┘
+   ┌──────────────────────────────────────────┐          ┌───────────────────────────────────┐
+   │ Linear Memory (Mảng byte liên tục 64KiB) │          │ Bảng tay cầm JS (Handle Slab)     │
+   │                                          │          │  #0 -> <h1> "Tổng: 10"            │
+   │  ptr=0x1000: [58,69,6e,...] ("Xin chào") │          │  #1 -> <p>  "Đếm: 42 [*]"         │
+   │  ptr=0x1009: [C4,90,E1,BA,BF,... UTF-8]  │          │                                   │
+   │                                          │          │ Cây DOM thật (Chuỗi UTF-16!):     │
+   │  Hàng đợi lô nhị phân (`pending_ops`):   │          │  • "Đếm: 42 [*]" = 9 B UTF-8      │
+   │   [SetText(h=#0, ptr=0x1000, len=8),     │          │    nhưng là 10 code unit UTF-16!  │
+   │    SetText(h=#1, ptr=0x1009, len=13)]    │          │    ([*] là cặp thay thế 2 đơn vị) │
+   └────────────────────┬─────────────────────┘          └────────────────▲──────────────────┘
                         │                                                 │
    [A] GỌI RỜI RẠC (Unbatched):                                           │
        Mỗi lần đổi 1 nút → 1 lần nhảy qua cầu FFI `wasm-bindgen` ─────────┘

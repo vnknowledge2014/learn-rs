@@ -53,17 +53,17 @@ Hãy hình dung **một xưởng xuất bản sản phẩm số khép kín gồm
   [ Vỏ Mệnh Lệnh Tất Định: MockStudioShell · VirtualClock · PreShipSeoGeoGate ]
                 │  StudioEvent                                        ▲ Vec<StudioEffect>
                 ▼                                                     │
-  ┌────────────────────────────────────────────────────────────────────────────────────────┐
-  │                 LÕI THUẦN HÀM HỢP NHẤT (`step`, Pure std Rust 2024, Zero I/O)          │
-  │                                                                                        │
-  │  ┌─ 1. OpenCode (ch113) ─────► EventLog Monoid · Policy Lattice/Reach · Merkle Revert  │
-  │  ├─ 2. Oh-My-OpenCode (ch114)► ModelGate · PromptAsyncGate · PlanWork/Boulder/Goal     │
-  │  ├─ 3. OpenDesign (ch119) ───► TOKEN_SCHEMA (<=2 accent) · Rc IR · NodeZipper · Jury   │
-  │  ├─ 4. Oh-My-Pi (ch117) ─────► Hashline v2 [path#4HEX] · TTSR Rollback · CoW Overlay   │
-  │  ├─ 5. OpenSEO (ch118) ──────► 0-DOM Stream · AuditReport Monoid · SiteGraph · GEO Gate│
-  │  ├─ 6. Pi (ch116) ───────────► SessionTree JSONL v3 (LCA) · Dual-Queue · diff_screen   │
-  │  └─ 7. OpenCode Rune (ch115) ► Kahn 4-Phase StudioKernel · Attempt Guard · rune-parts  │
-  └────────────────────────────────────────────────────────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────────────────────────────────────────────┐
+  │                 LÕI THUẦN HÀM HỢP NHẤT (`step`, Pure std Rust 2024, Zero I/O)           │
+  │                                                                                         │
+  │  ┌─ 1. OpenCode (ch113) ─────► EventLog Monoid · Policy Lattice/Reach · Merkle Revert   │
+  │  ├─ 2. Oh-My-OpenCode (ch114)► ModelGate · PromptAsyncGate · PlanWork/Boulder/Goal      │
+  │  ├─ 3. OpenDesign (ch119) ───► TOKEN_SCHEMA (<=2 accent) · Rc IR · NodeZipper · Jury    │
+  │  ├─ 4. Oh-My-Pi (ch117) ─────► Hashline v2 [path#4HEX] · TTSR Rollback · CoW Overlay    │
+  │  ├─ 5. OpenSEO (ch118) ──────► 0-DOM Stream · AuditReport Monoid · SiteGraph · GEO Gate │
+  │  ├─ 6. Pi (ch116) ───────────► SessionTree JSONL v3 (LCA) · Dual-Queue · diff_screen    │
+  │  └─ 7. OpenCode Rune (ch115) ► Kahn 4-Phase StudioKernel · Attempt Guard · rune-parts   │
+  └─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---

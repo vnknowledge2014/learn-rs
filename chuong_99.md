@@ -24,41 +24,41 @@ Toàn bộ crate được viết bằng **100% Rust 2024 thuần `std`**, `[depe
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│              BỘ CÔNG CỤ THÂM NHẬP MẠNG CH99 — KIẾN TRÚC 8 THÀNH PHẦN                      │
+│              BỘ CÔNG CỤ THÂM NHẬP MẠNG CH99 — KIẾN TRÚC 8 THÀNH PHẦN                   │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
-│  [1] SplitMix64 — RNG tất định                                                        │
-│       ├─ Sinh thứ tự quét cổng ngẫu nhiên hoá (Fisher–Yates)                            │
-│       └─ Jitter port scan: không để nạn nhân đoán trước thứ tự quét                      │
+│  [1] SplitMix64 — RNG tất định                                                         │
+│       ├─ Sinh thứ tự quét cổng ngẫu nhiên hoá (Fisher–Yates)                           │
+│       └─ Jitter port scan: không để nạn nhân đoán trước thứ tự quét                    │
 │                                                                                        │
 │  [2] Socks5Server / Socks5Client — Proxy SOCKS5 (RFC 1928 + RFC 1929)                  │
 │       ├─ Bắt tay 3 bước: Greeting → Method Selection → Request CONNECT                 │
 │       ├─ Xác thực: 0x00 (không xác thực) | 0x02 (user/pass theo RFC 1929)              │
-│       └─ Ràng buộc an toàn: chỉ CONNECT, chỉ IPv4/loopback                              │
+│       └─ Ràng buộc an toàn: chỉ CONNECT, chỉ IPv4/loopback                             │
 │                                                                                        │
-│  [3] TcpPortForwarder + bidirectional_relay — Chuyển tiếp cổng TCP                       │
-│       ├─ Relay hai chiều bằng 2 luồng + mô hình half-close (shutdown Write)             │
-│       └─ RAII: Drop tự tắt cờ `active`                                                  │
+│  [3] TcpPortForwarder + bidirectional_relay — Chuyển tiếp cổng TCP                     │
+│       ├─ Relay hai chiều bằng 2 luồng + mô hình half-close (shutdown Write)            │
+│       └─ RAII: Drop tự tắt cờ `active`                                                 │
 │                                                                                        │
 │  [4] ServiceFingerprinter — Nhận dạng dịch vụ từ banner                                │
-│       ├─ 10 probe mặc định: HTTP/SSH/SMTP/MySQL/FTP/Redis/SMB/LDAP/POP3/IMAP            │
+│       ├─ 10 probe mặc định: HTTP/SSH/SMTP/MySQL/FTP/Redis/SMB/LDAP/POP3/IMAP           │
 │       ├─ Trích phiên bản bằng "regex-lite" tự viết (không crate ngoài)                 │
-│       └─ Chấm điểm tin cậy theo cổng + phiên bản + độ đặc thù của mẫu khớp               │
+│       └─ Chấm điểm tin cậy theo cổng + phiên bản + độ đặc thù của mẫu khớp             │
 │                                                                                        │
 │  [5] NetworkMapper — Lập bản đồ mạng                                                   │
 │       └─ Báo cáo văn bản có thứ tự tất định (sắp xếp theo IP)                          │
 │                                                                                        │
-│  [6] ArpPacket — Phân tích & đầu độc bộ nhớ đệm ARP (RFC 826)                         │
-│       ├─ Tải ARP 28 byte, tự nhận diện khung Ethernet 14 byte phía trước                │
-│       └─ spoof_reply_for(): gói "IP của gateway nằm ở MAC của kẻ tấn công"              │
+│  [6] ArpPacket — Phân tích & đầu độc bộ nhớ đệm ARP (RFC 826)                          │
+│       ├─ Tải ARP 28 byte, tự nhận diện khung Ethernet 14 byte phía trước               │
+│       └─ spoof_reply_for(): gói "IP của gateway nằm ở MAC của kẻ tấn công"             │
 │                                                                                        │
-│  [7] DnsPacket — Phân tích & giả mạo phản hồi DNS (RFC 1035)                          │
-│       ├─ Mã hoá/giải mã tên miền có nén (con trỏ 0xC0)                                  │
-│       └─ spoof_response(): chèn bản ghi A giả vào câu trả lời                            │
+│  [7] DnsPacket — Phân tích & giả mạo phản hồi DNS (RFC 1035)                           │
+│       ├─ Mã hoá/giải mã tên miền có nén (con trỏ 0xC0)                                 │
+│       └─ spoof_response(): chèn bản ghi A giả vào câu trả lời                          │
 │                                                                                        │
-│  [8] IpHeader + NetworkSimulator — Nền tảng phân tích & mô phỏng                        │
-│       ├─ Suy luận hệ điều hành từ TTL (64/128/255) & cửa sổ TCP (65535/8192/29200)      │
-│       └─ Mạng giả lập 5 máy chủ: web01 / db01 / files01 / mail01 / router.lab            │
+│  [8] IpHeader + NetworkSimulator — Nền tảng phân tích & mô phỏng                       │
+│       ├─ Suy luận hệ điều hành từ TTL (64/128/255) & cửa sổ TCP (65535/8192/29200)     │
+│       └─ Mạng giả lập 5 máy chủ: web01 / db01 / files01 / mail01 / router.lab          │
 │                                                                                        │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```

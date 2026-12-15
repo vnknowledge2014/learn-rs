@@ -24,29 +24,29 @@ Mục tiêu học tập của chương này:
 Để cảm nhận rạch ròi sự khác biệt giữa kiểm chứng tự động của Safe Rust, không gian trách nhiệm của `unsafe`, cánh cổng hải quan FFI và vai trò của công cụ kiểm định Miri, hãy quan sát ba mô hình trực quan dưới đây:
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│      HÌNH TƯỢNG HÓA: TRẠM BIẾN ÁP CAO THẾ, CỬA KHẨU FFI & THANH TRA ĐỘT XUẤT MIRI      │
-├────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                        │
-│ [1] VỎ BỌC AN TOÀN (SAFE ABSTRACTION WRAPPER): TỦ ĐIỆN CÔNG NGHIỆP & CÔNG TẮC DÂN DỤNG │
-│     ┌────────────────────────────────────────────────────────────────────────────────┐ │
-│     │ BÊN NGOÀI (Safe Rust): Phích cắm chuẩn, cầu dao chống giật, trẻ em chạm vẫn OK│ │
-│     ├────────────────────────────────────────────────────────────────────────────────┤ │
-│     │ CỬA KHÓA KỸ THUẬT (unsafe { ... }): Chỉ kỹ sư kiểm tra đủ điều kiện mới mở   │ │
-│     │   • Lõi thanh đồng 220 kV (Raw Pointers *mut u8 / NonNull<u8> / alloc)         │ │
-│     │   • Quy tắc bất biến: Mọi vỏ bọc phải kín điện TRƯỚC khi trả điều khiển ra ngoài│ │
-│     └────────────────────────────────────────────────────────────────────────────────┘ │
-│                                                                                        │
-│ [2] CỬA KHẨU QUỐC TẾ (FOREIGN FUNCTION INTERFACE — FFI): LUẬT RUST VS LUẬT C          │
-│     Lãnh thổ Rust (Kiểm soát chặt)  ◄═════ CỬA KHẨU `extern "C"` ═════► Lãnh thổ C    │
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│      HÌNH TƯỢNG HÓA: TRẠM BIẾN ÁP CAO THẾ, CỬA KHẨU FFI & THANH TRA ĐỘT XUẤT MIRI        │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                          │
+│ [1] VỎ BỌC AN TOÀN (SAFE ABSTRACTION WRAPPER): TỦ ĐIỆN CÔNG NGHIỆP & CÔNG TẮC DÂN DỤNG   │
+│     ┌──────────────────────────────────────────────────────────────────────────────────┐ │
+│     │ BÊN NGOÀI (Safe Rust): Phích cắm chuẩn, cầu dao chống giật, trẻ em chạm vẫn OK   │ │
+│     ├──────────────────────────────────────────────────────────────────────────────────┤ │
+│     │ CỬA KHÓA KỸ THUẬT (unsafe { ... }): Chỉ kỹ sư kiểm tra đủ điều kiện mới mở       │ │
+│     │   • Lõi thanh đồng 220 kV (Raw Pointers *mut u8 / NonNull<u8> / alloc)           │ │
+│     │   • Quy tắc bất biến: Mọi vỏ bọc phải kín điện TRƯỚC khi trả điều khiển ra ngoài │ │
+│     └──────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                          │
+│ [2] CỬA KHẨU QUỐC TẾ (FOREIGN FUNCTION INTERFACE — FFI): LUẬT RUST VS LUẬT C             │
+│     Lãnh thổ Rust (Kiểm soát chặt)  ◄═════ CỬA KHẨU `extern "C"` ═════► Lãnh thổ C       │
 │       • Cân đo & đóng kiện chuẩn: `#[repr(C)]`, `#[repr(i32)]`, `CString` (`\0`)       │ │
-│       • Trạm kiểm tra biên giới : Kiểm tra null, kiểm tra độ dài, rào chắn panic      │ │
-│                                                                                        │
-│ [3] THANH TRA MẬT MIRI (STACKED BORROWS): THẺ NIÊM PHONG QUYỀN TRUY CẬP KHO HÀNG      │
-│     • Chồng thẻ niêm phong trên kiện hàng: [Chủ gốc] -> [Thẻ đọc #2] -> [Thẻ sửa #3] │
-│     • Hễ chủ gốc ký xuất kho sửa hàng -> Mọi thẻ đọc cũ lập tức BỊ HỦY HIỆU LỰC!      │
-│     • Nhân viên nào lén dùng thẻ cũ đã hủy -> Bị Miri bắt quả tang Undefined Behavior!│
-└────────────────────────────────────────────────────────────────────────────────────────┘
+│       • Trạm kiểm tra biên giới : Kiểm tra null, kiểm tra độ dài, rào chắn panic      │  │
+│                                                                                          │
+│ [3] THANH TRA MẬT MIRI (STACKED BORROWS): THẺ NIÊM PHONG QUYỀN TRUY CẬP KHO HÀNG         │
+│     • Chồng thẻ niêm phong trên kiện hàng: [Chủ gốc] -> [Thẻ đọc #2] -> [Thẻ sửa #3]     │
+│     • Hễ chủ gốc ký xuất kho sửa hàng -> Mọi thẻ đọc cũ lập tức BỊ HỦY HIỆU LỰC!         │
+│     • Nhân viên nào lén dùng thẻ cũ đã hủy -> Bị Miri bắt quả tang Undefined Behavior!   │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Trạm biến áp cao thế và công tắc dân dụng (`unsafe` vs Safe Wrapper)**: Hệ thống điện trong căn hộ của bạn giống hệt **Safe Rust**: mọi ổ cắm đều được bọc nhựa cách điện, có tiếp địa và aptomat tự ngắt khi quá tải, nên người dùng phổ thông bật tắt thoải mái mà không cần hiểu định luật Ohm. Nhưng sâu bên trong trạm biến áp ngoài phố, dòng điện phải chạy qua những thanh đồng trần mang điện áp hàng trăm kilovolt (**con trỏ thô và lời gọi cấp phát bộ nhớ trần**). Từ khóa `unsafe` giống như ổ khóa cánh cửa thép dẫn vào phòng cao thế: nó không làm biến mất nguy cơ giật điện, mà buộc người mở khóa phải đeo găng tay cách điện và ký cam kết an toàn (`// SAFETY: ...`). Một khi kỹ sư đấu nối xong, đóng tủ điện, kiểm tra vỏ bọc cách điện kín kẽ rồi mới đưa ra một chiếc công tắc bật tắt đơn giản bên ngoài (**Safe Abstraction Wrapper** như `Vec<T>`, `SafeRawBuffer`), mọi người dùng Safe Rust bên ngoài lại được bảo vệ tuyệt đối.
@@ -110,7 +110,7 @@ let p_raw: *mut i32 = &raw mut *r_mut;    │ p_raw: RawPtr (KHÔNG R/W!) │ [ 
                                           │   theo dõi vòng đời `p_raw`│   cho tới khi `p_raw` bị ghi đè!
 unsafe { *p_raw = 25; }                   │ Bắt buộc khối `unsafe`     │ Ghi qua #3 -> #3 vẫn sống
 *r_mut = 30;                              │ Hợp lệ tĩnh trên `r_mut`   │ Ghi qua #2 -> XÓA SẠCH #3 (`p_raw`)!
-// unsafe { *p_raw = 40; }                │ rustc KHÔNG BÁO LỖI!       │ ❌ UB! #3 ĐÃ BỊ XÓA KHỎI STACK!
+// unsafe { *p_raw = 40; }                │ rustc KHÔNG BÁO LỖI!       │ [X] UB! #3 ĐÃ BỊ XÓA KHỎI STACK!
 ```
 
 Nhìn vào hai dòng cuối cùng của sơ đồ trên, ta thấy điểm chết người nhất của con trỏ thô: câu lệnh `unsafe { *p_raw = 40; }` hoàn toàn vượt qua được trình biên dịch `rustc` mà không có một dòng cảnh báo nào, nhưng về mặt ngữ nghĩa bộ nhớ (và dưới con mắt của Miri), con trỏ `p_raw` đã mất hiệu lực vĩnh viễn ngay tại khoảnh khắc `*r_mut = 30;` thực thi!
@@ -176,10 +176,10 @@ Hãy quan sát sự khác biệt kích thước và vùng đệm giữa `PaddedH
 ```text
 [1] PaddedHeader (#[repr(C)], size = 12 byte, align = 4 byte -> lãng phí 5 byte đệm!)
 Byte:  0     1   2   3     4   5   6   7     8   9    10  11
-    ┌─────┬─────────────┬─────────────────┬─────────┬─────────┐
-    │ tag │   PADDING   │   payload_len   │  flags  │ PADDING │
-    │ u8  │  (3B rác!)  │       u32       │   u16   │(2B rác!)│
-    └─────┴─────────────┴─────────────────┴─────────┴─────────┘
+    ┌─────┬─────────────┬─────────────────┬─────────┬──────────┐
+    │ tag │   PADDING   │   payload_len   │  flags  │ PADDING  │
+    │ u8  │  (3B rác!)  │       u32       │   u16   │(2B rác!) │
+    └─────┴─────────────┴─────────────────┴─────────┴──────────┘
       ▲ offset 0          ▲ offset 4        ▲ offset 8
 
 [2] CompactHeader (#[repr(C)], sắp xếp lớn -> nhỏ: size = 8 byte, align = 4 byte!)

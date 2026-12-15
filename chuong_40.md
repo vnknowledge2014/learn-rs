@@ -27,30 +27,30 @@ Mục tiêu học tập của chương này:
 Để nắm chắc trực giác đằng sau bài toán chia tải đa luồng, ba kết cục của một lần gõ cửa TCP và vai trò của bộ điều tiết tốc độ trước khi đi vào từng byte giao thức, hãy quan sát mô hình tòa chung cư nhiều tầng và trạm kiểm soát giao thông dưới đây:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG HÓA: ĐỘI ĐIỀU TRA CHUNG CƯ & TRẠM THU PHÍ XÔ TOKEN                 │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│ [1] BA PHẢN ỨNG KHI GÕ CỬA CĂN HỘ (TCP CONNECT PROBE)                                    │
-│     ├─ Chủ nhà mở cửa chào ("Xin chào, tôi là SSH!") ──► SYN-ACK  ==> CỔNG MỞ (OPEN)     │
-│     ├─ Tiếng vọng ngay lập tức: "Nhà trống, đi đi!"  ──► RST      ==> CỔNG ĐÓNG (CLOSED) │
-│     └─ Im phăng phắc sau 200ms đứng gõ (lính gác chặn) ──► Timeout  ==> BỊ LỌC (FILTERED) │
-│                                                                                          │
-│ [2] CHIA LÔ TĨNH (CHUNKS) vs KÉO VIỆC ĐỘNG (ATOMIC WORK-PULLING)                         │
-│     Chia tĩnh 2 người:                                                                   │
-│       Người A: Tầng 1-500 (toàn cửa BỊ LỌC im lìm!) ──► kẹt 500 x 200ms = 100 giây!      │
-│       Người B: Tầng 501-1000 (toàn cửa ĐÓNG trả RST)──► xong trong 0.05 giây rồi ngồi chơi│
-│                                                                                          │
-│     Nhóm công nhân kéo việc qua Bảng số thứ tự (AtomicUsize::fetch_add):                 │
-│       Ai vừa gõ xong một cửa (dù nhanh 0.1ms hay chậm 200ms) lập tức bấm nút lấy số      │
-│       phòng kế tiếp từ bảng chung! Không ai ngồi chơi khi việc trên bảng vẫn còn.        │
-│       Gặp phòng MỞ -> gửi kết quả về trung tâm qua bộ đàm giới hạn (sync_channel).       │
-│                                                                                          │
-│ [3] TRẠM THU PHÍ XÔ TOKEN (TOKEN BUCKET RATE LIMITER)                                    │
-│     Nếu cả đội phóng xe ồ ạt vào cùng 1 ngõ cụt, chốt gác sập barie (IDS chặn / cạn      │
-│     cổng tạm TIME_WAIT). Mỗi lần chuẩn bị gõ cửa, công nhân lấy 1 thẻ từ Xô Token        │
-│     (hồi đều theo giây). Hết thẻ -> tự rời bàn thẻ ra đứng đợi bên ngoài, không ôm khóa! │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG HÓA: ĐỘI ĐIỀU TRA CHUNG CƯ & TRẠM THU PHÍ XÔ TOKEN                   │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                            │
+│ [1] BA PHẢN ỨNG KHI GÕ CỬA CĂN HỘ (TCP CONNECT PROBE)                                      │
+│     ├─ Chủ nhà mở cửa chào ("Xin chào, tôi là SSH!") ──► SYN-ACK  ==> CỔNG MỞ (OPEN)       │
+│     ├─ Tiếng vọng ngay lập tức: "Nhà trống, đi đi!"  ──► RST      ==> CỔNG ĐÓNG (CLOSED)   │
+│     └─ Im phăng phắc sau 200ms đứng gõ (lính gác chặn) ──► Timeout  ==> BỊ LỌC (FILTERED)  │
+│                                                                                            │
+│ [2] CHIA LÔ TĨNH (CHUNKS) vs KÉO VIỆC ĐỘNG (ATOMIC WORK-PULLING)                           │
+│     Chia tĩnh 2 người:                                                                     │
+│       Người A: Tầng 1-500 (toàn cửa BỊ LỌC im lìm!) ──► kẹt 500 x 200ms = 100 giây!        │
+│       Người B: Tầng 501-1000 (toàn cửa ĐÓNG trả RST)──► xong trong 0.05 giây rồi ngồi chơi │
+│                                                                                            │
+│     Nhóm công nhân kéo việc qua Bảng số thứ tự (AtomicUsize::fetch_add):                   │
+│       Ai vừa gõ xong một cửa (dù nhanh 0.1ms hay chậm 200ms) lập tức bấm nút lấy số        │
+│       phòng kế tiếp từ bảng chung! Không ai ngồi chơi khi việc trên bảng vẫn còn.          │
+│       Gặp phòng MỞ -> gửi kết quả về trung tâm qua bộ đàm giới hạn (sync_channel).         │
+│                                                                                            │
+│ [3] TRẠM THU PHÍ XÔ TOKEN (TOKEN BUCKET RATE LIMITER)                                      │
+│     Nếu cả đội phóng xe ồ ạt vào cùng 1 ngõ cụt, chốt gác sập barie (IDS chặn / cạn        │
+│     cổng tạm TIME_WAIT). Mỗi lần chuẩn bị gõ cửa, công nhân lấy 1 thẻ từ Xô Token          │
+│     (hồi đều theo giây). Hết thẻ -> tự rời bàn thẻ ra đứng đợi bên ngoài, không ôm khóa!   │
+└────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Tại sao phân biệt `Closed` và `Filtered` lại quan trọng đến vậy?** Trong hình tượng tòa chung cư, một căn hộ mở cửa (`Open`) báo hiệu có dịch vụ đang tiếp khách. Nhưng ngay cả khi không vào được, phản ứng *"Đóng sầm cửa tức thì"* (`RST` — `Closed`) vẫn khác một trời một vực so với *"Im lặng không hồi âm"* (`Timeout` — `Filtered`). Nếu cả tòa nhà im lặng trên `999` phòng nhưng riêng phòng `443` đóng sầm cửa hoặc mở ra, bạn lập tức biết chính xác tòa nhà đang có tường lửa chặn `999` cổng kia và chỉ mở khe hở cho cổng `443`. Ngược lại, nếu gộp chung cả `Closed` và `Filtered` vào một biến `bool` duy nhất (`is_open = false`), toàn bộ thông tin trinh sát quý giá về cấu trúc tường lửa và khả năng sống của máy đích bị vứt bỏ hoàn toàn.
@@ -113,7 +113,7 @@ match TcpStream::connect_timeout(...) {   │                             │
   Ok(mut stream) => {                     │ stream: [R W O]             │ Kernel cấp fd #7 (OPEN)
     let banner = grab_banner(&mut stream) │ stream: [- W -] (mượn `&mut`)│ Đọc/ghi trên fd #7
     drop(stream);                         │ stream: [- - -] (MOVED!)    │ RAII Drop -> close(7)!
-    // stream.read(...) ở đây -> E0382!   │ ❌ KHÔNG THỂ TÁI SỬ DỤNG!   │ fd #7 đã trả về OS ngay!
+    // stream.read(...) ở đây -> E0382!   │ [X] KHÔNG THỂ TÁI SỬ DỤNG!   │ fd #7 đã trả về OS ngay!
   }                                       │                             │
   Err(err) => { ... }                     │ (không có stream tồn tại)   │ fd tạm tự đóng bên trong
 }                                         │                             │

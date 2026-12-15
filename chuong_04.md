@@ -20,16 +20,16 @@ Mục tiêu học tập của chương này:
 Hãy liên kết bốn cấu trúc điều khiển dòng chảy với một **trung tâm điều hành phóng tàu vũ trụ tự động** — nơi mọi quyết định phải rõ ràng, có ngưỡng an toàn và không được phép mơ hồ:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                 TRẠM ĐIỀU HÀNH PHÓNG TÊN LỬA & 4 MÔ HÌNH DÒNG CHẢY               │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│    CỔNG KIỂM SOÁT (`if`)│     MÁY BƠM ÁP SUẤT (`loop`)  │   BĂNG CHUYỀN (`for`)  │
-│                         │                               │                        │
-│ - Điều kiện PHẢI là     │ - Bơm từng nhịp không dừng    │ - Lấy từng phần tử có  │
-│   Đúng/Sai rõ (`bool`)  │   cho tới khi khóa ngưỡng     │   thực trên danh sách  │
-│ - Nhánh Đúng và Sai trả │ - Thoát và MANG GIÁ TRỊ ÁP    │ - Không bao giờ bước   │
-│   về CÙNG kiểu kết quả  │   SUẤT về (`break psi;`)    │   hụt ra ngoài mảng    │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                 TRẠM ĐIỀU HÀNH PHÓNG TÊN LỬA & 4 MÔ HÌNH DÒNG CHẢY                │
+├───────────────────────────────────────────────────────────────────────────────────┤
+│    CỔNG KIỂM SOÁT (`if`) │     MÁY BƠM ÁP SUẤT (`loop`)  │   BĂNG CHUYỀN (`for`)  │
+│                          │                               │                        │
+│ - Điều kiện PHẢI là      │ - Bơm từng nhịp không dừng    │ - Lấy từng phần tử có  │
+│   Đúng/Sai rõ (`bool`)   │   cho tới khi khóa ngưỡng     │   thực trên danh sách  │
+│ - Nhánh Đúng và Sai trả  │ - Thoát và MANG GIÁ TRỊ ÁP    │ - Không bao giờ bước   │
+│   về CÙNG kiểu kết quả   │   SUẤT về (`break psi;`)      │   hụt ra ngoài mảng    │
+└──────────────────────────┴───────────────────────────────┴────────────────────────┘
 ```
 
 - **Đèn báo `if / else` là công tắc hai cực bắt buộc**: Trung tâm điều khiển không chấp nhận tín hiệu *"hơi đúng"* (`"0"` hay `42`). Cảm biến phải trả về đúng hoặc sai (`bool`). Hơn nữa, nếu rẽ nhánh chọn báo cáo cho màn hình trưởng trạm, cả nhánh thuận lẫn nhánh ngược đều phải xuất ra cùng một định dạng báo cáo (cùng kiểu dữ liệu).

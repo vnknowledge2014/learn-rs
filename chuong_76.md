@@ -30,40 +30,40 @@ Mục tiêu học tập của chương này:
 Trước khi mổ xẻ từng byte trong khung nhị phân hay từng nhánh khớp lệnh bên trong `Replayer::run`, hãy gắn cả năm cơ chế cốt lõi của phục dựng phiên vào năm hình ảnh đời thực để thấy vì sao mọi chi tiết kỹ thuật trong chương này đều bắt nguồn từ một đòi hỏi vật lý hiển nhiên:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG HÓA: HỘP ĐEN · BẢNG TỶ SỐ SÂN VẬN ĐỘNG · BƯU ĐIỆN TRỄ CHUYẾN · SỔ THỦ QUỸ    │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                               │
-│  [1] GHI PHIÊN (`SessionRecorder`) = HỘP ĐEN MÁY BAY KHÔNG CẦN HIỂU NỘI DUNG TỪNG CẢM BIẾN   │
-│      Luồng byte thô:  [4B độ dài = 30][8B ts_ns][22B thân] [4B độ dài = 17][8B ts_ns][9B] ... │
-│      • Nhờ tiền tố độ dài 4 byte đứng đầu mỗi khung, đầu đọc không cần hiểu định dạng thân   │
-│        vẫn nhảy bước chính xác sang khung kế tiếp (`i += 4 + length`).                        │
-│      • Nếu máy chủ mất điện làm ghi dở 3 byte cuối cùng: đầu đọc lịch sự trả về               │
-│        `Err(ReadError::TruncatedFrame)` chứ KHÔNG làm sập cả phòng phân tích tai nạn!         │
-│                                                                                               │
-│  [2] ĐỒNG HỒ ẢO (`VirtualClock`) vs ĐỒNG HỒ TƯỜNG (`ReplaySpeed`)                           │
-│      • Bạn xem lại băng ghi hình một trận bóng đá dài 90 phút với tốc độ tua nhanh ×10:       │
-│        - Bảng tỷ số TRÊN MÀN ẢNH vẫn chỉ phút `45:00` lúc nghỉ giải lao (Thời gian ảo = 90p). │
-│        - Đồng hồ ĐEO TAY CỦA BẠN chỉ mới trôi qua `9` phút (Thời gian tường = 9p).            │
-│      • Cầu thủ trên sân (Chiến lược) TUYỆT ĐỐI CẤM nhìn ra ngoài sân hỏi giờ đồng hồ đeo tay  │
-│        của khán giả (`Instant::now()`). Họ chỉ được phép đọc bảng tỷ số `&VirtualClock`!      │
-│                                                                                               │
-│  [3] ĐỘ TRỄ & HÀNG ĐỢI (`LatencyModel` + `queue_ahead`) = GỬI THƯ QUA BƯU ĐIỆN               │
-│      • 09:00:00.000: Bạn đọc báo thấy bánh mì giảm giá, lập tức viết đơn đặt mua (`t_decide`).│
-│      • 09:00:00.013: Bưu tá mới giao phong bì tới quầy bánh (`arrives_at_venue_nanos`).       │
-│      • Vị trí xếp hàng của bạn (`queue_ahead`) được CHỐT lúc bưu tá đặt thư lên quầy, KHÔNG  │
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG HÓA: HỘP ĐEN · BẢNG TỶ SỐ SÂN VẬN ĐỘNG · BƯU ĐIỆN TRỄ CHUYẾN · SỔ THỦ QUỸ       │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                                │
+│  [1] GHI PHIÊN (`SessionRecorder`) = HỘP ĐEN MÁY BAY KHÔNG CẦN HIỂU NỘI DUNG TỪNG CẢM BIẾN     │
+│      Luồng byte thô:  [4B độ dài = 30][8B ts_ns][22B thân] [4B độ dài = 17][8B ts_ns][9B] ...  │
+│      • Nhờ tiền tố độ dài 4 byte đứng đầu mỗi khung, đầu đọc không cần hiểu định dạng thân     │
+│        vẫn nhảy bước chính xác sang khung kế tiếp (`i += 4 + length`).                         │
+│      • Nếu máy chủ mất điện làm ghi dở 3 byte cuối cùng: đầu đọc lịch sự trả về                │
+│        `Err(ReadError::TruncatedFrame)` chứ KHÔNG làm sập cả phòng phân tích tai nạn!          │
+│                                                                                                │
+│  [2] ĐỒNG HỒ ẢO (`VirtualClock`) vs ĐỒNG HỒ TƯỜNG (`ReplaySpeed`)                              │
+│      • Bạn xem lại băng ghi hình một trận bóng đá dài 90 phút với tốc độ tua nhanh ×10:        │
+│        - Bảng tỷ số TRÊN MÀN ẢNH vẫn chỉ phút `45:00` lúc nghỉ giải lao (Thời gian ảo = 90p).  │
+│        - Đồng hồ ĐEO TAY CỦA BẠN chỉ mới trôi qua `9` phút (Thời gian tường = 9p).             │
+│      • Cầu thủ trên sân (Chiến lược) TUYỆT ĐỐI CẤM nhìn ra ngoài sân hỏi giờ đồng hồ đeo tay   │
+│        của khán giả (`Instant::now()`). Họ chỉ được phép đọc bảng tỷ số `&VirtualClock`!       │
+│                                                                                                │
+│  [3] ĐỘ TRỄ & HÀNG ĐỢI (`LatencyModel` + `queue_ahead`) = GỬI THƯ QUA BƯU ĐIỆN                 │
+│      • 09:00:00.000: Bạn đọc báo thấy bánh mì giảm giá, lập tức viết đơn đặt mua (`t_decide`). │
+│      • 09:00:00.013: Bưu tá mới giao phong bì tới quầy bánh (`arrives_at_venue_nanos`).        │
+│      • Vị trí xếp hàng của bạn (`queue_ahead`) được CHỐT lúc bưu tá đặt thư lên quầy, KHÔNG    │
 │        phải lúc bạn ngồi ở nhà ký tên — bởi vì trong `13 µs` đó đã có 400 người khác đứng vào! │
-│                                                                                               │
-│  [4] PHƠI BÀY TỒN KHO (`ManagedMaker`) = KÝ SÉC CHỜ THANH TOÁN ĐỀU LÀ NỢ TIỀM TÀNG           │
-│      • Tài khoản ngân hàng đang có `0` đồng (`pos.quantity == 0`).                            │
+│                                                                                                │
+│  [4] PHƠI BÀY TỒN KHO (`ManagedMaker`) = KÝ SÉC CHỜ THANH TOÁN ĐỀU LÀ NỢ TIỀM TÀNG             │
+│      • Tài khoản ngân hàng đang có `0` đồng (`pos.quantity == 0`).                             │
 │      • Bạn viết 10 tờ séc cam kết mua mỗi tờ 100 đồng gửi đi (`resting_bid = 1.000`).          │
-│      • Chỉ nhìn số dư hiện tại `0` để viết tiếp tờ thứ 11 là tự sát: khi cả 10 tờ cùng được │
-│        người bán đem đi rút tiền một lúc, tài khoản lập tức vọt nợ lên `-1.000` (vượt trần!). │
-│                                                                                               │
-│  [5] TÍNH TẤT ĐỊNH (`BTreeMap` vs `HashMap`) = TỦ HỒ SƠ ĐÁNH SỐ THỨ TỰ vs RỔ BỐC THĂM MÙ    │
-│      • `HashMap` trong Rust xáo hạt giống băm mỗi lần chạy → thứ tự rút lệnh khác nhau → hỏng │
-│        tái lập! `BTreeMap` luôn giữ khóa tăng dần cố định → chạy lại 1.000 lần ra 1 kết quả.  │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+│      • Chỉ nhìn số dư hiện tại `0` để viết tiếp tờ thứ 11 là tự sát: khi cả 10 tờ cùng được    │
+│        người bán đem đi rút tiền một lúc, tài khoản lập tức vọt nợ lên `-1.000` (vượt trần!).  │
+│                                                                                                │
+│  [5] TÍNH TẤT ĐỊNH (`BTreeMap` vs `HashMap`) = TỦ HỒ SƠ ĐÁNH SỐ THỨ TỰ vs RỔ BỐC THĂM MÙ       │
+│      • `HashMap` trong Rust xáo hạt giống băm mỗi lần chạy → thứ tự rút lệnh khác nhau → hỏng  │
+│        tái lập! `BTreeMap` luôn giữ khóa tăng dần cố định → chạy lại 1.000 lần ra 1 kết quả.   │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sợi chỉ đỏ nối liền cả năm hình tượng trên rất rõ ràng: **bộ phát lại không phải là một trình duyệt đồ họa chiếu lại quá khứ cho vui mắt; nó là một cỗ máy toán học thuần túy (`pure function`) biến một lát cắt bất biến `&[RecordedFrame]` thành một kết quả `ReplayResult` tái lập tuyệt đối từng bit**. Bất kỳ rò rỉ nào từ thế giới bên ngoài — đồng hồ tường, bộ sinh số ngẫu nhiên chưa gieo hạt, thứ tự băm ngẫu nhiên của bảng băm, hay giả định lệnh không mất thời gian bay — đều phá vỡ tính chân thực hoặc tính tái lập của phòng thí nghiệm này.
@@ -100,10 +100,10 @@ BỐ CỤC BỘ NHỚ `SessionRecorder` & BỐN LỚP PHÒNG THỦ `read_back()`
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   STACK (`SessionRecorder`: 48 B)          HEAP (`content: Vec<u8>` — 34 B cho khung AddOrder)
-  ┌──────────────────────────────┐        ┌─────────┬─────────────────┬──┬────────┬──┬────────┬────┐
-  │ content: (ptr | len | cap)   ├───────►│ length  │ timestamp_nanos │'A'│  id    │'B'│ price  │qty │
-  │ num_frames: u64              │        │ 4 B BE  │     8 B BE      │1B│  8 B   │1B│  8 B   │4 B │
-  │ first_timestamp: Option<u64> │        └─────────┴─────────────────┴──┴────────┴──┴────────┴────┘
+  ┌──────────────────────────────┐        ┌─────────┬─────────────────┬────┬────────┬────┬────────┬────┐
+  │ content: (ptr | len | cap)   ├───────►│ length  │ timestamp_nanos │'A' │  id    │'B' │ price  │qty │
+  │ num_frames: u64              │        │ 4 B BE  │     8 B BE      │1B  │  8 B   │1B  │  8 B   │4 B │
+  │ first_timestamp: Option<u64> │        └─────────┴─────────────────┴────┴────────┴────┴────────┴────┘
   │ last_timestamp: u64          │        ▲         ▲                 ▲                             ▲
   └──────────────────────────────┘        i       i + 4            i + 12                   i + 4 + length
                                           │         │                 │                             │

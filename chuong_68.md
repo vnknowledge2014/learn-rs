@@ -32,49 +32,49 @@ Mục tiêu học tập của chương này:
 Hãy hình dung toàn bộ kiến trúc một game engine hiện đại qua ba ẩn dụ cơ khí – vận hành ngoài đời thực: **nhịp tim vật lý tách khỏi máy quay phim**, **cách đẩy xích đu không làm nổ biên độ**, và **bảng tính Excel thay thế tủ hồ sơ nhân viên**.
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│        HÌNH TƯỢNG: NHỊP TIM VẬT LÝ, CÚ ĐẨY XÍCH ĐU & BẢNG TÍNH ECS HƯỚNG DỮ LIỆU              │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│  1. VÒNG LẶP BƯỚC CỐ ĐỊNH = LÀM PHIM HOẠT HÌNH VỚI ĐỒNG HỒ BẤM GIỜ & ĐÈN CHIẾU ĐỘC LẬP        │
-│                                                                                               │
-│  ❌ CÁCH SAI: "máy quay chụp được bao nhiêu khung hình thì đẩy nhân vật bấy nhiêu lần"        │
-│     • Máy mạnh 240 fps: mỗi bước nhỏ xíu, lực ma sát và nhảy tích lũy khác → nhảy cao 3 mét!  │
-│     • Máy yếu   30 fps: bước nhảy quá dài → nhân vật lọt thẳng XUYÊN QUA SÀN TRƯỚC KHI CHECK! │
-│     → Cùng một trò chơi, hai bộ luật vật lý khác nhau tùy túi tiền người chơi.                 │
-│                                                                                               │
-│  ✅ CÁCH ĐÚNG: TÁCH ĐỒNG HỒ VẬT LÝ (NHỊP TIM 60 Hz) KHỎI ĐỒNG HỒ HIỂN THỊ (30 / 144 / 240 Hz) │
-│     • Vật lý: LUÔN chạy đúng 60 nhịp/giây, mỗi nhịp đúng `1/60` giây, không hơn không kém.    │
-│     • Màn hình: vẽ nhanh chậm tùy phần cứng; giữa hai nhịp vật lý thì NỘI SUY (`lerp_factor`).│
-│     ┌──────── 1 khung hình trên màn hình 144 Hz (6,94 ms) ────────┐                           │
-│     │  nội suy vị trí giữa trạng thái cũ & mới (0 bước vật lý)   │                           │
-│     │  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │                           │
-│     └─────────────────────────────────────────────────────────────┘                           │
-│     ⚠ "XOẮN ỐC TỬ THẦN": Máy treo 2 giây → nợ 120 bước vật lý → nếu chạy bù hết 120 bước thì  │
-│       khung sau mất thêm 4 giây → nợ 240 bước → TREO CỨNG!                                    │
-│       Giải pháp: Đặt trần `max_steps_per_frame = 5` và CẮT SẠCH phần nợ dư (`dropped = true`).│
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│  2. HAI BỘ TÍCH PHÂN EULER = HAI CÁCH ĐẨY XÍCH ĐU TRÊN SÂN CHƠI                               │
-│                                                                                               │
-│  • Euler tường minh: Nhìn vận tốc CŨ để dời người đi một đoạn, RỒI mới cộng lực đẩy vào tay.  │
-│    Khi xích đu quay tròn, vận tốc tiếp tuyến luôn đẩy lệch ra ngoài vòng tròn → bán kính phình │
-│    ra từng chút một, lâu dần xích đu BƠM NĂNG LƯỢNG bay vút khỏi khung!                       │
-│  • Euler nửa ẩn (Symplectic): Đẩy lực để cập nhật vận tốc MỚI TRƯỚC, rồi mới dùng vận tốc MỚI │
-│    để bước đi → hai bước lệch hướng tự triệt tiêu lẫn nhau quanh quỹ đạo đúng!                │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│  3. ECS = TỪ "TỦ HỒ SƠ NHÂN VIÊN RỜI RẠC" SANG "BẢNG TÍNH EXCEL THEO CỘT"                     │
-│                                                                                               │
-│  ❌ KẾ THỪA OOP (cách cũ): Mỗi vật thể là một tập hồ sơ dày đặt ở một ngăn kéo ngẫu nhiên:    │
-│     `class QuáiVật extends SinhVật extends VậtThểDiĐộng extends ĐốiTượngGame`                 │
-│     Muốn cộng vị trí cho 10.000 quái? Phải chạy tới 10.000 ngăn kéo khác nhau (trượt cache!). │
-│     Rồi ngày mai đạo diễn bảo: "Tạo cái Rương biết bay". Rương có kế thừa `SinhVật` không?!  │
-│                                                                                               │
-│  ✅ ECS (cách mới): Thực thể chỉ là SỐ THỨ TỰ DÒNG; mỗi thuộc tính là một CỘT MẢNG LIÊN TỤC! │
-│     Thực thể (ID) :   0      1      2      3      4                                           │
-│     position      : [Vec2] [Vec2] [Vec2] [Vec2] [Vec2]  ← 8 Vec2 vừa khít 1 cache line 64 B!  │
-│     velocity      : [Vec2] [Vec2]   —    [Vec2]   —                                           │
-│     health        : [i32]    —    [i32]  [i32]  [i32]                                         │
-│     "Rương biết bay" = gán ID mới + cột `position` + cột `velocity`, không cột `health`. Xong!│
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│        HÌNH TƯỢNG: NHỊP TIM VẬT LÝ, CÚ ĐẨY XÍCH ĐU & BẢNG TÍNH ECS HƯỚNG DỮ LIỆU                │
+├─────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  1. VÒNG LẶP BƯỚC CỐ ĐỊNH = LÀM PHIM HOẠT HÌNH VỚI ĐỒNG HỒ BẤM GIỜ & ĐÈN CHIẾU ĐỘC LẬP          │
+│                                                                                                 │
+│  [X] CÁCH SAI: "máy quay chụp được bao nhiêu khung hình thì đẩy nhân vật bấy nhiêu lần"         │
+│     • Máy mạnh 240 fps: mỗi bước nhỏ xíu, lực ma sát và nhảy tích lũy khác → nhảy cao 3 mét!    │
+│     • Máy yếu   30 fps: bước nhảy quá dài → nhân vật lọt thẳng XUYÊN QUA SÀN TRƯỚC KHI CHECK!   │
+│     → Cùng một trò chơi, hai bộ luật vật lý khác nhau tùy túi tiền người chơi.                  │
+│                                                                                                 │
+│  [OK] CÁCH ĐÚNG: TÁCH ĐỒNG HỒ VẬT LÝ (NHỊP TIM 60 Hz) KHỎI ĐỒNG HỒ HIỂN THỊ (30 / 144 / 240 Hz) │
+│     • Vật lý: LUÔN chạy đúng 60 nhịp/giây, mỗi nhịp đúng `1/60` giây, không hơn không kém.      │
+│     • Màn hình: vẽ nhanh chậm tùy phần cứng; giữa hai nhịp vật lý thì NỘI SUY (`lerp_factor`).  │
+│     ┌──────── 1 khung hình trên màn hình 144 Hz (6,94 ms) ────────┐                             │
+│     │  nội suy vị trí giữa trạng thái cũ & mới (0 bước vật lý)    │                             │
+│     │  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │                             │
+│     └─────────────────────────────────────────────────────────────┘                             │
+│     [!] "XOẮN ỐC TỬ THẦN": Máy treo 2 giây → nợ 120 bước vật lý → nếu chạy bù hết 120 bước thì  │
+│       khung sau mất thêm 4 giây → nợ 240 bước → TREO CỨNG!                                      │
+│       Giải pháp: Đặt trần `max_steps_per_frame = 5` và CẮT SẠCH phần nợ dư (`dropped = true`).  │
+├─────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  2. HAI BỘ TÍCH PHÂN EULER = HAI CÁCH ĐẨY XÍCH ĐU TRÊN SÂN CHƠI                                 │
+│                                                                                                 │
+│  • Euler tường minh: Nhìn vận tốc CŨ để dời người đi một đoạn, RỒI mới cộng lực đẩy vào tay.    │
+│    Khi xích đu quay tròn, vận tốc tiếp tuyến luôn đẩy lệch ra ngoài vòng tròn → bán kính phình  │
+│    ra từng chút một, lâu dần xích đu BƠM NĂNG LƯỢNG bay vút khỏi khung!                         │
+│  • Euler nửa ẩn (Symplectic): Đẩy lực để cập nhật vận tốc MỚI TRƯỚC, rồi mới dùng vận tốc MỚI   │
+│    để bước đi → hai bước lệch hướng tự triệt tiêu lẫn nhau quanh quỹ đạo đúng!                  │
+├─────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  3. ECS = TỪ "TỦ HỒ SƠ NHÂN VIÊN RỜI RẠC" SANG "BẢNG TÍNH EXCEL THEO CỘT"                       │
+│                                                                                                 │
+│  [X] KẾ THỪA OOP (cách cũ): Mỗi vật thể là một tập hồ sơ dày đặt ở một ngăn kéo ngẫu nhiên:     │
+│     `class QuáiVật extends SinhVật extends VậtThểDiĐộng extends ĐốiTượngGame`                   │
+│     Muốn cộng vị trí cho 10.000 quái? Phải chạy tới 10.000 ngăn kéo khác nhau (trượt cache!).   │
+│     Rồi ngày mai đạo diễn bảo: "Tạo cái Rương biết bay". Rương có kế thừa `SinhVật` không?!     │
+│                                                                                                 │
+│  [OK] ECS (cách mới): Thực thể chỉ là SỐ THỨ TỰ DÒNG; mỗi thuộc tính là một CỘT MẢNG LIÊN TỤC!  │
+│     Thực thể (ID) :   0      1      2      3      4                                             │
+│     position      : [Vec2] [Vec2] [Vec2] [Vec2] [Vec2]  ← 8 Vec2 vừa khít 1 cache line 64 B!    │
+│     velocity      : [Vec2] [Vec2]   —    [Vec2]   —                                             │
+│     health        : [i32]    —    [i32]  [i32]  [i32]                                           │
+│     "Rương biết bay" = gán ID mới + cột `position` + cột `velocity`, không cột `health`. Xong!  │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sức mạnh của bộ ba hình tượng này nằm ở tính thống nhất phần cứng: khi tách được *thời gian mô phỏng* khỏi *tần số vẽ màn hình*, chọn được *bộ tích phân bảo toàn năng lượng*, và xếp dữ liệu thành *cột phẳng thân thiện với bộ nhớ đệm*, bạn đã giải quyết xong bốn trong năm nguyên nhân gốc rễ làm sụp đổ các engine game tự viết. Phần còn lại là dùng hình học va chạm và cấu trúc phân hoạch không gian để giữ chi phí tính toán ở mức gần tuyến tính khi thế giới phình to lên hàng nghìn thực thể.

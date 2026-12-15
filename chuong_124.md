@@ -68,34 +68,34 @@ Mục tiêu học tập:
 Để nắm bắt mối liên kết chặt chẽ giữa năm mô-đun của `ch124`, hãy hình dung toàn bộ `AgentHarness` như **Trung tâm Kiểm soát Xuất xưởng & Cổng Hải quan Hàng không (`Production Flight & Cargo Terminal`)**. Một hãng vận tải chuyên nghiệp không bao giờ cho máy bay cất cánh chỉ vì động cơ nổ máy được trong xưởng thử nghiệm; mỗi chuyến bay thương mại đều phải đi qua năm trạm kiểm soát nối tiếp nhau:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│  TRUNG TÂM KIỂM SOÁT XUẤT XƯỞNG HÀNG KHÔNG = HỆ THỐNG `AgentHarness` CAPSTONE IV              │
-│                                                                                               │
-│  ① SỔ KHUÔN TEM CÓ ĐÁNH SỐ (`PromptRegistry`)                                                 │
-│     • Thẻ lên tàu mẫu v2 cần đủ `{gate}` và `{seat}`. Quên điền `{seat}` ──► CHẶN TẠI QUẦY!  │
-│     • Nếu mẫu v2 phát hiện lỗi in ấn ──► Gạt cần `rollback` về ngay mẫu v1 đã kiểm chứng.     │
-│                                                                                               │
-│  ② KHO LƯU TRỮ DÁN NHÃN CHUẨN HÓA (`RequestCache` + `CacheKey::canonical`)                    │
-│     • Hai kiện hàng cùng nội dung nhưng liệt kê công cụ `[b, a]` vs `[a, b]`:                 │
-│       Hệ thống xếp lại bảng chữ cái `[a, b]` rồi băm FNV-1a ──► TRÙNG NGĂN KHO (Cache Hit!).  │
-│     • Vừa nâng khuôn tem từ `v1` lên `v2`? Nhãn mới mang `pv=2` ──► TỰ BỎ QUA HÀNG CŨ `pv=1`! │
-│     • Kho đầy `max_entries`? Đẩy đúng thùng có số thứ tự nhập `seq` nhỏ nhất ra ngoài.        │
-│                                                                                               │
-│  ③ CỔNG HẢI QUAN SOI BẢN KÊ KHAI MIỄN PHÍ (`McpToolServer` + `inspect_tools`)                 │
-│     • `initialize` + `tools/list` giống việc đọc bảng kê khai hải quan trên màn hình:         │
-│       Biết rõ tàu có 3 cần cẩu nào và cần giấy tờ gì mà KHÔNG cần nổ động cơ phản lực (0 token)│
-│     • Gửi sai tên lệnh (`-32601`), thiếu tham số (`-32602`), hay cần cẩu kẹt (`-32603`):      │
-│       Phân loại lỗi minh bạch ngay tại cổng giao thức JSON-RPC 2.0.                           │
-│                                                                                               │
-│  ④ ĐỒNG HỒ CƯỚC PHÍ VI-XU & CẦU DAO ĐIỆN (`CostTracker` + `MicroUsd(u64)`)                    │
-│     • Tính cước tới từng phần triệu USD (1 xu = 10.000 micro-USD) để sổ sách khớp từng xu.    │
-│     • Trước khi trừ quỹ `total_spent`, cầu dao cộng thử `projected = spent + cost`:           │
-│       Nếu vượt hạn mức ──► NGẮT MẠCH TRƯỚC KHI RÚT TIỀN, đồng thời hủy lưu thùng hàng vào kho! │
-│                                                                                               │
-│  ⑤ BẢNG 7 ĐÈN XANH TRƯỚC GIỜ LĂN BÁNH (`ProductionReadinessReport`)                           │
-│     • Ngân sách > 0? Cache bật? Số bước 1..=32? Có phi công duyệt HITL? Hộp đen tracing bật?  │
-│       Prompt đã ghim? Công cụ MCP đã kiểm kê? Phải sáng đủ 7/7 đèn mới bật cờ `ready_for_prod`│
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  TRUNG TÂM KIỂM SOÁT XUẤT XƯỞNG HÀNG KHÔNG = HỆ THỐNG `AgentHarness` CAPSTONE IV                │
+│                                                                                                 │
+│  ① SỔ KHUÔN TEM CÓ ĐÁNH SỐ (`PromptRegistry`)                                                   │
+│     • Thẻ lên tàu mẫu v2 cần đủ `{gate}` và `{seat}`. Quên điền `{seat}` ──► CHẶN TẠI QUẦY!     │
+│     • Nếu mẫu v2 phát hiện lỗi in ấn ──► Gạt cần `rollback` về ngay mẫu v1 đã kiểm chứng.       │
+│                                                                                                 │
+│  ② KHO LƯU TRỮ DÁN NHÃN CHUẨN HÓA (`RequestCache` + `CacheKey::canonical`)                      │
+│     • Hai kiện hàng cùng nội dung nhưng liệt kê công cụ `[b, a]` vs `[a, b]`:                   │
+│       Hệ thống xếp lại bảng chữ cái `[a, b]` rồi băm FNV-1a ──► TRÙNG NGĂN KHO (Cache Hit!).    │
+│     • Vừa nâng khuôn tem từ `v1` lên `v2`? Nhãn mới mang `pv=2` ──► TỰ BỎ QUA HÀNG CŨ `pv=1`!   │
+│     • Kho đầy `max_entries`? Đẩy đúng thùng có số thứ tự nhập `seq` nhỏ nhất ra ngoài.          │
+│                                                                                                 │
+│  ③ CỔNG HẢI QUAN SOI BẢN KÊ KHAI MIỄN PHÍ (`McpToolServer` + `inspect_tools`)                   │
+│     • `initialize` + `tools/list` giống việc đọc bảng kê khai hải quan trên màn hình:           │
+│       Biết rõ tàu có 3 cần cẩu nào và cần giấy tờ gì mà KHÔNG cần nổ động cơ phản lực (0 token) │
+│     • Gửi sai tên lệnh (`-32601`), thiếu tham số (`-32602`), hay cần cẩu kẹt (`-32603`):        │
+│       Phân loại lỗi minh bạch ngay tại cổng giao thức JSON-RPC 2.0.                             │
+│                                                                                                 │
+│  ④ ĐỒNG HỒ CƯỚC PHÍ VI-XU & CẦU DAO ĐIỆN (`CostTracker` + `MicroUsd(u64)`)                      │
+│     • Tính cước tới từng phần triệu USD (1 xu = 10.000 micro-USD) để sổ sách khớp từng xu.      │
+│     • Trước khi trừ quỹ `total_spent`, cầu dao cộng thử `projected = spent + cost`:             │
+│       Nếu vượt hạn mức ──► NGẮT MẠCH TRƯỚC KHI RÚT TIỀN, đồng thời hủy lưu thùng hàng vào kho!  │
+│                                                                                                 │
+│  ⑤ BẢNG 7 ĐÈN XANH TRƯỚC GIỜ LĂN BÁNH (`ProductionReadinessReport`)                             │
+│     • Ngân sách > 0? Cache bật? Số bước 1..=32? Có phi công duyệt HITL? Hộp đen tracing bật?    │
+│       Prompt đã ghim? Công cụ MCP đã kiểm kê? Phải sáng đủ 7/7 đèn mới bật cờ `ready_for_prod`  │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Năm hình ảnh trên hé lộ triết lý cốt lõi của Capstone IV: **hệ thống sản xuất không dựa vào hy vọng rằng mô hình ngôn ngữ sẽ cư xử ngoan ngoãn**. Thay vào đó, mỗi ranh giới — từ biến giữ chỗ trên văn bản, đồng hồ đếm chi phí vi-xu, nhãn khóa bộ đệm, hợp đồng thông điệp công cụ cho tới bảng đèn xanh khởi động — đều được khóa bằng kiểu dữ liệu tường minh và quy tắc từ chối sớm (*fail-fast*).

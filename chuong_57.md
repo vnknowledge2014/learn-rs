@@ -29,34 +29,34 @@ Mục tiêu học tập của chương này:
 Hãy hình dung ứng dụng web của bạn như một **trụ sở đại sứ quán có kho lưu trữ hồ sơ mật và đội ngũ giao liên nội bộ**. Mọi yêu cầu từ công dân bên ngoài gửi vào quầy tiếp tân đều phải đi qua một cửa kính chống đạn gọi là **ranh giới tin cậy** (*Trust Boundary*). Sáu lớp lỗ hổng web kinh điển trong chương chính là sáu cách kẻ gian đánh lừa nhân viên trực quầy để phá vỡ ranh giới này:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│           HÌNH TƯỢNG ĐỜI SỐNG: TRỤ SỞ ĐẠI SỨ QUÁN & 6 CÁCH VƯỢT RANH GIỚI TIN CẬY        │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│  1. SQL INJECTION  = Khách điền vào phiếu xin tra cứu tên: "An' HOẶC MỞ TOÀN BỘ TỦ!"    │
-│                      Thư ký đọc liền một mạch cả tên lẫn mệnh lệnh cho thủ kho làm theo. │
-│                      → Sửa: Tách phiếu làm 2 ngăn rời — Ngăn Lệnh cố định, Ngăn Giá Trị. │
-│                                                                                          │
-│  2. XSS            = Khách viết lời bình lên bảng tin bằng mực tàng hình chứa mệnh lệnh. │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│           HÌNH TƯỢNG ĐỜI SỐNG: TRỤ SỞ ĐẠI SỨ QUÁN & 6 CÁCH VƯỢT RANH GIỚI TIN CẬY         │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│  1. SQL INJECTION  = Khách điền vào phiếu xin tra cứu tên: "An' HOẶC MỞ TOÀN BỘ TỦ!"      │
+│                      Thư ký đọc liền một mạch cả tên lẫn mệnh lệnh cho thủ kho làm theo.  │
+│                      → Sửa: Tách phiếu làm 2 ngăn rời — Ngăn Lệnh cố định, Ngăn Giá Trị.  │
+│                                                                                           │
+│  2. XSS            = Khách viết lời bình lên bảng tin bằng mực tàng hình chứa mệnh lệnh.  │
 │                      Ai tới đọc bảng tin đều vô tình thực hiện lệnh lấy trộm chìa khóa.   │
-│                      → Sửa: Đóng dấu niêm phong văn bản thường ("chỉ chữ, cấm lệnh").    │
-│                                                                                          │
-│  3. IDOR (BOLA)    = Khách cầm vé tủ số 100 nhưng điền tay thành số 101 rồi nhận hồ sơ!  │
-│                      Nhân viên chỉ kiểm tra tủ 101 có tồn tại mà quên đối chiếu tên chủ. │
-│                      → Sửa: Muốn mở khóa tủ BẮT BUỘC kẹp thẻ căn cước + mã công ty.    │
-│                                                                                          │
-│  4. SSRF           = Nhờ nhân viên nội bộ "ra phố mua sách ở địa chỉ X", nhưng X lại là  │
-│                      "phòng két sắt tầng hầm". Nhân viên có thẻ nội bộ nên mở cửa luôn!  │
-│                      → Sửa: Chỉ giao dịch với danh sách cửa hàng tin cậy & chốt địa chỉ. │
-│                                                                                          │
-│  5. AUTH & CSRF    = Nghe tiếng mở két để đoán từng số; hoặc gửi thư giả mạo mượn tay    │
-│                      khách đang mở sẵn phiên làm việc để bấm nút chuyển tiền hộ.         │
-│                      → Sửa: Khóa xoay đủ vòng bất biến + tem xác nhận dùng đúng 1 lần.   │
-│                                                                                          │
-│  6. PATH TRAVERSAL = Xin rút hồ sơ trong ngăn "Khách" nhưng viết "../../Hồ sơ Mật", hoặc │
-│                      đặt sẵn một ống dẫn bí mật (symlink) từ ngăn Khách sang phòng Mật.  │
-│                      → Sửa: Giải mã tên trước, cấm "..", và soi tận đích cuối của ống dẫn│
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+│                      → Sửa: Đóng dấu niêm phong văn bản thường ("chỉ chữ, cấm lệnh").     │
+│                                                                                           │
+│  3. IDOR (BOLA)    = Khách cầm vé tủ số 100 nhưng điền tay thành số 101 rồi nhận hồ sơ!   │
+│                      Nhân viên chỉ kiểm tra tủ 101 có tồn tại mà quên đối chiếu tên chủ.  │
+│                      → Sửa: Muốn mở khóa tủ BẮT BUỘC kẹp thẻ căn cước + mã công ty.       │
+│                                                                                           │
+│  4. SSRF           = Nhờ nhân viên nội bộ "ra phố mua sách ở địa chỉ X", nhưng X lại là   │
+│                      "phòng két sắt tầng hầm". Nhân viên có thẻ nội bộ nên mở cửa luôn!   │
+│                      → Sửa: Chỉ giao dịch với danh sách cửa hàng tin cậy & chốt địa chỉ.  │
+│                                                                                           │
+│  5. AUTH & CSRF    = Nghe tiếng mở két để đoán từng số; hoặc gửi thư giả mạo mượn tay     │
+│                      khách đang mở sẵn phiên làm việc để bấm nút chuyển tiền hộ.          │
+│                      → Sửa: Khóa xoay đủ vòng bất biến + tem xác nhận dùng đúng 1 lần.    │
+│                                                                                           │
+│  6. PATH TRAVERSAL = Xin rút hồ sơ trong ngăn "Khách" nhưng viết "../../Hồ sơ Mật", hoặc  │
+│                      đặt sẵn một ống dẫn bí mật (symlink) từ ngăn Khách sang phòng Mật.   │
+│                      → Sửa: Giải mã tên trước, cấm "..", và soi tận đích cuối của ống dẫn │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Tách phiếu lệnh khỏi ô điền chữ (SQL Injection)**: Nếu nhân viên nhận lời nói miệng *"Tìm cho tôi hồ sơ tên An hoặc hồ sơ nào cũng được"* rồi chuyển nguyên văn thành chỉ thị cho kho lưu trữ, cấu trúc yêu cầu đã bị thay đổi ngay khi đặt câu. Ngược lại, một **biểu mẫu chuẩn hóa** (*Prepared Statement*) luôn tách khung chỉ thị (`SELECT ... WHERE username = ?`) ra một tờ giấy khác với ô điền giá trị (`[param_0]`). Dù kẻ gian viết cả một bài văn mệnh lệnh vào ô điền giá trị, thủ kho chỉ xem toàn bộ chuỗi đó như một nhãn tên bình thường để đối chiếu chữ ký tự.

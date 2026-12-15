@@ -45,7 +45,7 @@ Hãy hình dung quy trình vận hành một **kho phân loại và xếp chồn
 │  3. PHIẾU BÙ TRỪ = NGHỊCH ĐẢO (Inverse), nâng cấp thành NHÓM (Group):            │
 │                                                                                  │
 │     ┌────┐   ┌────┐                                                              │
-│     │ +A │ ⊕ │ -A │  ==  KHAY RỖNG   → Cho phép hoàn tác hoặc trượt cửa sổ O(1) │
+│     │ +A │ ⊕ │ -A │  ==  KHAY RỖNG   → Cho phép hoàn tác hoặc trượt cửa sổ O(1)  │
 │     └────┘   └────┘                                                              │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```

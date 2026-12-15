@@ -36,7 +36,7 @@ Hãy hình dung toàn bộ kiến trúc xử lý dữ liệu của chương này
 │ │  Ống ghép duy nhất: giếng → sôi   │    │  └───────────────────────────────────────┘  │
 │ └───────────────────────────────────┘    │                                             │
 │  • Sai cỡ ren (khí ≠ nước) -> `rustc`    │  Khách chỉ hô đúng 1 chữ: "LY LỚN!"         │
-│    chặn ngay lúc thiết kế (E0631).       │  -> Thực chất đang TIÊM CẤU HÌNH sẵn vào   │
+│    chặn ngay lúc thiết kế (E0631).       │  -> Thực chất đang TIÊM CẤU HÌNH sẵn vào    │
 │  • Ngược thứ tự (đun rồi mới lọc) ->     │     hàm mà không cần máy phải tự đi tìm!    │
 │    nước vẫn chín nhưng cặn bẩn vẫn còn!  │                                             │
 └──────────────────────────────────────────┴─────────────────────────────────────────────┘
@@ -151,9 +151,9 @@ Bây giờ hãy quan sát bố cục Stack và Heap khi ta dùng `compose3`, `tr
     Stack: `Vec` header (24 bytes) ──► Heap buffer chứa các Fat Pointer (16 bytes mỗi phần tử)
     Mỗi `Box<dyn Fn>`:
       ┌──────────────────┐       Heap (nếu closure có trạng thái; ZST không cần alloc thực)
-      │ data_ptr         │ ─────► ┌──────────────────────────┐
-      ├──────────────────┤        │ trạng thái bị bắt (nếu có)│
-      │ vtable_ptr       │ ──┐    └──────────────────────────┘
+      │ data_ptr         │ ─────► ┌────────────────────────────┐
+      ├──────────────────┤        │ trạng thái bị bắt (nếu có) │
+      │ vtable_ptr       │ ──┐    └────────────────────────────┘
       └──────────────────┘   │    Bảng `.rodata` Vtable cho `(Closure as Fn)`:
                              └──► │ drop_in_place | size | align | FnOnce::call_once | Fn::call │
     Mã máy: duyệt vòng lặp qua slice `Box<dyn Fn>`, mỗi bước nạp `vtable_ptr` -> `CALL [rax + offset]`.

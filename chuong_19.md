@@ -21,31 +21,31 @@ Mục tiêu học tập của chương này:
 Hãy hình dung một **trung tâm xử lý bưu kiện tự động** với những chiếc hộp niêm phong đại diện cho **ngữ cảnh (*context*)**: `Option<T>` là chiếc hộp có thể rỗng, `Result<T, E>` là chiếc hộp có thể chứa phiếu báo sự cố thay vì hàng, `Vec<T>` là kiện chứa nhiều món hàng cùng lúc. Sự khác biệt giữa ba tầng trừu tượng lớn nhất của lập trình hàm nằm hoàn toàn ở câu hỏi: **"Bạn có cần mở hộp ra trước khi quyết định bước tiếp theo không?"**
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────┐
-│        HÌNH TƯỢNG ĐỜI SỐNG: TRUNG TÂM BƯU KIỆN NIÊM PHONG & NĂM PHÉP BIẾN ĐỔI        │
-├──────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                      │
-│  [1] FUNCTOR (`.map`) — "SƠN MÓN HÀNG QUA CỬA KÍNH MÀ KHÔNG PHÁ NIÊM PHONG"          │
-│      Hộp kín chứa quà ──► đưa cây cọ `A -> B` ──► hộp vẫn nguyên hình dạng, quà đổi! │
-│      • `[Quà: 5]`  --map(x*2)--> `[Quà: 10]`     |  `[Rỗng]` --map(x*2)--> `[Rỗng]`  │
-│      • BIFUNCTOR (`map_err`): đổi nhãn PHIẾU LỖI ở mặt ngoài mà giữ nguyên hàng thật │
-│                                                                                      │
-│  [2] APPLICATIVE (`zip` / `ap` / `Validation`) — "GOM CÁC KIỆN GỬI SONG SONG ĐỘC LẬP"│
-│      Đặt 3 kiện từ 3 kho riêng biệt, KHÔNG kho nào cần đợi mã của kho kia:           │
-│      • `[Tên: ✗]`, `[Email: ✗]`, `[Tuổi: ✗]` ──► GỘP 1 LẦN ──► Báo ĐỦ CẢ 3 LỖI!      │
-│      • Khác biệt cốt lõi: các nhánh KHÔNG phụ thuộc nhau nên không cần ngắn mạch!    │
-│                                                                                      │
-│  [3] MONAD (`.and_then` / `?`) — "MỞ HỘP LẤY MÃ RỒI MỚI ĐẶT TIẾP BƯỚC SAU"           │
-│      Bước 2 PHỤ THUỘC dữ liệu bên trong hộp 1:                                       │
-│      • Mở hộp 1 thấy `"ORD-8891"` ──► mới tra giá được hộp 2 ──► mới tính thuế hộp 3 │
-│      • Hộp 1 rỗng hoặc sai mã ──► KHÔNG THỂ biết gì để chạy bước 2 (buộc dừng sớm!). │
-│                                                                                      │
-│  [4] TRAVERSABLE (`.collect()` / `.transpose()`) — "ĐỔI VỎ THÙNG CHỨA"               │
-│      10 gói kiểm định lẻ `Vec<Result<T, E>>` ──► đóng lại thành 1 lô `Result<Vec<T>>`│
-│                                                                                      │
+┌───────────────────────────────────────────────────────────────────────────────────────┐
+│        HÌNH TƯỢNG ĐỜI SỐNG: TRUNG TÂM BƯU KIỆN NIÊM PHONG & NĂM PHÉP BIẾN ĐỔI         │
+├───────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                       │
+│  [1] FUNCTOR (`.map`) — "SƠN MÓN HÀNG QUA CỬA KÍNH MÀ KHÔNG PHÁ NIÊM PHONG"           │
+│      Hộp kín chứa quà ──► đưa cây cọ `A -> B` ──► hộp vẫn nguyên hình dạng, quà đổi!  │
+│      • `[Quà: 5]`  --map(x*2)--> `[Quà: 10]`     |  `[Rỗng]` --map(x*2)--> `[Rỗng]`   │
+│      • BIFUNCTOR (`map_err`): đổi nhãn PHIẾU LỖI ở mặt ngoài mà giữ nguyên hàng thật  │
+│                                                                                       │
+│  [2] APPLICATIVE (`zip` / `ap` / `Validation`) — "GOM CÁC KIỆN GỬI SONG SONG ĐỘC LẬP" │
+│      Đặt 3 kiện từ 3 kho riêng biệt, KHÔNG kho nào cần đợi mã của kho kia:            │
+│      • `[Tên: ✗]`, `[Email: ✗]`, `[Tuổi: ✗]` ──► GỘP 1 LẦN ──► Báo ĐỦ CẢ 3 LỖI!       │
+│      • Khác biệt cốt lõi: các nhánh KHÔNG phụ thuộc nhau nên không cần ngắn mạch!     │
+│                                                                                       │
+│  [3] MONAD (`.and_then` / `?`) — "MỞ HỘP LẤY MÃ RỒI MỚI ĐẶT TIẾP BƯỚC SAU"            │
+│      Bước 2 PHỤ THUỘC dữ liệu bên trong hộp 1:                                        │
+│      • Mở hộp 1 thấy `"ORD-8891"` ──► mới tra giá được hộp 2 ──► mới tính thuế hộp 3  │
+│      • Hộp 1 rỗng hoặc sai mã ──► KHÔNG THỂ biết gì để chạy bước 2 (buộc dừng sớm!).  │
+│                                                                                       │
+│  [4] TRAVERSABLE (`.collect()` / `.transpose()`) — "ĐỔI VỎ THÙNG CHỨA"                │
+│      10 gói kiểm định lẻ `Vec<Result<T, E>>` ──► đóng lại thành 1 lô `Result<Vec<T>>` │
+│                                                                                       │
 │  [5] ALTERNATIVE (`.or_else()`) — "TUYẾN DỰ PHÒNG KHI KHO CHÍNH TRỐNG"                │
-│      Kho A (biến môi trường) trống ──► thử Kho B (tệp cấu hình) ──► dùng mặc định!   │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+│      Kho A (biến môi trường) trống ──► thử Kho B (tệp cấu hình) ──► dùng mặc định!    │
+└───────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 1. **Hàm tử (`Functor` — cây cọ luồn qua ô kính)**: Bạn nhận một chiếc hộp niêm phong không được phép mở khóa cấu trúc. Nếu bên trong có món hàng, nhân viên dùng chiếc cọ bạn đưa (`A -> B`) biến đổi món hàng thành dạng mới rồi đóng lại đúng kiểu hộp ban đầu. Nếu hộp rỗng (`None`) hay chứa biên bản hỏng (`Err`), cây cọ không hề chạm vào nó; hình dạng bên ngoài của hộp được bảo toàn tuyệt đối.

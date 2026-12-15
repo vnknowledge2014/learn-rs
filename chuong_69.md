@@ -36,41 +36,41 @@ Mục tiêu học tập của chương này:
 Hãy hình dung toàn bộ kiến trúc hệ thống giao dịch trong chương này giống như sự vận hành khép kín của **một chợ đầu mối nông sản có kỷ luật sắt**, gồm bốn quy trình kiểm soát chặt chẽ từ lúc thương lái viết phiếu đặt mua cho tới lúc kế toán khóa sổ cuối ngày:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│   HÌNH TƯỢNG: BẢNG RAO VẶT SỔ LỆNH · CỬA KIỂM SOÁT TYPESTATE · SỔ KẾ TOÁN VỊ NHÓM             │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                               │
-│  [1] SỔ LỆNH GIỚI HẠN = BẢNG RAO VẶT HAI CỘT Ở CHỢ ĐẦU MỐI (ƯU TIÊN GIÁ – THỜI GIAN)          │
-│      BÊN MUA (Bid — Sẵn sàng trả cao hơn → xếp trên)                                          │
-│      ┌───────────────────────────────────────────────────────────────┐                        │
-│      │  84.00  ×100  (Bác An, dán 09:00)  ──► #10 (KHỚP TRƯỚC!)      │                        │
-│      │  84.00  ×200  (Chị Bình, 09:05)    ──► #11 (XẾP SAU BÁC AN)   │                        │
-│      │  83.90  ×500  (Anh Cường)          ──► #12 (GIÁ THẤP HƠN)    │                        │
-│      └───────────────────────────────────────────────────────────────┘                        │
-│                    ↕  CHÊNH LỆCH MUA–BÁN (Spread = 20 tick) = Chi phí ẩn mỗi lượt vào/ra      │
-│      ┌───────────────────────────────────────────────────────────────┐                        │
-│      │  84.20  ×150  (Cô Dung)            ──► #20 (BÁN RẺ NHẤT!)     │                        │
-│      │  84.30  ×300  (Chú Em)             ──► #21 (GIÁ CAO HƠN)      │                        │
-│      └───────────────────────────────────────────────────────────────┘                        │
-│      BÊN BÁN (Ask — Sẵn sàng bán rẻ hơn → xếp trên)                                           │
-│      • Cải thiện giá: Cô Dung treo bán 84.20. Bạn chào mua tới 85.00 → Bạn chỉ trả 84.20!     │
-│        Giá khớp luôn là giá của tờ ĐÃ DÁN SẴN trên bảng (lệnh thụ động).                      │
-│                                                                                               │
-│  [2] TYPESTATE + CỔNG RỦI RO = TRẠM KIỂM DUYỆT THU HỒI PHIẾU CŨ KHI CẤP PHIẾU MỚI             │
-│      [Phiếu nháp: Draft] ──► Limit::check() ──► [Đã đóng dấu: RiskChecked] ──► send() ──►[Sent]│
-│      (Nếu quầy kiểm tra từ chối vì vượt hạn mức hay số lượng <= 0, phiếu bị trả Err ngay!)     │
-│      (Phiếu cũ bị thu hồi quyền sở hữu ngay lập tức — không thể photo gửi hai lần!)           │
-│                                                                                               │
-│  [3] VỊ THẾ = PHIẾU KIỂM KHO CỘNG DỒN ĐỘC LẬP (`Position::compose` — Vị Nhóm)                 │
-│      • Mỗi giao dịch là một cặp `(thay_đổi_hàng, thay_đổi_tiền_mặt)`.                         │
-│      • 16 nhân viên kế toán cộng riêng từng xấp phiếu trong ngày rồi cộng dồn 16 kết quả lại  │
-│        luôn cho ra CÙNG MỘT SỐ DƯ DUY NHẤT, bất chấp cách chia nhóm!                          │
-│                                                                                               │
-│  [4] KIỂM ĐỊNH TRÊN QUÁ KHỨ = QUY TẮC "CHỈ ĐỌC BÁO NGÀY HÔM QUA"                              │
-│      • Hết phiên hôm nay (nến `i`), bạn mới biết giá đóng cửa `i.close`.                      │
-│      • Lệnh đặt ra lúc đó SỚM NHẤT chỉ khớp được ở giá MỞ CỬA sáng mai (`(i+1).open`)         │
-│        cộng thêm trượt giá (luôn mua đắt hơn, bán rẻ hơn) và trừ phí sàn!                     │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│   HÌNH TƯỢNG: BẢNG RAO VẶT SỔ LỆNH · CỬA KIỂM SOÁT TYPESTATE · SỔ KẾ TOÁN VỊ NHÓM               │
+├─────────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                                 │
+│  [1] SỔ LỆNH GIỚI HẠN = BẢNG RAO VẶT HAI CỘT Ở CHỢ ĐẦU MỐI (ƯU TIÊN GIÁ – THỜI GIAN)            │
+│      BÊN MUA (Bid — Sẵn sàng trả cao hơn → xếp trên)                                            │
+│      ┌───────────────────────────────────────────────────────────────┐                          │
+│      │  84.00  ×100  (Bác An, dán 09:00)  ──► #10 (KHỚP TRƯỚC!)      │                          │
+│      │  84.00  ×200  (Chị Bình, 09:05)    ──► #11 (XẾP SAU BÁC AN)   │                          │
+│      │  83.90  ×500  (Anh Cường)          ──► #12 (GIÁ THẤP HƠN)     │                          │
+│      └───────────────────────────────────────────────────────────────┘                          │
+│                    ↕  CHÊNH LỆCH MUA–BÁN (Spread = 20 tick) = Chi phí ẩn mỗi lượt vào/ra        │
+│      ┌───────────────────────────────────────────────────────────────┐                          │
+│      │  84.20  ×150  (Cô Dung)            ──► #20 (BÁN RẺ NHẤT!)     │                          │
+│      │  84.30  ×300  (Chú Em)             ──► #21 (GIÁ CAO HƠN)      │                          │
+│      └───────────────────────────────────────────────────────────────┘                          │
+│      BÊN BÁN (Ask — Sẵn sàng bán rẻ hơn → xếp trên)                                             │
+│      • Cải thiện giá: Cô Dung treo bán 84.20. Bạn chào mua tới 85.00 → Bạn chỉ trả 84.20!       │
+│        Giá khớp luôn là giá của tờ ĐÃ DÁN SẴN trên bảng (lệnh thụ động).                        │
+│                                                                                                 │
+│  [2] TYPESTATE + CỔNG RỦI RO = TRẠM KIỂM DUYỆT THU HỒI PHIẾU CŨ KHI CẤP PHIẾU MỚI               │
+│      [Phiếu nháp: Draft] ──► Limit::check() ──► [Đã đóng dấu: RiskChecked] ──► send() ──►[Sent] │
+│      (Nếu quầy kiểm tra từ chối vì vượt hạn mức hay số lượng <= 0, phiếu bị trả Err ngay!)      │
+│      (Phiếu cũ bị thu hồi quyền sở hữu ngay lập tức — không thể photo gửi hai lần!)             │
+│                                                                                                 │
+│  [3] VỊ THẾ = PHIẾU KIỂM KHO CỘNG DỒN ĐỘC LẬP (`Position::compose` — Vị Nhóm)                   │
+│      • Mỗi giao dịch là một cặp `(thay_đổi_hàng, thay_đổi_tiền_mặt)`.                           │
+│      • 16 nhân viên kế toán cộng riêng từng xấp phiếu trong ngày rồi cộng dồn 16 kết quả lại    │
+│        luôn cho ra CÙNG MỘT SỐ DƯ DUY NHẤT, bất chấp cách chia nhóm!                            │
+│                                                                                                 │
+│  [4] KIỂM ĐỊNH TRÊN QUÁ KHỨ = QUY TẮC "CHỈ ĐỌC BÁO NGÀY HÔM QUA"                                │
+│      • Hết phiên hôm nay (nến `i`), bạn mới biết giá đóng cửa `i.close`.                        │
+│      • Lệnh đặt ra lúc đó SỚM NHẤT chỉ khớp được ở giá MỞ CỬA sáng mai (`(i+1).open`)           │
+│        cộng thêm trượt giá (luôn mua đắt hơn, bán rẻ hơn) và trừ phí sàn!                       │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn mảnh ghép trên lý giải vì sao kiến trúc phần mềm giao dịch không cho phép sự tùy tiện. Thứ nhất, nếu tờ rao vặt ghi giá bằng số thực dấu phẩy động kiểu `84.10000000000001`, hai thương lái chào cùng một mức giá trên giấy lại bị máy tính xếp vào hai mức khác nhau trong cây tìm kiếm, phá vỡ thứ tự ưu tiên thời gian! Thứ hai, quy tắc **cải thiện giá** không phải sự hào phóng của sàn giao dịch mà là cơ chế khuyến khích kinh tế sống còn: nhờ biết mình không bao giờ phải trả đắt hơn mức giá tốt nhất đang chờ đối ứng, người tham gia dám đưa ra giá giới hạn thực sự thay vì rón rén dò từng tick một, giúp sổ lệnh có độ sâu thanh khoản tốt hơn. Cuối cùng, việc thu hồi phiếu cũ ở trạm kiểm soát (`move semantics`) biến quy trình phê duyệt hạn mức từ một lời nhắc nhở dễ quên thành định luật vật lý của trình biên dịch.
@@ -108,7 +108,7 @@ BỐ CỤC BỘ NHỚ (64-BIT) & VẾT QUYỀN SỞ HỮU AQUASCOPE [R W O] CỦ
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   A. Bố cục Bộ nhớ `Order<State>` (giống hệt nhau ở cả Draft, RiskChecked và Sent):
-     ┌───────────────────┬──────────┬──────────┬──────────┬──────────┬────────┬───────────┬────────────┐
+     ┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
      │ symbol: String    │ id: u64  │ price    │ quantity │ filled   │ side   │ pad (7 B) │ _state     │
      │ (ptr, cap, len)   │ (8 B)    │ (i64 8B) │ (i64 8B) │ (i64 8B) │ (1 B)  │           │ PhantomData│
      │       24 B        │          │          │          │          │        │           │   0 BYTE!  │
@@ -130,7 +130,7 @@ BỐ CỤC BỘ NHỚ (64-BIT) & VẾT QUYỀN SỞ HỮU AQUASCOPE [R W O] CỦ
      3. let sent: Order<Sent> = checked.send();
         │                               ▲
         │  `.send(self)` NHẬN `self` THEO GIÁ TRỊ (move) -> `checked` mất sạch [R W O]!
-        │  Gọi `checked.send()` lần thứ hai -> ❌ LỖI BIÊN DỊCH E0382 (use of moved value)!
+        │  Gọi `checked.send()` lần thứ hai -> [X] LỖI BIÊN DỊCH E0382 (use of moved value)!
 
      4. let fills = book.submit(sent);
         │                       ▲
@@ -188,20 +188,20 @@ VẾT THỰC THI `OrderBook::submit` & GIẢI QUYẾT XUNG ĐỘT MƯỢN `E0502
      best_bid = 84.00 | best_ask = 84.20 | spread = 20 tick | mid = 84.10
 
   2. Lệnh tấn công mới tới: Sell #30 (`qty = 250`, `limit_price = 8390`)
-     ┌── VÒNG LẶP KHỚP (`while order.remaining() > 0`) ────────────────────────────────────┐
-     │  A. Khối mượn đọc tách biệt `{ ... }` (TRÁNH LỖI `E0502`!):                         │
-     │     let contra_side = &self.buy_side;  ──► [R - -] trên `self.buy_side`              │
-     │     let k = contra_side.keys().next().copied();  // copy `i64` (-8400) ra ngoài!     │
-     │     // `level_price = 8400 >= 8390` (crosses = true!) -> trả về `Some((-8400, 8400))`│
-     │  ──► Hết khối `{ ... }`: tham chiếu `&self.buy_side` KẾT THÚC!                       │
-     │                                                                                      │
-     │  B. Khối mượn ghi độc quyền:                                                         │
-     │     let queue = self.buy_side.get_mut(&(-8400)).unwrap(); ──► [R W -]                │
-     │     • Khớp head #10: amount = min(250, 100) = 100 @ fill_price = 8400 (Cải thiện!) │
-     │       #30.filled = 100 (còn 150) | #10.remaining() == 0 -> `queue.pop_front()`!      │
-     │     • Khớp head #11: amount = min(150, 200) = 150 @ fill_price = 8400                │
-     │       #30.filled = 250 (còn 0)   | #11.remaining() == 50  -> GIỮ #11 Ở ĐẦU HÀNG ĐỢI! │
-     └──────────────────────────────────────────────────────────────────────────────────────┘
+     ┌──────────────────── VÒNG LẶP KHỚP (`while order.remaining() > 0`) ────────────────────┐
+     │  A. Khối mượn đọc tách biệt `{ ... }` (TRÁNH LỖI `E0502`!):                           │
+     │     let contra_side = &self.buy_side;  ──► [R - -] trên `self.buy_side`               │
+     │     let k = contra_side.keys().next().copied();  // copy `i64` (-8400) ra ngoài!      │
+     │     // `level_price = 8400 >= 8390` (crosses = true!) -> trả về `Some((-8400, 8400))` │
+     │  ──► Hết khối `{ ... }`: tham chiếu `&self.buy_side` KẾT THÚC!                        │
+     │                                                                                       │
+     │  B. Khối mượn ghi độc quyền:                                                          │
+     │     let queue = self.buy_side.get_mut(&(-8400)).unwrap(); ──► [R W -]                 │
+     │     • Khớp head #10: amount = min(250, 100) = 100 @ fill_price = 8400 (Cải thiện!)    │
+     │       #30.filled = 100 (còn 150) | #10.remaining() == 0 -> `queue.pop_front()`!       │
+     │     • Khớp head #11: amount = min(150, 200) = 150 @ fill_price = 8400                 │
+     │       #30.filled = 250 (còn 0)   | #11.remaining() == 50  -> GIỮ #11 Ở ĐẦU HÀNG ĐỢI!  │
+     └───────────────────────────────────────────────────────────────────────────────────────┘
 
   3. Sổ sau khi khớp xong:
      buy_side: {-8400: [#11 remaining=50], -8390: [#12 remaining=500]}  |  total_order_book() = 4

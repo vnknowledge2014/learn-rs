@@ -38,22 +38,22 @@ Mục tiêu học tập của chương này:
 │ │     - Giao dịch viên ghi sổ tay tại quầy rồi báo về Hà Nội sau -> Phản hồi tức thì   │ │
 │ │       (EL), nhưng có rủi ro số dư trên đảo lệch tạm thời với đất liền.               │ │
 │ │ • Ngày bão (Cáp bị đứt hoàn toàn - Partition P):                                     │ │
-│ │     - CHỌN CP (Nhất quán): Đảo treo biển "Ngừng giao dịch rút tiền" vì không gọi    │ │
+│ │     - CHỌN CP (Nhất quán): Đảo treo biển "Ngừng giao dịch rút tiền" vì không gọi     │ │
 │ │       được đất liền. Tiền được bảo vệ tuyệt đối, nhưng mất tính sẵn sàng (A).        │ │
-│ │     - CHỌN AP (Sẵn sàng): Đảo vẫn cho rút tiền bình thường (A = 100%). Khi hết bão, │ │
-│ │       hai bên đối chiếu phát hiện tài khoản bị rút trùng hai nơi -> Phải hòa giải!  │ │
+│ │     - CHỌN AP (Sẵn sàng): Đảo vẫn cho rút tiền bình thường (A = 100%). Khi hết bão,  │ │
+│ │       hai bên đối chiếu phát hiện tài khoản bị rút trùng hai nơi -> Phải hòa giải!   │ │
 │ └──────────────────────────────────────────────────────────────────────────────────────┘ │
 │                                                                                          │
 │ [2] ĐỒNG THUẬN RAFT: HỘI ĐỒNG 5 THƯ KÝ GIỮ SỔ CÁI ĐÁNH SỐ NHIỆM KỲ (QUORUM = 3/5)        │
 │ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
-│ │ Năm thư ký giữ 5 cuốn sổ giống hệt nhau: An, Bình, Cường, Dũng, Em.                 │ │
+│ │ Năm thư ký giữ 5 cuốn sổ giống hệt nhau: An, Bình, Cường, Dũng, Em.                  │ │
 │ │  1. Nhiệm kỳ (Term): Mọi lá thư đều đóng dấu số nhiệm kỳ hiện hành. Ai thấy dấu      │ │
-│ │     nhiệm kỳ cao hơn lập tức phục tùng theo lịch sử mới, không bao giờ cãi lại!     │ │
+│ │     nhiệm kỳ cao hơn lập tức phục tùng theo lịch sử mới, không bao giờ cãi lại!      │ │
 │ │  2. Bầu Trưởng đoàn (Quorum = 3/5): Nếu An mất tích, Bình ứng cử nhưng phải đủ ít    │ │
 │ │     nhất 3/5 chữ ký — VÀ mọi người CHỈ bầu cho ứng viên có cuốn sổ mới ít nhất       │ │
 │ │     bằng cuốn sổ của mình! (Chặn kẻ thiếu trang sổ lên làm Trưởng đoàn).             │ │
 │ │  3. Cấm Trưởng đoàn cũ đọc trộm sổ (ReadIndex): An đi lạc sang ngọn đồi không sóng,  │ │
-│ │     Bình đã lên làm Trưởng đoàn ở dưới thung lũng. Khách hỏi An số dư: An bắt buộc │ │
+│ │     Bình đã lên làm Trưởng đoàn ở dưới thung lũng. Khách hỏi An số dư: An bắt buộc   │ │
 │ │     phải gọi bộ đàm xác nhận vẫn còn đủ 3/5 người nghe lệnh mình mới dám trả lời!    │ │
 │ └──────────────────────────────────────────────────────────────────────────────────────┘ │
 └──────────────────────────────────────────────────────────────────────────────────────────┘

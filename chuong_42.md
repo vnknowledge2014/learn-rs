@@ -28,31 +28,31 @@ Mục tiêu học tập của chương này:
 Trước khi đi vào thanh ghi `RIP`, bit trang bảng phân trang và hàm băm mật mã `HMAC-SHA256`, hãy hình dung triết lý **Phòng thủ chiều sâu (*Defense-in-Depth*)** và quy trình tấn công OSCP thông qua mô hình bảo vệ một kho vàng ngân hàng quốc gia kết hợp cùng công việc của thợ mỏ than thế kỷ trước:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG HÓA: KHO VÀNG PHÒNG THỦ CHIỀU SÂU & CHIM HOÀNG YẾN HẦM THAN        │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│ [LỚP 1: CỔNG DÒ KIM LOẠI & KIỂM TRA CĂN CƯỚC (INPUT WHITELIST & RATE LIMITER)]          │
-│   Mọi khách bước vào sảnh phải qua cổng từ lọc hẹp (chỉ chấp nhận ký tự ASCII sạch).     │
-│   Ai nhập sai mật mã khóa cửa quá 5 lần trong 60 giây -> chốt an ninh tự động khóa 5 phút│
-│                                                                                          │
-│ [LỚP 2: ĐỔI BIỂN SỐ PHÒNG MỖI SÁNG (ASLR & PIE - NGẪU NHIÊN HÓA ĐỊA CHỈ BỘ NHỚ)]        │
-│   Tên trộm biết bản thiết kế cũ đặt két sắt ở phòng 0x401000. Nhưng sáng nay ngân hàng   │
-│   hoán đổi ngẫu nhiên toàn bộ sơ đồ tầng: sảnh chính sang 0x7f9a..., két sang 0x55d2... │
-│                                                                                          │
-│ [LỚP 3: CỬA MỘT CHIỀU VẬT LÝ (DEP / NX - CHÍNH SÁCH TRANG W^X)]                         │
-│   Phòng lưu trữ giấy tờ (Stack / Heap) được ghi mực thoải mái (RW-), nhưng không bao giờ │
-│   gắn máy thực thi lệnh ở đó. Kẻ gian viết mệnh lệnh lên tờ giấy nháp cũng vô tác dụng! │
-│                                                                                          │
-│ [LỚP 4: CHIM HOÀNG YẾN CANH CỬA KÉT (STACK CANARIES - BẢO VỆ NGĂN XẾP)]                 │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG HÓA: KHO VÀNG PHÒNG THỦ CHIỀU SÂU & CHIM HOÀNG YẾN HẦM THAN         │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│ [LỚP 1: CỔNG DÒ KIM LOẠI & KIỂM TRA CĂN CƯỚC (INPUT WHITELIST & RATE LIMITER)]            │
+│   Mọi khách bước vào sảnh phải qua cổng từ lọc hẹp (chỉ chấp nhận ký tự ASCII sạch).      │
+│   Ai nhập sai mật mã khóa cửa quá 5 lần trong 60 giây -> chốt an ninh tự động khóa 5 phút │
+│                                                                                           │
+│ [LỚP 2: ĐỔI BIỂN SỐ PHÒNG MỖI SÁNG (ASLR & PIE - NGẪU NHIÊN HÓA ĐỊA CHỈ BỘ NHỚ)]          │
+│   Tên trộm biết bản thiết kế cũ đặt két sắt ở phòng 0x401000. Nhưng sáng nay ngân hàng    │
+│   hoán đổi ngẫu nhiên toàn bộ sơ đồ tầng: sảnh chính sang 0x7f9a..., két sang 0x55d2...   │
+│                                                                                           │
+│ [LỚP 3: CỬA MỘT CHIỀU VẬT LÝ (DEP / NX - CHÍNH SÁCH TRANG W^X)]                           │
+│   Phòng lưu trữ giấy tờ (Stack / Heap) được ghi mực thoải mái (RW-), nhưng không bao giờ  │
+│   gắn máy thực thi lệnh ở đó. Kẻ gian viết mệnh lệnh lên tờ giấy nháp cũng vô tác dụng!   │
+│                                                                                           │
+│ [LỚP 4: CHIM HOÀNG YẾN CANH CỬA KÉT (STACK CANARIES - BẢO VỆ NGĂN XẾP)]                   │
 │   Thợ mỏ mang chim hoàng yến xuống hầm để phát hiện khí methane trước khi ngạt.           │
-│   Trình biên dịch đặt bí mật Canary ngay trước địa chỉ trả về `Saved RIP`:              │
-│   Kẻ tràn bộ đệm buộc phải đè chết chú chim này trước -> epilogue gọi __stack_chk_fail! │
-│                                                                                          │
-│ [LỚP 5: PHÂN QUYỀN TỐI THIỂU & SỔ NIÊM PHONG CHỐNG SỬA (LEAST PRIVILEGE & AUDIT CHAIN)] │
-│   Nhân viên quét dọn chỉ mở được tủ chổi, không có chìa khóa phòng giám đốc (`root`).    │
-│   Mỗi trang nhật ký ra vào đều đóng dấu băm nối tiếp trang trước: xé 1 trang lộ ngay!   │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+│   Trình biên dịch đặt bí mật Canary ngay trước địa chỉ trả về `Saved RIP`:                │
+│   Kẻ tràn bộ đệm buộc phải đè chết chú chim này trước -> epilogue gọi __stack_chk_fail!   │
+│                                                                                           │
+│ [LỚP 5: PHÂN QUYỀN TỐI THIỂU & SỔ NIÊM PHONG CHỐNG SỬA (LEAST PRIVILEGE & AUDIT CHAIN)]   │
+│   Nhân viên quét dọn chỉ mở được tủ chổi, không có chìa khóa phòng giám đốc (`root`).     │
+│   Mỗi trang nhật ký ra vào đều đóng dấu băm nối tiếp trang trước: xé 1 trang lộ ngay!     │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Bốn bước đột nhập dinh thự của một chiến binh OSCP**: Nếu coi hệ thống của bạn là một dinh thự kiên cố, một chuyên gia OSCP không bao giờ lao đầu đục tường bê tông ngay từ phút đầu tiên. Ở **Giai đoạn 1 (*Reconnaissance — Trinh sát*)**, người tấn công đi vòng quanh khu phố ghi lại giờ đổi ca của bảo vệ, bảng hiệu nhà thầu lắp đặt hệ thống camera (tương đương thu thập banner, chứng chỉ TLS, thông tin công khai OSINT). Sang **Giai đoạn 2 (*Scanning & Enumeration — Dò quét & Liệt kê*)**, họ đi kiểm tra từng cánh cửa sổ, khe thông gió và ống dẫn nước xem ô nào mở hé, hãng khóa đời nào (như trình quét cổng ở [Chương 40](./chuong_40.md) và bộ giải mã giao thức ở [Chương 41](./chuong_41.md)). Tới **Giai đoạn 3 (*Initial Foothold — Chỗ đứng ban đầu*)**, họ chui qua đúng một cửa sổ bếp quên cài chốt (khai thác một lỗ hổng xác thực yếu hoặc tiêm lệnh đầu vào) để vào đứng bên trong với tư cách nhân viên tập sự cấp thấp. Cuối cùng ở **Giai đoạn 4 (*Privilege Escalation — Leo thang đặc quyền*)**, từ phòng bếp không có quyền mở két sắt, họ lục tìm chùm chìa khóa tổng quản gia để quên trên bàn (lỗi cấu hình quyền `sudo`, nhị phân `SUID`, hay tệp cấu hình dịch vụ cho phép ghi đè) để đoạt toàn quyền quản trị dinh thự.

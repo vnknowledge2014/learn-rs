@@ -49,17 +49,17 @@ Hãy tưởng tượng **một xưởng in ấn và thiết kế tạp chí cao 
   [ Vỏ Mệnh Lệnh Tất Định: MockCliStream · MockDaemonTransport · InMemoryFiles ]
                  │ XML Chunks / EditPatch / McpToolName       ▲ Html / Prompt / McpOutcome
                  ▼                                            │
-  ┌─────────────────────────────────────────────────────────────────────────────────────┐
-  │                 LÕI THUẦN HÀM OPENDESIGN (Pure std Rust 2024, Zero I/O)             │
-  │                                                                                     │
-  │  Step 1 Token Compiler : TOKEN_SCHEMA (4 layers) + Ant HSV 10-step + var() DFS lint │
-  │  Step 2 Scene Graph    : Rc<DesignNode> ─▶ 2-Pass Auto-Layout ─▶ Figma IR + WCAG/Craft│
-  │  Step 3 Huet Zipper    : NodeZipper (path-0-1-2) + 9-variant EditPatch + History<T> │
-  │  Step 4 Codegen Guard  : emit_semantic_html + SafeRelPath + DeliverableSyntax       │
-  │  Step 5 Prompt Monoid  : 8-layer PromptComposer + deref .od-skills + Deck Protocol  │
-  │  Step 6 Critique Jury  : CritiqueStreamParser ─▶ reduce_critique ─▶ Ratchet M0..M3  │
-  │  Step 7 Adapters & MCP : RuntimeAgentSpec (OpenCode/Pi/Claude/ACP) + SafeRead Retry │
-  └─────────────────────────────────────────────────────────────────────────────────────┘
+  ┌────────────────────────────────────────────────────────────────────────────────────────┐
+  │                 LÕI THUẦN HÀM OPENDESIGN (Pure std Rust 2024, Zero I/O)                │
+  │                                                                                        │
+  │  Step 1 Token Compiler : TOKEN_SCHEMA (4 layers) + Ant HSV 10-step + var() DFS lint    │
+  │  Step 2 Scene Graph    : Rc<DesignNode> ─▶ 2-Pass Auto-Layout ─▶ Figma IR + WCAG/Craft │
+  │  Step 3 Huet Zipper    : NodeZipper (path-0-1-2) + 9-variant EditPatch + History<T>    │
+  │  Step 4 Codegen Guard  : emit_semantic_html + SafeRelPath + DeliverableSyntax          │
+  │  Step 5 Prompt Monoid  : 8-layer PromptComposer + deref .od-skills + Deck Protocol     │
+  │  Step 6 Critique Jury  : CritiqueStreamParser ─▶ reduce_critique ─▶ Ratchet M0..M3     │
+  │  Step 7 Adapters & MCP : RuntimeAgentSpec (OpenCode/Pi/Claude/ACP) + SafeRead Retry    │
+  └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---

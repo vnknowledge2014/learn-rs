@@ -92,42 +92,42 @@ Chương 91 có sứ mệnh kết tinh toàn bộ các công nghệ trên trong 
 │   │                                                                                    │
 │   ├──► [ KHOANG BẢN VẼ MẸ BẢO MẬT (PrefixStablePrompt) ]                               │
 │   │    Bản thiết kế khung thân tàu được chiếu cố định trên màn hình laser. Mọi chỉ     │
-│   │    thị bổ sung của thợ đều phải viết NỐI TIẾP sau bản vẽ, cấm đè lên bản vẽ gốc.  │
+│   │    thị bổ sung của thợ đều phải viết NỐI TIẾP sau bản vẽ, cấm đè lên bản vẽ gốc.   │
 │   │                                                                                    │
 │   ├──► [ BÌNH ĐO VI PHÂN NHIÊN LIỆU (PicoDollars FinOps) ]                             │
-│   │    Mỗi tia plasma hàn tiêu tốn từng nano-gram nhiên liệu. Van an toàn tự ngắt       │
+│   │    Mỗi tia plasma hàn tiêu tốn từng nano-gram nhiên liệu. Van an toàn tự ngắt      │
 │   │    ngay lập tức nếu lượng plasma tích lũy vượt quá định mức 1 centime vàng.        │
 │   │                                                                                    │
-│   ├──► [ BUỒNG KHỬ TRÙNG & PHÒNG SẠCH (Lethal Trifecta Isolation) ]                   │
+│   ├──► [ BUỒNG KHỬ TRÙNG & PHÒNG SẠCH (Lethal Trifecta Isolation) ]                    │
 │   │    Quặng kim loại ngoài hành tinh (Dữ liệu chưa tin cậy) được đưa qua buồng quét.  │
 │   │    Robot gắp quặng KHÔNG ĐƯỢC nối với lò phản ứng hạt nhân (Quyền hạn cao)         │
-│   │    và KHÔNG ĐƯỢC nối với ăng-ten phát sóng liên hành tinh (Kênh rò rỉ).           │
+│   │    và KHÔNG ĐƯỢC nối với ăng-ten phát sóng liên hành tinh (Kênh rò rỉ).            │
 │   │                                                                                    │
 │   ├──► [ CÁNH TAY CƠ KHÍ LASER RAII (SearchReplacePatcher & SandboxGuard) ]            │
 │   │    Trước khi cắt vỏ tàu, cảm biến quang học quét mã vân vi mô (SHA-256 Pre-hash).  │
 │   │    Nếu mã vân khớp 100% và vị trí cắt là duy nhất, cánh tay mới phát xung.         │
 │   │    Nếu điện áp chập chờn (Drop/Abort), lò xo cơ học tự giật cánh tay về vị trí cũ, │
-│   │    khôi phục nguyên trạng vỏ tàu ban đầu.                                         │
+│   │    khôi phục nguyên trạng vỏ tàu ban đầu.                                          │
 │   │                                                                                    │
 │   ├──► [ TRUNG TÂM PHÂN RÃ SÓNG SONG SONG (PlanDag Kahn Waves) ]                       │
 │   │    Công việc đóng tàu được chia thành các sóng song song độc lập. Đội robot hàn    │
 │   │    khung sườn (Sóng 1) làm xong mới đến đội luồn cáp điện (Sóng 2).                │
 │   │                                                                                    │
-│   ├──► [ QUY TRÌNH KIỂM SOÁT TỪNG BƯỚC (StateGraph & Stripe Blueprints) ]             │
+│   ├──► [ QUY TRÌNH KIỂM SOÁT TỪNG BƯỚC (StateGraph & Stripe Blueprints) ]              │
 │   │    Cửa khoang nhiên liệu chỉ mở khi thợ đã trình biên bản thử kín áp suất.         │
 │   │    Cấm tuyệt đối đốt động cơ thử nghiệm khi đang ở pha thiết kế vỏ tàu.            │
 │   │                                                                                    │
-│   ├──► [ HỘP ĐEN TITAN BẤT TỬ (TurnWal - Model-Visible Means Logged) ]                │
+│   ├──► [ HỘP ĐEN TITAN BẤT TỬ (TurnWal - Model-Visible Means Logged) ]                 │
 │   │    Bất kỳ dòng lệnh nào hiển thị lên buồng lái tự hành đều được khắc laser vào     │
-│   │    đĩa titan trước khi tín hiệu đến được chip xử lý trung tâm.                      │
+│   │    đĩa titan trước khi tín hiệu đến được chip xử lý trung tâm.                     │
 │   │                                                                                    │
-│   ├──► [ HỘI ĐỒNG PHÊ CHUẨN 3 NGÔI (ConstitutionEngine) ]                             │
+│   ├──► [ HỘI ĐỒNG PHÊ CHUẨN 3 NGÔI (ConstitutionEngine) ]                              │
 │   │    Robot thợ hàn (Author) đóng xong chi tiết, Kỹ sư kiểm tra (Verifier) soi tia X, │
 │   │    và Thanh tra độc lập (Attestor) ký chữ ký số. Cấm một người đóng cả 3 vai!      │
 │   │                                                                                    │
-│   └──► [ ĐƯỜNG HẦM THỬ THÁCH BÃO TỪ (TwoSplitRsiRatchet & LoopDrill) ]                │
+│   └──► [ ĐƯỜNG HẦM THỬ THÁCH BÃO TỪ (TwoSplitRsiRatchet & LoopDrill) ]                 │
 │        Tàu mới đóng phải chịu được cả bão từ nhân tạo trong xưởng (Held-in) lẫn bão    │
-│        từ tự nhiên ngoài không gian (Held-out). Nếu chỉ chịu được bão trong xưởng mà    │
+│        từ tự nhiên ngoài không gian (Held-out). Nếu chỉ chịu được bão trong xưởng mà   │
 │        hỏng ở bão ngoài trời, tàu lập tức bị tiêu hủy, cấm xuất xưởng.                 │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```

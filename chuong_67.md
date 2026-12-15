@@ -29,38 +29,38 @@ Mục tiêu học tập của chương này:
 Nếu lập trình trên CPU giống như thuê **một đầu bếp thiên tài làm tuần tự mọi công đoạn cho từng đĩa thức ăn**, thì thiết kế phần cứng số trên FPGA giống như **xây dựng cả một nhà máy dây chuyền cơ khí**, nơi mỗi công đoạn là một trạm máy chuyên dụng chạy vĩnh viễn song song với mọi trạm khác.
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│      HÌNH TƯỢNG: PHẦN MỀM (ĐẦU BẾP CPU) VS PHẦN CỨNG (DÂY CHUYỀN FPGA KHÔNG GIAN)             │
-├───────────────────────────────────────────────┬───────────────────────────────────────────────┤
-│  PHẦN MỀM (CPU — Song song theo THỜI GIAN)    │  PHẦN CỨNG (FPGA — Song song theo KHÔNG GIAN)│
-│  ─────────────────────────────────────────    │  ──────────────────────────────────────────── │
-│  • Một đầu bếp làm tất cả qua 1 bếp đơn:      │  • Bốn trạm máy vật lý nối thẳng bằng băng    │
-│    thái → xào → nêm → bày (1 món xong mới     │    chuyền cố định, chạy ĐỒNG THỜI mỗi nhịp:   │
-│    bắt đầu món kế).                           │    ┌──────┐  ┌─────┐  ┌─────┐  ┌───────┐      │
-│  • Đổi món? Chỉ cần đổi tờ công thức (ms).    │    │ Thái │─►│ Xào │─►│ Nêm │─►│ Bày   │      │
-│  • `for i in 0..8` = đầu bếp làm đi làm lại   │    └──────┘  └─────┘  └─────┘  └───────┘      │
-│    8 lần trên cùng một cái chảo.              │  • `for i in 0..8` = đặt 8 cái chảo cạnh nhau!│
-│  • Nhanh gấp đôi = rèn tay đầu bếp nhanh hơn. │  • Đổi món? Phải tháo xưởng xây dây chuyền!   │
-├───────────────────────────────────────────────┴───────────────────────────────────────────────┤
-│  1. ĐỘ TRỄ (LATENCY) VS THÔNG LƯỢNG (THROUGHPUT) — HAI ĐẠI LƯỢNG TUYỆT ĐỐI KHÔNG ĐỒNG NHẤT:  │
-│     • Mỗi đĩa rau vẫn mất đúng 4 công đoạn mới ra khỏi cuối dây chuyền → ĐỘ TRỄ = 4 nhịp.   │
-│     • Nhưng khi dây chuyền đã đầy, CỨ MỖI NHỊP lại có 1 đĩa thành phẩm → THÔNG LƯỢNG ×4!     │
-│                                                                                               │
-│  2. LOGIC 4 TRẠNG THÁI (`0 / 1 / X / Z`) & GIÁ TRỊ ĐIỀU KHIỂN:                                │
-│     • Trạng thái `X`: "Chưa ai kiểm tra công tắc B, hoặc hai người gạt ngược chiều vào 1 dây!"│
-│     • Hỏi: "Cả hai công tắc A và B đều BẬT chứ?" (Cổng AND)                                   │
-│       Nếu công tắc A chắc chắn TẮT (`0`), đáp án chắc chắn KHÔNG (`0`) dù B đang `X`! (`0·X=0`)│
-│     • Hỏi: "Đúng MỘT công tắc bật chứ?" (Cổng XOR) → Bắt buộc biết B, nên `0 XOR X = X`!      │
-│     • Trạng thái `Z` (Trở kháng cao): Phích cắm đang rút khỏi ổ! Dây chung chỉ nhận nguồn nào │
-│       đang cắm (`resolve_bus`); hai người cùng cắm nguồn trái cực `1` và `0` → chập mạch `X`! │
-│                                                                                               │
-│  3. FLIP-FLOP D = MÁY ẢNH CHỤP ĐÚNG SƯỜN LÊN & ĐỒNG BỘ MIỀN XUNG NHỊP (`CDC 2-FF`):         │
-│     • Giữa hai tiếng tách bấm máy (sườn lên clock), cảnh vật đổi thế nào cũng mặc kệ; đúng    │
-│       khoảnh khắc bấm máy, giá trị được CHỐT vào phim. Chưa bấm phát nào = phim trắng (`X`).  │
-│     • Hai dàn trống gõ hai nhịp lệch pha (`ClkFast` vs `ClkSlow`): đưa mảnh giấy trực tiếp lúc│
-│       người nhận đang vung dùi dễ làm rách đôi chữ (`metastability`). Giải pháp: đặt hai khay  │
-│       chuyền nối tiếp ở bàn người nhận (`TwoFlopSynchronizer`) để ổn định trước khi đọc!      │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│      HÌNH TƯỢNG: PHẦN MỀM (ĐẦU BẾP CPU) VS PHẦN CỨNG (DÂY CHUYỀN FPGA KHÔNG GIAN)               │
+├───────────────────────────────────────────────┬─────────────────────────────────────────────────┤
+│  PHẦN MỀM (CPU — Song song theo THỜI GIAN)    │  PHẦN CỨNG (FPGA — Song song theo KHÔNG GIAN)   │
+│  ─────────────────────────────────────────    │  ────────────────────────────────────────────   │
+│  • Một đầu bếp làm tất cả qua 1 bếp đơn:      │  • Bốn trạm máy vật lý nối thẳng bằng băng      │
+│    thái → xào → nêm → bày (1 món xong mới     │    chuyền cố định, chạy ĐỒNG THỜI mỗi nhịp:     │
+│    bắt đầu món kế).                           │    ┌──────┐  ┌─────┐  ┌─────┐  ┌───────┐        │
+│  • Đổi món? Chỉ cần đổi tờ công thức (ms).    │    │ Thái │─►│ Xào │─►│ Nêm │─►│ Bày   │        │
+│  • `for i in 0..8` = đầu bếp làm đi làm lại   │    └──────┘  └─────┘  └─────┘  └───────┘        │
+│    8 lần trên cùng một cái chảo.              │  • `for i in 0..8` = đặt 8 cái chảo cạnh nhau!  │
+│  • Nhanh gấp đôi = rèn tay đầu bếp nhanh hơn. │  • Đổi món? Phải tháo xưởng xây dây chuyền!     │
+├───────────────────────────────────────────────┴─────────────────────────────────────────────────┤
+│  1. ĐỘ TRỄ (LATENCY) VS THÔNG LƯỢNG (THROUGHPUT) — HAI ĐẠI LƯỢNG TUYỆT ĐỐI KHÔNG ĐỒNG NHẤT:     │
+│     • Mỗi đĩa rau vẫn mất đúng 4 công đoạn mới ra khỏi cuối dây chuyền → ĐỘ TRỄ = 4 nhịp.       │
+│     • Nhưng khi dây chuyền đã đầy, CỨ MỖI NHỊP lại có 1 đĩa thành phẩm → THÔNG LƯỢNG ×4!        │
+│                                                                                                 │
+│  2. LOGIC 4 TRẠNG THÁI (`0 / 1 / X / Z`) & GIÁ TRỊ ĐIỀU KHIỂN:                                  │
+│     • Trạng thái `X`: "Chưa ai kiểm tra công tắc B, hoặc hai người gạt ngược chiều vào 1 dây!"  │
+│     • Hỏi: "Cả hai công tắc A và B đều BẬT chứ?" (Cổng AND)                                     │
+│       Nếu công tắc A chắc chắn TẮT (`0`), đáp án chắc chắn KHÔNG (`0`) dù B đang `X`! (`0·X=0`) │
+│     • Hỏi: "Đúng MỘT công tắc bật chứ?" (Cổng XOR) → Bắt buộc biết B, nên `0 XOR X = X`!        │
+│     • Trạng thái `Z` (Trở kháng cao): Phích cắm đang rút khỏi ổ! Dây chung chỉ nhận nguồn nào   │
+│       đang cắm (`resolve_bus`); hai người cùng cắm nguồn trái cực `1` và `0` → chập mạch `X`!   │
+│                                                                                                 │
+│  3. FLIP-FLOP D = MÁY ẢNH CHỤP ĐÚNG SƯỜN LÊN & ĐỒNG BỘ MIỀN XUNG NHỊP (`CDC 2-FF`):             │
+│     • Giữa hai tiếng tách bấm máy (sườn lên clock), cảnh vật đổi thế nào cũng mặc kệ; đúng      │
+│       khoảnh khắc bấm máy, giá trị được CHỐT vào phim. Chưa bấm phát nào = phim trắng (`X`).    │
+│     • Hai dàn trống gõ hai nhịp lệch pha (`ClkFast` vs `ClkSlow`): đưa mảnh giấy trực tiếp lúc  │
+│       người nhận đang vung dùi dễ làm rách đôi chữ (`metastability`). Giải pháp: đặt hai khay   │
+│       chuyền nối tiếp ở bàn người nhận (`TwoFlopSynchronizer`) để ổn định trước khi đọc!        │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Hình tượng dây chuyền cơ khí giải thích trọn vẹn vì sao tư duy lập trình phần mềm thường va chạm mạnh khi bước sang thiết kế FPGA: trong thế giới phần cứng số, **mọi khối mã bạn viết ra đều chiếm diện tích silicon thật và chạy vĩnh viễn ở mọi chu kỳ xung nhịp**. Không có hàm nào "được gọi khi cần" rồi biến mất khỏi bộ nhớ, không có phép `push` mở rộng kích thước động khi đầy bộ đệm, và mọi nhánh logic không đồng bộ về thời gian hoặc lệch chiều rộng dây đều trở thành thảm họa vật lý nếu không được hệ thống kiểu ngăn chặn ngay từ trước pha tổng hợp.
@@ -198,12 +198,12 @@ CÂY TIỀN TỐ SONG SONG KOGGE–STONE 8 BIT (ĐỘ SÂU `8` TẦNG vs `24` T�
                                                                           (1 tầng XOR cuối = tổng 8 tầng!)
 
    SO SÁNH ĐỊNH LƯỢNG TRÊN CÙNG CHỨC NĂNG CỘNG 8 BIT (65.536 TỔ HỢP ĐẦU VÀO GIỐNG NHAU TUYỆT ĐỐI):
-   ┌───────────────────────────┬────────────┬──────────────┬──────────────────────────────────┐
-   │ Kiến trúc bộ cộng         │ Độ sâu     │ Số cổng      │ Đánh đổi phần cứng               │
-   ├───────────────────────────┼────────────┼──────────────┼──────────────────────────────────┤
-   │ Ripple-Carry (`8` FA)     │ `24` tầng  │ `40` cổng    │ Siêu nhỏ gọn, chậm tuyến tính O(n)│
-   │ Kogge–Stone Lookahead     │  `8` tầng  │ `68` cổng    │ Nhanh gấp ~3×, tốn ~1.7× cổng+dây│
-   └───────────────────────────┴────────────┴──────────────┴──────────────────────────────────┘
+   ┌───────────────────────────┬────────────┬──────────────┬────────────────────────────────────┐
+   │ Kiến trúc bộ cộng         │ Độ sâu     │ Số cổng      │ Đánh đổi phần cứng                 │
+   ├───────────────────────────┼────────────┼──────────────┼────────────────────────────────────┤
+   │ Ripple-Carry (`8` FA)     │ `24` tầng  │ `40` cổng    │ Siêu nhỏ gọn, chậm tuyến tính O(n) │
+   │ Kogge–Stone Lookahead     │  `8` tầng  │ `68` cổng    │ Nhanh gấp ~3×, tốn ~1.7× cổng+dây  │
+   └───────────────────────────┴────────────┴──────────────┴────────────────────────────────────┘
 ```
 
 Cấu trúc Kogge–Stone làm lộ rõ bài học trung tâm của kiến trúc phần cứng: **cùng một hàm toán học $(a + b) \bmod 256$ nhưng tồn tại vô số cấu trúc mạch nằm trên đường cong đánh đổi Diện tích – Tốc độ – Năng lượng**. Trong thực tế thiết kế FPGA, các hãng bán dẫn còn đi xa hơn nữa: họ đúc sẵn **dây truyền nhớ nhanh chuyên dụng (*dedicated fast carry chain*, ví dụ `CARRY4`/`CARRY8` trên Xilinx/AMD)** nối thẳng dọc các Logic Slice với độ trễ chỉ vài chục pico-giây, giúp mạch cộng nối tiếp kích thước nhỏ vẫn chạy được hàng trăm MHz mà không cần đốt quá nhiều LUT cho cây Kogge–Stone, trừ những bộ cộng siêu rộng hoặc bộ cộng dấu phẩy động tùy biến.

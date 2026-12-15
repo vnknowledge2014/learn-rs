@@ -20,20 +20,20 @@ Mục tiêu học tập của chương này:
 Hãy hình dung kiến trúc xử lý sự cố của Rust thông qua ba cơ chế an toàn quen thuộc trong vận hành thực tế: một tuyến đường sắt cao tốc có hệ thống phanh khẩn cấp, một cây ATM ngân hàng giao tiếp bằng biên lai có cấu trúc, và một người trợ lý văn thư biết chuyển hồ sơ hỏng lên cấp trên ngay lập tức.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────┐
-│                  HÌNH TƯỢNG ĐỜI SỐNG VỀ XỬ LÝ LỖI TRONG RUST 2024                    │
-├───────────────────────────┬─────────────────────────────┬────────────────────────────┤
-│   CẦU ĐƯỜNG SẮT BỊ SẬP    │     CÂY RÚT TIỀN ATM        │    TRỢ LÝ VĂN THƯ MẪN CÁN  │
-│      (Macro panic!)       │       (Kiểu Result<T, E>)   │         (Toán tử ?)        │
-│                           │                             │                            │
-│ - Phát hiện ray gãy phía  │ - Khách bấm rút 5 triệu VND │ - Đường ray Xanh (Ok):     │
-│   trước: KHÔNG THỂ ĐI!    │ - Đủ tiền -> Ok(5_000_000)  │   bóc tách hồ sơ đưa sếp   │
-│ - Giật phanh khẩn cấp     │ - Thiếu tiền -> Trả thẻ +   │   ký bước tiếp theo        │
-│   dừng đoàn tàu ngay      │   Err(InsufficientBalance)  │ - Đường ray Đỏ (Err):      │
-│ - Nhân viên toa xe dọn    │ - Máy KHÔNG phát nổ; khách  │   dừng quy trình, chuyển   │
-│   dẹp hành lý theo thứ tự │   có thể chọn số tiền nhỏ  │   đổi mẫu báo cáo (From)   │
-│   ngược (Stack Unwinding) │   hơn hoặc hủy giao dịch    │   và trình sếp ngay lập tức│
-└───────────────────────────┴─────────────────────────────┴────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────────┐
+│                  HÌNH TƯỢNG ĐỜI SỐNG VỀ XỬ LÝ LỖI TRONG RUST 2024                     │
+├───────────────────────────────────────────────────────────────────────────────────────┤
+│   CẦU ĐƯỜNG SẮT BỊ SẬP    │     CÂY RÚT TIỀN ATM        │    TRỢ LÝ VĂN THƯ MẪN CÁN   │
+│      (Macro panic!)       │       (Kiểu Result<T, E>)   │         (Toán tử ?)         │
+│                           │                             │                             │
+│ - Phát hiện ray gãy phía  │ - Khách bấm rút 5 triệu VND │ - Đường ray Xanh (Ok):      │
+│   trước: KHÔNG THỂ ĐI!    │ - Đủ tiền -> Ok(5_000_000)  │   bóc tách hồ sơ đưa sếp    │
+│ - Giật phanh khẩn cấp     │ - Thiếu tiền -> Trả thẻ +   │   ký bước tiếp theo         │
+│   dừng đoàn tàu ngay      │   Err(InsufficientBalance)  │ - Đường ray Đỏ (Err):       │
+│ - Nhân viên toa xe dọn    │ - Máy KHÔNG phát nổ; khách  │   dừng quy trình, chuyển    │
+│   dẹp hành lý theo thứ tự │   có thể chọn số tiền nhỏ   │   đổi mẫu báo cáo (From)    │
+│   ngược (Stack Unwinding) │   hơn hoặc hủy giao dịch    │   và trình sếp ngay lập tức │
+└───────────────────────────┴─────────────────────────────┴─────────────────────────────┘
 ```
 
 - **Cầu đường sắt gãy nhịp (`panic!`)**: Khi đoàn tàu đang chạy với vận tốc `300 km/h` và bác lái tàu phát hiện nhịp cầu bắc qua vực sâu đã bị lũ cuốn trôi, đây không phải tình huống thương lượng hay thử lại. Mọi nỗ lực tiếp tục chạy sẽ đưa cả đoàn tàu rơi xuống vực — tương đương với việc một cấu trúc dữ liệu cốt lõi trong bộ nhớ đã phá vỡ bất biến toán học nội tại mà phần mềm tự hứa bảo vệ. Hành động đúng duy nhất là giật cần phanh khẩn cấp (`panic!`). Tuy nhiên, khác với vụ nổ mất kiểm soát trong ngôn ngữ C khi xảy ra lỗi bộ nhớ, hệ thống an toàn trên tàu Rust vẫn kịp đóng khóa van điện, thu dọn hành lý từng toa theo thứ tự từ toa cuối lên đầu tàu (**Xổ cuộn Ngăn xếp — *Stack Unwinding*** và gọi hàm `Drop`) trước khi dừng hẳn tiến trình. Và nếu giữa các toa có gắn khớp nối giảm chấn (**`catch_unwind`**), sự cố hỏng hóc ở một toa tách biệt có thể được cô lập ngay tại khớp nối đó để đầu máy chính không bị kéo sập theo.

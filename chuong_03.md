@@ -20,16 +20,16 @@ Mục tiêu học tập của chương này:
 Hãy quan sát 3 cơ chế quản lý thông tin quen thuộc ngoài đời thực tương ứng với `let`, `let mut` và *Shadowing* trong Rust:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                 MÔ HÌNH BẤT BIẾN, KHẢ BIẾN & CHE KHUẤT TRONG RUST                │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  TÀI LIỆU ĐÓNG DẤU MỘC  │     BẢNG TRẮNG CÓ BÚT XÓA     │   DÁN HỒ SƠ MỚI ĐÈ LÊN │
-│    (`let x = 10;`)      │     (`let mut x = 10;`)       │  (`let x = x.len();`)  │
-│                         │                               │                        │
-│ - Ghi vào ô nhớ & khóa  │ - Giữ nguyên ô nhớ & kiểu gốc │ - Khai báo ô nhớ MỚI   │
-│ - Mọi người đọc tự do   │ - Xóa giá trị cũ, ghi mới vào │ - Được đổi CẢ kiểu     │
-│ - Cố ghi đè -> lỗi ngay │ - Bắt buộc CÙNG kiểu dữ liệu  │ - Rời `{}` tự khôi phục│
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                 MÔ HÌNH BẤT BIẾN, KHẢ BIẾN & CHE KHUẤT TRONG RUST                 │
+├───────────────────────────────────────────────────────────────────────────────────┤
+│  TÀI LIỆU ĐÓNG DẤU MỘC  │     BẢNG TRẮNG CÓ BÚT XÓA     │   DÁN HỒ SƠ MỚI ĐÈ LÊN  │
+│    (`let x = 10;`)      │     (`let mut x = 10;`)       │  (`let x = x.len();`)   │
+│                         │                               │                         │
+│ - Ghi vào ô nhớ & khóa  │ - Giữ nguyên ô nhớ & kiểu gốc │ - Khai báo ô nhớ MỚI    │
+│ - Mọi người đọc tự do   │ - Xóa giá trị cũ, ghi mới vào │ - Được đổi CẢ kiểu      │
+│ - Cố ghi đè -> lỗi ngay │ - Bắt buộc CÙNG kiểu dữ liệu  │ - Rời `{}` tự khôi phục │
+└─────────────────────────┴───────────────────────────────┴─────────────────────────┘
 ```
 
 - **Biến bất biến (`let`) là văn bản công chứng niêm phong**: Khi đọc từ một đầu tới cuối hàm, bạn không phải thấp thỏm tự hỏi *"Liệu giữa chừng có hàm nào âm thầm sửa giá trị biến này không?"*. Một đại lượng cố định như năm phát hành hay ngưỡng an toàn nên bất biến suốt vòng đời.

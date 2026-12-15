@@ -29,38 +29,38 @@ Mục tiêu học tập:
 Để nắm vững bản chất của toàn bộ bộ chỉ báo trước khi bước vào từng dòng mã nguồn và đẳng thức toán học, hãy hình dung bảng phân tích kỹ thuật giống như **bảng đồng hồ trên buồng lái một chiếc tàu thủy đi qua vùng biển động**. Không một chiếc đồng hồ nào nhìn thấy được con sóng sắp tới phía trước đường chân trời; chúng chỉ đo gia tốc, hướng gió, độ rung thân tàu và mực nước **tính đến đúng giây hiện tại**, để thuyền trưởng quyết định nên giữ nguyên buồm hay hạ bớt tải trọng:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
 │        HÌNH TƯỢNG BUỒNG LÁI TÀU THỦY: NẾN, BỘ LỌC TRÍ NHỚ, ĐỒNG HỒ ĐỘNG LƯỢNG & CỔNG THỜI GIAN │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                               │
-│  [1] MỘT CÂY NẾN OHLCV = BIÊN BẢN ĐO SÓNG TRONG MỘT CA TRỰC                                   │
-│          ╷ high (đỉnh sóng)         • Thân  = |close − open|     (thắng thế ròng của ca)     │
-│          │                          • Bóng trên = high − max(O,C) (phe bán đạp xuống từ đỉnh) │
-│       ┌──┴──┐ close                 • Bóng dưới = min(O,C) − low  (phe mua kéo lên từ đáy)    │
-│       │█████│                       • Bóng dưới dài + thân nhỏ ở đỉnh = Búa (Hammer):         │
-│       │█████│                         sóng đánh tụt sâu nhưng tàu vẫn trồi lên được!          │
-│       └──┬──┘ open                                                                            │
-│          │                                                                                    │
-│          ╵ low (đáy sóng)                                                                     │
-│                                                                                               │
-│  [2] SMA VS EMA = SỔ CHẤM CÔNG PHẲNG VS TRÍ NHỚ MỜ DẦN THEO HÀM MŨ                            │
-│      • SMA(5):  [20% | 20% | 20% | 20% | 20%]  (giá cũ thứ 6 rơi khỏi cửa sổ → NHẢY ĐỘT NGỘT) │
-│      • EMA(5):  α = 2/(5+1) = 0,333            (33% mới nhất, 22%, 15%, 10%, 7%... mờ dần)    │
-│      • WMA(5):  [1/15 | 2/15 | 3/15 | 4/15 | 5/15] (dốc tuyến tính, nặng dần về hiện tại)     │
-│                                                                                               │
-│  [3] CỔNG THỜI GIAN CHỐNG NHÌN TRỘM = CHE KÍN NHẬT KÝ NGÀY MAI                                │
-│      ✗ SAI:  tính `norm = price[t] / max(price[0..N])`  → biết trước đỉnh cao nhất tương lai! │
-│      ✗ SAI:  tính `signal[t]` từ `close[t]` rồi giả định khớp tại chính `close[t]`!           │
-│      ✓ ĐÚNG: CẮT ĐỨT MẢNG TẠI `t`: `ind(&price[..=t])[t] == ind(&price)[t]`                   │
-│              Nếu cắt bỏ tương lai mà giá trị tại `t` đổi dù chỉ `1e-12` → BẪY NHÌN TRỘM!      │
-│                                                                                               │
-│  [4] RSI & ATR = CÂN KÉO CO ĐỘNG LƯỢNG & THƯỚC ĐO KHOẢNG NHẢY THỦY TRIỀU                      │
-│      • RSI = 100 − 100/(1 + tăng_TB / giảm_TB)                                                │
-│        ⚠ Tàu đang xuôi dòng thác xiết: RSI dính trên 70 (thậm chí gần 100) suốt nhiều tuần!   │
-│      • True Range = max(high − low, |high − prev_close|, |low − prev_close|)                  │
-│        Đêm qua tàu trôi 25 hải lý ngoài giờ trực (`gap`) → hai vế sau bắt trọn khoảng nhảy!   │
-│        Sóng cao gấp 10 lần → tự động giảm tải hàng xuống 1/10 để tiền rủi ro không đổi!       │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                                │
+│  [1] MỘT CÂY NẾN OHLCV = BIÊN BẢN ĐO SÓNG TRONG MỘT CA TRỰC                                    │
+│          ╷ high (đỉnh sóng)         • Thân  = |close − open|     (thắng thế ròng của ca)       │
+│          │                          • Bóng trên = high − max(O,C) (phe bán đạp xuống từ đỉnh)  │
+│       ┌──┴──┐ close                 • Bóng dưới = min(O,C) − low  (phe mua kéo lên từ đáy)     │
+│       │█████│                       • Bóng dưới dài + thân nhỏ ở đỉnh = Búa (Hammer):          │
+│       │█████│                         sóng đánh tụt sâu nhưng tàu vẫn trồi lên được!           │
+│       └──┬──┘ open                                                                             │
+│          │                                                                                     │
+│          ╵ low (đáy sóng)                                                                      │
+│                                                                                                │
+│  [2] SMA VS EMA = SỔ CHẤM CÔNG PHẲNG VS TRÍ NHỚ MỜ DẦN THEO HÀM MŨ                             │
+│      • SMA(5):  [20% | 20% | 20% | 20% | 20%]  (giá cũ thứ 6 rơi khỏi cửa sổ → NHẢY ĐỘT NGỘT)  │
+│      • EMA(5):  α = 2/(5+1) = 0,333            (33% mới nhất, 22%, 15%, 10%, 7%... mờ dần)     │
+│      • WMA(5):  [1/15 | 2/15 | 3/15 | 4/15 | 5/15] (dốc tuyến tính, nặng dần về hiện tại)      │
+│                                                                                                │
+│  [3] CỔNG THỜI GIAN CHỐNG NHÌN TRỘM = CHE KÍN NHẬT KÝ NGÀY MAI                                 │
+│      ✗ SAI:  tính `norm = price[t] / max(price[0..N])`  → biết trước đỉnh cao nhất tương lai!  │
+│      ✗ SAI:  tính `signal[t]` từ `close[t]` rồi giả định khớp tại chính `close[t]`!            │
+│      ✓ ĐÚNG: CẮT ĐỨT MẢNG TẠI `t`: `ind(&price[..=t])[t] == ind(&price)[t]`                    │
+│              Nếu cắt bỏ tương lai mà giá trị tại `t` đổi dù chỉ `1e-12` → BẪY NHÌN TRỘM!       │
+│                                                                                                │
+│  [4] RSI & ATR = CÂN KÉO CO ĐỘNG LƯỢNG & THƯỚC ĐO KHOẢNG NHẢY THỦY TRIỀU                       │
+│      • RSI = 100 − 100/(1 + tăng_TB / giảm_TB)                                                 │
+│        [!] Tàu đang xuôi dòng thác xiết: RSI dính trên 70 (thậm chí gần 100) suốt nhiều tuần!  │
+│      • True Range = max(high − low, |high − prev_close|, |low − prev_close|)                   │
+│        Đêm qua tàu trôi 25 hải lý ngoài giờ trực (`gap`) → hai vế sau bắt trọn khoảng nhảy!    │
+│        Sóng cao gấp 10 lần → tự động giảm tải hàng xuống 1/10 để tiền rủi ro không đổi!        │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn hình ảnh ẩn dụ trên tóm gọn lý do vì sao câu cửa miệng của mọi kỹ sư định lượng giàu kinh nghiệm lại là: **chỉ báo không dự báo tương lai — chúng chỉ nén quá khứ thành những đại lượng dễ quan sát hơn**. Khi dùng SMA, bạn chấp nhận hiệu ứng "vách đá rơi" mỗi khi một phiên biến động mạnh rời khỏi cửa sổ $N$ phiên. Khi chuyển sang EMA hay làm mượt Wilder của RSI, bạn đánh đổi sự mượt mà lấy một cái đuôi trí nhớ vô hạn phụ thuộc vào điểm mồi ban đầu. Và quan trọng nhất, dù dùng chỉ báo nào, phép kiểm tra tối thượng luôn là nhát kéo cắt đôi trục thời gian tại chỉ số $t$: toàn bộ thông tin nằm bên phải đường cắt không được phép chạm tới bất kỳ byte bộ nhớ nào trong quá trình tính toán giá trị tại $t$.

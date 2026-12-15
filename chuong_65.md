@@ -35,7 +35,7 @@ Trước khi đọc từng bit cờ trong phần đầu TCP hay tính đa thức
 │  [1] ĐÓNG GÓI PHÂN TẦNG = GỬI MỘT LÁ THƯ QUA BƯU CHÍNH QUỐC TẾ                           │
 │      • L7 Ứng dụng : Nội dung thư ("POST /api/orders") — chỉ người viết & người đọc hiểu │
 │      • L4 Giao vận : Phong bì ghi "từ phòng 51515, gửi phòng 80" (Port + Số thứ tự TCP)  │
-│      • L3 Mạng     : Địa chỉ tòa nhà "gửi 203.0.113.7" (IP) — giữ nguyên suốt hành trình│
+│      • L3 Mạng     : Địa chỉ tòa nhà "gửi 203.0.113.7" (IP) — giữ nguyên suốt hành trình │
 │      • L2 Liên kết : Túi niêm phong của xe tải chặng này (MAC + CRC-32 FCS)              │
 │                      Qua mỗi trạm trung chuyển (router), bóc túi cũ, đóng túi MAC mới!   │
 │      • L1 Vật lý   : Bánh xe lăn trên đường / xung điện áp & ánh sáng trên sợi quang     │
@@ -48,7 +48,7 @@ Trước khi đọc từng bit cờ trong phần đầu TCP hay tính đa thức
 │      Còn bẫy Nagle + Delayed ACK: An nói nửa câu rồi nín thở đợi Bình xác nhận mới nói   │
 │      nốt; Bình lại nín thở chờ An nói hết câu mới xác nhận -> cả hai im lặng 40 ms!      │
 │                                                                                          │
-│  [3] ĐIỀU KHIỂN TẮC NGHẼN AIMD = CHIA LẠI LÀN XE KHÔNG CẦN CẢNH SÁT GIAO THÔNG          │
+│  [3] ĐIỀU KHIỂN TẮC NGHẼN AIMD = CHIA LẠI LÀN XE KHÔNG CẦN CẢNH SÁT GIAO THÔNG           │
 │      • Chưa biết đường rộng hẹp: tăng gấp đôi tốc độ mỗi lượt an toàn (Slow Start)       │
 │      • Qua ngưỡng: nhích thêm từng +1 xe mỗi lượt (Additive Increase)                    │
 │      • Có 3 xe báo tắc nhẹ phía trước: giảm ngay một nửa tốc độ (Fast Recovery)          │
@@ -79,10 +79,10 @@ Khi một ứng dụng gửi một thông điệp HTTP/1.1 xuống mạng, dữ 
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   CHIỀU GỬI (Move `Packet::wrap` / `encapsulate_wire` — Tổng đóng gói từ L7 xuống L2):
-  ┌──────────┬──────────────┬─────────────┬─────────────┬────────────────────┬─────────┬──────┐
-  │ L1 Pream │ L2 Ethernet  │ L3 IPv4 Hdr │ L4 TCP Hdr  │ L7 HTTP/1.1 Payload│ Pad ≥46B│ FCS  │
-  │ (8B NIC) │ (14B MAC+ET) │ (20B IHL=5) │ (20B DO=5)  │ (N bytes UTF-8)    │ (0..n B)│ (4B) │
-  └──────────┴──────────────┴─────────────┴─────────────┴────────────────────┴─────────┴──────┘
+  ┌──────────┬──────────────┬─────────────┬─────────────┬─────────────────────┬──────────┬──────┐
+  │ L1 Pream │ L2 Ethernet  │ L3 IPv4 Hdr │ L4 TCP Hdr  │ L7 HTTP/1.1 Payload │ Pad ≥46B │ FCS  │
+  │ (8B NIC) │ (14B MAC+ET) │ (20B IHL=5) │ (20B DO=5)  │ (N bytes UTF-8)     │ (0..n B) │ (4B) │
+  └──────────┴──────────────┴─────────────┴─────────────┴─────────────────────┴──────────┴──────┘
   Offset trong `frame: Vec<u8>`:
   [0..14)      [14..34)       [34..54)      [54..54+N)    [54+N..60)           [60..64)
 
@@ -95,8 +95,8 @@ Khi một ứng dụng gửi một thông điệp HTTP/1.1 xuống mạng, dữ 
   1. let mut frame = encapsulate_wire(...)?;    │ frame: [R W O] (Sở hữu độc quyền toàn khung)
   2. let dec = decapsulate_wire(&frame)?;       │ frame: [R - -] (Khóa mượn `'a` đọc-only!)
      // Trong lúc `dec.app_payload` còn sống:   │
-     //   frame[20] ^= 0x01;                    │ ❌ LỖI E0502 (Cấm sửa đệm đang giải mã!)
-     //   drop(frame);                          │ ❌ LỖI E0505 (Cấm hủy đệm khi view còn dùng!)
+     //   frame[20] ^= 0x01;                    │ [X] LỖI E0502 (Cấm sửa đệm đang giải mã!)
+     //   drop(frame);                          │ [X] LỖI E0505 (Cấm hủy đệm khi view còn dùng!)
   3. HttpRequest::parse(dec.app_payload)?;      │ NLL kết thúc `'a` -> frame: [R W O] mở khóa!
 ```
 

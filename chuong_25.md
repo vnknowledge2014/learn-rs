@@ -22,18 +22,18 @@ Mục tiêu học tập của chương này:
 Hãy gác lại các công thức giải tích phức tạp và bước vào một **trung tâm tổ chức sự kiện và bếp tiệc quy mô công nghiệp**. Cùng một đội ngũ đầu bếp và phục vụ, tốc độ vận hành sụp đổ hay trơn tru hoàn toàn phụ thuộc vào *quy trình phối hợp* khi lượng khách $N$ tăng từ bàn tiệc nhỏ $10$ người lên đại tiệc $1.000$ người:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                 HÌNH TƯỢNG HÓA SÁU CẤP ĐỘ PHỨC TẠP BIG-O TRONG BẾP TIỆC          │
-├──────────────┬────────────────────────────────────────┬──────────────────────────┤
-│  KÝ HIỆU     │  QUY TRÌNH TRONG TRUNG TÂM SỰ KIỆN     │  KHI KHÁCH TĂNG 10 -> 1K │
-├──────────────┼────────────────────────────────────────┼──────────────────────────┤
-│  O(1)        │ Bấm 1 công tắc bật sáng cả hội trường  │ Vẫn đúng 1 giây duy nhất │
-│  O(log N)    │ Mở đôi sổ khách mời đã xếp thứ tự A-Z  │ Từ ~4 lần lật lên ~10 lần│
-│  O(N)        │ Rửa lần lượt từng chiếc bát sau tiệc   │ Từ 10 phút lên 1.000 phút│
-│  O(N log N)  │ Chia bát theo 2 nhánh, sắp xếp rồi gộp │ Từ ~33 bước lên ~10.000  │
-│  O(N^2)      │ Mọi khách đều đi bắt tay tất cả người  │ Từ 45 cái lên ~500.000!  │
-│  O(2^N)      │ Thử mọi tổ hợp món ăn có/không cho N vị│ Vượt xa tuổi của vũ trụ  │
-└──────────────┴────────────────────────────────────────┴──────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────┐
+│                 HÌNH TƯỢNG HÓA SÁU CẤP ĐỘ PHỨC TẠP BIG-O TRONG BẾP TIỆC            │
+├────────────────────────────────────────────────────────────────────────────────────┤
+│  KÝ HIỆU     │  QUY TRÌNH TRONG TRUNG TÂM SỰ KIỆN      │  KHI KHÁCH TĂNG 10 -> 1K  │
+├──────────────┼─────────────────────────────────────────┼───────────────────────────┤
+│  O(1)        │ Bấm 1 công tắc bật sáng cả hội trường   │ Vẫn đúng 1 giây duy nhất  │
+│  O(log N)    │ Mở đôi sổ khách mời đã xếp thứ tự A-Z   │ Từ ~4 lần lật lên ~10 lần │
+│  O(N)        │ Rửa lần lượt từng chiếc bát sau tiệc    │ Từ 10 phút lên 1.000 phút │
+│  O(N log N)  │ Chia bát theo 2 nhánh, sắp xếp rồi gộp  │ Từ ~33 bước lên ~10.000   │
+│  O(N^2)      │ Mọi khách đều đi bắt tay tất cả người   │ Từ 45 cái lên ~500.000!   │
+│  O(2^N)      │ Thử mọi tổ hợp món ăn có/không cho N vị │ Vượt xa tuổi của vũ trụ   │
+└──────────────┴─────────────────────────────────────────┴───────────────────────────┘
 ```
 
 - **Cấp độ $O(1)$ — Thời gian hằng số (*Constant Time*)**: Bước vào hội trường và bấm công tắc đèn tổng, hoặc đọc số ghế in sẵn trên tấm vé khách đưa ngay tại cổng. Dù hội trường có $10$ khách hay $10.000$ khách, động tác bấm công tắc chỉ tiêu tốn đúng một nhịp thời gian cố định. Trong Rust, truy cập phần tử qua chỉ số mảng `slice.get(index)` chính là thao tác $O(1)$ vì CPU chỉ việc lấy địa chỉ nền cộng thêm độ dịch chuyển `index * size_of::<T>()` mà không cần bước qua bất kỳ phần tử nào đứng trước.
@@ -163,12 +163,12 @@ TRẠNG THÁI BỘ NHỚ ĐỒNG THỜI KHI THỰC THI BA DẠNG THUẬT TOÁN
 
 [2] merge_sort_profiled(&list) — O(N) Heap + O(log N) Stack Space
   STACK (Tối đa ~log2(N) + 1 khung):           HEAP:
-  ┌──────────────────────────────────────┐     ┌───────────────────────────────┐
-  │ Frame: merge_sort_rec (len=1, depth4)│     │ data: Vec<i32>    (N phần tử) │
-  ├──────────────────────────────────────┤     │ scratch: Vec<i32> (N phần tử) │
-  │ Frame: merge_sort_rec (len=2, depth3)│     │ -> Cấp phát 1 lần ở ngoài,    │
-  ├──────────────────────────────────────┤     │    mượn &mut [i32] suốt đệ quy│
-  │ Frame: merge_sort_rec (len=4, depth2)│     └───────────────────────────────┘
+  ┌──────────────────────────────────────┐     ┌────────────────────────────────┐
+  │ Frame: merge_sort_rec (len=1, depth4)│     │ data: Vec<i32>    (N phần tử)  │
+  ├──────────────────────────────────────┤     │ scratch: Vec<i32> (N phần tử)  │
+  │ Frame: merge_sort_rec (len=2, depth3)│     │ -> Cấp phát 1 lần ở ngoài,     │
+  ├──────────────────────────────────────┤     │    mượn &mut [i32] suốt đệ quy │
+  │ Frame: merge_sort_rec (len=4, depth2)│     └────────────────────────────────┘
   ├──────────────────────────────────────┤
   │ Frame: merge_sort_rec (len=8, depth1)│
   └──────────────────────────────────────┘

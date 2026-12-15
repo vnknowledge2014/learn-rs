@@ -23,22 +23,22 @@ Mục tiêu học tập của chương này:
 Hãy hình dung quy trình vận hành của một **trung tâm kiểm định hải quan và thanh toán quốc tế**, nơi ba công cụ chuyên biệt đảm nhiệm ba loại can thiệp hoàn toàn khác nhau lên hàng hóa và chứng từ:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│           HÌNH TƯỢNG ĐỜI SỐNG: BỘ BA MACRO THỦ TỤC TRONG QUẢN LÝ CHẤT LƯỢNG      │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│    CON DẤU KIỂM DỊCH    │     TEM CẢM BIẾN NHIỆT ĐỘ     │     MÁY DỊCH NGOẠI TỆ  │
-│      (Custom Derive)    │     (Attribute-like Macro)    │     (Function-like)    │
-│                         │                               │                        │
-│ - Đóng dấu lên vỏ thùng │ - Dán tem điện tử lên cửa     │ - Đút vào máy một tờ   │
-│   hàng nông sản xuất    │   kho lạnh bảo quản vắc-xin   │   phiếu ngoại tệ hoặc  │
-│   khẩu nguyên kiện      │ - Tem tự đo quyền mở cửa,     │   cú pháp quy ước riêng│
-│ - Thùng hàng gốc giữ    │   ghi nhật ký mọi lượt ra vào │ - Máy kiểm tra tiền giả│
-│   nguyên vẹn 100%, không│ - Toàn bộ quy trình vận hành  │   cùng mệnh giá hợp lệ │
-│   hề bị tháo dỡ hay sửa │   cũ bị BỌC bên trong lớp vỏ  │   ngay lập tức         │
-│ - Thùng được cấp thêm   │   kiểm soát mới               │ - Nếu đạt chuẩn, xuất  │
-│   bộ hồ sơ thông quan!  │ - Hoặc viết lại hoàn toàn!    │   ra nội tệ chuẩn mực! │
-│ -> CHỈ SINH THÊM TRAIT  │ -> BIẾN ĐỔI / BỌC MÃ GỐC      │ -> DỊCH CÚ PHÁP DSL MỚI│
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────┐
+│           HÌNH TƯỢNG ĐỜI SỐNG: BỘ BA MACRO THỦ TỤC TRONG QUẢN LÝ CHẤT LƯỢNG        │
+├────────────────────────────────────────────────────────────────────────────────────┤
+│    CON DẤU KIỂM DỊCH     │     TEM CẢM BIẾN NHIỆT ĐỘ     │     MÁY DỊCH NGOẠI TỆ   │
+│      (Custom Derive)     │     (Attribute-like Macro)    │     (Function-like)     │
+│                          │                               │                         │
+│ - Đóng dấu lên vỏ thùng  │ - Dán tem điện tử lên cửa     │ - Đút vào máy một tờ    │
+│   hàng nông sản xuất     │   kho lạnh bảo quản vắc-xin   │   phiếu ngoại tệ hoặc   │
+│   khẩu nguyên kiện       │ - Tem tự đo quyền mở cửa,     │   cú pháp quy ước riêng │
+│ - Thùng hàng gốc giữ     │   ghi nhật ký mọi lượt ra vào │ - Máy kiểm tra tiền giả │
+│   nguyên vẹn 100%, không │ - Toàn bộ quy trình vận hành  │   cùng mệnh giá hợp lệ  │
+│   hề bị tháo dỡ hay sửa  │   cũ bị BỌC bên trong lớp vỏ  │   ngay lập tức          │
+│ - Thùng được cấp thêm    │   kiểm soát mới               │ - Nếu đạt chuẩn, xuất   │
+│   bộ hồ sơ thông quan!   │ - Hoặc viết lại hoàn toàn!    │   ra nội tệ chuẩn mực!  │
+│ -> CHỈ SINH THÊM TRAIT   │ -> BIẾN ĐỔI / BỌC MÃ GỐC      │ -> DỊCH CÚ PHÁP DSL MỚI │
+└──────────────────────────┴───────────────────────────────┴─────────────────────────┘
 ```
 
 - **Con dấu kiểm dịch giống Custom Derive (`#[derive(SecurityAudit)]`)**: Khi một lô hàng được đóng kiện sẵn (`struct BankAccount`), nhân viên hải quan không được phép đập vỡ thùng hàng để rút bớt linh kiện bên trong. Họ chỉ quan sát nhãn dán trên từng ngăn hàng — ngăn nào ghi công khai (`Plain`), ngăn nào chỉ in bốn chữ số cuối (`#[audit(mask_last4)]`), ngăn nào che hoàn toàn (`#[audit(sensitive)]`), ngăn nào miễn kiểm kê (`#[audit(skip)]`) — rồi đóng con dấu đỏ cấp thêm một tập hồ sơ pháp lý mới (`impl SecurityAudit for BankAccount`). Định nghĩa `struct` ban đầu của bạn vẫn tồn tại nguyên vẹn từng trường và từng kiểu dữ liệu.
@@ -58,7 +58,7 @@ Khi workspace của bạn chứa hai crate — ví dụ `ch24_macros` (`[lib] pr
 ```text
 KIẾN TRÚC HOST-VS-TARGET & VÒNG ĐỜI MỞ RỘNG PROCEDURAL MACRO TRONG `rustc`
 
-┌────────────────────────────────── PHA 1: HOST BUILD (MÁY PHÁT TRIỂN) ───────────────────────────────────┐
+┌─────────────────────────────────── PHA 1: HOST BUILD (MÁY PHÁT TRIỂN) ───────────────────────────────────┐
 │  ch24_macros/src/lib.rs ──► rustc (target = HOST, vd x86_64-linux / aarch64-darwin)                      │
 │  (+ syn, quote, proc-macro2)     ──► Biên dịch thành thư viện động: libch24_macros.dylib / .so / .dll    │
 └─────────────────────────────────────────────────────┬────────────────────────────────────────────────────┘
@@ -68,13 +68,13 @@ KIẾN TRÚC HOST-VS-TARGET & VÒNG ĐỜI MỞ RỘNG PROCEDURAL MACRO TRONG `r
 │  ch24/src/main.rs                                                                                        │
 │    │                                                                                                     │
 │    ▼  [1. Lexer & Parser]                                                                                │
-│  Dòng văn bản ──► Cây TokenTree (Group, Ident, Punct, Literal) kèm Span (tệp, dòng, cột)                │
+│  Dòng văn bản ──► Cây TokenTree (Group, Ident, Punct, Literal) kèm Span (tệp, dòng, cột)                 │
 │    │                                                                                                     │
 │    ▼  [2. Macro Expansion Loop — lặp đến khi hết macro chưa mở rộng]                                     │
 │  Gặp #[derive(SecurityAudit)] / #[require_role(...)] / config! { ... }                                   │
 │    ├──► rustc đóng gói proc_macro::TokenStream gửi qua cầu nối ABI nội bộ sang libch24_macros            │
 │    ├──► libch24_macros chuyển proc_macro::TokenStream ──► proc_macro2::TokenStream (vào syn/quote)       │
-│    ├──► Hàm Rust của bạn chạy ở TỐC ĐỘ GỐC trên CPU Host (kiểm tra AST, HashSet, miền giá trị...)       │
+│    ├──► Hàm Rust của bạn chạy ở TỐC ĐỘ GỐC trên CPU Host (kiểm tra AST, HashSet, miền giá trị...)        │
 │    └──► Trả về proc_macro::TokenStream mới (hoặc compile_error!(...) giữ nguyên Span gốc)                │
 │    │                                                                                                     │
 │    ▼  [3. Name Resolution & HIR] ──► Phân giải tên đường dẫn ::std::..., trait, generic                  │

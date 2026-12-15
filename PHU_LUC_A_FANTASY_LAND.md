@@ -23,31 +23,31 @@ Mục tiêu học tập của phụ lục này:
 Hãy hình dung toàn bộ **24 cấu trúc đại số của Fantasy Land** giống như bản thiết kế vận hành của một **tổ hợp xưởng hậu cần thông minh gồm ba phân khu liên thông**: phân khu kiểm đếm & đóng gói kiện hàng (Nhánh 1), phân khu băng chuyền & bộ chuyển đổi đầu nối (Nhánh 2), và phân khu xử lý các chiếc hộp niêm phong theo ngữ cảnh (Nhánh 3).
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG ĐỜI SỐNG: TỔ HỢP XƯỞNG HẬU CẦN 3 PHÂN KHU (24 CẤU TRÚC)            │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│  [PHÂN KHU 1: KIỂM ĐẾM & GHÉP KIỆN HÀNG] — Đại số trên một kiểu giá trị                  │
-│   • Setoid (==) / Ord (<=) : Thước đo nhận diện hàng giống nhau và xếp thứ tự chuẩn xác  │
-│   • Semigroup (compose)    : Ép 2 kiện thành 1 kiện cùng loại (bất kể cách nhóm ngoặc)   │
-│   • Monoid (+ empty)       : Thêm chiếc khay rỗng làm mốc khởi đầu an toàn               │
-│   • Group (+ invert)       : Có phiếu hoàn tác (-A) triệt tiêu (+A) về đúng khay rỗng    │
-│                                                                                          │
-│  [PHÂN KHU 2: BĂNG CHUYỀN & ĐẦU CHUYỂN ĐỔI] — Đại số trên hàm (A -> B)                   │
-│   • Semigroupoid / Category: Nối đuôi 2 công đoạn A->B và B->C; có ống nối thẳng (id)    │
-│   • Contravariant          : Đổi đầu vào TRƯỚC cổng kiểm tra (chuỗi -> độ dài -> chẵn?)  │
-│   • Profunctor (promap)    : Bọc bộ chuyển đổi ở CẢ ĐẦU VÀO (C->A) lẫn ĐẦU RA (B->D)     │
-│                                                                                          │
-│  [PHÂN KHU 3: XƯỞNG HỘP NIÊM PHONG] — Đại số trên ngữ cảnh F<A>                          │
-│   • Functor / Bifunctor    : Sơn món hàng trong hộp (`map`) hoặc đổi luôn nhãn lỗi       │
-│   • Filterable             : Sàng lọc giữ lại món đạt chuẩn và bỏ món hỏng cùng lúc      │
-│   • Apply / Applicative    : Ghép nhiều hộp độc lập; `Validation` gom đủ mọi biên bản lỗi│
-│   • Alt / Plus / Alternative: Chọn kho chính, rỗng thì nhảy sang kho dự phòng            │
-│   • Foldable / Traversable : Gộp cả lô hàng về 1 con số, hoặc lật vỏ `Vec<Result>`       │
-│   • Chain / Monad          : Mở hộp trước lấy mã rồi mới biết đặt tiếp hộp kế sau        │
-│   • ChainRec (Trampoline)  : Giao nhiệm vụ cho máy lặp vòng -> chạy 1 triệu bước vẫn an! │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG ĐỜI SỐNG: TỔ HỢP XƯỞNG HẬU CẦN 3 PHÂN KHU (24 CẤU TRÚC)             │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│  [PHÂN KHU 1: KIỂM ĐẾM & GHÉP KIỆN HÀNG] — Đại số trên một kiểu giá trị                   │
+│   • Setoid (==) / Ord (<=) : Thước đo nhận diện hàng giống nhau và xếp thứ tự chuẩn xác   │
+│   • Semigroup (compose)    : Ép 2 kiện thành 1 kiện cùng loại (bất kể cách nhóm ngoặc)    │
+│   • Monoid (+ empty)       : Thêm chiếc khay rỗng làm mốc khởi đầu an toàn                │
+│   • Group (+ invert)       : Có phiếu hoàn tác (-A) triệt tiêu (+A) về đúng khay rỗng     │
+│                                                                                           │
+│  [PHÂN KHU 2: BĂNG CHUYỀN & ĐẦU CHUYỂN ĐỔI] — Đại số trên hàm (A -> B)                    │
+│   • Semigroupoid / Category: Nối đuôi 2 công đoạn A->B và B->C; có ống nối thẳng (id)     │
+│   • Contravariant          : Đổi đầu vào TRƯỚC cổng kiểm tra (chuỗi -> độ dài -> chẵn?)   │
+│   • Profunctor (promap)    : Bọc bộ chuyển đổi ở CẢ ĐẦU VÀO (C->A) lẫn ĐẦU RA (B->D)      │
+│                                                                                           │
+│  [PHÂN KHU 3: XƯỞNG HỘP NIÊM PHONG] — Đại số trên ngữ cảnh F<A>                           │
+│   • Functor / Bifunctor    : Sơn món hàng trong hộp (`map`) hoặc đổi luôn nhãn lỗi        │
+│   • Filterable             : Sàng lọc giữ lại món đạt chuẩn và bỏ món hỏng cùng lúc       │
+│   • Apply / Applicative    : Ghép nhiều hộp độc lập; `Validation` gom đủ mọi biên bản lỗi │
+│   • Alt / Plus / Alternative: Chọn kho chính, rỗng thì nhảy sang kho dự phòng             │
+│   • Foldable / Traversable : Gộp cả lô hàng về 1 con số, hoặc lật vỏ `Vec<Result>`        │
+│   • Chain / Monad          : Mở hộp trước lấy mã rồi mới biết đặt tiếp hộp kế sau         │
+│   • ChainRec (Trampoline)  : Giao nhiệm vụ cho máy lặp vòng -> chạy 1 triệu bước vẫn an!  │
 │   • Extend / Comonad       : Kính lúp trượt trên băng chuyền, mỗi ô đọc cả 2 ô hàng xóm   │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 1. **Phân khu 1 (Đại số trên một kiểu dữ liệu)**: Chỉ quan tâm đến bản thân các kiện hàng cùng loại. Trước hết bạn cần thước đo tin cậy để kết luận hai kiện hàng giống hệt nhau (**Setoid**) và đặt chúng lên kệ theo trật tự chặt chẽ (**Ord**). Khi cần gom hai kiện hàng làm một, quy tắc gom phải không phụ thuộc cách đặt dấu ngoặc (**Semigroup**), có một khay rỗng để bắt đầu ca trực vắng khách (**Monoid**), và trong trường hợp số học kế toán, có thêm phiếu ghi âm để hoàn tác nguyên trạng (**Group**).

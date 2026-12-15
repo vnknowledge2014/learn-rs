@@ -22,19 +22,19 @@ Mục tiêu học tập của chương này:
 Trước khi soi xuống từng byte địa chỉ RAM hay phân tích mô hình quyền của trình kiểm tra mượn (*borrow checker*), hãy gắn toàn bộ quy luật vay mượn của Rust vào ba tình huống rất quen thuộc trong đời sống hàng ngày:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                   HÌNH TƯỢNG ĐỜI SỐNG VỀ VAY MƯỢN TRONG RUST                     │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  PHÒNG ĐỌC THƯ VIỆN MỞ  │   THỢ SỬA XE ĐỘC QUYỀN GARA   │  VỪA ĐỌC VỪA SỬA: CẤM! │
-│    (Tham chiếu `&T`)    │    (Tham chiếu `&mut T`)      │  (Triệt tiêu Data Race)│
-│                         │                               │                        │
-│ - Một cuốn sách gốc đặt │ - Xe đưa vào gara tháo máy    │ - Không thể để thợ vừa │
-│   giữa bàn tra cứu      │ - Chỉ ĐÚNG 1 thợ cầm cờ-lê    │   tháo xích phanh      │
-│ - 10 hoặc 100 độc giả   │   can thiệp vào lốc máy       │ - Lại có người trèo lên│
-│   ngồi đọc cùng một lúc │ - Chủ xe và bạn bè đứng ngoài │   vặn ga chạy thử      │
-│ - Không ai được cầm bút │   chờ, không sờ vào đồng hồ   │ - Va chạm lập tức gây  │
-│   xé hay gạch xóa trang │   hay đổi vị trí phụ tùng     │   tai nạn dữ liệu!     │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                   HÌNH TƯỢNG ĐỜI SỐNG VỀ VAY MƯỢN TRONG RUST                      │
+├───────────────────────────────────────────────────────────────────────────────────┤
+│  PHÒNG ĐỌC THƯ VIỆN MỞ  │   THỢ SỬA XE ĐỘC QUYỀN GARA   │  VỪA ĐỌC VỪA SỬA: CẤM!  │
+│    (Tham chiếu `&T`)    │    (Tham chiếu `&mut T`)      │  (Triệt tiêu Data Race) │
+│                         │                               │                         │
+│ - Một cuốn sách gốc đặt │ - Xe đưa vào gara tháo máy    │ - Không thể để thợ vừa  │
+│   giữa bàn tra cứu      │ - Chỉ ĐÚNG 1 thợ cầm cờ-lê    │   tháo xích phanh       │
+│ - 10 hoặc 100 độc giả   │   can thiệp vào lốc máy       │ - Lại có người trèo lên │
+│   ngồi đọc cùng một lúc │ - Chủ xe và bạn bè đứng ngoài │   vặn ga chạy thử       │
+│ - Không ai được cầm bút │   chờ, không sờ vào đồng hồ   │ - Va chạm lập tức gây   │
+│   xé hay gạch xóa trang │   hay đổi vị trí phụ tùng     │   tai nạn dữ liệu!      │
+└─────────────────────────┴───────────────────────────────┴─────────────────────────┘
 ```
 
 ### 1. Cuốn sách tra cứu trong phòng đọc mở (Tham chiếu đọc `&T`)
@@ -60,14 +60,14 @@ Dưới góc nhìn phần cứng và biểu diễn nhị phân trong RAM, một 
 
 ```text
 STACK (Khung hàm gọi & Khung hàm con)                    HEAP (Vùng nhớ sở hữu)
-┌──────────────────────────────────────────┐             ┌───────────────────────────┐
+┌──────────────────────────────────────────┐             ┌─────────────────────────────┐
 │ Biến gốc `owned: String` (3 word)        │             │ [ R u s t   2 0 2 4 | ... ] │
-│   ptr: 0x6000_0200_1000  ────────────────┼────────────►│   ↑ len=9, cap=16         │
-│   len: 9                                 │             └───────────────────────────┘
+│   ptr: 0x6000_0200_1000  ────────────────┼────────────►│   ↑ len=9, cap=16           │
+│   len: 9                                 │             └─────────────────────────────┘
 │   cap: 16                                │                         ▲
 ├──────────────────────────────────────────┤                         │
 │ Tham chiếu mỏng `r_str: &String` (1 word)│                         │
-│   addr: 0x7ffe_ef00_0400  ───(trỏ về `owned` trên Stack)           │
+│   addr: 0x7ffe_ef00_0400 (→ `owned`)     │                         │
 ├──────────────────────────────────────────┤                         │
 │ Tham chiếu béo `s_slice: &str` (2 word)  │                         │
 │   ptr: 0x6000_0200_1005  ────────────────┼─────────────────────────┘ (trỏ vào byte 5)

@@ -26,27 +26,27 @@ Mục tiêu học tập của chương này:
 Để hình thành trực giác ngay lập tức trước khi đi vào địa chỉ hex và bảng byte, hãy ánh xạ cả ba lỗ hổng cùng ba biện pháp phòng thủ tương ứng của Rust sang ba tình huống quen thuộc trong đời sống hàng ngày:
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│           HÌNH TƯỢNG HÓA TAM ĐẠI HIỂM HỌA THAM NHŨNG BỘ NHỚ & LÁ CHẮN RUST             │
-├────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                        │
-│ [1. BUFFER OVERFLOW vs KIỂM TRA BIÊN RUST]                                             │
-│   Chiếc cốc 200 ml (buffer[16]) đặt sát cạnh chiếc Laptop (is_admin & Saved RIP)       │
-│   ├─ C/C++ (`gets`/`strcpy`): Rót 500 ml không nắp chặn -> tràn ướt Laptop -> chập CPU!│
-│   └─ Rust (`SafeBufferManager`): Đo dung tích TRƯỚC KHI RÓT -> tràn? Từ chối (`Err`)!  │
-│                                                                                        │
-│ [2. USE-AFTER-FREE & DOUBLE FREE vs THẺ TỪ THẾ HỆ & QUYỀN SỞ HỮU]                     │
-│   Thuê phòng số 5 (Heap slot #0) -> Trả phòng (`free`) nhưng lén giữ chìa cơ (`RawPtr`)│
-│   ├─ C/C++ (`tcache` LIFO): Khách VIP dọn vào ĐÚNG phòng #5 -> chìa cũ mở phăng vali!  │
-│   └─ Rust (Ownership + `GenerationalArena`):                                           │
-│      • Thẻ phòng 1 lần (`logout(self)`): trả phòng là thu hồi thẻ, cấm dùng lại (`E0382`)│
-│      • Thẻ từ đổi mã (`generation: 1 -> 2`): quẹt thẻ cũ thế hệ 1 -> khóa từ chối ngay! │
-│                                                                                        │
-│ [3. FORMAT STRING vs MẪU ĐỊNH DẠNG BIÊN DỊCH TĨNH]                                     │
-│   Phiếu gọi món có ô Tên khách: kẻ gian ghi `"%x %x %s %6$n"`                          │
-│   ├─ C (`printf(input)`): Anh bồi bàn đọc nhầm mã `%` thành lệnh móc túi đọc sổ két!   │
-│   └─ Rust (`println!("{}", input)`): Loa chỉ đọc nguyên văn từng chữ, không diễn giải!│
-└────────────────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│           HÌNH TƯỢNG HÓA TAM ĐẠI HIỂM HỌA THAM NHŨNG BỘ NHỚ & LÁ CHẮN RUST                │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│ [1. BUFFER OVERFLOW vs KIỂM TRA BIÊN RUST]                                                │
+│   Chiếc cốc 200 ml (buffer[16]) đặt sát cạnh chiếc Laptop (is_admin & Saved RIP)          │
+│   ├─ C/C++ (`gets`/`strcpy`): Rót 500 ml không nắp chặn -> tràn ướt Laptop -> chập CPU!   │
+│   └─ Rust (`SafeBufferManager`): Đo dung tích TRƯỚC KHI RÓT -> tràn? Từ chối (`Err`)!     │
+│                                                                                           │
+│ [2. USE-AFTER-FREE & DOUBLE FREE vs THẺ TỪ THẾ HỆ & QUYỀN SỞ HỮU]                         │
+│   Thuê phòng số 5 (Heap slot #0) -> Trả phòng (`free`) nhưng lén giữ chìa cơ (`RawPtr`)   │
+│   ├─ C/C++ (`tcache` LIFO): Khách VIP dọn vào ĐÚNG phòng #5 -> chìa cũ mở phăng vali!     │
+│   └─ Rust (Ownership + `GenerationalArena`):                                              │
+│      • Thẻ phòng 1 lần (`logout(self)`): trả phòng là thu hồi thẻ, cấm dùng lại (`E0382`) │
+│      • Thẻ từ đổi mã (`generation: 1 -> 2`): quẹt thẻ cũ thế hệ 1 -> khóa từ chối ngay!   │
+│                                                                                           │
+│ [3. FORMAT STRING vs MẪU ĐỊNH DẠNG BIÊN DỊCH TĨNH]                                        │
+│   Phiếu gọi món có ô Tên khách: kẻ gian ghi `"%x %x %s %6$n"`                             │
+│   ├─ C (`printf(input)`): Anh bồi bàn đọc nhầm mã `%` thành lệnh móc túi đọc sổ két!      │
+│   └─ Rust (`println!("{}", input)`): Loa chỉ đọc nguyên văn từng chữ, không diễn giải!    │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 1. Rót nước tràn cốc làm chập bo mạch Laptop (Buffer Overflow)
@@ -125,10 +125,10 @@ Ghi 44 byte 'B'+RIP►│ BBBBBBBBBBBBBBBB│ 42424242   │ 424242424242  │ 4
 
 [B] BỐ CỤC `-fstack-protector` (`StackLayoutOrder::LocalsThenBuffer` — TÁI SẮP XẾP BIẾN):
 Offset trong Frame:  [0....4)  [4..............20) [20.........28) [28.........36) [36.........44)
-                    ┌─────────┬───────────────────┬───────────────┬───────────────┬───────────────┐
-Trình biên dịch C:  │is_admin │ password[16]      │ Stack Canary  │ Saved RBP     │ Saved RIP     │
-đảo biến cục bộ!    │ 00000000│ BBBBBBBBBBBBBBBB  │ DEADBEEFCAFE..│ (chưa tới)    │ (đã bị đè)    │
-                    └─────────┴───────────────────┴───────────────┴───────────────┴───────────────┘
+                    ┌──────────┬───────────────────┬────────────────┬───────────────┬───────────────┐
+Trình biên dịch C:  │is_admin  │ password[16]      │ Stack Canary   │ Saved RBP     │ Saved RIP     │
+đảo biến cục bộ!    │ 00000000 │ BBBBBBBBBBBBBBBB  │ DEADBEEFCAFE.. │ (chưa tới)    │ (đã bị đè)    │
+                    └──────────┴───────────────────┴────────────────┴───────────────┴───────────────┘
                     ▲ An toàn trước  ▲ Tràn qua 16B lập tức đập trúng `Canary`!
                       tràn `password`!   Khi hàm sắp `ret`, prologue/epilogue đối chiếu Canary != gốc
                                          -> gọi `__stack_chk_fail()` phát tín hiệu `SIGABRT`!
@@ -201,11 +201,11 @@ Hãy đối chiếu đường đi thực thi thảm họa trên với **dấu v�
   ┌─ (1) Affine Move Semantics (`ActiveSessionToken`):
   │  let tok = ActiveSessionToken::new(...); // tok: [R W O]
   │  tok.logout();                           // logout(self) NUỐT tok -> tok: [- - -]
-  │  tok.profile();                          // ❌ E0382: borrow of moved value `tok`!
+  │  tok.profile();                          // [X] E0382: borrow of moved value `tok`!
   │
   ├─ (2) Ngăn Con trỏ Treo từ Stack (`E0597`):
   │  let r: &str; { let s = String::from("k"); r = &s; } // s bị Drop ở `}` -> r: [- - -]
-  │  println!("{r}");                                    // ❌ E0597: `s` does not live long enough!
+  │  println!("{r}");                                    // [X] E0597: `s` does not live long enough!
   │
   └─ (3) Ngăn UAF khi `Vec` Tái cấp phát (`E0502`):
      let mut v = vec![1, 2];
@@ -265,18 +265,18 @@ Lỗ hổng Format String:   printf(user_input);   // args_provided = 0!
                          └─ RDI = chuỗi do KẺ TẤN CÔNG KÉO VÀO: "%p|%x|%s|%p|%p|%64c%6$n"
 
 Bộ đếm `va_list` mù quáng bước lần lượt qua từng khe khi gặp mỗi thẻ `%`:
-  ┌────────┬───────────────────┬──────────────────────────┬─────────────────────────────────────┐
-  │ Khe #  │ Vị trí ABI (x64)  │ Giá trị đang nằm sẵn     │ Tác động khi `printf` đọc/ghi nhầm! │
-  ├────────┼───────────────────┼──────────────────────────┼─────────────────────────────────────┤
-  │ Khe 1  │ `RSI`             │ `0x0000_0000_0000_002A`  │ `%p` -> Rò rỉ thanh ghi `RSI`       │
-  │ Khe 2  │ `RDX`             │ `0x0000_0000_CAFE_BABE`  │ `%x` -> Lộ PIN cục bộ `cafebabe`    │
-  │ Khe 3  │ `RCX`             │ `0x6000_0000_8800` (ptr) │ `%s` -> Giải tham chiếu ptr -> LỘ   │
-  │        │                   │   └─► `"JWT_SECRET_..."` │         NGUYÊN CHUỖI BÍ MẬT HEAP!   │
-  │ Khe 4  │ `R8`              │ `0xDEAD_BEEF_CAFE_BA00`  │ `%p` -> Lộ nguyên STACK CANARY!     │
-  │ Khe 5  │ `R9`              │ `0x0000_5555_5555_1240`  │ `%p` -> Lộ `Saved RIP` -> PHÁ ASLR! │
-  │ Khe 6  │ `[RSP + 0]` (Stack)│ `0x7FFF_FFE0_1004` (ptr)│ `%64c%6$n` -> GHI ĐÈ GIÁ TRỊ `64`   │
-  │        │                   │   └─► biến `is_admin`!   │   VÀO ĐỊA CHỈ TRONG KHE #6!         │
-  └────────┴───────────────────┴──────────────────────────┴─────────────────────────────────────┘
+  ┌────────┬─────────────────────┬──────────────────────────┬─────────────────────────────────────┐
+  │ Khe #  │ Vị trí ABI (x64)    │ Giá trị đang nằm sẵn     │ Tác động khi `printf` đọc/ghi nhầm! │
+  ├────────┼─────────────────────┼──────────────────────────┼─────────────────────────────────────┤
+  │ Khe 1  │ `RSI`               │ `0x0000_0000_0000_002A`  │ `%p` -> Rò rỉ thanh ghi `RSI`       │
+  │ Khe 2  │ `RDX`               │ `0x0000_0000_CAFE_BABE`  │ `%x` -> Lộ PIN cục bộ `cafebabe`    │
+  │ Khe 3  │ `RCX`               │ `0x6000_0000_8800` (ptr) │ `%s` -> Giải tham chiếu ptr -> LỘ   │
+  │        │                     │   └─► `"JWT_SECRET_..."` │         NGUYÊN CHUỖI BÍ MẬT HEAP!   │
+  │ Khe 4  │ `R8`                │ `0xDEAD_BEEF_CAFE_BA00`  │ `%p` -> Lộ nguyên STACK CANARY!     │
+  │ Khe 5  │ `R9`                │ `0x0000_5555_5555_1240`  │ `%p` -> Lộ `Saved RIP` -> PHÁ ASLR! │
+  │ Khe 6  │ `[RSP + 0]` (Stack) │ `0x7FFF_FFE0_1004` (ptr) │ `%64c%6$n` -> GHI ĐÈ GIÁ TRỊ `64`   │
+  │        │                     │   └─► biến `is_admin`!   │   VÀO ĐỊA CHỈ TRONG KHE #6!         │
+  └────────┴─────────────────────┴──────────────────────────┴─────────────────────────────────────┘
 ```
 
 Hãy giải phẫu kỹ thuật từng mảnh ghép trên sơ đồ ABI:

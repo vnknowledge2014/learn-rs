@@ -41,35 +41,35 @@ Mục tiêu học tập của chương này:
 Để nắm bắt bản chất kiến trúc của `ch121` trước khi đi sâu vào từng cấu trúc dữ liệu Rust, hãy hình dung sự khác biệt giữa **một cuộc gọi điện thoại hỏi nhẩm một chiều (M00 Baseline)** và **một Phòng Điều phối Hội chẩn Chuẩn hóa (M01–M03 Agent Harness)**:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│      HÌNH TƯỢNG: CHUYÊN GIA TRONG PHÒNG KÍN (M00) VS PHÒNG ĐIỀU PHỐI CÔNG CỤ (M01–M03)   │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│  [M00: Gọi điện hỏi nhẩm 1 lần]                                                          │
-│   Khách hàng ──▶ Chuyên gia (không máy tính, không bảng tra) ──▶ "Khoảng 6000 MB..."     │
-│                                                                                          │
-│  [M01–M03: Phòng Điều phối qua 4 Khớp nối Chuẩn hóa]                                     │
-│   1. PHIẾU ĐẶT LỆNH CHUẨN MỰC (`mod json`):                                              │
-│      • Mọi phiếu yêu cầu đều viết theo mẫu RFC-8259, mục sắp xếp theo bảng chữ cái       │
-│        (`BTreeMap`), cấm tập tin lồng quá 128 lớp, đọc hiểu cả ký tự đặc biệt UTF-16.    │
-│                                                                                          │
-│   2. CỬA SỔ GIAO NHẬN ĐỘC LẬP (`mod provider` — `LlmProvider`):                          │
-│      • Cửa sổ mô phỏng (`MockLlmProvider`): Chuyên gia diễn tập theo kịch bản có sẵn     │
-│        với sổ ghi chép mọi câu hỏi đã gửi đi (`recorded_requests`).                      │
-│      • Cửa sổ trực tuyến (`OllamaTcpProvider`): Đường dây riêng nối thẳng máy chủ Ollama │
-│        qua HTTP/1.1 `TcpStream`, tự ráp các mảnh thư phân đoạn (`chunked`).              │
-│                                                                                          │
-│   3. TỦ DỤNG CỤ GẮN THẺ TỪ & CẦU DAO CHỐNG NỔ (`mod tools` — `ToolRegistry`):            │
-│      • Chuyên gia không được chạm vào bảng mạch hệ thống (`không eval()`). Chỉ được bấm  │
-│        3 thiết bị an toàn: Máy tính cơ học (`calculator`), Bảng quy đổi (`unit_convert`), │
-│        và Máy đếm văn bản (`text_stats`).                                                │
-│      • Nếu chuyên gia yêu cầu máy không tồn tại hoặc bấm sai nút, thủ kho không dập cầu  │
-│        dao làm mất điện cả tòa nhà (`panic!`), mà trả lại phiếu báo lỗi ghi rõ nguyên nhân.│
-│                                                                                          │
-│   4. NHÂN VIÊN ĐIỀU PHỐI VÒNG LẶP (`mod engine` — `AgentLoop`):                          │
-│      • Theo dõi tối đa `max_steps` nhịp trao đổi; luôn dán đúng mã biên nhận `call_id`   │
-│        vào từng kết quả công cụ để chuyên gia tự sửa sai ở lượt tiếp theo.               │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+│      HÌNH TƯỢNG: CHUYÊN GIA TRONG PHÒNG KÍN (M00) VS PHÒNG ĐIỀU PHỐI CÔNG CỤ (M01–M03)      │
+├─────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                             │
+│  [M00: Gọi điện hỏi nhẩm 1 lần]                                                             │
+│   Khách hàng ──▶ Chuyên gia (không máy tính, không bảng tra) ──▶ "Khoảng 6000 MB..."        │
+│                                                                                             │
+│  [M01–M03: Phòng Điều phối qua 4 Khớp nối Chuẩn hóa]                                        │
+│   1. PHIẾU ĐẶT LỆNH CHUẨN MỰC (`mod json`):                                                 │
+│      • Mọi phiếu yêu cầu đều viết theo mẫu RFC-8259, mục sắp xếp theo bảng chữ cái          │
+│        (`BTreeMap`), cấm tập tin lồng quá 128 lớp, đọc hiểu cả ký tự đặc biệt UTF-16.       │
+│                                                                                             │
+│   2. CỬA SỔ GIAO NHẬN ĐỘC LẬP (`mod provider` — `LlmProvider`):                             │
+│      • Cửa sổ mô phỏng (`MockLlmProvider`): Chuyên gia diễn tập theo kịch bản có sẵn        │
+│        với sổ ghi chép mọi câu hỏi đã gửi đi (`recorded_requests`).                         │
+│      • Cửa sổ trực tuyến (`OllamaTcpProvider`): Đường dây riêng nối thẳng máy chủ Ollama    │
+│        qua HTTP/1.1 `TcpStream`, tự ráp các mảnh thư phân đoạn (`chunked`).                 │
+│                                                                                             │
+│   3. TỦ DỤNG CỤ GẮN THẺ TỪ & CẦU DAO CHỐNG NỔ (`mod tools` — `ToolRegistry`):               │
+│      • Chuyên gia không được chạm vào bảng mạch hệ thống (`không eval()`). Chỉ được bấm     │
+│        3 thiết bị an toàn: Máy tính cơ học (`calculator`), Bảng quy đổi (`unit_convert`),   │
+│        và Máy đếm văn bản (`text_stats`).                                                   │
+│      • Nếu chuyên gia yêu cầu máy không tồn tại hoặc bấm sai nút, thủ kho không dập cầu     │
+│        dao làm mất điện cả tòa nhà (`panic!`), mà trả lại phiếu báo lỗi ghi rõ nguyên nhân. │
+│                                                                                             │
+│   4. NHÂN VIÊN ĐIỀU PHỐI VÒNG LẶP (`mod engine` — `AgentLoop`):                             │
+│      • Theo dõi tối đa `max_steps` nhịp trao đổi; luôn dán đúng mã biên nhận `call_id`      │
+│        vào từng kết quả công cụ để chuyên gia tự sửa sai ở lượt tiếp theo.                  │
+└─────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn khớp nối này tạo thành một vòng phản hồi khép kín có ranh giới rõ ràng:

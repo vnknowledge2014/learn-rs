@@ -24,23 +24,23 @@ Mục tiêu học tập của chương này:
 ```text
 ┌───────────────────────────────────────────────────────────────────────────────────────┐
 │        HÌNH TƯỢNG ĐỜI SỐNG: THỢ THỦ CÔNG (fn) VS MÁY DẬP KHUÔN CÓ KHÓA (macro)        │
-├───────────────────────────────────────────┬───────────────────────────────────────────┤
+├───────────────────────────────────────────────────────────────────────────────────────┤
 │ 1. HÀM THÔNG THƯỜNG (`fn`)                │ 2. MACRO KHAI BÁO (`macro_rules!`)        │
 │    "Người thợ lắp ráp lúc có đơn"         │    "Máy dập khuôn cơ khí trước giờ mở"    │
 │                                           │                                           │
 │ · Khi hệ thống đang chạy (Runtime):       │ · Trước khi giao hàng (Compile-time):     │
 │   Mỗi lần có yêu cầu, CPU phải chuẩn bị   │   Máy dập đọc khuôn mẫu `macro_rules!`,   │
 │   khung ngăn xếp (Stack frame), truyền    │   ghép các mảnh cú pháp khớp khuôn, dập   │
-│   đúng số lượng và đúng kiểu tham số      │   thẳng ra mã nguồn Rust hoàn chỉnh!     │
-│   cố định đã ký kết từ trước.           │ · Khi chạy thật: không còn dấu vết lời    │
+│   đúng số lượng và đúng kiểu tham số      │   thẳng ra mã nguồn Rust hoàn chỉnh!      │
+│   cố định đã ký kết từ trước.             │ · Khi chạy thật: không còn dấu vết lời    │
 │ · Thợ chỉ nhìn thấy GIÁ TRỊ trong hộp,    │   gọi macro; chỉ còn mã máy tối ưu nhất   │
 │   không biết người gọi đã gõ tên biến gì. │   sau khi đã qua Borrow Checker kiểm tra. │
-├───────────────────────────────────────────┴───────────────────────────────────────────┤
+├───────────────────────────────────────────────────────────────────────────────────────┤
 │ 3. BẢN MẪU ĐIỀN TỪ CÓ KHÓA HÌNH HỌC ("Mad Libs" Kiểm soát bởi Trình biên dịch)        │
 │                                                                                       │
 │   C `#define`:  Cắt dán băng keo mù quáng -> Dễ rách toán tử, kẹt biến trùng tên!     │
 │   Rust macro:   Mỗi ô trống mang "chốt khóa hình học" (Syntax Designator):            │
-│                 [expr] chỉ nhận biểu thức | [ident] chỉ nhận tên | [ty] chỉ nhận kiểu  │
+│                 [expr] chỉ nhận biểu thức | [ident] chỉ nhận tên | [ty] chỉ nhận kiểu │
 │                 [block] chỉ nhận khối `{}` | [literal] chỉ nhận hằng số nguyên bản    │
 └───────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -93,13 +93,13 @@ LUỒNG BIÊN DỊCH TRONG `rustc` & BẢN ĐỒ DỮ LIỆU KHI MỞ RỘNG `ma
         ▼  [6. Sinh mã tối ưu LLVM -> Tệp nhị phân đích (x86-64 / ARM64 / WASM)]
 
 DẤU VẾT BỘ NHỚ TỆP THỰC THI KHI CHẠY (RUNTIME FOOTPRINT):
-┌───────────────────────────────────────┬───────────────────────────────────────────────┐
-│ Vùng RODATA (Chỉ đọc, tĩnh 0 cấp phát)│ Khung Stack của hàm gọi `audit_var!(x)`       │
-├───────────────────────────────────────┼───────────────────────────────────────────────┤
-│ "code/ch21/src/main.rs" (file!)       │ `SourceLocation` = 40 byte (ptr+len × 2 + u32×2)│
-│ "owned"                 (stringify!)  │ `ServicePort(8080)` = 2 byte (y hệt `u16`!)   │
-│ "helpers::compute..."   (stringify!)  │ 0 byte con trỏ hàm macro; 0 GC; 0 overhead!   │
-└───────────────────────────────────────┴───────────────────────────────────────────────┘
+┌────────────────────────────────────────┬──────────────────────────────────────────────────┐
+│ Vùng RODATA (Chỉ đọc, tĩnh 0 cấp phát) │ Khung Stack của hàm gọi `audit_var!(x)`          │
+├────────────────────────────────────────┼──────────────────────────────────────────────────┤
+│ "code/ch21/src/main.rs" (file!)        │ `SourceLocation` = 40 byte (ptr+len × 2 + u32×2) │
+│ "owned"                 (stringify!)   │ `ServicePort(8080)` = 2 byte (y hệt `u16`!)      │
+│ "helpers::compute..."   (stringify!)   │ 0 byte con trỏ hàm macro; 0 GC; 0 overhead!      │
+└────────────────────────────────────────┴──────────────────────────────────────────────────┘
 ```
 
 Sơ đồ đường ống trên giải thích đồng thời bốn tính chất hệ thống cực kỳ quan trọng của `macro_rules!`:

@@ -139,8 +139,8 @@ DẤU VẾT THỰC THI & BỘ NHỚ — Channel::new(Band::Ghz6, 5, ChannelWidth
 
 3. Bố cục bộ nhớ của struct `Channel` (Stack vs Heap trên 64-bit):
    ┌─────────────────────────── Stack (Channel) ───────────────────────────┐
-   │ band: Band::Ghz6 (1B) │ number: 5u16 (2B) │ width: Mhz160 (1B)       │
-   │ bonded: Vec<u16>  ──▶ [ ptr | len = 8 | cap = 8 ] (24B trên Stack)   │
+   │ band: Band::Ghz6 (1B) │ number: 5u16 (2B) │ width: Mhz160 (1B)        │
+   │ bonded: Vec<u16>  ──▶ [ ptr | len = 8 | cap = 8 ] (24B trên Stack)    │
    └─────────────────────────┬─────────────────────────────────────────────┘
                              ▼
    Heap: [ 1, 5, 9, 13, 17, 21, 25, 29 ]  (8 × 2 byte = 16 byte thuộc sở hữu `Channel`)
@@ -333,7 +333,7 @@ DẤU VẾT PHÂN RÃ KHOÁ — PBKDF2 → PRF-512 → PTK-CCMP (Vector chuẩn 
     PRF-512    = counter 0 (20B) || counter 1 (20B) || counter 2 (20B) || counter 3[..4] (4B)
 
 [3] Phân vùng 64 byte trong struct `Ptk([u8; 64])`:
-    ┌───────────────────┬───────────────────┬───────────────────┬───────────────────┐
+    ┌───────────────────────────────────────────────────────────────────────────────┐
     │   Byte 00..16     │   Byte 16..32     │   Byte 32..48     │   Byte 48..64     │
     │   KCK (16 byte)   │   KEK (16 byte)   │   TK-CCMP (16B)   │ Phần dư TKIP/512  │
     │   e9cdf3af...ba97 │   0e89568b...9468 │   5b88694a...b97d │ (không dùng CCMP) │

@@ -27,22 +27,22 @@ Mục tiêu học tập của chương này:
 Hãy hình dung bạn là **Kỹ sư Trưởng (Chief Safety Engineer)** phụ trách ra mắt một mẫu xe hơi điện thế hệ mới, còn nhà máy lắp ráp tự động siêu tốc chính là **trợ lý AI** của bạn. Có hai cách tổ chức quy trình sản xuất dẫn tới hai kết cục đối lập hoàn toàn:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            SO SÁNH QUY TRÌNH LẮP RÁP: CODE-FIRST TỰ DO VS SDD + TDD KHÓA CHỨNG THỰC       │
-├────────────────────────────────────────────┬─────────────────────────────────────────────┤
-│  QUY TRÌNH A: CODE-FIRST (MÃ TRƯỚC - ĐO SAU)│  QUY TRÌNH B: SDD + TDD KHÓA DẤU VÂN TAY    │
-│                                            │                                             │
-│  1. Ra lệnh mơ hồ: "Lắp cho tôi một cái   │  1. Ban hành SPEC.md: Phanh dừng <= 30m ở   │
-│     xe chạy nhanh và an toàn!"             │     80 km/h; túi khí bung <= 30 ms; không   │
-│  2. Xưởng AI lắp xong xe trong 5 phút.     │     rò rỉ pin khi lật nghiêng.              │
-│  3. Bảo chính xưởng AI tự vẽ vạch thử xe:  │  2. Dựng rào va chạm + niêm phong cảm biến │
-│     Xưởng vẽ vạch dừng... 60 mét, thử xe   │     (RED): Chưa có xe -> ĐỎ bắt buộc!       │
-│     chỉ phanh ở 20 km/h -> Báo "ĐẠT 100%"! │  3. Xưởng AI chế tạo xe để qua rào (GREEN): │
-│  4. Nếu vướng tường bê tông, xưởng tự ý    │     Không thể tháo bớt cảm biến vì niêm     │
-│     dịch tường lùi ra sau cho khỏi đâm!    │     phong FNV-1a sẽ hú còi báo gian lận!    │
-│  -> Xe ra đường lật nhào & cháy nổ!        │  4. Tinh chỉnh vỏ đẹp (REFACTOR) + Thử xe   │
-│                                            │     phá hoại (MUTATION) bắt mọi lỗi ngầm!   │
-└────────────────────────────────────────────┴─────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│            SO SÁNH QUY TRÌNH LẮP RÁP: CODE-FIRST TỰ DO VS SDD + TDD KHÓA CHỨNG THỰC        │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│  QUY TRÌNH A: CODE-FIRST (MÃ TRƯỚC - ĐO SAU) │  QUY TRÌNH B: SDD + TDD KHÓA DẤU VÂN TAY    │
+│                                              │                                             │
+│  1. Ra lệnh mơ hồ: "Lắp cho tôi một cái      │  1. Ban hành SPEC.md: Phanh dừng <= 30m ở   │
+│     xe chạy nhanh và an toàn!"               │     80 km/h; túi khí bung <= 30 ms; không   │
+│  2. Xưởng AI lắp xong xe trong 5 phút.       │     rò rỉ pin khi lật nghiêng.              │
+│  3. Bảo chính xưởng AI tự vẽ vạch thử xe:    │  2. Dựng rào va chạm + niêm phong cảm biến  │
+│     Xưởng vẽ vạch dừng... 60 mét, thử xe     │     (RED): Chưa có xe -> ĐỎ bắt buộc!       │
+│     chỉ phanh ở 20 km/h -> Báo "ĐẠT 100%"!   │  3. Xưởng AI chế tạo xe để qua rào (GREEN): │
+│  4. Nếu vướng tường bê tông, xưởng tự ý      │     Không thể tháo bớt cảm biến vì niêm     │
+│     dịch tường lùi ra sau cho khỏi đâm!      │     phong FNV-1a sẽ hú còi báo gian lận!    │
+│  -> Xe ra đường lật nhào & cháy nổ!          │  4. Tinh chỉnh vỏ đẹp (REFACTOR) + Thử xe   │
+│                                              │     phá hoại (MUTATION) bắt mọi lỗi ngầm!   │
+└──────────────────────────────────────────────┴─────────────────────────────────────────────┘
 ```
 
 1. **Bản Đặc tả Kỹ thuật (`SPEC.md`) là Điều lệ Bất di Bất dịch**: Trước khi mua một thanh thép hay gọi một dòng code nào, Kỹ sư Trưởng ban hành tiêu chuẩn định lượng bằng con số: *"Phanh phải dừng trong `30` mét ở vận tốc `80` km/h; túi khí bung trong `0,03` giây; khung pin chịu được góc lật `180` độ không rò rỉ"*. Đặc tả tốt không chứa tính từ mơ hồ như *"an toàn"*, *"nhanh"*, *"hợp lệ"* mà buộc phải quy đổi mọi từ mơ hồ thành **ngưỡng số học**, **điều kiện biên**, và **bảng mã lỗi đầy đủ**.

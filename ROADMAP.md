@@ -24,7 +24,7 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
 ```
                     ┌─────────────────────────────┐
                     │  CHẶNG I — NỀN TẢNG 01–30   │
-                    │  tuần tự, không nhảy cóc     │
+                    │  tuần tự, không nhảy cóc    │
                     └──────────────┬──────────────┘
                                    │
       ┌──────────┬─────────────┬───┴────────┬─────────────┬──────────────┐
@@ -37,19 +37,19 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
        │         │            │                          │
        │         │            │  ┌───────────────────────┘
        │         ▼            │  │
-       │   ┌──────────┐       │  │
+       │   ┌──────────────────┐  │
        │   │ Blockchain       │  │
-       │   │ 70–73    │◄──────┘  │
-       │   └────┬─────┘          │
+       │   │ 70–73            │◄─┘
+       │   └────┬─────────────┘
        │        │                │
        ▼        ▼                ▼
   ┌─────────────────────────────────────────────┐
   │  HFT 74–78  ──►  Phần cứng 79–81            │
-  │      │                  │                    │
-  │      └────────┬─────────┘                    │
-  │               ▼                              │
-  │      Định lượng 82–84                        │
-  │               ▼                              │
+  │      │                  │                   │
+  │      └────────┬─────────┘                   │
+  │               ▼                             │
+  │      Định lượng 82–84                       │
+  │               ▼                             │
   │      ★ 85: HỆ SINH THÁI TÍCH HỢP ★          │
   │      (yêu cầu ĐỦ 74–78; nên đọc sau 70–73)  │
   └─────────────────────────────────────────────┘
@@ -105,11 +105,11 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
                           └───────────────────┬───────────────────┘
                                               │
                                               ▼
-                          ┌───────────────────────────────────────┐
-                          │ 110: POST-EXPLOITATION & PERSISTENCE  │
-                          │ Snapshot Diff · Lateral DFS · Telemetry│
-                          │ MockPostExploit, cleanup lũy đẳng     │
-                          └───────────────────┬───────────────────┘
+                          ┌─────────────────────────────────────────┐
+                          │ 110: POST-EXPLOITATION & PERSISTENCE    │
+                          │ Snapshot Diff · Lateral DFS · Telemetry │
+                          │ MockPostExploit, cleanup lũy đẳng       │
+                          └───────────────────┬─────────────────────┘
                                               │
                                               ▼
                           ┌───────────────────────────────────────┐
@@ -160,11 +160,11 @@ ch13–20 (FP & Laws) + ch62–63 + ch86, 89
 ch13–20 (FP & Laws) + ch30 + ch88
                           │
                           ▼
-                          ┌───────────────────────────────────────┐
-                          │ 118: OPENSEO (0-DOM AUDIT & GEO)      │
-                          │ SafePublicUrl · Streaming Fold · Graph│
-                          │ AuditReport Monoid · NullableSum SoV  │
-                          └───────────────────────────────────────┘
+                          ┌────────────────────────────────────────┐
+                          │ 118: OPENSEO (0-DOM AUDIT & GEO)       │
+                          │ SafePublicUrl · Streaming Fold · Graph │
+                          │ AuditReport Monoid · NullableSum SoV   │
+                          └────────────────────────────────────────┘
 
 ch13–20 (FP & Laws) + ch62–63, 68
                           │
@@ -183,11 +183,11 @@ ch13–20 (FP & Laws) + ch62–63, 68
                           └───────────────────┬───────────────────┘
                                               │
                                               ▼
-                          ┌───────────────────────────────────────┐
-                          │ CHỦ ĐỀ 31: AGENT HARNESS COURSE 121–123│
-                          │ M00–11: Loop/Tools · Context · Memory │
-                          │ Typestate Plan · Semaphore · HITL/MCP │
-                          └───────────────────┬───────────────────┘
+                          ┌─────────────────────────────────────────┐
+                          │ CHỦ ĐỀ 31: AGENT HARNESS COURSE 121–123 │
+                          │ M00–11: Loop/Tools · Context · Memory   │
+                          │ Typestate Plan · Semaphore · HITL/MCP   │
+                          └───────────────────┬─────────────────────┘
                                               │
                                               ▼
                           ┌───────────────────────────────────────┐

@@ -39,13 +39,13 @@ Mục tiêu học tập của chương này:
 │ [2] MÔ HÌNH ACTOR VỚI HỘP THƯ CÓ GIỚI HẠN & PHONG BÌ HỒI ÂM (MAILBOX + ONESHOT)          │
 │ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
 │ │ Bác kế toán ngồi một mình trong phòng khóa kín từ bên trong (Private State).         │ │
-│ │ Trên cánh cửa chỉ có MỘT KHE NHÉT THƯ có sức chứa 16 lá (`sync_channel(16)`):       │ │
-│ │  1. Người gửi nhét tờ phiếu kèm PHONG BÌ HỒI ÂM (`ReplySender` dùng một lần).      │ │
+│ │ Trên cánh cửa chỉ có MỘT KHE NHÉT THƯ có sức chứa 16 lá (`sync_channel(16)`):        │ │
+│ │  1. Người gửi nhét tờ phiếu kèm PHONG BÌ HỒI ÂM (`ReplySender` dùng một lần).        │ │
 │ │  2. Nếu giá đựng thư đầy 16 lá, người đưa thư báo ngay "Kệ đầy!" (`MailboxFull`).    │ │
 │ │  3. Bác kế toán lấy từng lá thư từ đầu khe, cập nhật sổ, nhét biên lai vào phong bì! │ │
-│ │  4. Không ai chạm vào sổ hộ bác -> 0 Mutex, 0 tranh chấp sổ!                          │ │
+│ │  4. Không ai chạm vào sổ hộ bác -> 0 Mutex, 0 tranh chấp sổ!                         │ │
 │ └──────────────────────────────────────────────────────────────────────────────────────┘ │
-│  ⚠ CẢNH BÁO: Nếu Bác kế toán A gửi thư hỏi Bác B rồi ĐỨNG CHẾT TRÂN CHỜ B trả lời mới   │
+│  [!] CẢNH BÁO: Nếu Bác kế toán A gửi thư hỏi Bác B rồi ĐỨNG CHẾT TRÂN CHỜ B trả lời mới  │
 │    đọc tiếp hộp thư của mình, trong khi Bác B cũng làm y hệt -> CẢ HAI VẪN DEADLOCK!     │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```

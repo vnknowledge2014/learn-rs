@@ -765,15 +765,15 @@ Bảng “Findings” là hợp đồng dữ liệu giữa kỹ thuật và kinh
 ### 3.13. `RedTeamExploitKit` — Điểm hội tụ
 
 ```text
-         ┌──────────────────────────────────────────────┐
-         │             RedTeamExploitKit                │
-         ├──────────────────────────────────────────────┤
-         │  network   : MockNetwork (topo 5 máy)       │
-         │  runner    : ExploitChainRunner (6 giai đoạn)│
-         │  scanner   : StaticVulnScanner (14 luật)    │
-         │  db        : VulnDatabase (64 CWE)           │
-         │  reporter  : PentestReportGenerator (OSCP)  │
-         └──────────────────────────────────────────────┘
+         ┌───────────────────────────────────────────────┐
+         │             RedTeamExploitKit                 │
+         ├───────────────────────────────────────────────┤
+         │  network   : MockNetwork (topo 5 máy)         │
+         │  runner    : ExploitChainRunner (6 giai đoạn) │
+         │  scanner   : StaticVulnScanner (14 luật)      │
+         │  db        : VulnDatabase (64 CWE)            │
+         │  reporter  : PentestReportGenerator (OSCP)    │
+         └───────────────────────────────────────────────┘
                             │
                             ▼
               run_full_assessment() → RedTeamAssessment

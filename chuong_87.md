@@ -58,17 +58,17 @@ Hãy hình dung bạn là kỹ sư trưởng phụ trách **Phòng Tiếp nhận
 │   Kiện hàng ngoài không gian (LLM Output)               Thẻ Căn cước An ninh (Harness) │
 │            │                                                          │                │
 │            ▼                                                          ▼                │
-│   ┌────────────────────────────────────────────────────────────────────────────┐       │
-│   │                      PHONG BÌ ĐỊNH KIỂU (ToolEnvelope)                     │       │
-│   │   untrusted_input: "mẫu đất lạ"    │    verified_meta: Session#42, Level=Iso   │       │
-│   └─────────────────────────────────────┬──────────────────────────────────────┘       │
+│   ┌──────────────────────────────────────────────────────────────────────────────┐     │
+│   │                      PHONG BÌ ĐỊNH KIỂU (ToolEnvelope)                       │     │
+│   │   untrusted_input: "mẫu đất lạ"    │    verified_meta: Session#42, Level=Iso │     │
+│   └─────────────────────────────────────┬────────────────────────────────────────┘     │
 │                                         │                                              │
 │                                         ▼                                              │
-│   ┌────────────────────────────────────────────────────────────────────────────┐       │
-│   │           BUỒNG ÁP SUẤT ÂM & KHỬ TRÙNG (PreToolHook & PathGuard)            │       │
-│   │   • Kiểm tra rò rỉ khí độc / Leo thư mục: "../../trung_tam_chi_huy" ──► [CHẶN]     │
-│   │   • Kiểm tra symlink trỏ ra bãi phóng ─────────────────────────────────► [CHẶN]    │
-│   └─────────────────────────────────────┬──────────────────────────────────────┘       │
+│   ┌──────────────────────────────────────────────────────────────────────────────────┐ │
+│   │            BUỒNG ÁP SUẤT ÂM & KHỬ TRÙNG (PreToolHook & PathGuard)                │ │
+│   │   • Kiểm tra rò rỉ khí độc / Leo thư mục: "../../trung_tam_chi_huy" ──► [CHẶN]   │ │
+│   │   • Kiểm tra symlink trỏ ra bãi phóng ────────────────────────────────► [CHẶN]   │ │
+│   └─────────────────────────────────────┬────────────────────────────────────────────┘ │
 │                                         │                                              │
 │                                         ▼                                              │
 │   ┌────────────────────────────────────────────────────────────────────────────┐       │
@@ -155,7 +155,7 @@ Khi hệ thống phát triển lên đến hàng chục hoặc hàng trăm công
                     │      TẦNG 0: MỤC LỤC TÓM TẮT             │
                     │  - Tên kỹ năng & 1 dòng mô tả nhiệm vụ   │
                     │  - Dung lượng: ~100 token mỗi kỹ năng    │
-                    │  - Luôn hiện diện trong System Prompt     │
+                    │  - Luôn hiện diện trong System Prompt    │
                     └────────────────────┬─────────────────────┘
                                          │ (Phát sinh nhu cầu / Keyword Match)
                                          ▼
@@ -171,7 +171,7 @@ Khi hệ thống phát triển lên đến hàng chục hoặc hàng trăm công
                     │      TẦNG 2: TÀI NGUYÊN PHỤ TRỢ          │
                     │  - Kịch bản thực thi, tài liệu API, mẫu  │
                     │  - Giam đường dẫn an toàn (No ../)       │
-                    │  - Tải lười (Lazy Loaded) theo yêu cầu    │
+                    │  - Tải lười (Lazy Loaded) theo yêu cầu   │
                     └──────────────────────────────────────────┘
 ```
 
@@ -404,14 +404,14 @@ Khi một lệnh như `cargo build` hoặc `git log` sinh ra 50.000 dòng log, v
 [50.000 ký tự đầu ra từ công cụ]
                │
                ▼
-┌────────────────────────────────────────────────────────┐
-│ ĐOẠN ĐẦU (Head): 1.000 ký tự đầu tiên (Ngữ cảnh lệnh)  │
-├────────────────────────────────────────────────────────┤
-│ THÔNG BÁO TÓM LƯỢC:                                    │
-│ [... OMITTED 48.000 CHARACTERS; SpillPath: /tmp/... ...]│
-├────────────────────────────────────────────────────────┤
-│ ĐOẠN ĐUÔI (Tail): 1.000 ký tự cuối cùng (Chi tiết lỗi) │
-└────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ ĐOẠN ĐẦU (Head): 1.000 ký tự đầu tiên (Ngữ cảnh lệnh)    │
+├──────────────────────────────────────────────────────────┤
+│ THÔNG BÁO TÓM LƯỢC:                                      │
+│ [... OMITTED 48.000 CHARACTERS; SpillPath: /tmp/... ...] │
+├──────────────────────────────────────────────────────────┤
+│ ĐOẠN ĐUÔI (Tail): 1.000 ký tự cuối cùng (Chi tiết lỗi)   │
+└──────────────────────────────────────────────────────────┘
 ```
 
 Đồng thời, toàn bộ 50.000 ký tự gốc được ghi tự động vào một tệp tạm `SpillPath` trên đĩa có tên gắn mã băm SHA-256. Nếu mô hình cần phân tích sâu hơn, nó có thể dùng công cụ đọc tệp để xem xét phần nội dung bị cắt bỏ này.

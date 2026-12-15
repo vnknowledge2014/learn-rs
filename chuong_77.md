@@ -47,7 +47,7 @@ Mục tiêu học tập của chương này:
 │                   │ [5] Giá trị lệnh > hạn mức?          │                               │
 │                   │ [6] |Vị thế sau lệnh| > trần?        │  Knight Capital 2012:         │
 │                   │ [7] Lỗ đã chốt < -trần lỗ ngày?      │  mất 440 triệu USD / 45 phút  │
-│                   │ [8] Tần suất 1 giây >= trần tốc độ?  │  vì thiếu đúng trạm này!     │
+│                   │ [8] Tần suất 1 giây >= trần tốc độ?  │  vì thiếu đúng trạm này!      │
 │                   └──────────────────────────────────────┘                               │
 │                                                                                          │
 │  2. GIÁ VỐN TRUNG BÌNH & ĐẢO CHIỀU = SỔ KHO KẾ TOÁN                                      │
@@ -272,9 +272,9 @@ BỘ NHỚ `StatsWindow` & MÁY TRẠNG THÁI `PairArb` (`ch77`)
 
   [1] BỐ CỤC BỘ NHỚ `StatsWindow` (O(1) per push):
       STACK                                        HEAP (`VecDeque<f64>`, cap = W)
-      ┌──────────────────────────────┐             ┌─────┬─────┬─────┬─────┬─────┐
-      │ values: VecDeque (ptr,cap..) │────────────►│ s_0 │ s_1 │ ... │     │s_W-1│
-      │ capacity: usize              │             └─────┴─────┴─────┴─────┴─────┘
+      ┌──────────────────────────────┐             ┌─────┬─────┬─────┬─────┬──────┐
+      │ values: VecDeque (ptr,cap..) │────────────►│ s_0 │ s_1 │ ... │     │s_W-1 │
+      │ capacity: usize              │             └─────┴─────┴─────┴─────┴──────┘
       │ total: f64  (∑ x)            │               ▲ pop_front           ▲ push_back
       │ sum_of_squares: f64 (∑ x²)   │               │ (trừ khỏi tổng)     │ (cộng vào tổng)
       └──────────────────────────────┘

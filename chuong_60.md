@@ -27,27 +27,27 @@ Mục tiêu học tập của chương này:
 Hãy hình dung bạn là kỹ sư trưởng phụ trách một **Trung tâm Điều vận & Mật mã Thành phố**, nơi mỗi ngày phải giải quyết sáu dạng bài toán hoàn toàn khác nhau: từ tính chi phí đường đi tiết kiệm nhất, xếp lịch phòng họp không trùng giờ, bố trí trạm phát sóng không nhiễu sóng nhau, bảo mật kênh liên lạc, dò mã hiệu trên băng chuyền cho tới thống kê sản lượng tức thời theo từng khung giờ.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│         HÌNH TƯỢNG: SÁU BỘ CÔNG CỤ TRONG TRUNG TÂM ĐIỀU VẬN & MẬT MÃ THÀNH PHỐ           │
-├──────────────────────────────────────────────┬───────────────────────────────────────────┤
-│ 1. QUY HOẠCH ĐỘNG (Sổ tay Ghi nhớ Liên hoàn) │ 2. QUAY LUI (Thám hiểm Mê cung & Cắt dây) │
-│    • Tính chi phí ngày hôm nay dựa trên kết  │    • Thử rẽ trái -> đánh dấu ngã rẽ -> đi  │
-│      quả đã ghi ở ngày hôm qua, không bao    │      tiếp; gặp tường cụt thì LÙI LẠI xóa  │
-│      giờ bấm máy tính lại từ đầu.            │      dấu và thử nhánh khác.               │
-│    • Chìa khóa: Hai bảng nhỏ trượt nối đuôi  │    • Chìa khóa: Cắt tỉa sớm ngay khi biết │
-│      giúp bàn làm việc chỉ cần 2 trang giấy! │      nhánh đó không thể đủ chỉ tiêu!      │
-├──────────────────────────────────────────────┼───────────────────────────────────────────┤
-│ 3. THAM LAM (Chọn ngay thứ ngon nhất trước)  │ 4. LÝ THUYẾT SỐ (Đồng hồ Quay vòng 12h)   │
-│    • Xếp phòng họp: luôn nhận cuộc họp KẾT   │    • Phép chia lấy dư giống kim đồng hồ   │
-│      THÚC SỚM NHẤT -> chắc chắn tối ưu!      │      quay vòng không bao giờ tràn số.     │
-│    • Đổi tiền: lấy tờ to nhất trước -> CÓ    │    • Số nguyên tố & Euclid mở rộng tạo ra │
-│      THỂ SAI (lấy 4+1+1=3 tờ thay vì 3+3=2)! │      ổ khóa công khai & chìa khóa bí mật. │
-├──────────────────────────────────────────────┼───────────────────────────────────────────┤
-│ 5. SO KHỚP CHUỖI KMP (Thước trượt Thông minh)│ 6. CÂY FENWICK (Sổ Tổng hợp Theo Nhóm 2^k)│
-│    • Khi so sai một chữ ở giữa từ khóa,      │    • Thay vì cộng lại từng giờ từ sáng tới│
-│      KHÔNG lùi mắt lại đầu băng chuyền; chỉ  │      chiều, sổ tách thành các hộp 1, 2, 4 │
-│      trượt thước khớp vào phần đuôi đã trùng.│      8 giờ -> cộng & sửa chỉ mất vài bước!│
-└──────────────────────────────────────────────┴───────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│         HÌNH TƯỢNG: SÁU BỘ CÔNG CỤ TRONG TRUNG TÂM ĐIỀU VẬN & MẬT MÃ THÀNH PHỐ             │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 1. QUY HOẠCH ĐỘNG (Sổ tay Ghi nhớ Liên hoàn)  │ 2. QUAY LUI (Thám hiểm Mê cung & Cắt dây)  │
+│    • Tính chi phí ngày hôm nay dựa trên kết   │    • Thử rẽ trái -> đánh dấu ngã rẽ -> đi  │
+│      quả đã ghi ở ngày hôm qua, không bao     │      tiếp; gặp tường cụt thì LÙI LẠI xóa   │
+│      giờ bấm máy tính lại từ đầu.             │      dấu và thử nhánh khác.                │
+│    • Chìa khóa: Hai bảng nhỏ trượt nối đuôi   │    • Chìa khóa: Cắt tỉa sớm ngay khi biết  │
+│      giúp bàn làm việc chỉ cần 2 trang giấy!  │      nhánh đó không thể đủ chỉ tiêu!       │
+├───────────────────────────────────────────────┼────────────────────────────────────────────┤
+│ 3. THAM LAM (Chọn ngay thứ ngon nhất trước)   │ 4. LÝ THUYẾT SỐ (Đồng hồ Quay vòng 12h)    │
+│    • Xếp phòng họp: luôn nhận cuộc họp KẾT    │    • Phép chia lấy dư giống kim đồng hồ    │
+│      THÚC SỚM NHẤT -> chắc chắn tối ưu!       │      quay vòng không bao giờ tràn số.      │
+│    • Đổi tiền: lấy tờ to nhất trước -> CÓ     │    • Số nguyên tố & Euclid mở rộng tạo ra  │
+│      THỂ SAI (lấy 4+1+1=3 tờ thay vì 3+3=2)!  │      ổ khóa công khai & chìa khóa bí mật.  │
+├───────────────────────────────────────────────┼────────────────────────────────────────────┤
+│ 5. SO KHỚP CHUỖI KMP (Thước trượt Thông minh) │ 6. CÂY FENWICK (Sổ Tổng hợp Theo Nhóm 2^k) │
+│    • Khi so sai một chữ ở giữa từ khóa,       │    • Thay vì cộng lại từng giờ từ sáng tới │
+│      KHÔNG lùi mắt lại đầu băng chuyền; chỉ   │      chiều, sổ tách thành các hộp 1, 2, 4  │
+│      trượt thước khớp vào phần đuôi đã trùng. │      8 giờ -> cộng & sửa chỉ mất vài bước! │
+└───────────────────────────────────────────────┴────────────────────────────────────────────┘
 ```
 
 Sáu mô hình tư duy trực quan trên lý giải vì sao không tồn tại một *"thuật toán vạn năng"* duy nhất, mà mọi thiết kế đều xoay quanh **bốn câu hỏi phân loại cốt lõi**:

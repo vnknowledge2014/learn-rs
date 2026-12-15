@@ -29,11 +29,11 @@ while not done:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│       BẢN ĐỒ CÁC NGUY CƠ ĐE DỌA VÒNG LẶP TÁC TỬ CẤP SẢN XUẤT                  │
+│       BẢN ĐỒ CÁC NGUY CƠ ĐE DỌA VÒNG LẶP TÁC TỬ CẤP SẢN XUẤT                 │
 │                                                                              │
-│  [ Luồng SSE Byte ] ──► [ Cắt ngang byte UTF-8 ] ──► Panic sập tiến trình     │
+│  [ Luồng SSE Byte ] ──► [ Cắt ngang byte UTF-8 ] ──► Panic sập tiến trình    │
 │  [ Vòng lặp đệ quy] ──► [ Đệ quy 10.000 bước   ] ──► Stack Overflow          │
-│  [ Chạm Max Tokens] ──► [ Lệnh JSON cụt đuôi   ] ──► Thực thi nhầm rm -rf /   │
+│  [ Chạm Max Tokens] ──► [ Lệnh JSON cụt đuôi   ] ──► Thực thi nhầm rm -rf /  │
 │  [ Xáo trộn Prompt] ──► [ Trượt KV-Cache 100%  ] ──► Chi phí x10, trễ x75    │
 │  [ Cắt gọt thô bạo] ──► [ Mồ côi Tool ID       ] ──► Lỗi 400 Bad Request     │
 │  [ Kế toán f64    ] ──► [ Sai số tích lũy      ] ──► Vỡ rào chắn ngân sách   │
@@ -75,15 +75,15 @@ Mục tiêu học tập của chương:
 Để hình dung toàn diện về các cấu trúc phức tạp trong chương này, hãy tưởng tượng toàn bộ hệ sinh thái của tác tử là quy trình vận hành của một **Sân bay Quốc tế 5 sao**:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                    HÌNH TƯỢNG HÓA SÂN BAY QUỐC TẾ                            │
-│                                                                              │
-│  [ Băng chuyền hành lý ] ──► Ghép từng mảnh kiện hàng (SSE Byte Stream)       │
-│  [ Làn ưu tiên lên tàu ] ──► Phẳng hóa Trampoline, không giẫm đạp lên nhau   │
-│  [ Thẻ lên máy bay    ] ──► Tiền tố KV-Cache: Số hiệu chuyến bay cố định      │
-│  [ Gương soi an ninh   ] ──► LiveContextMirror (CLM): Kiểm tra vé & đồ đạc    │
-│  [ Đồng hồ cân hành lý ] ──► PicoDollars & LastLegUsageMeter: Cân đến miligram│
-└──────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────┐
+│                    HÌNH TƯỢNG HÓA SÂN BAY QUỐC TẾ                              │
+│                                                                                │
+│  [ Băng chuyền hành lý ] ──► Ghép từng mảnh kiện hàng (SSE Byte Stream)        │
+│  [ Làn ưu tiên lên tàu ] ──► Phẳng hóa Trampoline, không giẫm đạp lên nhau     │
+│  [ Thẻ lên máy bay    ] ──► Tiền tố KV-Cache: Số hiệu chuyến bay cố định       │
+│  [ Gương soi an ninh   ] ──► LiveContextMirror (CLM): Kiểm tra vé & đồ đạc     │
+│  [ Đồng hồ cân hành lý ] ──► PicoDollars & LastLegUsageMeter: Cân đến miligram │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 1. Băng chuyền hành lý và Dòng sự kiện SSE

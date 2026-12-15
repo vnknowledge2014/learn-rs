@@ -22,28 +22,28 @@ Mục tiêu học tập của chương này:
 Để nắm được bản chất của bốn trụ cột trong chương — Bảng băm, Đồ thị, Tìm kiếm nhị phân và Sắp xếp — trước khi đi vào bố cục byte và mã Rust 2024, hãy quan sát bốn mô hình vận hành trực quan trong đời sống dưới đây:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG ĐỜI SỐNG: BẢNG BĂM, ĐỒ THỊ, TÌM KIẾM NHỊ PHÂN & SẮP XẾP            │
-├────────────────────────────────────────────┬─────────────────────────────────────────────┤
-│ 1. BẢNG BĂM: TỦ THƯ & MÁY QUÉT BÍ MẬT      │ 2. ĐỒ THỊ: MẠNG TÀU ĐIỆN & PHỤ THUỘC BUILD  │
-│                                            │                                             │
-│  Khóa: "Nguyễn An" ──► [SipHash + Khóa K]  │   [core (0)] ───► [parser (1)] ───► [cli (2)]│
-│                              │             │        ▲                 ▲                  │
-│                              ▼             │   (Vô hướng: Đường ray nối 2 chiều Bến Thành│
-│                         Hộc số #42         │    Có hướng DAG: `core` xong mới tới `cli`) │
-│   ┌──────┬──────┬──────┬──────┬──────┐     │                                             │
-│   │  40  │  41  │  42  │  43  │  44  │     │   Mạng không trọng số -> BFS tìm ít chặng   │
-│   │ Trống│ Đã ở │ "An" │ Bia  │ Trống│     │   Mạng có chi phí   -> Dijkstra / Kruskal   │
-│   └──────┴──────┴──────┴──────┴──────┘     │                                             │
-├────────────────────────────────────────────┴─────────────────────────────────────────────┤
-│ 3. TÌM KIẾM NHỊ PHÂN (`lower_bound`): TRA TỪ ĐIỂN GIẤY BẰNG CÁCH XẺ ĐÔI LIÊN TIẾP        │
-│   - Không lật từng trang từ đầu (O(N)): mở chính giữa 1.000 trang -> bỏ phăng 500 trang! │
-│   - Luôn chỉ điểm ranh giới ĐẦU TIÊN nơi từ cần tìm có thể đứng (`partition_point`).     │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│ 4. SẮP XẾP CỐT LÕI: CHIA XẤP BÀI THI (QUICKSORT) VS GHÉP ĐÔI XẤP SẴN THỨ TỰ (MERGESORT) │
-│   - Quicksort 3 chiều: Chọn 1 điểm chuẩn, gom < / = / > về 3 vùng rồi chia nhỏ tiếp.    │
-│   - Mergesort ổn định: Cắt đôi tới từng tờ, gộp lại giữ nguyên thứ tự gốc khi bằng điểm. │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG ĐỜI SỐNG: BẢNG BĂM, ĐỒ THỊ, TÌM KIẾM NHỊ PHÂN & SẮP XẾP              │
+├────────────────────────────────────────────┬───────────────────────────────────────────────┤
+│ 1. BẢNG BĂM: TỦ THƯ & MÁY QUÉT BÍ MẬT      │ 2. ĐỒ THỊ: MẠNG TÀU ĐIỆN & PHỤ THUỘC BUILD    │
+│                                            │                                               │
+│  Khóa: "Nguyễn An" ──► [SipHash + Khóa K]  │   [core (0)] ───► [parser (1)] ───► [cli (2)] │
+│                              │             │        ▲                 ▲                    │
+│                              ▼             │   (Vô hướng: Đường ray nối 2 chiều Bến Thành  │
+│                         Hộc số #42         │    Có hướng DAG: `core` xong mới tới `cli`)   │
+│   ┌──────┬──────┬──────┬──────┬──────┐     │                                               │
+│   │  40  │  41  │  42  │  43  │  44  │     │   Mạng không trọng số -> BFS tìm ít chặng     │
+│   │ Trống│ Đã ở │ "An" │ Bia  │ Trống│     │   Mạng có chi phí   -> Dijkstra / Kruskal     │
+│   └──────┴──────┴──────┴──────┴──────┘     │                                               │
+├────────────────────────────────────────────┴───────────────────────────────────────────────┤
+│ 3. TÌM KIẾM NHỊ PHÂN (`lower_bound`): TRA TỪ ĐIỂN GIẤY BẰNG CÁCH XẺ ĐÔI LIÊN TIẾP          │
+│   - Không lật từng trang từ đầu (O(N)): mở chính giữa 1.000 trang -> bỏ phăng 500 trang!   │
+│   - Luôn chỉ điểm ranh giới ĐẦU TIÊN nơi từ cần tìm có thể đứng (`partition_point`).       │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 4. SẮP XẾP CỐT LÕI: CHIA XẤP BÀI THI (QUICKSORT) VS GHÉP ĐÔI XẤP SẴN THỨ TỰ (MERGESORT)    │
+│   - Quicksort 3 chiều: Chọn 1 điểm chuẩn, gom < / = / > về 3 vùng rồi chia nhỏ tiếp.       │
+│   - Mergesort ổn định: Cắt đôi tới từng tờ, gộp lại giữ nguyên thứ tự gốc khi bằng điểm.   │
+└────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Bảng băm giống dãy hòm thư bưu điện gắn máy quét mật mã**: Khi nhận một bức thư gửi cho `"Nguyễn An"`, thay vì đi gõ cửa hàng vạn căn nhà để hỏi (`O(N)`), nhân viên đưa tên người nhận qua máy quét hàm băm để nhận ngay số hộc tủ `#42` và mở lấy thư trong tích tắc (`O(1)`). Nếu hai người vô tình bị máy quét gán trùng vào cùng hộc `#42` (**va chạm băm — *hash collision***), chiến lược **địa chỉ mở (*open addressing*)** chỉ việc nhìn sang hộc bên cạnh `#43`, `#44` cho tới khi gặp chỗ trống. Còn nếu ai đó rút thư ở hộc `#43` đi mất mà không dán mảnh giấy báo **"đã từng có người ở đây" (*tombstone*)**, người đến sau tìm thư ở `#44` sẽ tưởng nhầm `#43` trống hoàn toàn và quay về tay không! Và nhờ chiếc chìa khóa bí mật của **SipHash**, kẻ xấu không thể đoán trước công thức tính số hộc để dồn hàng nghìn lá thư giả cùng lúc vào một hộc duy nhất (`HashDoS`).

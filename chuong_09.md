@@ -20,19 +20,19 @@ Mục tiêu học tập của chương này:
 Hãy hình dung toàn bộ quy trình vận hành một **chi nhánh ngân hàng điện tử khép kín**, nơi ba dạng `struct` và ba chế độ của `self` ánh xạ trực tiếp sang các vật thể và thao tác quen thuộc hằng ngày:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                     MÔ HÌNH STRUCT, TUPLE STRUCT VÀ PHƯƠNG THỨC                  │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  HỒ SƠ TÀI KHOẢN NIÊM   │   BIÊN NHẬN TIỀN TỆ & TEM ZST │  BA QUYỀN TRÊN THẺ ATM │
-│    (Classic Struct)     │   (Tuple Struct & Unit ZST)   │   (&self, &mut, self)  │
-│                         │                               │                        │
-│ - Số tài khoản, chủ thẻ │ - Vnd(u64): khóa chặt đơn vị, │ - &self: soi số dư     │
-│ - Số dư được khóa riêng │   cấm cộng nhầm vào điểm bps  │   (mượn đọc bất biến)  │
-│ - Muốn sửa số dư phải   │ - GpsCoord(f64, f64): gọn vị  │ - &mut self: nạp/rút   │
-│   qua cửa giao dịch viên│   trí nhưng khác tuple trần   │   (mượn ghi độc quyền) │
-│ - Đảm bảo không bao giờ │ - SecurityAttestation: con dấu│ - self: cắt hủy thẻ    │
-│   rơi vào trạng thái âm │   ủy quyền nặng đúng 0 byte   │   (tiêu thụ vĩnh viễn) │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────┐
+│                     MÔ HÌNH STRUCT, TUPLE STRUCT VÀ PHƯƠNG THỨC                    │
+├────────────────────────────────────────────────────────────────────────────────────┤
+│  HỒ SƠ TÀI KHOẢN NIÊM    │   BIÊN NHẬN TIỀN TỆ & TEM ZST  │  BA QUYỀN TRÊN THẺ ATM │
+│    (Classic Struct)      │   (Tuple Struct & Unit ZST)    │   (&self, &mut, self)  │
+│                          │                                │                        │
+│ - Số tài khoản, chủ thẻ  │ - Vnd(u64): khóa chặt đơn vị,  │ - &self: soi số dư     │
+│ - Số dư được khóa riêng  │   cấm cộng nhầm vào điểm bps   │   (mượn đọc bất biến)  │
+│ - Muốn sửa số dư phải    │ - GpsCoord(f64, f64): gọn vị   │ - &mut self: nạp/rút   │
+│   qua cửa giao dịch viên │   trí nhưng khác tuple trần    │   (mượn ghi độc quyền) │
+│ - Đảm bảo không bao giờ  │ - SecurityAttestation: con dấu │ - self: cắt hủy thẻ    │
+│   rơi vào trạng thái âm  │   ủy quyền nặng đúng 0 byte    │   (tiêu thụ vĩnh viễn) │
+└──────────────────────────┴────────────────────────────────┴────────────────────────┘
 ```
 
 - **Classic Struct giống hồ sơ tài khoản được niêm phong trong quầy giao dịch**: Các thông tin như số tài khoản, tên chủ thẻ, tọa độ chi nhánh, số dư và cờ hoạt động được bó chung thành một thực thể có tên trường rõ ràng. Điểm mấu chốt trong Rust là từng ngăn hồ sơ **mặc định đóng kín (`private`)** với bên ngoài. Khách hàng không thể tự thò tay qua khe kính sửa thẳng con số dư trên giấy; mọi thay đổi đều phải đi qua nhân viên giao dịch (`impl`) để kiểm tra chữ ký, kiểm tra khóa thẻ và ghi nhận lịch sử giao dịch.
@@ -77,9 +77,9 @@ Hãy quan sát sơ đồ bố cục từng byte (*Aquascope Byte Layout*) đối
    Tổng kích thước: 24 byte | Độ căn chỉnh: 8 byte | Lãng phí: 14 byte đệm!
 
 Offset:  0   1   2   3   4   5   6   7 | 8   9  10  11  12  13  14  15 |16  17  18  19  20  21  22  23
-       ┌───┬───────────────────────────┬───────────────────────────────┬───┬───────────────────────────┐
-Byte:  │fl │  padding (7 byte rỗng!)   │         amount: u64           │tag│  tail padding (7 byte!)   │
-       └───┴───────────────────────────┴───────────────────────────────┴───┴───────────────────────────┘
+       ┌───┬───────────────────────────┬───────────────────────────────┬────┬───────────────────────────┐
+Byte:  │fl │  padding (7 byte rỗng!)   │         amount: u64           │tag │  tail padding (7 byte!)   │
+       └───┴───────────────────────────┴───────────────────────────────┴────┴───────────────────────────┘
          ▲                               ▲                               ▲
        offset 0                       offset 8                        offset 16
 
@@ -87,9 +87,9 @@ Byte:  │fl │  padding (7 byte rỗng!)   │         amount: u64           �
    Tổng kích thước: 16 byte | Độ căn chỉnh: 8 byte | Tiết kiệm: 8 byte (33% dung lượng!)
 
 Offset:  0   1   2   3   4   5   6   7 | 8   9  10  11  12  13  14  15
-       ┌───────────────────────────────┬───┬───┬───────────────────────┐
-Byte:  │         amount: u64           │fl │tag│ tail padding (6 byte) │
-       └───────────────────────────────┴───┴───┴───────────────────────┘
+       ┌───────────────────────────────┬───┬────┬───────────────────────┐
+Byte:  │         amount: u64           │fl │tag │ tail padding (6 byte) │
+       └───────────────────────────────┴───┴────┴───────────────────────┘
          ▲                               ▲   ▲
        offset 0                      offset 8 offset 9 (hoặc đảo tương đương align=8)
 ```

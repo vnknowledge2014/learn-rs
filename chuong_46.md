@@ -26,22 +26,22 @@ Mục tiêu học tập của chương này:
 Hãy hình dung một trận chung kết bóng đá đỉnh cao được phát sóng trực tiếp toàn cầu, nhưng có hai cách tổ chức công tác trọng tài hoàn toàn trái ngược nhau:
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│           ĐỐI CHIẾU HAI MÔ HÌNH TRỌNG TÀI TRONG KỶ NGUYÊN LẬP TRÌNH CÙNG AI            │
-├──────────────────────────────────────────┬─────────────────────────────────────────────┤
-│  MÔ HÌNH A: TRỌNG TÀI XUÊ XOA            │  MÔ HÌNH B: TRỌNG TÀI TỐI CAO RUST (3 CỔNG) │
-│  (Ngôn ngữ động / thiếu kiểm soát tĩnh)  │  (rustc + PatchGuard/clippy + cargo test)   │
-│                                          │                                             │
-│  1. Cầu thủ AI dùng tay đẩy bóng vào     │  1. CỔNG 1 (rustc VAR 3D):                  │
-│     lưới -> trọng tài không thấy, vẫn    │     Quét 50 góc máy siêu chậm (MIR + NLL).  │
-│     công nhận bàn thắng tạm thời.        │     Chạm tay hay việt vị 1 mm -> CÒI NGAY!  │
-│  2. Chuyền bóng sai địa chỉ -> cả đội    │  2. CỔNG 2 (PatchGuard & clippy):           │
-│     vẫn chạy tiếp tới phút 89.           │     Chặn chiêu trò "câu giờ" (.clone() thừa,│
-│  3. Phút 90: Ban tổ chức xem băng hình   │     tắt cảm biến #[allow], .unwrap() liều). │
-│     và hủy toàn bộ kết quả -> sập hệ     │  3. CỔNG 3 (cargo test — Bảng Tỷ số):       │
-│     thống ngoài thực tế!                 │     Đá đúng luật CHƯA ĐỦ thắng: bộ test    │
-│                                          │     xác nhận chiến thuật ghi bàn chính xác! │
-└──────────────────────────────────────────┴─────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│           ĐỐI CHIẾU HAI MÔ HÌNH TRỌNG TÀI TRONG KỶ NGUYÊN LẬP TRÌNH CÙNG AI             │
+├─────────────────────────────────────────────────────────────────────────────────────────┤
+│  MÔ HÌNH A: TRỌNG TÀI XUÊ XOA            │  MÔ HÌNH B: TRỌNG TÀI TỐI CAO RUST (3 CỔNG)  │
+│  (Ngôn ngữ động / thiếu kiểm soát tĩnh)  │  (rustc + PatchGuard/clippy + cargo test)    │
+│                                          │                                              │
+│  1. Cầu thủ AI dùng tay đẩy bóng vào     │  1. CỔNG 1 (rustc VAR 3D):                   │
+│     lưới -> trọng tài không thấy, vẫn    │     Quét 50 góc máy siêu chậm (MIR + NLL).   │
+│     công nhận bàn thắng tạm thời.        │     Chạm tay hay việt vị 1 mm -> CÒI NGAY!   │
+│  2. Chuyền bóng sai địa chỉ -> cả đội    │  2. CỔNG 2 (PatchGuard & clippy):            │
+│     vẫn chạy tiếp tới phút 89.           │     Chặn chiêu trò "câu giờ" (.clone() thừa, │
+│  3. Phút 90: Ban tổ chức xem băng hình   │     tắt cảm biến #[allow], .unwrap() liều).  │
+│     và hủy toàn bộ kết quả -> sập hệ     │  3. CỔNG 3 (cargo test — Bảng Tỷ số):        │
+│     thống ngoài thực tế!                 │     Đá đúng luật CHƯA ĐỦ thắng: bộ test      │
+│                                          │     xác nhận chiến thuật ghi bàn chính xác!  │
+└──────────────────────────────────────────┴──────────────────────────────────────────────┘
 ```
 
 1. **Vị trọng tài xuê xoa (Ngôn ngữ kiểm tra muộn lúc chạy)**: Trong môi trường thiếu kiểm tra kiểu tĩnh và thiếu kiểm soát quyền sở hữu bộ nhớ, trình thông dịch giống như một trọng tài mắt kém đứng tít ngoài đường biên. Cầu thủ (trợ lý AI) có thể thực hiện một pha chuyền bóng mập mờ kiểu `user_name` vừa cho đi lại vừa giữ lại đọc tiếp, hoặc tạo hai người cùng xé một tờ biên bản, nhưng trận đấu vẫn tiếp tục diễn ra êm đẹp trong giai đoạn viết mã. Hậu quả chỉ ập đến khi lượng truy cập thật tràn vào máy chủ sản xuất — tương đương khoảnh khắc hàng triệu khán giả xem lại pha quay chậm và trận đấu sụp đổ ngay lập tức.
@@ -225,13 +225,13 @@ SO SÁNH BỘ NHỚ & ĐỘ PHỨC TẠP: `filter_slow_services_naive` vs `filte
     if !out.contains(&copy) { out.push(copy); }            .map(|r| r.service_name.as_str())
   }                                                        .collect::<Vec<&'a str>>();
                                                           out.sort_unstable(); out.dedup();
-  ┌─────────────────────────────────────────┐           ┌──────────────────────────────────────┐
-  │ Vec<String> (cấp phát lại M lần trên    │           │ Vec<&'a str> (1 vùng đệm duy nhất!)  │
-  │ Heap: 0x9000, 0x9100, 0x9200...)        │           │ [0]: {ptr: 0x4100, len: 14} (16B)    │
-  │ + Quét tuyến tính `contains` -> O(N^2)! │           │ [1]: {ptr: 0x4000, len: 14} (16B)    │
-  │ + Lệ thuộc `&Vec<MetricRecord>` cứng nhắc│           │ + 0 String clones, 0 malloc phụ!     │
-  └─────────────────────────────────────────┘           │ + sort_unstable + dedup -> O(N log N)│
-                                                        └──────────────────────────────────────┘
+  ┌──────────────────────────────────────────┐          ┌───────────────────────────────────────┐
+  │ Vec<String> (cấp phát lại M lần trên     │          │ Vec<&'a str> (1 vùng đệm duy nhất!)   │
+  │ Heap: 0x9000, 0x9100, 0x9200...)         │          │ [0]: {ptr: 0x4100, len: 14} (16B)     │
+  │ + Quét tuyến tính `contains` -> O(N^2)!  │          │ [1]: {ptr: 0x4000, len: 14} (16B)     │
+  │ + Lệ thuộc `&Vec<MetricRecord>` cứng nhắc│          │ + 0 String clones, 0 malloc phụ!      │
+  └──────────────────────────────────────────┘          │ + sort_unstable + dedup -> O(N log N) │
+                                                        └───────────────────────────────────────┘
 ```
 
 Bốn nguyên lý phần cứng và thuật toán đứng sau bước tái cấu trúc này bao gồm:

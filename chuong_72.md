@@ -47,8 +47,8 @@ Hãy đặt hai mô hình hợp đồng thông minh cạnh nhau qua hình ảnh 
 │  [1] COSMWASM = MỘT CỬA HÀNG CÓ KHO RIÊNG KHÉP KÍN + HỘP THƯ ĐI BẤT ĐỒNG BỘ                   │
 │      ┌────────────────────────────────────────┐                                               │
 │      │  Hợp đồng CW20 (chủ kho duy nhất)      │   Khách nộp đơn `execute(Transfer)`           │
-│      │  ┌──────────────────────────────────┐  │   → Cửa hàng TỰ mở kho `Store` của mình     │
-│      │  │ Store: balance:An, balance:Bình  │  │   → Kiểm quyền `info.sender`, sửa hai dòng  │
+│      │  ┌──────────────────────────────────┐  │   → Cửa hàng TỰ mở kho `Store` của mình       │
+│      │  │ Store: balance:An, balance:Bình  │  │   → Kiểm quyền `info.sender`, sửa hai dòng    │
 │      │  └──────────────────────────────────┘  │   → Muốn gọi cửa hàng khác? Bỏ giấy vào hộp   │
 │      │  Hộp thư đi (`Response.messages`): [ ] │     `messages`; bưu tá chỉ phát SAU KHI đóng  │
 │      └────────────────────────────────────────┘     sổ → CHẶN ĐỨNG TÁI NHẬP (Reentrancy)!     │
@@ -68,7 +68,7 @@ Hãy đặt hai mô hình hợp đồng thông minh cạnh nhau qua hình ảnh 
 │        (4) Két có đúng nhãn loại & đúng chủ nhân không (`Discriminator` + `PDA`)?             │
 │                                                                                               │
 │  [3] PDA (PROGRAM DERIVED ADDRESS) = KÉT SẮT NẰM NGOÀI BẢN ĐỒ CHÌA KHÓA HỢP LỆ                │
-│      • Mọi ví thường là điểm TRÊN đường cong Ed25519 → luôn tồn tại 1 chìa khóa riêng mở nó. │
+│      • Mọi ví thường là điểm TRÊN đường cong Ed25519 → luôn tồn tại 1 chìa khóa riêng mở nó.  │
 │      • PDA là địa chỉ băm `(hạt giống, bump, ID chương trình)` bị ép nằm NGOÀI đường cong!    │
 │      • Hệ quả: KHÔNG AI trên Trái Đất có chìa khóa riêng mở két PDA — chỉ chính chương trình  │
 │        sinh ra nó mới được runtime cấp quyền "ký ảo" thay mặt qua `invoke_signed`.            │
@@ -166,12 +166,12 @@ SƠ ĐỒ BỘ NHỚ & QUYỀN MƯỢN [R W O] TRONG `Store` VÀ `TokenCw20::exe
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   STACK (khung hàm `execute`)                   HEAP (`Store::kv: BTreeMap<Vec<u8>, Vec<u8>>`)
-  ┌──────────────────────────────────┐          ┌──────────────────────────────────────────────┐
-  │ store: &mut Store   [R W -]      │─────────►│  "allowance:An:San" ──► [0, ..., 0, 0x01, 0xF4] (500)
-  │ info: &MessageInfo  [R - -]      │          │  "balance:An"       ──► [0, ..., 0, 0x03, 0xE8] (1000)
-  │   └─ sender: "San"               │          │  "balance:Binh"     ──► (chưa tồn tại → 0)
-  │ limit: u128 = 500   (Copy!)      │          │  "total_supply"     ──► [0, ..., 0, 0x03, 0xE8] (1000)
-  └──────────────────────────────────┘          └──────────────────────────────────────────────┘
+  ┌──────────────────────────────────┐          ┌────────────────────────────────────────────────────────┐
+  │ store: &mut Store   [R W -]      │─────────►│  "allowance:An:San" ──► [0, ..., 0, 0x01, 0xF4] (500)  │
+  │ info: &MessageInfo  [R - -]      │          │  "balance:An"       ──► [0, ..., 0, 0x03, 0xE8] (1000) │
+  │   └─ sender: "San"               │          │  "balance:Binh"     ──► (chưa tồn tại → 0)             │
+  │ limit: u128 = 500   (Copy!)      │          │  "total_supply"     ──► [0, ..., 0, 0x03, 0xE8] (1000) │
+  └──────────────────────────────────┘          └────────────────────────────────────────────────────────┘
 
   TẠI SAO `Store::balance` PHẢI ĐỌC RA `u128` (`Copy`) TRƯỚC KHI CHO PHÉP `store.set(...)`?
     • ❌ Nếu giữ tham chiếu:
@@ -215,15 +215,15 @@ Khi một người dùng gửi giao dịch lên mạng Solana, giao dịch đó 
 
 ```text
 CẤU TRÚC MỘT `Account` TRÊN SOLANA (VÀ TRONG `code/ch72/src/main.rs`)
-┌────────────────────────────────────────────────────────────────────────────┐
+┌─────────────────────────────────────────────────────────────────────────────┐
 │  address       : Address    (Khóa công khai 32 byte hoặc PDA ngoài Ed25519) │
-│  owner         : Address    (ID của CHƯƠNG TRÌNH sở hữu tài khoản này!)    │
-│  lamports      : u64        (Số dư SOL tính bằng lamport; 1 SOL = 10^9)    │
-│  data          : Vec<u8>    (Mảng byte thô chứa trạng thái tuần tự hóa)    │
-│  is_signer     : bool       (Giao dịch có chữ ký Ed25519 hợp lệ không?)    │
-│  is_writable   : bool       (Giao dịch có đăng ký khóa ghi trước không?)   │
-│  is_executable : bool       (Đây là mã chương trình hay hộp chứa dữ liệu?) │
-└────────────────────────────────────────────────────────────────────────────┘
+│  owner         : Address    (ID của CHƯƠNG TRÌNH sở hữu tài khoản này!)     │
+│  lamports      : u64        (Số dư SOL tính bằng lamport; 1 SOL = 10^9)     │
+│  data          : Vec<u8>    (Mảng byte thô chứa trạng thái tuần tự hóa)     │
+│  is_signer     : bool       (Giao dịch có chữ ký Ed25519 hợp lệ không?)     │
+│  is_writable   : bool       (Giao dịch có đăng ký khóa ghi trước không?)    │
+│  is_executable : bool       (Đây là mã chương trình hay hộp chứa dữ liệu?)  │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 #### Quy tắc sở hữu ở tầng Runtime Solana
@@ -345,15 +345,15 @@ VẾT SỞ HỮU & MƯỢN [R W O] KHI CHUYỂN LAMPORTS TRÊN `account: &mut [A
   │   (ptr, len = 2)                 │          │   lamports: 100       │   lamports: 100       │
   └──────────────────────────────────┘          └───────────────────────┴───────────────────────┘
                                                             ▲                       ▲
-  ❌ GỌI TRỰC TIẾP `transfer_lamports(&mut account[0], &mut account[1], 30)`:        │
+  [X] GỌI TRỰC TIẾP `transfer_lamports(&mut account[0], &mut account[1], 30)`:        │
      Trình biên dịch `rustc` KHÔNG phân tích giá trị chỉ số `0 != 1` trong toán tử `[...]`.
      Cả hai đều mượn `&mut account` trên CÙNG một lát cắt → 💥 LỖI `E0499`!
 
   ✅ DÙNG `let (left, right) = account.split_at_mut(1);`:
-     ┌───────────────────────────────┐          ┌───────────────────────┐┌──────────────────────┐
-     │ left: &mut [Account] (len=1)  │─────────►│ [0] Account (An)      ││ [1] Account (PDA)    │
-     │ right: &mut [Account] (len=1) │──────────┼───────────────────────┼┘                     │
-     └───────────────────────────────┘          └───────────────────────┴──────────────────────┘
+     ┌───────────────────────────────┐          ┌──────────────────────────────────────────────┐
+     │ left: &mut [Account] (len=1)  │─────────►│ [0] Account (An)      │ [1] Account (PDA)    │
+     │ right: &mut [Account] (len=1) │───────┐  └───────────────────────┴──────────▲───────────┘
+     └───────────────────────────────┘       └─────────────────────────────────────┘
      `split_at_mut(1)` chia slice thành HAI VÙNG BỘ NHỚ RỜI NHAU ĐỘC LẬP! Không sao chép Heap!
      Giờ `transfer_lamports(&mut left[0], &mut right[0], 30)` hoàn toàn hợp lệ tĩnh!
 

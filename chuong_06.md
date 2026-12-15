@@ -24,14 +24,14 @@ Trước khi mổ xẻ thanh ghi và cây kiểm tra mượn của `rustc`, hãy
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │               MÔ HÌNH ĐỜI THỰC CỦA SỞ HỮU, DI CHUYỂN, SAO CHÉP VÀ DROP                 │
-├───────────────────────────┬─────────────────────────────┬──────────────────────────────┤
-│   SỔ ĐỎ CHÍNH CHỦ (Own)   │  SANG TÊN XE MÁY (Move)     │  TỜ RƠI IN SẴN (Copy)        │
-│                           │                             │                              │
-│ - 1 tài sản chỉ có ĐÚNG   │ - Trao chìa khóa + giấy tờ  │ - Tờ giấy nhỏ in sẵn số `42` │
-│   1 chủ sở hữu hợp pháp   │   sang cho người khác       │ - Photocopy trao bản giống   │
-│ - Không có 2 sổ đỏ độc    │ - Chủ mới toàn quyền dùng   │   hệt cho bạn đồng hành      │
-│   lập cho cùng 1 mảnh đất │ - Chủ cũ mất quyền mở khóa  │ - Cả hai bản dùng độc lập    │
-├───────────────────────────┴─────────────────────────────┴──────────────────────────────┤
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│   SỔ ĐỎ CHÍNH CHỦ (Own)    │  SANG TÊN XE MÁY (Move)    │  TỜ RƠI IN SẴN (Copy)        │
+│                            │                            │                              │
+│ - 1 tài sản chỉ có ĐÚNG    │ - Trao chìa khóa + giấy tờ │ - Tờ giấy nhỏ in sẵn số `42` │
+│   1 chủ sở hữu hợp pháp    │   sang cho người khác      │ - Photocopy trao bản giống   │
+│ - Không có 2 sổ đỏ độc     │ - Chủ mới toàn quyền dùng  │   hệt cho bạn đồng hành      │
+│   lập cho cùng 1 mảnh đất  │ - Chủ cũ mất quyền mở khóa │ - Cả hai bản dùng độc lập    │
+├────────────────────────────────────────────────────────────────────────────────────────┤
 │   TRẢ PHÒNG KHÁCH SẠN ĐÚNG GIỜ CHECK-OUT (Drop RAII — LIFO)                            │
 │ - Bước qua cửa thoát khỏi phạm vi `{ ... }`: nhân viên dọn phòng tự động thu hồi phòng │
 │ - Thu hồi phòng thuê sau trước, phòng thuê trước sau — không cần khách tự tay lau dọn  │

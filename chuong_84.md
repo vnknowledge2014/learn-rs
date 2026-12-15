@@ -40,49 +40,49 @@ Mục tiêu học tập:
 Để thấu hiểu bản chất toán học đằng sau năm công cụ định lượng của chương trước khi viết từng dòng Rust, hãy gắn mỗi khái niệm với một hình ảnh cơ học hoặc vận hành cụ thể ngoài đời thực: **hai người đi bộ có dây buộc**, **thời gian nửa rã của lò xo**, **la bàn Bayes tự cân trọng số**, **túi khí đo mức va chạm trung bình**, và **kỳ thi thử đề mới**.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────────┐
-│  1. TƯƠNG QUAN VS ĐỒNG LIÊN KẾT = "ĐI CÙNG HƯỚNG" VS "BUỘC CHUNG DÂY CO GIÃN"                │
-│                                                                                              │
-│   TƯƠNG QUAN CAO (0,977): Hai người leo núi đi cùng chiều ↗ ↗ ↘ ↗ ↗                          │
-│     • Khoảng cách giữa họ không bị ràng buộc: người B có thể đi nhanh hơn một chút mỗi ngày  │
-│       và bỏ xa người A hàng ki-lô-mét mà hệ số tương quan giá vẫn gần +1,0!                  │
-│                                                                                              │
-│   ĐỒNG LIÊN KẾT (0,989 + λ = −0,191): Hai người bị nối bởi MỘT SỢI DÂY CAO SU                │
-│     • Họ có thể đi dạo khắp cả quả đồi (cả hai chuỗi giá đều không dừng), NHƯNG hễ khoảng    │
-│       cách giãn ra quá mức cân bằng, lực đàn hồi kéo hai người xích lại gần nhau!            │
-├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│  2. NỬA CHU KỲ (HALF-LIFE) = BAO LÂU THÌ CHÊNH LỆCH CO LẠI MỘT NỬA?                          │
-│                                                                                              │
-│   Chênh lệch (Spread)                                                                        │
-│      ▲                                                                                       │
-│      │╲                                                                                      │
-│      │ ╲___              Cặp đồng liên kết (λ = −0,1907 → nửa chu kỳ = 3,6 phiên)            │
-│      │     ╲______       → Tiền xoay vòng nhanh, rủi ro giam vốn thấp → GIAO DỊCH ĐƯỢC!      │
-│    0 ┼───────────────────────                                                                │
-│      │╲                                                                                      │
-│      │ ╲                 Cặp chỉ tương quan (λ = −0,0198 → nửa chu kỳ = 35,0 phiên)          │
-│      │  ╲╲╲╲_____________ → Mất 35 phiên mới đi hết NỬA ĐƯỜNG! Vốn bị kẹt, phí vay ăn mòn!   │
-├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│  3. BỘ LỌC KALMAN = LA BÀN CÂN BẰNG NIỀM TIN GIỮA "DỰ ĐOÁN CŨ" VÀ "ĐO ĐẠC MỚI"              │
-│                                                                                              │
-│   • Dự đoán cũ β = 1,0 (bất định cao P = 1,0)  +  Đo mới gợi ý 1,5 (nhiễu đo thấp R = 1,0)   │
-│     ⇒ Độ lợi Kalman K nghiêng mạnh về phép đo mới → bước 0 nhảy ngay từ 1,00 lên 1,4957!     │
-│   • Sau 1.000 bước: P hội tụ về trạng thái dừng ≈ 0,000028 (không bằng 0 nhờ nhiễu Q = 1e-5) │
-│     ⇒ Bộ lọc vẫn "tỉnh táo" điều chỉnh nếu mối quan hệ thị trường âm thầm đổi chế độ!        │
-├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│  4. VaR VS EXPECTED SHORTFALL = "CỬA HẦM NGẬP NƯỚC" VS "ĐỘ SÂU TRUNG BÌNH KHI ĐÃ NGẬP"       │
-│                                                                                              │
-│   • VaR 95%: "Trong 95% số ngày yên ả, mực nước không vượt quá ngưỡng 1,66%."                │
-│     (Hoàn toàn IM LẶNG xem 5% ngày bão còn lại nước ngập 2% hay ngập nhấn chìm 40%!)         │
-│   • ES 95%:  "Trung bình của toàn bộ 5% ngày bão tệ nhất là 1,98% (luôn >= VaR)."            │
-├──────────────────────────────────────────────────────────────────────────────────────────────┤
-│  5. KIỂM ĐỊNH TIẾN (WALK-FORWARD) = THI THẬT TRÊN ĐỀ CHƯA TỪNG ÔN TỦ                         │
-│                                                                                              │
-│   Đoạn 1: [════ Trong mẫu: 0..200 ════][ Ngoài mẫu: 200..300 ]  (chọn p tốt nhất ở 0..200)   │
-│   Đoạn 2:        [════ Trong mẫu: 100..300 ════][ Ngoài mẫu: 300..400 ]                      │
-│   ...     (8 đoạn trượt liên tiếp — điểm kiểm tra LUÔN nằm bên phải vùng tối ưu hóa!)        │
-│   ⇒ Độ tụt (degradation = mean_in − mean_out) chính là nhiệt kế đo mức độ tự lừa dối!        │
-└──────────────────────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────────────────┐
+│  1. TƯƠNG QUAN VS ĐỒNG LIÊN KẾT = "ĐI CÙNG HƯỚNG" VS "BUỘC CHUNG DÂY CO GIÃN"                 │
+│                                                                                               │
+│   TƯƠNG QUAN CAO (0,977): Hai người leo núi đi cùng chiều ↗ ↗ ↘ ↗ ↗                           │
+│     • Khoảng cách giữa họ không bị ràng buộc: người B có thể đi nhanh hơn một chút mỗi ngày   │
+│       và bỏ xa người A hàng ki-lô-mét mà hệ số tương quan giá vẫn gần +1,0!                   │
+│                                                                                               │
+│   ĐỒNG LIÊN KẾT (0,989 + λ = −0,191): Hai người bị nối bởi MỘT SỢI DÂY CAO SU                 │
+│     • Họ có thể đi dạo khắp cả quả đồi (cả hai chuỗi giá đều không dừng), NHƯNG hễ khoảng     │
+│       cách giãn ra quá mức cân bằng, lực đàn hồi kéo hai người xích lại gần nhau!             │
+├───────────────────────────────────────────────────────────────────────────────────────────────┤
+│  2. NỬA CHU KỲ (HALF-LIFE) = BAO LÂU THÌ CHÊNH LỆCH CO LẠI MỘT NỬA?                           │
+│                                                                                               │
+│   Chênh lệch (Spread)                                                                         │
+│      ▲                                                                                        │
+│      │╲                                                                                       │
+│      │ ╲___              Cặp đồng liên kết (λ = −0,1907 → nửa chu kỳ = 3,6 phiên)             │
+│      │     ╲______       → Tiền xoay vòng nhanh, rủi ro giam vốn thấp → GIAO DỊCH ĐƯỢC!       │
+│    0 ┼───────────────────────                                                                 │
+│      │╲                                                                                       │
+│      │ ╲                 Cặp chỉ tương quan (λ = −0,0198 → nửa chu kỳ = 35,0 phiên)           │
+│      │  ╲╲╲╲_____________ → Mất 35 phiên mới đi hết NỬA ĐƯỜNG! Vốn bị kẹt, phí vay ăn mòn!    │
+├───────────────────────────────────────────────────────────────────────────────────────────────┤
+│  3. BỘ LỌC KALMAN = LA BÀN CÂN BẰNG NIỀM TIN GIỮA "DỰ ĐOÁN CŨ" VÀ "ĐO ĐẠC MỚI"                │
+│                                                                                               │
+│   • Dự đoán cũ β = 1,0 (bất định cao P = 1,0)  +  Đo mới gợi ý 1,5 (nhiễu đo thấp R = 1,0)    │
+│     ⇒ Độ lợi Kalman K nghiêng mạnh về phép đo mới → bước 0 nhảy ngay từ 1,00 lên 1,4957!      │
+│   • Sau 1.000 bước: P hội tụ về trạng thái dừng ≈ 0,000028 (không bằng 0 nhờ nhiễu Q = 1e-5)  │
+│     ⇒ Bộ lọc vẫn "tỉnh táo" điều chỉnh nếu mối quan hệ thị trường âm thầm đổi chế độ!         │
+├───────────────────────────────────────────────────────────────────────────────────────────────┤
+│  4. VaR VS EXPECTED SHORTFALL = "CỬA HẦM NGẬP NƯỚC" VS "ĐỘ SÂU TRUNG BÌNH KHI ĐÃ NGẬP"        │
+│                                                                                               │
+│   • VaR 95%: "Trong 95% số ngày yên ả, mực nước không vượt quá ngưỡng 1,66%."                 │
+│     (Hoàn toàn IM LẶNG xem 5% ngày bão còn lại nước ngập 2% hay ngập nhấn chìm 40%!)          │
+│   • ES 95%:  "Trung bình của toàn bộ 5% ngày bão tệ nhất là 1,98% (luôn >= VaR)."             │
+├───────────────────────────────────────────────────────────────────────────────────────────────┤
+│  5. KIỂM ĐỊNH TIẾN (WALK-FORWARD) = THI THẬT TRÊN ĐỀ CHƯA TỪNG ÔN TỦ                          │
+│                                                                                               │
+│   Đoạn 1: [════ Trong mẫu: 0..200 ════][ Ngoài mẫu: 200..300 ]  (chọn p tốt nhất ở 0..200)    │
+│   Đoạn 2:        [════ Trong mẫu: 100..300 ════][ Ngoài mẫu: 300..400 ]                       │
+│   ...     (8 đoạn trượt liên tiếp — điểm kiểm tra LUÔN nằm bên phải vùng tối ưu hóa!)         │
+│   ⇒ Độ tụt (degradation = mean_in − mean_out) chính là nhiệt kế đo mức độ tự lừa dối!         │
+└───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sáu thành phần trong sơ đồ trên hợp thành một **quy trình phòng vệ khép kín cho mọi ý tưởng định lượng**: trước hết kiểm định xem hai tài sản có thực sự bị ràng buộc bởi "sợi dây cao su" đồng liên kết và đo xem dây co nhanh hay chậm (`half_life`), sau đó thay tỉ lệ phòng vệ cứng nhắc bằng bộ lọc Kalman thích ứng theo từng tick dữ liệu, phân bổ vốn danh mục dựa trên ma trận hiệp phương sai và đo phần đuôi lỗ bằng `Expected Shortfall` thay vì nhìn mỗi `VaR`, và cuối cùng bắt buộc đưa toàn bộ tham số qua đường hầm kiểm định tiến để bóc trần mọi ảo ảnh quá khớp trước khi một lệnh thật nào rời khỏi hệ thống.

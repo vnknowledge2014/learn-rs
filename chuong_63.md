@@ -27,36 +27,36 @@ Mục tiêu học tập của chương này:
 Để nắm trọn sự phân công vai trò giữa ba công nghệ lớn trong chương này mà không bị rối giữa hàng loạt khái niệm WebView, IPC, Entity Arena, Shader hay Swapchain, hãy hình dung một **Tổ hợp Nhà hàng – Nhà hát & Xưởng In Ấn Tốc độ cao** vận hành với ba quy tắc an ninh và hiệu năng chặt chẽ:
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────────┐
-│      HÌNH TƯỢNG ĐỜI SỐNG: PHÒNG ĂN TAURI · BẢNG ĐÈN GPUI 120 FPS · SÂN KHẤU TỈ LỆ WGPU     │
-├────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                            │
-│  [1] MÔ HÌNH TAURI 2.0 = PHÒNG ĂN ĐẸP · CỬA SỔ PHÁT MÓN (IPC) · BẾP KÍN (LÕI RUST)        │
-│      • Phòng ăn (Webview): Trang trí bằng HTML/CSS/Svelte, nơi khách ngồi xem thực đơn.   │
-│        Trong phòng ăn TUYỆT ĐỐI KHÔNG đặt dao nhọn, bếp ga hay chìa khóa kho nguyên liệu! │
-│      • Cửa sổ bếp có bảo vệ (IPC + Capabilities ACL):                                      │
-│        - Bàn thường ("main") được gọi món "lưu ghi chú", nhưng vẫn bị khám phiếu gọi:      │
-│          nếu phiếu ghi đường dẫn "../../kho_rieng_giam_doc" hay symlink trốn ra ngoài     │
-│          hộp cát `app_data/`, bảo vệ lập tức xé phiếu!                                     │
-│        - Bàn khách vãng lai ("preview_untrusted") CHỈ được xem giờ mở cửa (`system_info`), │
-│          bấm chuông gọi lệnh ghi tệp là bị từ chối ngay tại cửa sổ bếp!                   │
-│                                                                                            │
-│  [2] MÔ HÌNH GPUI = BẢNG HIỆU ĐÈN LED THÔNG MINH & XƯỞNG IN ẢO HÓA (120 FPS)               │
-│      • Dù tòa nhà có 100.000 trang hồ sơ lưu kho, mặt kính trưng bày chỉ cao 30 dòng.      │
-│        Thay vì rải cả 100.000 tờ giấy lên bàn khiến sập khung kính, thợ in chỉ lấy đúng    │
-│        30 tờ nằm trong ô kính hiện tại (`VirtualViewport` O(1))!                           │
-│      • Nếu quản lý bấm chuông sửa bảng giá 5 lần trong cùng 1 mili-giây (`cx.notify()`),   │
-│        thợ vẽ gom cả 5 lần rung chuông thành MỘT lượt quét sơn duy nhất khi nhịp đồng hồ   │
-│        120 Hz điểm (`flush_frame`).                                                        │
-│                                                                                            │
-│  [3] MÔ HÌNH WGPU = SÂN KHẤU ĐA QUỐC GIA VỚI BẢN VẼ TỈ LỆ ĐỒNG NHẤT (DPI & RENDER PASS)    │
-│      • Đạo diễn viết kịch bản sân khấu đúng 1 lần theo kích thước logic (1280 × 800).      │
-│        Khi dựng ở rạp Retina (2.0x) bản vẽ tự nhân thành 2560 × 1600 bóng đèn vật lý;      │
-│        khi rạp đóng rèm thu nhỏ về 0 × 0, bộ điều phối TẠM DỪNG dựng cảnh thay vì bật      │
-│        đèn vào khoảng không gây nổ cầu dao!                                               │
-│      • Kịch bản đi qua máy kiểm tra (Open/SetPipeline/Align 256B/Draw/Close) trước khi     │
-│        dịch sang ngôn ngữ thợ máy từng nước: Metal (macOS), DX12 (Windows), Vulkan (Linux).│
-└────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+│      HÌNH TƯỢNG ĐỜI SỐNG: PHÒNG ĂN TAURI · BẢNG ĐÈN GPUI 120 FPS · SÂN KHẤU TỈ LỆ WGPU      │
+├─────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                             │
+│  [1] MÔ HÌNH TAURI 2.0 = PHÒNG ĂN ĐẸP · CỬA SỔ PHÁT MÓN (IPC) · BẾP KÍN (LÕI RUST)          │
+│      • Phòng ăn (Webview): Trang trí bằng HTML/CSS/Svelte, nơi khách ngồi xem thực đơn.     │
+│        Trong phòng ăn TUYỆT ĐỐI KHÔNG đặt dao nhọn, bếp ga hay chìa khóa kho nguyên liệu!   │
+│      • Cửa sổ bếp có bảo vệ (IPC + Capabilities ACL):                                       │
+│        - Bàn thường ("main") được gọi món "lưu ghi chú", nhưng vẫn bị khám phiếu gọi:       │
+│          nếu phiếu ghi đường dẫn "../../kho_rieng_giam_doc" hay symlink trốn ra ngoài       │
+│          hộp cát `app_data/`, bảo vệ lập tức xé phiếu!                                      │
+│        - Bàn khách vãng lai ("preview_untrusted") CHỈ được xem giờ mở cửa (`system_info`),  │
+│          bấm chuông gọi lệnh ghi tệp là bị từ chối ngay tại cửa sổ bếp!                     │
+│                                                                                             │
+│  [2] MÔ HÌNH GPUI = BẢNG HIỆU ĐÈN LED THÔNG MINH & XƯỞNG IN ẢO HÓA (120 FPS)                │
+│      • Dù tòa nhà có 100.000 trang hồ sơ lưu kho, mặt kính trưng bày chỉ cao 30 dòng.       │
+│        Thay vì rải cả 100.000 tờ giấy lên bàn khiến sập khung kính, thợ in chỉ lấy đúng     │
+│        30 tờ nằm trong ô kính hiện tại (`VirtualViewport` O(1))!                            │
+│      • Nếu quản lý bấm chuông sửa bảng giá 5 lần trong cùng 1 mili-giây (`cx.notify()`),    │
+│        thợ vẽ gom cả 5 lần rung chuông thành MỘT lượt quét sơn duy nhất khi nhịp đồng hồ    │
+│        120 Hz điểm (`flush_frame`).                                                         │
+│                                                                                             │
+│  [3] MÔ HÌNH WGPU = SÂN KHẤU ĐA QUỐC GIA VỚI BẢN VẼ TỈ LỆ ĐỒNG NHẤT (DPI & RENDER PASS)     │
+│      • Đạo diễn viết kịch bản sân khấu đúng 1 lần theo kích thước logic (1280 × 800).       │
+│        Khi dựng ở rạp Retina (2.0x) bản vẽ tự nhân thành 2560 × 1600 bóng đèn vật lý;       │
+│        khi rạp đóng rèm thu nhỏ về 0 × 0, bộ điều phối TẠM DỪNG dựng cảnh thay vì bật       │
+│        đèn vào khoảng không gây nổ cầu dao!                                                 │
+│      • Kịch bản đi qua máy kiểm tra (Open/SetPipeline/Align 256B/Draw/Close) trước khi      │
+│        dịch sang ngôn ngữ thợ máy từng nước: Metal (macOS), DX12 (Windows), Vulkan (Linux). │
+└─────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Từ bức tranh ẩn dụ đó, sợi chỉ đỏ xuyên suốt toàn bộ Chương 63 trở nên minh bạch tuyệt đối:
@@ -101,13 +101,13 @@ SO SÁNH KIẾN TRÚC TIẾN TRÌNH & ĐƯỜNG DỮ LIỆU ĐẾN MÀN HÌNH (O
     └─────────────────────────────────────────────────────────────────────────────────┘
 
 [D] WGPU (Đồ họa Cấp Thấp Chuẩn WebGPU Đa Nền Tảng):
-    ┌─────────────────────────────────────────────────────────────────────────────────┐
-    │ Mã Shader WGSL + CommandEncoder (Rust) ──► Bộ kiểm chứng chuẩn WebGPU           │
-    │                                                │                                │
-    │   ┌────────────────────┬───────────────────────┼────────────────────┬─────────┐ │
-    │   ▼                    ▼                       ▼                    ▼         ▼ │
-    │ Metal (Apple)      Vulkan (Linux/Win/And)   DX12 (Windows)       OpenGL   WebGPU│
-    └─────────────────────────────────────────────────────────────────────────────────┘
+    ┌──────────────────────────────────────────────────────────────────────────────────┐
+    │ Mã Shader WGSL + CommandEncoder (Rust) ──► Bộ kiểm chứng chuẩn WebGPU            │
+    │                                                │                                 │
+    │   ┌────────────────────┬───────────────────────┼────────────────────┬─────────┐  │
+    │   ▼                    ▼                       ▼                    ▼         ▼  │
+    │ Metal (Apple)      Vulkan (Linux/Win/And)   DX12 (Windows)       OpenGL   WebGPU │
+    └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Nhìn vào sơ đồ bốn tầng trên, ta rút ra được **bản chất kỹ thuật và chi phí phần cứng** của từng lựa chọn:
@@ -163,13 +163,13 @@ AQUASCOPE PERMISSION TRACE (R / W / O): SỞ HỮU `Model::update` VS KỶ LUẬ
 
 [3] KỶ LUẬT KHÓA `Mutex<Model>` TRONG TAURI COMMAND (Chống Treo Giao Diện):
     ┌─ Scope khóa ngắn (CHỈ giữ Mutex trên RAM!) ──────────────────────┐
-    │  let (wire, effs) = {                                           │
-    │      let mut guard = state.lock()?;       // Lấy khóa           │
-    │      let (next, effs) = guard.clone().update_with_effects(msg); │
-    │      *guard = next;                                             │
-    │      (guard.to_wire_lines(), effs)                              │
-    │  }; ◄── `guard` bị DROP ngay tại dấu ngoặc này! Khóa đã MỞ!     │
-    └─────────────────────────────────────────────────────────────────┘
+    │  let (wire, effs) = {                                            │
+    │      let mut guard = state.lock()?;       // Lấy khóa            │
+    │      let (next, effs) = guard.clone().update_with_effects(msg);  │
+    │      *guard = next;                                              │
+    │      (guard.to_wire_lines(), effs)                               │
+    │  }; ◄── `guard` bị DROP ngay tại dấu ngoặc này! Khóa đã MỞ!      │
+    └──────────────────────────────────────────────────────────────────┘
     ▼ Thực thi I/O chậm (ghi đĩa/gọi HTTP/IPC) NGOÀI vùng khóa Mutex!
     bridge.invoke_from("main", "save_file", ...);  // Luồng UI khác không bao giờ bị treo chờ đĩa!
 ```

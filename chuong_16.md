@@ -21,23 +21,23 @@ Mục tiêu học tập của chương này:
 Hãy tưởng tượng bạn bước vào một **nhà máy chế biến thực phẩm thông minh tự động hóa hoàn toàn**, nơi nguyên liệu di chuyển trên băng chuyền theo nguyên tắc *"chỉ sản xuất khi đầu ra thực sự kéo hàng"*:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│           HÌNH TƯỢNG ĐỜI SỐNG: BĂNG CHUYỀN KÉO LƯỜI BIẾNG (PULL PIPELINE)       │
-├──────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                  │
-│  [Kho nguyên liệu] ──► [Cọ phết bơ] ──► [Rây lọc & tách nhân] ──► [Thùng đích] │
-│     (.iter())            (.map())           (.filter_map())        (.collect())  │
-│                                                                                  │
-│  TRẠNG THÁI 1 — MỚI LẮP DÂY CHUYỀN (CHƯA GỌI CONSUMER):                          │
-│    • Bạn gắn nối tiếp 10 cỗ máy adapter lên khung băng chuyền.                   │
-│    • Cả nhà máy ĐỨNG IM hoàn toàn: 0 watt điện, 0 bánh rơi, 0 thùng đệm phụ!     │
-│                                                                                  │
-│  TRẠNG THÁI 2 — ĐẶT THÙNG Ở CUỐI CHUYỀN VÀ KÉO TỪNG MÓN (CONSUMER KÍCH HOẠT):    │
-│    • Thùng `.collect()` hoặc `.take(3)` gọi `next()` kéo 1 phần tử từ cuối về.   │
-│    • Đủ 3 chiếc bánh đạt chuẩn -> NGẮT CẦU DAO NGAY! Chiếc thứ 4 nằm yên ở kho.  │
-│    • Nếu nấu cô đặc thành 1 thỏi duy nhất (`.fold()`) hoặc nếm từng thìa trên    │
-│      dây chuyền (`.scan()`), toàn bộ đi qua ĐÚNG 1 lượt không cần kho trung gian.│
-└──────────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│           HÌNH TƯỢNG ĐỜI SỐNG: BĂNG CHUYỀN KÉO LƯỜI BIẾNG (PULL PIPELINE)         │
+├───────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                   │
+│  [Kho nguyên liệu] ──► [Cọ phết bơ] ──► [Rây lọc & tách nhân] ──► [Thùng đích]    │
+│     (.iter())            (.map())           (.filter_map())        (.collect())   │
+│                                                                                   │
+│  TRẠNG THÁI 1 — MỚI LẮP DÂY CHUYỀN (CHƯA GỌI CONSUMER):                           │
+│    • Bạn gắn nối tiếp 10 cỗ máy adapter lên khung băng chuyền.                    │
+│    • Cả nhà máy ĐỨNG IM hoàn toàn: 0 watt điện, 0 bánh rơi, 0 thùng đệm phụ!      │
+│                                                                                   │
+│  TRẠNG THÁI 2 — ĐẶT THÙNG Ở CUỐI CHUYỀN VÀ KÉO TỪNG MÓN (CONSUMER KÍCH HOẠT):     │
+│    • Thùng `.collect()` hoặc `.take(3)` gọi `next()` kéo 1 phần tử từ cuối về.    │
+│    • Đủ 3 chiếc bánh đạt chuẩn -> NGẮT CẦU DAO NGAY! Chiếc thứ 4 nằm yên ở kho.   │
+│    • Nếu nấu cô đặc thành 1 thỏi duy nhất (`.fold()`) hoặc nếm từng thìa trên     │
+│      dây chuyền (`.scan()`), toàn bộ đi qua ĐÚNG 1 lượt không cần kho trung gian. │
+└───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Băng chuyền ngủ đông (Đánh giá lười biếng — *Lazy Evaluation*)**: Khi bạn viết chuỗi `data.iter().map(...).filter(...)`, Rust chưa hề chạm vào một phần tử nào trong `data`, cũng chẳng cấp phát bất kỳ danh sách trung gian nào trên Heap. Bạn mới chỉ đang **lắp ghép bản thiết kế dây chuyền** (một cấu trúc trạng thái lồng nhau trên Stack). Nếu không có hàm tiêu thụ (*consumer*) đặt thùng ở đầu ra, toàn bộ dây chuyền không tiêu tốn một xung nhịp CPU nào — và trình biên dịch `rustc` thậm chí sẽ cảnh báo bạn nếu vô tình bỏ quên dây chuyền chưa bật nguồn.

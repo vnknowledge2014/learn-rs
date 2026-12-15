@@ -28,39 +28,39 @@ Mục tiêu học tập của chương này:
 Trước khi bước vào mã nguồn Rust và các cấu trúc bit phần cứng, hãy gộp ba nhiệm vụ tưởng chừng rời rạc của hệ điều hành — lập lịch CPU, phân trang bộ nhớ ảo và kiểm soát bế tắc — thành một bức tranh trực quan dễ nhớ: **một phòng khám đa khoa, một thư viện kho sách khổng lồ, và những chiếc cửa hẹp nơi hai người giữ chìa khóa của nhau**.
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG TỔNG HỢP: BA BÀI TOÁN PHÂN PHỐI TÀI NGUYÊN HỮU HẠN CỦA HỆ ĐIỀU HÀNH       │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│  [1] LẬP LỊCH CPU = MỘT BÁC SĨ DUY NHẤT PHỤC VỤ HÀNG CHỤC BỆNH NHÂN (TIẾN TRÌNH)        │
-│      • Bệnh án (PCB): ghi rõ tên, mã số, triệu chứng, đã khám tới bước nào để đổi người  │
-│        vẫn nhớ việc. Đổi bệnh nhân tốn công cất hồ sơ cũ & làm quen hồ sơ mới (Context SW)│
-│      • FCFS       : Ai tới trước khám trước. Một ca mổ 2 tiếng chặn cả 10 người xin đơn  │
-│                     thuốc 30 giây phía sau → "Hiệu ứng đoàn xe" (Convoy Effect).         │
-│      • SJF / SRTF : Ca nhanh nhất vào trước (hoặc cắt ngang ca dài khi có ca siêu ngắn). │
-│                     Giảm thời gian chờ TB tối đa, nhưng ca nặng có nguy cơ ngồi chờ đói!│
-│      • Round-Robin: Mỗi người đúng 10 phút; hết giờ ra xếp lại cuối hàng. Ai cũng được  │
-│                     phục vụ kịp thời, nhưng tốn công chuyển ngữ cảnh nhiều lần hơn.     │
-│      • MLFQ       : Mới tới vào quầy nhanh (10 phút); ai khám lâu tự động lùi xuống quầy │
-│                     chuyên sâu (30 phút); cuối mỗi giờ kéo toàn bộ người chờ lâu lên lại!│
-│                                                                                          │
-│  [2] BỘ NHỚ ẢO = THƯ VIỆN KHO 1 TRIỆU CUỐN SÁCH NHƯNG BÀN ĐỌC CHỈ ĐẶT ĐƯỢC 4 CUỐN        │
-│      • Kho đĩa cứng/SSD: 1.000.000 trang sách.   Bàn đọc RAM vật lý: đúng 4 chỗ trống.   │
-│      • Tờ giấy nhớ trước mặt (TLB): nhớ sẵn 4 cuốn vừa tra → đọc ngay trong 1 nhịp.      │
-│      • Sổ mục lục (Page Table): không có trên giấy nhớ thì phải tra sổ → chậm gấp 100×. │
-│      • Lỗi trang (Page Fault): sách chưa lên bàn → chạy vào kho lấy → chậm gấp 100.000×! │
-│      • Bàn đầy phải cất bớt 1 cuốn:                                                      │
-│        - FIFO : cất cuốn lấy ra sớm nhất (đôi khi cất nhầm cuốn sắp dùng — Bélády!).     │
-│        - Clock: dán một mẩu giấy đánh dấu; quét vòng, thấy dấu thì bóc ra tha cho 1 lượt.│
-│        - LRU  : cất cuốn lâu nhất không ai chạm tới (bám sát thói quen người đọc).       │
-│        - OPT  : cất cuốn lâu nhất mới cần lại (đòi hỏi khả năng tiên tri tương lai!).    │
-│                                                                                          │
-│  [3] BẾ TẮC = HAI NGƯỜI CÙNG CẦM CHÌA KHÓA VÀ CHỜ NHAU Ở CỬA HẸP                        │
-│      • Tiến trình P1 giữ Búa, đòi Thang.  Tiến trình P2 giữ Thang, đòi Búa.              │
-│      • Đồ thị chờ: P1 ──cần──► P2 ──cần──► P1 (tạo chu trình khép kín = BẾ TẮC!).       │
-│      • Phòng ngừa: Quy ước đánh số (1 = Búa, 2 = Thang): mọi người PHẢI lấy số nhỏ trước.│
-│      • Chủ nhà băng: Chỉ cho vay vốn nếu chắc chắn sau khi xong việc mọi người trả đủ.   │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG TỔNG HỢP: BA BÀI TOÁN PHÂN PHỐI TÀI NGUYÊN HỮU HẠN CỦA HỆ ĐIỀU HÀNH         │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                            │
+│  [1] LẬP LỊCH CPU = MỘT BÁC SĨ DUY NHẤT PHỤC VỤ HÀNG CHỤC BỆNH NHÂN (TIẾN TRÌNH)           │
+│      • Bệnh án (PCB): ghi rõ tên, mã số, triệu chứng, đã khám tới bước nào để đổi người    │
+│        vẫn nhớ việc. Đổi bệnh nhân tốn công cất hồ sơ cũ & làm quen hồ sơ mới (Context SW) │
+│      • FCFS       : Ai tới trước khám trước. Một ca mổ 2 tiếng chặn cả 10 người xin đơn    │
+│                     thuốc 30 giây phía sau → "Hiệu ứng đoàn xe" (Convoy Effect).           │
+│      • SJF / SRTF : Ca nhanh nhất vào trước (hoặc cắt ngang ca dài khi có ca siêu ngắn).   │
+│                     Giảm thời gian chờ TB tối đa, nhưng ca nặng có nguy cơ ngồi chờ đói!   │
+│      • Round-Robin: Mỗi người đúng 10 phút; hết giờ ra xếp lại cuối hàng. Ai cũng được     │
+│                     phục vụ kịp thời, nhưng tốn công chuyển ngữ cảnh nhiều lần hơn.        │
+│      • MLFQ       : Mới tới vào quầy nhanh (10 phút); ai khám lâu tự động lùi xuống quầy   │
+│                     chuyên sâu (30 phút); cuối mỗi giờ kéo toàn bộ người chờ lâu lên lại!  │
+│                                                                                            │
+│  [2] BỘ NHỚ ẢO = THƯ VIỆN KHO 1 TRIỆU CUỐN SÁCH NHƯNG BÀN ĐỌC CHỈ ĐẶT ĐƯỢC 4 CUỐN          │
+│      • Kho đĩa cứng/SSD: 1.000.000 trang sách.   Bàn đọc RAM vật lý: đúng 4 chỗ trống.     │
+│      • Tờ giấy nhớ trước mặt (TLB): nhớ sẵn 4 cuốn vừa tra → đọc ngay trong 1 nhịp.        │
+│      • Sổ mục lục (Page Table): không có trên giấy nhớ thì phải tra sổ → chậm gấp 100×.    │
+│      • Lỗi trang (Page Fault): sách chưa lên bàn → chạy vào kho lấy → chậm gấp 100.000×!   │
+│      • Bàn đầy phải cất bớt 1 cuốn:                                                        │
+│        - FIFO : cất cuốn lấy ra sớm nhất (đôi khi cất nhầm cuốn sắp dùng — Bélády!).       │
+│        - Clock: dán một mẩu giấy đánh dấu; quét vòng, thấy dấu thì bóc ra tha cho 1 lượt.  │
+│        - LRU  : cất cuốn lâu nhất không ai chạm tới (bám sát thói quen người đọc).         │
+│        - OPT  : cất cuốn lâu nhất mới cần lại (đòi hỏi khả năng tiên tri tương lai!).      │
+│                                                                                            │
+│  [3] BẾ TẮC = HAI NGƯỜI CÙNG CẦM CHÌA KHÓA VÀ CHỜ NHAU Ở CỬA HẸP                           │
+│      • Tiến trình P1 giữ Búa, đòi Thang.  Tiến trình P2 giữ Thang, đòi Búa.                │
+│      • Đồ thị chờ: P1 ──cần──► P2 ──cần──► P1 (tạo chu trình khép kín = BẾ TẮC!).          │
+│      • Phòng ngừa: Quy ước đánh số (1 = Búa, 2 = Thang): mọi người PHẢI lấy số nhỏ trước.  │
+│      • Chủ nhà băng: Chỉ cho vay vốn nếu chắc chắn sau khi xong việc mọi người trả đủ.     │
+└────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Điều thú vị nhất trong thiết kế hệ điều hành thực thụ là **ba phân hệ trên không bao giờ vận hành tách rời nhau**. Hãy quan sát chuỗi phản ứng dây chuyền chỉ trong vài mili-giây khi một tiến trình chạm phải một trang nhớ chưa có trong RAM:
@@ -258,18 +258,18 @@ $$\text{VPN} = \lfloor V / P \rfloor = V \gg 12, \qquad \text{Offset} = V \bmod 
          │                └─────┬──────────────────────────────┬─────┘
          │                      │ present == true              │ present == false (hoặc thiếu)
          │                      │                              ▼
-         │                      │               ┌────────────────────────────────────┐
-         │                      │               │ LỖI TRANG (Page Fault Trap)        │
-         │                      │               │ → Kernel đọc SSD (~100 µs = 1000×) │
-         │                      │               │   hoặc đĩa quay (~10 ms = 100.000×)│
-         │                      │               └────────────────────────────────────┘
+         │                      │               ┌─────────────────────────────────────┐
+         │                      │               │ LỖI TRANG (Page Fault Trap)         │
+         │                      │               │ → Kernel đọc SSD (~100 µs = 1000×)  │
+         │                      │               │   hoặc đĩa quay (~10 ms = 100.000×) │
+         │                      │               └─────────────────────────────────────┘
          ▼                      ▼
-  ┌──────────────────────────────────────────────────────────┐
-  │ 3. Kiểm tra Quyền phần cứng `PagePermissions` (R/W/X)    │
-  │    • Vi phạm (ví dụ ghi vào .text R-X) ─► PermissionDenied│
-  │    • Hợp lệ ─► Cập nhật bit `referenced` & `dirty`, nạp  │
-  │                vào TLB, ghép: PA = Frame * 4096 + Offset │
-  └──────────────────────────────────────────────────────────┘
+  ┌────────────────────────────────────────────────────────────┐
+  │ 3. Kiểm tra Quyền phần cứng `PagePermissions` (R/W/X)      │
+  │    • Vi phạm (ví dụ ghi vào .text R-X) ─► PermissionDenied │
+  │    • Hợp lệ ─► Cập nhật bit `referenced` & `dirty`, nạp    │
+  │                vào TLB, ghép: PA = Frame * 4096 + Offset   │
+  └────────────────────────────────────────────────────────────┘
 ```
 
 Nhìn vào sơ đồ trên ta hiểu ngay vì sao phần cứng phải tốn diện tích silicon đắt đỏ để nhét **TLB (*Translation Lookaside Buffer*)** ngay sát lõi CPU: nếu mỗi lần CPU đọc biến từ RAM (`~100 ns`) mà phải đọc thêm bảng trang bốn cấp trên x86-64 nằm trong RAM (`4 × 100 ns = 400 ns`), thì tốc độ thực thi chương trình sẽ chậm đi **5 lần**! Nhờ nguyên lý cục bộ không gian (truy cập liên tiếp trong cùng một trang `4 KiB` đều dùng chung một `VPN`), TLB đạt tỷ lệ trúng trên `99%`, kéo độ trễ dịch địa chỉ xuống chỉ còn `~1 ns`.

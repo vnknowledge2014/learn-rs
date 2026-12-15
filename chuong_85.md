@@ -66,44 +66,44 @@ Mục tiêu học tập của chương:
 Trước khi bóc tách từng struct và vòng lặp trong `Ecosystem`, hãy hình dung toàn bộ **năm lỗi tích hợp** cùng **bẫy bất đối xứng khớp** qua những hệ thống quen thuộc ngoài đời thực. Điểm chung của mọi lỗi này là: người thợ kiểm tra từng bộ phận trên bàn thử nghiệm đều thấy đạt chuẩn, nhưng ngay khi lắp dây chuyền chạy cùng nhau, nhịp thời gian và phản hồi vòng kín lập tức làm sập hệ thống.
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│  NĂM LỖI CHỈ LỘ RA KHI GHÉP MẢNH — BỨC TRANH TOÀN CẢNH HỆ SINH THÁI HFT                        │
-│                                                                                               │
-│  ① ĐOÁN CHIỀU TỪ GIÁ  =  GHI SỔ KHO BẰNG CÁCH ĐOÁN ĐẠI TỪ HÓA ĐƠN BÁN LẺ                      │
-│     • Lệnh thụ động khớp về, kế toán không lưu chiều Mua/Bán mà nhìn giá để đoán.             │
-│     • Thị trường giật nhẹ → đoán ngược dấu → vị thế chạy NGƯỢC chiều thật!                    │
-│     • Chữa: Mọi `Fill` MANG SẴN `side: Side` — không bao giờ suy luận lại thứ đã biết.        │
-│                                                                                               │
-│  ② KHỚP TRÀN QUA NHIỀU MỨC GIÁ  =  BÁN SẠCH KHO KHI KHÁCH CHỈ ĐẶT MUA ĐÚNG MỘT KỆ HÀNG        │
-│     • Lệnh thị trường dư 10 đơn vị cắt qua mức giá 100 → gọi hàm khớp toàn sổ                 │
-│     • Nó quét luôn lệnh treo của ta ở mức 99, 98, 97 → 10 đơn vị thành "khớp 200"!            │
-│     • Chữa: `fill_ours_at_level` chỉ ăn ĐÚNG mức giá đang cắt và ĐÚNG phần `left`.            │
-│                                                                                               │
-│  ③ BÁO GIÁ KHÔNG RÚT  =  ĐĂNG TIN RAO VẶT MỖI PHÚT MÀ KHÔNG BAO GIỜ XÉ TIN CŨ                 │
-│     • Nhà tạo lập gửi báo giá mỗi 1 ms → sau 2 giây tích tụ 2.000 lệnh treo trên bảng.        │
-│     • Tổng phơi nhiễm chạm trần → cổng rủi ro chặn 99,3% lệnh mới → hệ TỰ BÓP CỔ MÌNH.        │
-│     • Chữa: Chính sách rút báo giá quá tuổi (`max_quote_age_ns = 20 ms`) qua đường ưu tiên.   │
-│                                                                                               │
-│  ④ CỔNG RỦI RO KHÔNG THẤY LỆNH ĐANG BAY  =  BÁN CÙNG MỘT PHÒNG KHÁCH SẠN 3 LẦN TRONG 1 TÍCH TẮC│
-│                                                                                               │
-│     Nhịp t:      Ý định A ──kiểm──► vị thế=0, treo=0 ──► CHO QUA                              │
-│                  Ý định B ──kiểm──► vị thế=0, treo=0 ──► CHO QUA (!!)                         │
-│                  Ý định C ──kiểm──► vị thế=0, treo=0 ──► CHO QUA (!!)                         │
-│     Nhịp t+50µs: Cả ba lệnh tới sàn cùng khớp ──► vị thế vọt 300 khi hạn mức là 100!          │
-│     • Mọi hàm kiểm tra đều đã chạy. Mọi hàm đều trả `Ok(())`. Hệ vẫn vỡ!                     │
-│     • Chữa: ĐẶT CHỖ `in_flight` NGAY lúc phát, cộng đủ 3 tầng: vị thế + đang treo + đang bay. │
-│                                                                                               │
-│  ⑤ NHÀ TẠO LẬP CẮT QUA SỔ  =  NGƯỜI ĐỔI TIỀN ĐẶT BẢNG GIÁ LỆCH SANG QUẦY ĐỐI DIỆN             │
-│     • Muốn ăn chênh lệch 4 tick quanh giá giữa, nhưng sổ thị trường chỉ rộng 1 tick.          │
-│     • Giá mua mới đặt ≥ giá bán tốt nhất → tự động biến thành NGƯỜI ĂN GIÁ (trả phí!).        │
-│     • Đo được ngay: `passive_ratio` tụt xuống 19% thay vì >80%. Chữa: kẹp giá không cắt sổ.   │
-│                                                                                               │
-│  BẤT ĐỐI XỨNG KHỚP  =  NHÀ ĐẤU GIÁ KHÓ TÍNH vs MÁY BÁN HÀNG TỰ ĐỘNG                          │
-│     • Sàn AMM (máy bán hàng): LUÔN khớp 100% bất kỳ lúc nào (chỉ thay đổi giá theo độ cong).  │
-│     • Sàn sổ lệnh (nhà đấu giá): Có thể TỪ CHỐI hoặc khớp MỘT PHẦN vì người khác mua mất!     │
-│     • Nếu gửi cứng cả hai chân: chân AMM khớp 10, chân sổ lệnh khớp 3 → đọng 7 đơn vị rủi ro! │
-│     • Cách chuẩn ngành: Chạy chân KHÔNG CHẮC (Lit) trước, rồi phòng vệ ĐÚNG phần thực khớp.  │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  NĂM LỖI CHỈ LỘ RA KHI GHÉP MẢNH — BỨC TRANH TOÀN CẢNH HỆ SINH THÁI HFT                         │
+│                                                                                                 │
+│  ① ĐOÁN CHIỀU TỪ GIÁ  =  GHI SỔ KHO BẰNG CÁCH ĐOÁN ĐẠI TỪ HÓA ĐƠN BÁN LẺ                        │
+│     • Lệnh thụ động khớp về, kế toán không lưu chiều Mua/Bán mà nhìn giá để đoán.               │
+│     • Thị trường giật nhẹ → đoán ngược dấu → vị thế chạy NGƯỢC chiều thật!                      │
+│     • Chữa: Mọi `Fill` MANG SẴN `side: Side` — không bao giờ suy luận lại thứ đã biết.          │
+│                                                                                                 │
+│  ② KHỚP TRÀN QUA NHIỀU MỨC GIÁ  =  BÁN SẠCH KHO KHI KHÁCH CHỈ ĐẶT MUA ĐÚNG MỘT KỆ HÀNG          │
+│     • Lệnh thị trường dư 10 đơn vị cắt qua mức giá 100 → gọi hàm khớp toàn sổ                   │
+│     • Nó quét luôn lệnh treo của ta ở mức 99, 98, 97 → 10 đơn vị thành "khớp 200"!              │
+│     • Chữa: `fill_ours_at_level` chỉ ăn ĐÚNG mức giá đang cắt và ĐÚNG phần `left`.              │
+│                                                                                                 │
+│  ③ BÁO GIÁ KHÔNG RÚT  =  ĐĂNG TIN RAO VẶT MỖI PHÚT MÀ KHÔNG BAO GIỜ XÉ TIN CŨ                   │
+│     • Nhà tạo lập gửi báo giá mỗi 1 ms → sau 2 giây tích tụ 2.000 lệnh treo trên bảng.          │
+│     • Tổng phơi nhiễm chạm trần → cổng rủi ro chặn 99,3% lệnh mới → hệ TỰ BÓP CỔ MÌNH.          │
+│     • Chữa: Chính sách rút báo giá quá tuổi (`max_quote_age_ns = 20 ms`) qua đường ưu tiên.     │
+│                                                                                                 │
+│  ④ CỔNG RỦI RO KHÔNG THẤY LỆNH ĐANG BAY  =  BÁN CÙNG MỘT PHÒNG KHÁCH SẠN 3 LẦN TRONG 1 TÍCH TẮC │
+│                                                                                                 │
+│     Nhịp t:      Ý định A ──kiểm──► vị thế=0, treo=0 ──► CHO QUA                                │
+│                  Ý định B ──kiểm──► vị thế=0, treo=0 ──► CHO QUA (!!)                           │
+│                  Ý định C ──kiểm──► vị thế=0, treo=0 ──► CHO QUA (!!)                           │
+│     Nhịp t+50µs: Cả ba lệnh tới sàn cùng khớp ──► vị thế vọt 300 khi hạn mức là 100!            │
+│     • Mọi hàm kiểm tra đều đã chạy. Mọi hàm đều trả `Ok(())`. Hệ vẫn vỡ!                        │
+│     • Chữa: ĐẶT CHỖ `in_flight` NGAY lúc phát, cộng đủ 3 tầng: vị thế + đang treo + đang bay.   │
+│                                                                                                 │
+│  ⑤ NHÀ TẠO LẬP CẮT QUA SỔ  =  NGƯỜI ĐỔI TIỀN ĐẶT BẢNG GIÁ LỆCH SANG QUẦY ĐỐI DIỆN               │
+│     • Muốn ăn chênh lệch 4 tick quanh giá giữa, nhưng sổ thị trường chỉ rộng 1 tick.            │
+│     • Giá mua mới đặt ≥ giá bán tốt nhất → tự động biến thành NGƯỜI ĂN GIÁ (trả phí!).          │
+│     • Đo được ngay: `passive_ratio` tụt xuống 19% thay vì >80%. Chữa: kẹp giá không cắt sổ.     │
+│                                                                                                 │
+│  BẤT ĐỐI XỨNG KHỚP  =  NHÀ ĐẤU GIÁ KHÓ TÍNH vs MÁY BÁN HÀNG TỰ ĐỘNG                             │
+│     • Sàn AMM (máy bán hàng): LUÔN khớp 100% bất kỳ lúc nào (chỉ thay đổi giá theo độ cong).    │
+│     • Sàn sổ lệnh (nhà đấu giá): Có thể TỪ CHỐI hoặc khớp MỘT PHẦN vì người khác mua mất!       │
+│     • Nếu gửi cứng cả hai chân: chân AMM khớp 10, chân sổ lệnh khớp 3 → đọng 7 đơn vị rủi ro!   │
+│     • Cách chuẩn ngành: Chạy chân KHÔNG CHẮC (Lit) trước, rồi phòng vệ ĐÚNG phần thực khớp.     │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sáu tình huống trên hội tụ về một nguyên tắc thiết kế cốt lõi: **trong hệ thống thời gian thực có độ trễ khác không, trạng thái thế giới luôn tồn tại ở ba thời điểm tách biệt — quá khứ đã xác nhận tại ta (`position`), hiện tại đang chờ trên sàn (`resting`), và tương lai đang di chuyển trên dây cáp (`in_flight`)**. Mọi sai lầm kiến trúc từ đặt quá hạn mức, phơi nhiễm ma, cho tới rủi ro chân lẻ đều nảy sinh khi lập trình viên vô tình coi ba thời điểm đó là một.

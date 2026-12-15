@@ -38,22 +38,22 @@ Trước khi bước vào từng byte nhị phân và từng con trỏ cấu tr�
 │     │ 1 B  │  8 B   │  8 B   │  8 B   │  4 B  │  1 B  │  8 B   │  4 B   │    │
 │     └──────┴────────┴────────┴────────┴───────┴───────┴────────┴────────┘    │
 │       0      1..9     9..17   17..25   25..29  29..30  30..38   38..42       │
-│   Không tìm dấu ngoặc kép, không dò chữ cái. Chỉ kiểm biên 1 lần rồi đọc!   │
+│   Không tìm dấu ngoặc kép, không dò chữ cái. Chỉ kiểm biên 1 lần rồi đọc!    │
 │                                                                              │
-│  2. PHÁT HIỆN KHE UDP = BĂNG CHUYỀN ĐÁNH SỐ LIÊN TỤC + PHIẾU ĐÒI BÙ MỘT LẦN │
+│  2. PHÁT HIỆN KHE UDP = BĂNG CHUYỀN ĐÁNH SỐ LIÊN TỤC + PHIẾU ĐÒI BÙ MỘT LẦN  │
 │                                                                              │
 │   Thùng hàng từ hai băng chuyền A và B:                                      │
-│     ... 101, 102, 103, [▓▓▓ 104, 105 rơi khỏi băng chuyền], 106, 107 ...    │
+│     ... 101, 102, 103, [▓▓▓ 104, 105 rơi khỏi băng chuyền], 106, 107 ...     │
 │                         └───────┬───────┘                                    │
 │                    Gửi ĐÚNG 1 phiếu xin phát lại (104..=105)                 │
 │                                                                              │
-│   ⚠ LỖI BÃO PHÁT LẠI: thấy 107 lại gào "thiếu 104-105!", thấy 108 lại gào!  │
+│   [!] LỖI BÃO PHÁT LẠI: thấy 107 lại gào "thiếu 104-105!", thấy 108 lại gào! │
 │     → Sập trạm phát lại! Phải ghi sổ `pending_gap = Some((104, 105))` để các │
 │       thùng 106, 107 chỉ được cất vào kho đệm (`AwaitingRecovery`) và chờ.   │
 │                                                                              │
-│  3. SỔ LỆNH L2 vs L3 = TỔNG KHO THEO MỨC GIÁ vs SỐ THỨ TỰ XẾP HÀNG TẠI QUẦY │
+│  3. SỔ LỆNH L2 vs L3 = TỔNG KHO THEO MỨC GIÁ vs SỐ THỨ TỰ XẾP HÀNG TẠI QUẦY  │
 │                                                                              │
-│   Sổ L2 — gộp tổng theo mức giá     Sổ L3 — giữ danh tính & thứ tự từng lệnh│
+│   Sổ L2 — gộp tổng theo mức giá     Sổ L3 — giữ danh tính & thứ tự từng lệnh │
 │   ┌─────────┬──────┬────────┐       ┌─────────┬────────────────────────────┐ │
 │   │  84.00  │ 1000 │ 3 lệnh │       │  84.00  │ #1(500) -> #2(300) -> #3   │ │
 │   │  83.90  │  450 │ 2 lệnh │       │  83.90  │ #8(250) -> #11(200)        │ │
@@ -61,8 +61,8 @@ Trước khi bước vào từng byte nhị phân và từng con trỏ cấu tr�
 │                                                                              │
 │   • Chỉ nhìn L2: chỉ thấy "ở giá 84.00 có 1.000 cổ phiếu".                   │
 │   • Nhìn L3: lệnh #3 biết có 800 đơn vị ĐỨNG TRƯỚC mình (`queue_ahead=800`). │
-│   • Khớp/huỷ bớt khối lượng: giữ nguyên chỗ đứng đầu hàng.                  │
-│   • Huỷ rồi đặt lại (`Replaced`): mất sạch chỗ, bị đẩy xuống ĐUÔI hàng!     │
+│   • Khớp/huỷ bớt khối lượng: giữ nguyên chỗ đứng đầu hàng.                   │
+│   • Huỷ rồi đặt lại (`Replaced`): mất sạch chỗ, bị đẩy xuống ĐUÔI hàng!      │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -98,9 +98,9 @@ BỐ CỤC DÂY BIG-ENDIAN & DẤU VẾT BỘ NHỚ KHI GỌI `analyze(b: &[u8])
 ───────────────────────────────────────────────────────────────────────────────────────────
 
    [STACK của hàm gọi]                     [VÙNG ĐỆM NHẬN / RX RING — 42 BYTE LIÊN TIẾP]
-   ┌───────────────────────┐               ┌──┬─────────────────┬─────────────────┬──────┐
-   │ b: &[u8] (fat ptr)    │               │41│00 00 ... 30 39  │17 97 ... 00 00  │ ...  │
-   │  ptr ─────────────────┼──────────────►└──┴─────────────────┴─────────────────┴──────┘
+   ┌───────────────────────┐               ┌───┬─────────────────┬─────────────────┬──────┐
+   │ b: &[u8] (fat ptr)    │               │41 │00 00 ... 30 39  │17 97 ... 00 00  │ ...  │
+   │  ptr ─────────────────┼──────────────►└───┴─────────────────┴─────────────────┴──────┘
    │  len = 42 (usize)     │                0  1               9                 17     42
    └───────────────────────┘               'A' seq=12345 (BE)   ts_nanos (BE)    payload
                                                │

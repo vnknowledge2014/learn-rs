@@ -124,22 +124,22 @@ Chương này nằm đúng ở giữa dòng chảy đó: nó dựng lại **cơ 
 Hãy hình dung một thợ tháo khoá bị đưa cho một cái **ổ khoá** mà không có chìa khoá. Thay vì cố mở, thợ làm việc khác: **ép ổ khoá** cho đến khi nó kêu "cạch" — rồi thợ **đo** thành khoá mới và tự chế khoá đó.
 
 ```
-        ┌──────────────┐          ┌──────────────┐
-        │  Ổ KHOÁ GỐC  │  ép dần  │  Ổ KHOÁ GỐC  │
+        ┌──────────────┐          ┌───────────────┐
+        │  Ổ KHOÁ GỐC  │  ép dần  │  Ổ KHOÁ GỐC   │
         │  (mật khẩu)  │ ───────► │  bị biến dạng │
-        └──────────────┘          └──────────────┘
+        └──────────────┘          └───────────────┘
                  │                        │
                  │                        ▼
-                 │              ┌────────────────────┐
+                 │              ┌──────────────────────┐
                  │              │  "KHOÁ VÂN TAY"      │
                  │              │  (giá trị băm)       │
                  │              │  8846f7eaee8fb117... │
-                 │              └────────────────────┘
+                 │              └──────────────────────┘
                  │                        │
                  ▼                        ▼
     ┌──────────────────────────────────────────────────┐
-    │  BẢNG MẪU: "độ sâu 3mm" + "hình vân" + "hướng"  │
-    │  → ép lần lượt cho tới khi khớp                   │
+    │  BẢNG MẪU: "độ sâu 3mm" + "hình vân" + "hướng"   │
+    │  → ép lần lượt cho tới khi khớp                  │
     └──────────────────────────────────────────────────┘
 ```
 
@@ -206,10 +206,10 @@ Vì vậy tên trộm không chỉ đọc cuốn sổ tay — tên trộm **bi�
 ```
         Cuốn sổ tay                    Bàn thử
      ┌──────────────┐             ┌───────────────────────────┐
-     │    dog       │  ──────►    │  dog     D0g     d0g     │
-     │    cat       │  biến đổi  │  Dog     Dog!    dog1    │
-     │   dragon     │             │  dog2    dog3    dog$    │
-     └──────────────┘             │  ...     (rất nhiều)        │
+     │    dog       │  ──────►    │  dog     D0g     d0g      │
+     │    cat       │   biến đổi  │  Dog     Dog!    dog1     │
+     │   dragon     │             │  dog2    dog3    dog$     │
+     └──────────────┘             │  ...     (rất nhiều)      │
                                   └───────────────────────────┘
 ```
 
@@ -245,16 +245,16 @@ MD5 là ví dụ kinh điển của họ **cấu trúc Merkle–Damgård**: băm
       │
       ▼
   ┌────────────────────────────────────────────┐
-  │ BƯỚC 1: ĐỆM (padding)                       │
-  │  M || 1 || 0* || len(M) (64-bit LE)         │
+  │ BƯỚC 1: ĐỆM (padding)                      │
+  │  M || 1 || 0* || len(M) (64-bit LE)        │
   │  sao cho độ dài ≡ 448 (mod 512) bit        │
   └────────────────────────────────────────────┘
       │  các khối 512-bit: M_0, M_1, ..., M_{N-1}
       ▼
   ┌────────────────────────────────────────────┐
-  │ BƯỚC 2: KHỞI TẠO                            │
-  │  A=0x67452301 B=0xefcdab89                   │
-  │  C=0x98badcfe D=0x10325476                   │
+  │ BƯỚC 2: KHỞI TẠO                           │
+  │  A=0x67452301 B=0xefcdab89                 │
+  │  C=0x98badcfe D=0x10325476                 │
   └────────────────────────────────────────────┘
       │  lặp trên từng khối
       ▼

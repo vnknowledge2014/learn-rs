@@ -13,18 +13,18 @@ Tuy nhiên, trong toàn bộ các chương đó, mô hình ngôn ngữ vẫn là
 Chương 92 này là nền móng đầu tiên của toàn bộ Chủ đề 27. Để một mô hình ngôn ngữ có thể hoạt động, chúng ta bắt buộc phải giải quyết ba bài toán cơ bản:
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        BA TRỤ CỘT CỦA CHƯƠNG 92                        │
-├─────────────────────────┬────────────────────────┬─────────────────────┤
-│ 1. BIỂU DIỄN VĂN BẢN    │ 2. CẤU TRÚC ĐẠI SỐ     │ 3. ĐỘNG CƠ HỌC TẬP  │
-│    (Tokenization)       │    (Linear Algebra)    │    (Optimization)   │
-├─────────────────────────┼────────────────────────┼─────────────────────┤
-│ • Byte-Level BPE        │ • Strided Tensor       │ • Reverse Autograd  │
-│ • 256 byte UTF-8 cơ sở  │ • Zero-copy transpose  │ • Topo-sort DAG     │
-│ • BinaryHeap phá hòa    │ • LogSoftmax chống tràn│ • Chain Rule        │
-│ • Token đặc biệt thẻ    │ • CrossEntropy có mask │ • Kiểm chứng sai phân│
-│ • Decoder Mask cú pháp  │ • MatMul tối ưu cache  │   hữu hạn < 1e-8    │
-└─────────────────────────┴────────────────────────┴─────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                        BA TRỤ CỘT CỦA CHƯƠNG 92                           │
+├───────────────────────────────────────────────────────────────────────────┤
+│ 1. BIỂU DIỄN VĂN BẢN    │ 2. CẤU TRÚC ĐẠI SỐ      │ 3. ĐỘNG CƠ HỌC TẬP    │
+│    (Tokenization)       │    (Linear Algebra)     │    (Optimization)     │
+├─────────────────────────┼─────────────────────────┼───────────────────────┤
+│ • Byte-Level BPE        │ • Strided Tensor        │ • Reverse Autograd    │
+│ • 256 byte UTF-8 cơ sở  │ • Zero-copy transpose   │ • Topo-sort DAG       │
+│ • BinaryHeap phá hòa    │ • LogSoftmax chống tràn │ • Chain Rule          │
+│ • Token đặc biệt thẻ    │ • CrossEntropy có mask  │ • Kiểm chứng sai phân │
+│ • Decoder Mask cú pháp  │ • MatMul tối ưu cache   │   hữu hạn < 1e-8      │
+└─────────────────────────┴─────────────────────────┴───────────────────────┘
 ```
 
 ### Bảng Mục tiêu Học tập & Kỹ năng Đạt được
@@ -59,14 +59,14 @@ Hãy tưởng tượng chuỗi văn bản của bạn là một sợi chuỗi si
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│                  HÌNH TƯỢNG: CẮT GHÉP ADN BẰNG ĐỐNG CỰC ĐẠI                 │
+│                  HÌNH TƯỢNG: CẮT GHÉP ADN BẰNG ĐỐNG CỰC ĐẠI                  │
 │                                                                              │
 │  Sợi ADN ban đầu (các byte đơn lẻ):                                          │
 │   [ h ] ── [ ọ ] ── [ c ] ── [ _ ] ── [ h ] ── [ ọ ] ── [ c ]                │
 │                                                                              │
-│  Enzyme quét tần suất (Counting Phase):                                       │
-│   Cặp (h, ọ) xuất hiện 2 lần!                                               │
-│   Cặp (ọ, c) xuất hiện 2 lần!                                               │
+│  Enzyme quét tần suất (Counting Phase):                                      │
+│   Cặp (h, ọ) xuất hiện 2 lần!                                                │
+│   Cặp (ọ, c) xuất hiện 2 lần!                                                │
 │                                                                              │
 │  Phá hòa tất định bằng BinaryHeap (Tie-Breaking):                            │
 │   Nếu tần suất bằng nhau: cặp có mã số byte nhỏ hơn được ghép trước!         │
@@ -95,39 +95,39 @@ Hãy tưởng tượng chuỗi văn bản của bạn là một sợi chuỗi si
 Bây giờ, hãy nhìn vào cách máy tính lưu trữ và tính đạo hàm cho các ma trận số thực:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│             HÌNH TƯỢNG: LĂNG KÍNH QUANG HỌC VÀ CUỘN PHIM 1D                 │
-│                                                                              │
-│  Vùng nhớ RAM vật lý là một sợi phim thẳng 1D duy nhất:                      │
-│   Địa chỉ:  0      1      2      3      4      5                             │
-│   Giá trị: [ 1.0 ][ 2.0 ][ 3.0 ][ 4.0 ][ 5.0 ][ 6.0 ]                        │
-│                                                                              │
-│  Góc nhìn Ma trận A (2 hàng, 3 cột):                                         │
-│   Bước nhảy hàng = 3, Bước nhảy cột = 1                                      │
-│   Hàng 0: [ 1.0 ]  [ 2.0 ]  [ 3.0 ]    (nhảy 1 ô sang cột tiếp)             │
-│   Hàng 1: [ 4.0 ]  [ 5.0 ]  [ 6.0 ]    (nhảy 3 ô sang hàng tiếp)             │
-│                                                                              │
-│  Phép chuyển vị Zero-Copy Transpose (Quay lăng kính 90 độ):                  │
-│   Không copy bất kỳ số nào trên cuộn phim!                                   │
-│   Chỉ tráo đổi: Shape mới = [3, 2], Bước nhảy mới = [1, 3]!                  │
-│   Hàng 0: [ 1.0 ]  [ 4.0 ]             (nhảy 3 ô sang cột tiếp!)            │
-│   Hàng 1: [ 2.0 ]  [ 5.0 ]                                                   │
-│   Hàng 2: [ 3.0 ]  [ 6.0 ]             Chi phí: O(1) tức thời!              │
-│                                                                              │
-│──────────────────────────────────────────────────────────────────────────────│
-│             HÌNH TƯỢNG: DÒNG NĂNG LƯỢNG NGƯỢC CỦA AUTOGRAD                   │
-│                                                                              │
-│  Pha xuôi (Forward): Chùm photon đi từ biến lá tới tổn thất                  │
-│   [ Trọng số W ] ───► ( Nhân Ma Trận ) ───► ( ReLU ) ───► ( Loss L )         │
-│   [ Đầu vào X  ] ───────┘                                                    │
-│                                                                              │
-│  Pha ngược (Backward): Bắn tia laser ngược từ Loss                           │
-│   [ Trọng số W ] ◄─── ( Phân tách dL/dW ) ◄── ( dL/dAct ) ◄── [ Năng lượng 1.0]
-│   [ Đầu vào X  ] ◄───────┘                                                   │
-│                                                                              │
-│   Mỗi trạm quang học chia dòng năng lượng ngược theo đúng đạo hàm giải tích!  │
-│   Tích lũy gradient vào các nút lá để chuẩn bị bước cập nhật trọng số.       │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│             HÌNH TƯỢNG: LĂNG KÍNH QUANG HỌC VÀ CUỘN PHIM 1D                     │
+│                                                                                 │
+│  Vùng nhớ RAM vật lý là một sợi phim thẳng 1D duy nhất:                         │
+│   Địa chỉ:  0      1      2      3      4      5                                │
+│   Giá trị: [ 1.0 ][ 2.0 ][ 3.0 ][ 4.0 ][ 5.0 ][ 6.0 ]                           │
+│                                                                                 │
+│  Góc nhìn Ma trận A (2 hàng, 3 cột):                                            │
+│   Bước nhảy hàng = 3, Bước nhảy cột = 1                                         │
+│   Hàng 0: [ 1.0 ]  [ 2.0 ]  [ 3.0 ]    (nhảy 1 ô sang cột tiếp)                 │
+│   Hàng 1: [ 4.0 ]  [ 5.0 ]  [ 6.0 ]    (nhảy 3 ô sang hàng tiếp)                │
+│                                                                                 │
+│  Phép chuyển vị Zero-Copy Transpose (Quay lăng kính 90 độ):                     │
+│   Không copy bất kỳ số nào trên cuộn phim!                                      │
+│   Chỉ tráo đổi: Shape mới = [3, 2], Bước nhảy mới = [1, 3]!                     │
+│   Hàng 0: [ 1.0 ]  [ 4.0 ]             (nhảy 3 ô sang cột tiếp!)                │
+│   Hàng 1: [ 2.0 ]  [ 5.0 ]                                                      │
+│   Hàng 2: [ 3.0 ]  [ 6.0 ]             Chi phí: O(1) tức thời!                  │
+│                                                                                 │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│             HÌNH TƯỢNG: DÒNG NĂNG LƯỢNG NGƯỢC CỦA AUTOGRAD                      │
+│                                                                                 │
+│  Pha xuôi (Forward): Chùm photon đi từ biến lá tới tổn thất                     │
+│   [ Trọng số W ] ───► ( Nhân Ma Trận ) ───► ( ReLU ) ───► ( Loss L )            │
+│   [ Đầu vào X  ] ───────┘                                                       │
+│                                                                                 │
+│  Pha ngược (Backward): Bắn tia laser ngược từ Loss                              │
+│   [ Trọng số W ] ◄─── ( Phân tách dL/dW ) ◄── ( dL/dAct ) ◄── [ Năng lượng 1.0] │
+│   [ Đầu vào X  ] ◄───────┘                                                      │
+│                                                                                 │
+│   Mỗi trạm quang học chia dòng năng lượng ngược theo đúng đạo hàm giải tích!    │
+│   Tích lũy gradient vào các nút lá để chuẩn bị bước cập nhật trọng số.          │
+└─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Trong một tensor phẳng có bước nhảy (`Strided Tensor`), bộ nhớ liên tục là một mảng 1D. Để biểu diễn ma trận $M \times N$, ta không tạo mảng của mảng `Vec<Vec<f64>>` (vốn gây phân mảnh heap và phá hủy bộ nhớ đệm CPU L1/L2/L3). Ta dùng công thức định vị tọa độ:

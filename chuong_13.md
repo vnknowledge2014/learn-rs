@@ -22,21 +22,21 @@ Mục tiêu học tập của chương này:
 Để cảm nhận bản chất của ba trụ cột trong tiêu đề chương — **Bất biến**, **Minh bạch tham chiếu** và **Hàm toàn phần** — hãy đặt chúng lên bàn cân với ba tình huống thực tế quen thuộc nhất: tự nấu ăn thủ công so với dây chuyền lọc nước RO, cân hóa chất chuẩn xác so với cân bị trôi số, và chiếc máy bán hàng tự động không bao giờ kẹt nuốt tiền.
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG ĐỜI SỐNG: MỆNH LỆNH VS ĐƯỜNG ỐNG, MINH BẠCH & TOÀN PHẦN          │
-├─────────────────────────────┬──────────────────────────────┬───────────────────────────┤
-│  CÁCH MỆNH LỆNH THỦ CÔNG    │   DÂY CHUYỀN LỌC NƯỚC RO     │  MÁY BÁN HÀNG TOÀN PHẦN   │
-│  ("Tự xoay xở với 5 chiếc   │   (Đường ống FP & Bất biến)  │  (Option/Result vs Panic) │
-│   chảo và nồi dùng chung")  │                              │                           │
-│                             │  [Nước thô đầu vào: &Slice]  │  Mọi đồng xu hợp lệ hay   │
-│  1. Lấy thau nhôm, gán i=0  │       │ (Chỉ đọc R, nguyên)  │  lỗi đều có câu trả lời:  │
-│  2. Sửa biến tổng trực tiếp │       ▼ [Lõi 1: Lọc thô]     │  • Đủ tiền -> Ok(Lon nước)│
-│  3. Hai đầu bếp cùng nêm    │       ▼ [Lõi 2: Than hoạt]   │  • Hết hàng -> Err(OutOf) │
-│     vào một nồi -> mặn chát │       ▼ [Lõi 3: Màng RO]     │  • Chặn đồng giả ngay cửa │
-│     (Side-Effect / Race!)   │       ▼                      │    nhận xu (Input Narrow) │
-│  4. Quên tắt bếp -> cháy!   │  [Ly nước tinh khiết mới]    │  KHÔNG BAO GIỜ chập mạch  │
-│     (Lỗi trạng thái ngầm)   │  • Nguồn đầu vào không bẩn   │  nổ cầu dao giữa phố!     │
-└─────────────────────────────┴──────────────────────────────┴───────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG ĐỜI SỐNG: MỆNH LỆNH VS ĐƯỜNG ỐNG, MINH BẠCH & TOÀN PHẦN           │
+├─────────────────────────────┬──────────────────────────────┬────────────────────────────┤
+│  CÁCH MỆNH LỆNH THỦ CÔNG    │   DÂY CHUYỀN LỌC NƯỚC RO     │  MÁY BÁN HÀNG TOÀN PHẦN    │
+│  ("Tự xoay xở với 5 chiếc   │   (Đường ống FP & Bất biến)  │  (Option/Result vs Panic)  │
+│   chảo và nồi dùng chung")  │                              │                            │
+│                             │  [Nước thô đầu vào: &Slice]  │  Mọi đồng xu hợp lệ hay    │
+│  1. Lấy thau nhôm, gán i=0  │       │ (Chỉ đọc R, nguyên)  │  lỗi đều có câu trả lời:   │
+│  2. Sửa biến tổng trực tiếp │       ▼ [Lõi 1: Lọc thô]     │  • Đủ tiền -> Ok(Lon nước) │
+│  3. Hai đầu bếp cùng nêm    │       ▼ [Lõi 2: Than hoạt]   │  • Hết hàng -> Err(OutOf)  │
+│     vào một nồi -> mặn chát │       ▼ [Lõi 3: Màng RO]     │  • Chặn đồng giả ngay cửa  │
+│     (Side-Effect / Race!)   │       ▼                      │    nhận xu (Input Narrow)  │
+│  4. Quên tắt bếp -> cháy!   │  [Ly nước tinh khiết mới]    │  KHÔNG BAO GIỜ chập mạch   │
+│     (Lỗi trạng thái ngầm)   │  • Nguồn đầu vào không bẩn   │  nổ cầu dao giữa phố!      │
+└─────────────────────────────┴──────────────────────────────┴────────────────────────────┘
 ```
 
 - **Tự nêm chung một nồi canh (Mệnh lệnh & Khả biến tự do) so với Dây chuyền lọc nước RO (Đường ống Bất biến)**: Khi ba đầu bếp cùng cầm muôi nêm trực tiếp vào một nồi súp đặt giữa bếp, chỉ cần một người quên báo cho người kia biết mình đã cho muối, cả nồi súp bị hỏng mà không ai truy vết được lỗi xảy ra ở bước nào. Trong lập trình mệnh lệnh, các biến toàn cục và tham chiếu sửa đổi chia sẻ chính là cái nồi súp dùng chung đó. Ngược lại, trong dây chuyền lọc nước RO, nguồn nước giếng khoan ban đầu đi qua Lõi lọc thô, tới Lõi than hoạt tính, rồi qua Màng thẩm thấu để cho ra một ly nước tinh khiết mới ở đầu vòi. Mỗi lõi lọc thực hiện đúng một phép biến đổi khép kín, không làm nhiễm bẩn bể nước gốc và cũng không phụ thuộc vào việc bể nước hôm nay được đặt ở phòng nào.
@@ -350,20 +350,20 @@ Khi ghép toàn bộ bốn nguyên lý (**Bất biến mặc định + Minh bạ
 KIẾN TRÚC LÕI THUẦN HÀM / VỎ MỆNH LỆNH (FUNCTIONAL CORE / IMPERATIVE SHELL) TRONG CH13
 
   ┌─────────────────────────── VỎ MỆNH LỆNH (Imperative Shell: main / CLI / DB / HTTP) ───────────────────────────┐
-  │ • Nơi DUY NHẤT tiếp xúc thế giới ngoài: đọc tệp, mạng, đồng hồ, in `println!`, nhận input người dùng.          │
-  │ • Mỏng hết mức có thể, chứa ít nhánh logic nhất; chỉ lấy dữ liệu -> gọi Lõi -> xuất tác dụng phụ.            │
+  │ • Nơi DUY NHẤT tiếp xúc thế giới ngoài: đọc tệp, mạng, đồng hồ, in `println!`, nhận input người dùng.         │
+  │ • Mỏng hết mức có thể, chứa ít nhánh logic nhất; chỉ lấy dữ liệu -> gọi Lõi -> xuất tác dụng phụ.             │
   │                                                                                                               │
   │   Đầu vào thô (&[Item], discount, people)                           Kế hoạch xuất (Vec<String> / Error)       │
   │                    │                                                              ▲                           │
   │                    ▼                                                              │                           │
-  │  ┌────────────────────────────── LÕI THUẦN HÀM (Functional Core) ───────────────────────────────────────────┐  │
-  │  │ • `DiscountPct::new` & `NonZeroU32::new`  (Thu hẹp đầu vào tại ranh giới)                                │  │
-  │  │ • `checked_subtotal`, `apply_discount_exact`, `split_bill_total`, `classify_line_tier`                   │  │
-  │  │ • `build_invoice_report` (`try_fold` toàn phần, kiểm tràn `u64`, bất biến `&[Item]`)                     │  │
-  │  │ • `format_invoice_lines` (biến `InvoiceReport` thành `Vec<String>` — KHÔNG gọi `println!` bên trong!)   │  │
-  │  │                                                                                                          │  │
-  │  │   ► 100% Minh bạch tham chiếu | 0 I/O | 0 Mutex | 0 Mock để Unit Test!                                  │  │
-  │  └──────────────────────────────────────────────────────────────────────────────────────────────────────────┘  │
+  │  ┌────────────────────────────── LÕI THUẦN HÀM (Functional Core) ───────────────────────────────────────────┐ │
+  │  │ • `DiscountPct::new` & `NonZeroU32::new`  (Thu hẹp đầu vào tại ranh giới)                                │ │
+  │  │ • `checked_subtotal`, `apply_discount_exact`, `split_bill_total`, `classify_line_tier`                   │ │
+  │  │ • `build_invoice_report` (`try_fold` toàn phần, kiểm tràn `u64`, bất biến `&[Item]`)                     │ │
+  │  │ • `format_invoice_lines` (biến `InvoiceReport` thành `Vec<String>` — KHÔNG gọi `println!` bên trong!)    │ │
+  │  │                                                                                                          │ │
+  │  │   ► 100% Minh bạch tham chiếu | 0 I/O | 0 Mutex | 0 Mock để Unit Test!                                   │ │
+  │  └──────────────────────────────────────────────────────────────────────────────────────────────────────────┘ │
   └───────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 

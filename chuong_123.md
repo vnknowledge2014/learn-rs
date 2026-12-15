@@ -91,19 +91,19 @@ Mục tiêu học tập của chương:
 │      • Cuốn sổ trực niêm phong (`AuditLog`): Ghi từng dòng đánh số tăng dần, không được xé!     │
 │                                                                                                 │
 │  [2] BẾN ĐỖ CÓ THẺ DÂY RÚT TỰ ĐỘNG & BĂNG CHUYỀN ĐÁNH SỐ (M08 — Semaphore + slots[idx])         │
-│      • Sân đỗ chỉ có tối đa K cầu (`Semaphore(K)`). Mỗi xe tiếp dầu đeo thẻ gắn dây rút        │
-│        (`PermitGuard<'a>`): làm xong hay chết máy giữa đường, dây tự rút trả thẻ về quầy!        │
+│      • Sân đỗ chỉ có tối đa K cầu (`Semaphore(K)`). Mỗi xe tiếp dầu đeo thẻ gắn dây rút         │
+│        (`PermitGuard<'a>`): làm xong hay chết máy giữa đường, dây tự rút trả thẻ về quầy!       │
 │      • Xe số 3 xong trước xe số 1 cũng không được chen lên đầu: kiện hàng đặt đúng vào ô số     │
 │        vận đơn (`slots[idx]`) trên băng chuyền để xuất ra đúng thứ tự `0, 1, 2`.                │
 │                                                                                                 │
 │  [3] PHIẾU GIAO VIỆC NIÊM PHONG & TRẦN CẤP ỦY QUYỀN (M11 — SubAgentOrchestrator)                │
 │      • Trưởng ca không đưa toàn bộ xấp hồ sơ mật 500 trang cho thợ sửa động cơ (`researcher`).  │
 │      • Mỗi chuyên gia chỉ nhận đúng bưu thiếp 2 dòng: `[Chuyên môn hệ thống, Nhiệm vụ cụ thể]`. │
-│      • Quy tắc chống đùn đẩy: đến cấp `max_depth` phải tự làm, cấm đá bóng sang cấp dưới!      │
+│      • Quy tắc chống đùn đẩy: đến cấp `max_depth` phải tự làm, cấm đá bóng sang cấp dưới!       │
 │                                                                                                 │
 │  [4] BẢNG GANTT & MÃ VẬN ĐƠN CHA-CON (M10 — Tracer JSONL + render_trace_timeline)               │
 │      • Mỗi chuyến bay mang `trace_id`; từng khâu kiểm tra, tiếp dầu, sửa máy mang `span_id`     │
-│        trỏ về mã cha `parent_span_id`. Bật đèn soi phát hiện ngay khâu trễ hoặc bật `[ERR]`.   │
+│        trỏ về mã cha `parent_span_id`. Bật đèn soi phát hiện ngay khâu trễ hoặc bật `[ERR]`.    │
 └─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 

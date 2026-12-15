@@ -26,8 +26,8 @@ Hãy hình dung toàn bộ quy trình xây dựng phần mềm trong kỷ nguyê
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│          SO SÁNH HAI MÔ HÌNH SẢN XUẤT: THỢ GÕ CÚ PHÁP VS TỔNG ĐẠO DIỄN KIẾN TRÚC        │
-├────────────────────────────────────────────┬─────────────────────────────────────────────┤
+│          SO SÁNH HAI MÔ HÌNH SẢN XUẤT: THỢ GÕ CÚ PHÁP VS TỔNG ĐẠO DIỄN KIẾN TRÚC         │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
 │   PHIM TRƯỜNG NGHIỆP DƯ (Syntax Typist)    │   PHIM TRƯỜNG BOM TẤN (System Architect)    │
 │                                            │                                             │
 │ - Tự tay leo thang mắc từng bóng đèn       │ - Giữ Kịch bản phân cảnh & Luật bất biến    │
@@ -36,7 +36,7 @@ Hãy hình dung toàn bộ quy trình xây dựng phần mềm trong kỷ nguyê
 │   nghĩ lời thoại, tự chọn cảnh quay        │   chi tiết 5 phương án trong vài giây       │
 │ - Không có thanh tra cáp treo hay bảng     │ - Thanh tra an toàn `rustc` kiểm tra từng   │
 │   nghiệm thu tiêu chuẩn an toàn            │   dây cáp sở hữu/mượn trước khi cho quay    │
-│ -> Hết sức vì tiểu tiết hoặc cảnh quay    │ - Hội đồng nghiệm thu (`Conformance Tests`) │
+│ -> Hết sức vì tiểu tiết hoặc cảnh quay     │ - Hội đồng nghiệm thu (`Conformance Tests`) │
 │    mâu thuẫn logic nghiêm trọng!           │   bắt mọi sai lệch kịch bản bên trong cảnh! │
 └────────────────────────────────────────────┴─────────────────────────────────────────────┘
 ```
@@ -81,28 +81,28 @@ Hãy tính xem AI có bao nhiêu "con đường hợp lệ về mặt cú pháp"
 Ngược lại, khi Tổng Đạo Diễn Kiến Trúc khóa chặt chữ ký theo nguyên tắc **Hợp đồng trước (*Contract-First Architecture*)**, không gian khả năng của AI bị ép qua một chiếc phễu siêu hẹp:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            PHỄU THU HẸP KHÔNG GIAN ẢO GIÁC CỦA AI BẰNG HỆ THỐNG KIỂU RUST 2024           │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│  [Tầng 0: Prompt mơ hồ] -> "Viết hàm xử lý thanh toán"                                   │
-│    Lực lượng khả năng: ~∞ (f64, panic, String error, double-charge, race condition)      │
-│             │                                                                            │
-│             ▼  (Kiến trúc sư áp đặt Newtype + Sum Type + Borrow Contract)                │
-│  [Tầng 1: Hợp đồng khóa biên]                                                            │
-│    fn charge(&mut self, acc: &AccountId, amt: Money, key: &IdempotencyKey)               │
-│        -> Result<TransactionId, PaymentError>                                            │
-│    ✓ acc: bắt buộc đã qua AccountId::parse() (3..=32 ASCII hợp lệ, không thể rỗng)       │
-│    ✓ amt: bắt buộc Money { amount_minor: u64, currency: Currency } (không f64, không NaN)│
-│    ✓ &mut self: bắt buộc quyền ghi độc quyền trên sổ cái -> loại trừ race condition      │
-│    ✓ PaymentError: chỉ được trả một trong các biến thể hữu hạn đã khai báo trước         │
-│             │                                                                            │
-│             ▼  (rustc chứng minh AST -> HIR -> MIR Borrowck)                             │
-│  [Tầng 2: Lọc bỏ mọi vi phạm kiểu, phương thức bịa đặt, Move/Borrow & Data Race]        │
-│             │                                                                            │
-│             ▼  (Bộ kiểm định bất biến `verify_gateway_contract` + Unit Tests)            │
-│  [Tầng 3: Bắt nốt lỗi ngữ nghĩa (`<` vs `<=`, quên trừ số dư, gán nhầm biến thể lỗi)]    │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│            PHỄU THU HẸP KHÔNG GIAN ẢO GIÁC CỦA AI BẰNG HỆ THỐNG KIỂU RUST 2024            │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│  [Tầng 0: Prompt mơ hồ] -> "Viết hàm xử lý thanh toán"                                    │
+│    Lực lượng khả năng: ~∞ (f64, panic, String error, double-charge, race condition)       │
+│             │                                                                             │
+│             ▼  (Kiến trúc sư áp đặt Newtype + Sum Type + Borrow Contract)                 │
+│  [Tầng 1: Hợp đồng khóa biên]                                                             │
+│    fn charge(&mut self, acc: &AccountId, amt: Money, key: &IdempotencyKey)                │
+│        -> Result<TransactionId, PaymentError>                                             │
+│    ✓ acc: bắt buộc đã qua AccountId::parse() (3..=32 ASCII hợp lệ, không thể rỗng)        │
+│    ✓ amt: bắt buộc Money { amount_minor: u64, currency: Currency } (không f64, không NaN) │
+│    ✓ &mut self: bắt buộc quyền ghi độc quyền trên sổ cái -> loại trừ race condition       │
+│    ✓ PaymentError: chỉ được trả một trong các biến thể hữu hạn đã khai báo trước          │
+│             │                                                                             │
+│             ▼  (rustc chứng minh AST -> HIR -> MIR Borrowck)                              │
+│  [Tầng 2: Lọc bỏ mọi vi phạm kiểu, phương thức bịa đặt, Move/Borrow & Data Race]          │
+│             │                                                                             │
+│             ▼  (Bộ kiểm định bất biến `verify_gateway_contract` + Unit Tests)             │
+│  [Tầng 3: Bắt nốt lỗi ngữ nghĩa (`<` vs `<=`, quên trừ số dư, gán nhầm biến thể lỗi)]     │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Nhìn theo chiều sâu kỹ thuật, Contract-First không làm chậm tốc độ làm việc với AI; trái lại, nó cắt giảm tới phần lớn số vòng sửa lỗi qua lại vì AI không còn "đoán" bạn muốn lưu tiền bằng `f64` hay `u64`, không còn tự chế ra `struct` trả về tùy hứng, và bị trình biên dịch ép tuân thủ chính xác từng kiểu lỗi trong `enum PaymentError`.
@@ -297,9 +297,9 @@ Tại sao từng ký hiệu tham chiếu trên chữ ký của `PaymentGateway` 
 ```text
 MÁY TRẠNG THÁI ĐƠN HÀNG & CHỐNG TRỪ TIỀN HAI LẦN TRONG `ch43`
 
-   ┌────────────────────┐
-   │ OrderStatus::Created│  (attempts = 0, chưa kết thúc)
-   └─────────┬──────────┘
+   ┌──────────────────────┐
+   │ OrderStatus::Created │  (attempts = 0, chưa kết thúc)
+   └──────────┬───────────┘
              │ processor.checkout(&mut order, &acc, &key)
              ▼
    ┌──────────────────────────────────────────────────────────────┐

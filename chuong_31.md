@@ -26,7 +26,7 @@ Hãy hình dung một **văn phòng giao dịch kho bạc có ba tầng lưu tr�
 │         BA TẦNG LƯU TRỮ & ĐƯỜNG ỐNG ĐỘ BỀN: TỪ BÀN LÀM VIỆC TỚI KÉT SẮT TẦNG HẦM       │
 ├──────────────────────────────┬──────────────────────────────┬──────────────────────────┤
 │ [1] KHAY NHÁP TRÊN BÀN       │ [2] QUẦY LƯU TRỮ TẠM CỦA TÒA │ [3] KÉT SẮT TẦNG HẦM     │
-│     (User-Space BufWriter)   │     NHÀ (OS Kernel Page Cache)│     (NVMe SSD / HDD)     │
+│     (User-Space BufWriter)   │   NHÀ (OS Kernel Page Cache) │     (NVMe SSD / HDD)     │
 │                              │                              │                          │
 │ - Nằm trong RAM tiến trình   │ - Vẫn nằm trong RAM của OS   │ - Bộ nhớ không bay hơi   │
 │ - Gom 200 phiếu nhỏ vào 1    │ - Tiến trình chết -> OS vẫn  │ - Mất điện vẫn còn nguyên│
@@ -77,18 +77,18 @@ Một trong những sai lầm đắt giá nhất khi lập trình I/O bằng Rus
 
 ```text
   TIẾN TRÌNH RUST (User Space)            NHÂN HỆ ĐIỀU HÀNH (Kernel)          PHẦN CỨNG LƯU TRỮ
-┌──────────────────────────────┐        ┌───────────────────────────┐        ┌─────────────────────┐
-│ BufWriter<File> (8 KB RAM)   │        │ OS Page Cache (RAM Nhân)  │        │ Bộ điều khiển SSD / │
-│                              │        │                           │        │ Đĩa từ HDD          │
-│ writer.write_all(&frame) ────┼───────►│ Trang nhớ bẩn (Dirty)     │        │                     │
-│   (tràn 8KB hoặc gọi flush)  │syscall │                           │        │                     │
-│                              │write() │   [NẾU MẤT ĐIỆN LÚC NÀY   │        │                     │
-│ File::flush() -> KHÔNG LÀM   │        │    DỮ LIỆU SẼ BỐC HƠI!]   │        │                     │
-│ GÌ CẢ (File trần không đệm)  │        │                           │        │                     │
-│                              │        │ file.sync_data()          │fdatasync│                    │
-│                              │────────┼──────────────────────────►├───────►│ NAND Flash / Platter│
-│                              │        │ file.sync_all()           │fsync   │ (+ siêu dữ liệu)    │
-└──────────────────────────────┴────────┴───────────────────────────┴────────┴─────────────────────┘
+┌──────────────────────────────┐        ┌───────────────────────────┐         ┌─────────────────────┐
+│ BufWriter<File> (8 KB RAM)   │        │ OS Page Cache (RAM Nhân)  │         │ Bộ điều khiển SSD / │
+│                              │        │                           │         │ Đĩa từ HDD          │
+│ writer.write_all(&frame) ────┼───────►│ Trang nhớ bẩn (Dirty)     │         │                     │
+│   (tràn 8KB hoặc gọi flush)  │syscall │                           │         │                     │
+│                              │write() │   [NẾU MẤT ĐIỆN LÚC NÀY   │         │                     │
+│ File::flush() -> KHÔNG LÀM   │        │    DỮ LIỆU SẼ BỐC HƠI!]   │         │                     │
+│ GÌ CẢ (File trần không đệm)  │        │                           │         │                     │
+│                              │        │ file.sync_data()          │fdatasync│                     │
+│                              │───────►│   (flush Kernel -> SSD)   ├────────►│ NAND Flash / Platter│
+│                              │        │ file.sync_all()           │fsync    │ (+ siêu dữ liệu)    │
+└──────────────────────────────┘        └───────────────────────────┘         └─────────────────────┘
 ```
 
 Hãy bóc tách chính xác trách nhiệm của từng phương thức trong `std::io::Write` và `std::fs::File`:
@@ -126,9 +126,9 @@ Tại sao mọi cơ sở dữ liệu nhị phân đều từ chối lưu trực 
 
 [B] BỐ CỤC TRONG RAM RUST 64-BIT (`size_of::<UserRecord>() = 32 B` trên Stack + Heap)
     STACK (`UserRecord`):
-    ┌──────────────────────────┬──────────┬──────────┬──────────┬──────────┬──────────┐
+    ┌─────────────────────────────────────────────────────────────────────────────────┐
     │ full_name: String (24 B) │ id (4 B) │ age (1B) │ PAD (3B) │          │          │
-    │ ptr (8B) | len (8B) | cap│ 04 03 02 │   0x19   │ ?? ?? ?? │  (Tổng: 32 byte!)  │
+    │ ptr (8B) | len (8B) | cap│ 04 03 02 │   0x19   │ ?? ?? ?? │  (Tổng: 32 byte!)   │
     └────┬─────────────────────┴──────────┴──────────┴──────────┴──────────┴──────────┘
          │  TRỎ TỚI ĐỊA CHỈ HEAP ĐỘNG (chỉ hợp lệ trong tiến trình hiện tại!)
          ▼

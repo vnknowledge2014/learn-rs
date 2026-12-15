@@ -29,42 +29,42 @@ Mục tiêu học tập của chương này:
 Hãy tưởng tượng lập trình trên máy tính cá nhân giống như **vận hành một văn phòng có đầy đủ quản gia, kho lưu trữ thuê ngoài và đường dây nóng cấp cứu**, còn lập trình nhúng `no_std` giống như **chế tạo bộ điều khiển tự động cho trạm bơm thủy điện ngoài đảo hoang**, nơi bạn phải tự chịu trách nhiệm tới từng công tắc điện và từng milivolt tín hiệu trong suốt mười năm vận hành không người giám sát.
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│        HÌNH TƯỢNG: MÁY TÍNH ĐA DỤNG (`std`) VS TRẠM ĐIỀU KHIỂN NHÚNG (`no_std` 32 KB)         │
-├───────────────────────────────────────────────┬───────────────────────────────────────────────┤
-│  MÁY TÍNH ĐA DỤNG (`std`)                     │  VI ĐIỀU KHIỂN (`no_std` + `32 KB` SRAM)      │
-│  ───────────────────────                      │  ─────────────────────────────────────────    │
-│  • Có hệ điều hành làm quản gia:              │  • Firmware của bạn là TẤT CẢ trên chip:      │
-│    - Cấp thêm RAM từ kho Heap khi đầy `Vec`   │    - Không có OS, không nơi xin thêm bộ nhớ   │
-│    - In dấu vết lỗi ra màn hình khi `panic!`  │    - Không màn hình; `panic` = treo hoặc reset│
-│    - Thu hồi toàn bộ tài nguyên khi tắt app   │    - Chạy liên tục 10 năm không khởi động lại │
-│  • RAM hàng tỷ byte (16 GB):                  │  • SRAM đúng 32.768 byte (ít hơn 500.000 lần) │
-│    Rò rỉ 1 KB/giờ mất nhiều tháng mới thấy    │    Rò rỉ 1 byte/phút = chết sau 22 ngày!      │
-├───────────────────────────────────────────────┴───────────────────────────────────────────────┤
-│  1. THANH GHI MMIO (`volatile`) & NÚT BẤM ĐỘC LẬP (`BSRR`) VS BẢNG PHẤN CHUNG (`RMW`):        │
-│     • Ô nhớ `0x4002_0014` không phải tờ giấy nháp — ghi vào đó là ĐÓNG CẦU DAO ĐIỆN THẬT!     │
-│       Nếu thư ký (compiler) thấy bạn viết "BẬT" rồi "TẮT" mà không đọc lại nên tự xóa dòng    │
-│       "BẬT", máy bơm không bao giờ nháy! `volatile` ra lệnh: "Ghi thẳng ra công tắc, cấm xóa!"│
-│     • Nếu hai ca trực cùng sửa một bảng phấn (Đọc bảng → Sửa 1 ô → Ghi đè cả bảng), người     │
-│       trực ngắt vào giữa sẽ bị người kia xóa mất dấu tích! `BSRR` thay bảng phấn bằng hai     │
-│       dãy nút bấm rời: nhấn nút BẬT số 5 hoặc nút TẮT số 5 — một chạm duy nhất, không đọc lại!│
-│                                                                                               │
-│  2. TYPESTATE GPIO = ĐẦU CẮM ĐỊNH HÌNH VẬT LÝ & CHÌA KHÓA SINGLETON:                          │
-│     • Phích cắm 3 chấu không thể cắm vào ổ 2 chấu nhờ hình dáng cơ khí lúc đúc khuôn, chứ     │
-│       không phải nhờ tờ giấy dán cảnh báo "xin đừng cắm nhầm".                                │
-│     • `Pin<Output>` chỉ có nút `set_high`/`set_low`; `Pin<Input<PullUp>>` chỉ có `is_high`.   │
-│       Hàm `into_output(self)` THU HỒI luôn phích cũ nên không thể tồn tại hai phích cho 1 chân│
-│                                                                                               │
-│  3. SỐ DẤU PHẨY TĨNH Q16.16 = CÂN ĐỒNG HỒ THEO ĐƠN VỊ MILIGRAM THAY VÌ ĐỔI SỐ THẬP PHÂN:      │
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│        HÌNH TƯỢNG: MÁY TÍNH ĐA DỤNG (`std`) VS TRẠM ĐIỀU KHIỂN NHÚNG (`no_std` 32 KB)          │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  MÁY TÍNH ĐA DỤNG (`std`)                     │  VI ĐIỀU KHIỂN (`no_std` + `32 KB` SRAM)       │
+│  ───────────────────────                      │  ─────────────────────────────────────────     │
+│  • Có hệ điều hành làm quản gia:              │  • Firmware của bạn là TẤT CẢ trên chip:       │
+│    - Cấp thêm RAM từ kho Heap khi đầy `Vec`   │    - Không có OS, không nơi xin thêm bộ nhớ    │
+│    - In dấu vết lỗi ra màn hình khi `panic!`  │    - Không màn hình; `panic` = treo hoặc reset │
+│    - Thu hồi toàn bộ tài nguyên khi tắt app   │    - Chạy liên tục 10 năm không khởi động lại  │
+│  • RAM hàng tỷ byte (16 GB):                  │  • SRAM đúng 32.768 byte (ít hơn 500.000 lần)  │
+│    Rò rỉ 1 KB/giờ mất nhiều tháng mới thấy    │    Rò rỉ 1 byte/phút = chết sau 22 ngày!       │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  1. THANH GHI MMIO (`volatile`) & NÚT BẤM ĐỘC LẬP (`BSRR`) VS BẢNG PHẤN CHUNG (`RMW`):         │
+│     • Ô nhớ `0x4002_0014` không phải tờ giấy nháp — ghi vào đó là ĐÓNG CẦU DAO ĐIỆN THẬT!      │
+│       Nếu thư ký (compiler) thấy bạn viết "BẬT" rồi "TẮT" mà không đọc lại nên tự xóa dòng     │
+│       "BẬT", máy bơm không bao giờ nháy! `volatile` ra lệnh: "Ghi thẳng ra công tắc, cấm xóa!" │
+│     • Nếu hai ca trực cùng sửa một bảng phấn (Đọc bảng → Sửa 1 ô → Ghi đè cả bảng), người      │
+│       trực ngắt vào giữa sẽ bị người kia xóa mất dấu tích! `BSRR` thay bảng phấn bằng hai      │
+│       dãy nút bấm rời: nhấn nút BẬT số 5 hoặc nút TẮT số 5 — một chạm duy nhất, không đọc lại! │
+│                                                                                                │
+│  2. TYPESTATE GPIO = ĐẦU CẮM ĐỊNH HÌNH VẬT LÝ & CHÌA KHÓA SINGLETON:                           │
+│     • Phích cắm 3 chấu không thể cắm vào ổ 2 chấu nhờ hình dáng cơ khí lúc đúc khuôn, chứ      │
+│       không phải nhờ tờ giấy dán cảnh báo "xin đừng cắm nhầm".                                 │
+│     • `Pin<Output>` chỉ có nút `set_high`/`set_low`; `Pin<Input<PullUp>>` chỉ có `is_high`.    │
+│       Hàm `into_output(self)` THU HỒI luôn phích cũ nên không thể tồn tại hai phích cho 1 chân │
+│                                                                                                │
+│  3. SỐ DẤU PHẨY TĨNH Q16.16 = CÂN ĐỒNG HỒ THEO ĐƠN VỊ MILIGRAM THAY VÌ ĐỔI SỐ THẬP PHÂN:       │
 │     • Thay vì tốn máy tính khoa học để tính `3.5 kg`, chỉ cần quy ước mọi con số là bội số     │
-│       của `1/65536` và tính toàn bộ bằng phép cộng/trừ/nhân số nguyên siêu nhanh trên chip!   │
-│                                                                                               │
-│  4. BỘ ĐỆM VÒNG / SPSC & WATCHDOG = BĂNG CHUYỀN CỐ ĐỊNH & CÔNG TẮC NGƯỜI LÁI TÀU:             │
-│     • Băng chuyền UART chỉ có đúng `N` khay cố định từ lúc đóng xưởng: đầy khay thì từ chối   │
-│       nhận (`Err`) hoặc đẩy khay cũ nhất vào hộp đen (`push_overwrite`), cấm cơi nới nhà kho. │
-│     • Công tắc Watchdog đòi người vận hành phải gõ xác nhận tỉnh táo trước mỗi hạn `T` nhịp:  │
-│       nếu firmware treo ở một vòng lặp vô tận, đồng hồ tự ngắt cầu dao khởi động lại hệ thống!│
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+│       của `1/65536` và tính toàn bộ bằng phép cộng/trừ/nhân số nguyên siêu nhanh trên chip!    │
+│                                                                                                │
+│  4. BỘ ĐỆM VÒNG / SPSC & WATCHDOG = BĂNG CHUYỀN CỐ ĐỊNH & CÔNG TẮC NGƯỜI LÁI TÀU:              │
+│     • Băng chuyền UART chỉ có đúng `N` khay cố định từ lúc đóng xưởng: đầy khay thì từ chối    │
+│       nhận (`Err`) hoặc đẩy khay cũ nhất vào hộp đen (`push_overwrite`), cấm cơi nới nhà kho.  │
+│     • Công tắc Watchdog đòi người vận hành phải gõ xác nhận tỉnh táo trước mỗi hạn `T` nhịp:   │
+│       nếu firmware treo ở một vòng lặp vô tận, đồng hồ tự ngắt cầu dao khởi động lại hệ thống! │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Hình tượng trạm bơm thủy điện làm nổi bật triết lý cốt lõi của lập trình nhúng bằng Rust: **đẩy mọi kiểm tra an toàn từ thời gian chạy (tốn CPU, tốn RAM và phát sinh rủi ro ngoài thực địa) lên thành ràng buộc bất biến ở thời gian biên dịch**. Bạn đánh mất sự tiện lợi của vùng nhớ tự do vô hạn và lời gọi hệ thống, nhưng đổi lại bạn nhận được một thứ còn quý giá hơn trên phần cứng tài nguyên eo hẹp: **tính tất định tuyệt đối về bộ nhớ, thời gian thực thi và hợp đồng sở hữu phần cứng**.
@@ -94,22 +94,22 @@ BẢN ĐỒ BỘ NHỚ VẬT LÝ VI ĐIỀU KHIỂN (ARM Cortex-M, 128 KB Flash 
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
    [ BỘ NHỚ FLASH (Chỉ đọc, không mất khi mất điện) ]     [ BỘ NHỚ SRAM 32 KB (Mất khi mất điện) ]
-   0x0800_0000 ┌────────────────────────────────────┐     0x2000_0000 ┌────────────────────────┐
-               │ .vector_table                      │                 │ .data (biến static mut │
-               │   [0] Initial MSP = 0x2000_8000 ───┼──┐              │   đã khởi tạo khác 0;  │
-               │   [1] Reset_Handler ───────────────┼──┼──┐           │   copy từ Flash sang!) │
-               │   [2..N] NMI, HardFault, IRQ...    │  │  │           ├────────────────────────┤
-               ├────────────────────────────────────┤  │  │           │ .bss (biến static khởi │
+   0x0800_0000 ┌────────────────────────────────────┐     0x2000_0000 ┌─────────────────────────┐
+               │ .vector_table                      │                 │ .data (biến static mut  │
+               │   [0] Initial MSP = 0x2000_8000 ───┼──┐              │   đã khởi tạo khác 0;   │
+               │   [1] Reset_Handler ───────────────┼──┼──┐           │   copy từ Flash sang!)  │
+               │   [2..N] NMI, HardFault, IRQ...    │  │  │           ├─────────────────────────┤
+               ├────────────────────────────────────┤  │  │           │ .bss (biến static khởi  │
                │ .text (mã máy chương trình Rust)   │  │  │           │   tạo = 0; Reset_Handler│
-               ├────────────────────────────────────┤  │  │           │   ghi toàn 0 lúc bật!) │
-               │ .rodata (hằng `const`, chuỗi tĩnh) │  │  │           ├────────────────────────┤
-               ├────────────────────────────────────┤  │  │           │ Vùng trống an toàn     │
-               │ bản sao khởi tạo cho .data         │  │  │           │ (Không có Heap!)       │
-               └────────────────────────────────────┘  │  │           │          ▲             │
-                                                       │  │           │   (tăng  │  Stack      │
-                                                       │  │           │   ngược  │  lớn dần    │
-                                                       │  │           │   lên)   │  xuống dưới)│
-                                                       └──┼───────────►0x2000_8000└────────────┘
+               ├────────────────────────────────────┤  │  │           │   ghi toàn 0 lúc bật!)  │
+               │ .rodata (hằng `const`, chuỗi tĩnh) │  │  │           ├─────────────────────────┤
+               ├────────────────────────────────────┤  │  │           │ Vùng trống an toàn      │
+               │ bản sao khởi tạo cho .data         │  │  │           │ (Không có Heap!)        │
+               └────────────────────────────────────┘  │  │           │          ▲              │
+                                                       │  │           │   (tăng  │  Stack       │
+                                                       │  │           │   ngược  │  lớn dần     │
+                                                       │  │           │   lên)   │  xuống dưới) │
+                                                       └──┼──────────►└─────────────────────────┘ 0x2000_8000
                                                           │
    QUY TRÌNH KHỞI ĐỘNG BARE-METAL (`cortex-m-rt::Reset`):
      1. CPU vừa cấp điện: phần cứng nạp MSP = 0x2000_8000, nhảy tới địa chỉ [1] Reset_Handler.
@@ -259,13 +259,13 @@ VẾT QUYỀN SỞ HỮU [R W O] & CHUYỂN TRẠNG THÁI TYPESTATE CỦA `Pin<M
                               (KHÔNG CÓ `.is_high()` -> gọi `led.is_high(&port)` lỗi `E0599`!)
 
   3. Typestate 2 tầng cho Input (Chặn chân thả nổi):
-     ┌─────────────────────────┬──────────────────────────────┬────────────────────────────────┐
-     │ Kiểu đầu vào            │ Giá trị phần cứng `PUPDR`    │ Phương thức được phép gọi      │
-     ├─────────────────────────┼──────────────────────────────┼────────────────────────────────┤
-     │ `Pin<Input<PullUp>>`    │ `0b01` (điện trở kéo lên VDD)│ `.is_high(&port)`, `.is_low()` │
-     │ `Pin<Input<PullDown>>`  │ `0b10` (điện trở kéo xuống 0)│ `.is_high(&port)`, `.is_low()` │
-     │ `Pin<Input<Floating>>`  │ `0b00` (không kéo — nhiễu!)  │ CHỈ `.read_floating_unchecked` │
-     └─────────────────────────┴──────────────────────────────┴────────────────────────────────┘
+     ┌─────────────────────────┬───────────────────────────────┬────────────────────────────────┐
+     │ Kiểu đầu vào            │ Giá trị phần cứng `PUPDR`     │ Phương thức được phép gọi      │
+     ├─────────────────────────┼───────────────────────────────┼────────────────────────────────┤
+     │ `Pin<Input<PullUp>>`    │ `0b01` (điện trở kéo lên VDD) │ `.is_high(&port)`, `.is_low()` │
+     │ `Pin<Input<PullDown>>`  │ `0b10` (điện trở kéo xuống 0) │ `.is_high(&port)`, `.is_low()` │
+     │ `Pin<Input<Floating>>`  │ `0b00` (không kéo — nhiễu!)   │ CHỈ `.read_floating_unchecked` │
+     └─────────────────────────┴───────────────────────────────┴────────────────────────────────┘
 ```
 
 Có ba quyết định kiến trúc sâu sắc nằm bên dưới sơ đồ trên khiến hệ thống HAL Rust vừa an toàn tuyệt đối vừa đạt chi phí lúc chạy bằng không:

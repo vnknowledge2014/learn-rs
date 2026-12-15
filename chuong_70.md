@@ -41,9 +41,9 @@ Hãy tưởng tượng một ngôi làng nơi không ai muốn giao toàn quyề
 │        HÌNH TƯỢNG: CUỐN SỔ CÁI CỦA CẢ LÀNG — NƠI TOÁN HỌC THAY THẾ NGƯỜI THỦ QUỸ              │
 ├───────────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                               │
-│  1. HÀM BĂM (SHA-256) = DẤU VÂN TAY KHÔNG THỂ LÀM GIẢ CỦA MỘT TỜ GIẤY                        │
+│  1. HÀM BĂM (SHA-256) = DẤU VÂN TAY KHÔNG THỂ LÀM GIẢ CỦA MỘT TỜ GIẤY                         │
 │     • Đưa cả trang sổ vào máy ép thủy lực toán học → thu được chuỗi 64 ký tự hex cố định.     │
-│     • Sửa một dấu chấm hay thêm 1 đồng: toàn bộ ~50% số bit dấu vân tay nhảy loạn xạ!        │
+│     • Sửa một dấu chấm hay thêm 1 đồng: toàn bộ ~50% số bit dấu vân tay nhảy loạn xạ!         │
 │     • Đi xuôi mất vài micro-giây; đi ngược từ dấu vân tay về nội dung gốc là BẤT KHẢ THI.     │
 │                                                                                               │
 │  2. CHUỖI KHỐI (BLOCKCHAIN) = MỖI TRANG ĐÓNG DẤU LĂN TAY CỦA TRANG LIỀN TRƯỚC                 │
@@ -51,23 +51,23 @@ Hãy tưởng tượng một ngôi làng nơi không ai muốn giao toàn quyề
 │     │ Khối 0 (Thủy tổ)   │◄─────│ Khối 1             │◄─────│ Khối 2             │            │
 │     │ prev: 0000...0000  │      │ prev: hash(Khối 0) │      │ prev: hash(Khối 1) │            │
 │     └────────────────────┘      └────────────────────┘      └────────────────────┘            │
-│     • Kẻ gian lén sửa Khối 0 → `hash(Khối 0)` đổi → Khối 1 và Khối 2 lập tức báo ĐỨT MẠCH!   │
+│     • Kẻ gian lén sửa Khối 0 → `hash(Khối 0)` đổi → Khối 1 và Khối 2 lập tức báo ĐỨT MẠCH!    │
 │                                                                                               │
-│  3. BẰNG CHỨNG CÔNG VIỆC (PoW) = ĐÓNG DẤU NIÊM PHONG BẰNG XỔ SỐ NĂNG LƯỢNG                  │
-│     • Luật làng: trang mới chỉ hợp lệ nếu dấu vân tay bắt đầu bằng d số 0 liên tiếp.         │
-│     • Thợ đào phải thử hàng nghìn/tỷ số `nonce` ngẫu nhiên để trúng 1 chữ ký đẹp.            │
-│     • Người dân kiểm tra? Chỉ cần băm ĐÚNG 1 LẦN và đếm số số 0 ở đầu (`O(1)`).             │
+│  3. BẰNG CHỨNG CÔNG VIỆC (PoW) = ĐÓNG DẤU NIÊM PHONG BẰNG XỔ SỐ NĂNG LƯỢNG                    │
+│     • Luật làng: trang mới chỉ hợp lệ nếu dấu vân tay bắt đầu bằng d số 0 liên tiếp.          │
+│     • Thợ đào phải thử hàng nghìn/tỷ số `nonce` ngẫu nhiên để trúng 1 chữ ký đẹp.             │
+│     • Người dân kiểm tra? Chỉ cần băm ĐÚNG 1 LẦN và đếm số số 0 ở đầu (`O(1)`).               │
 │                                                                                               │
 │  4. CÂY MERKLE = MỤC LỤC PHÂN TẦNG CHO NGƯỜI ĐỌC TRÊN ĐIỆN THOẠI                              │
-│     • Khối có 1.048.576 giao dịch (~250 MB). Bạn chỉ muốn kiểm tra đúng giao dịch #500?      │
+│     • Khối có 1.048.576 giao dịch (~250 MB). Bạn chỉ muốn kiểm tra đúng giao dịch #500?       │
 │     • Không cần tải 250 MB! Chỉ cần 20 mảnh băm "anh em" dọc đường lên gốc (640 byte)         │
-│       cộng tờ bìa khối (80–84 byte) để tự tính ngược lên `merkle_root` trên tờ bìa!          │
+│       cộng tờ bìa khối (80–84 byte) để tự tính ngược lên `merkle_root` trên tờ bìa!           │
 │                                                                                               │
 │  5. UTXO & TÁI TỔ CHỨC (REORG) = TỜ TIỀN ĐÃ XÉ & QUY TẮC NHÁNH NẶNG NHẤT                      │
 │     • Tiền không phải con số trong tài khoản; ví là xấp TỜ TIỀN CHƯA TIÊU (`OutPoint`).       │
 │     • Muốn trả 30 từ tờ 50: xé bỏ tờ 50 cũ, in 2 tờ mới (30 cho Bình, 15 trả An, 5 làm phí).  │
 │     • Có 2 bản sổ rẽ nhánh? Làng luôn chọn nhánh tốn NHIỀU TỔNG CÔNG SỨC ĐÀO NHẤT — mọi trang │
-│       ở nhánh thua lập tức bị gỡ khỏi lịch sử chính thống (vì vậy phải chờ 6 xác nhận!).    │
+│       ở nhánh thua lập tức bị gỡ khỏi lịch sử chính thống (vì vậy phải chờ 6 xác nhận!).      │
 └───────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -111,13 +111,13 @@ SƠ ĐỒ BỘ NHỚ & DẤU VẾT THỰC THI `sha256(b"abc")` TRONG `code/ch70/
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   STACK FRAME (`sha256`)                              HEAP (Buffer đệm `m: Vec<u8>`)
-  ┌────────────────────────────────────────────┐      ┌────────────────────────────────────────┐
-  │ data: &[u8] ──► (ptr, len = 3)             │      │ ptr ──► [ 'a', 'b', 'c', 0x80,         │
-  │ h: [u32; 8] = [0x6a09e667, ..., 0x5be0cd19]│      │           0x00, 0x00, ..., 0x00 (×52), │
-  │   (32 byte, đặt trực tiếp trên Stack)      │      │           0x00,00,00,00,00,00,00,0x18 ]│
-  │ w: [u32; 64] (256 byte trên Stack)         │      │ len = 64 byte (512 bit), cap >= 64     │
-  │   w[0] = 0x61626380 ("abc" + 0x80, BE!)    │      │ Độ dài bit = 3 × 8 = 24 = 0x00...0018  │
-  │   w[1..14] = 0x00000000                    │      └────────────────────────────────────────┘
+  ┌────────────────────────────────────────────┐      ┌─────────────────────────────────────────┐
+  │ data: &[u8] ──► (ptr, len = 3)             │      │ ptr ──► [ 'a', 'b', 'c', 0x80,          │
+  │ h: [u32; 8] = [0x6a09e667, ..., 0x5be0cd19]│      │           0x00, 0x00, ..., 0x00 (×52),  │
+  │   (32 byte, đặt trực tiếp trên Stack)      │      │           0x00,00,00,00,00,00,00,0x18 ] │
+  │ w: [u32; 64] (256 byte trên Stack)         │      │ len = 64 byte (512 bit), cap >= 64      │
+  │   w[0] = 0x61626380 ("abc" + 0x80, BE!)    │      │ Độ dài bit = 3 × 8 = 24 = 0x00...0018   │
+  │   w[1..14] = 0x00000000                    │      └─────────────────────────────────────────┘
   │   w[15] = 0x00000018 (24 bit!)             │                     │
   │   w[16..63] = σ₁ + w[i-7] + σ₀ + w[i-16]   │                     ▼
   │ (a..hh): 8 thanh ghi u32 cập nhật 64 vòng  │ ◄─────── MỌI PHÉP CỘNG DÙNG `.wrapping_add()`

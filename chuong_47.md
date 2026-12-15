@@ -29,9 +29,9 @@ Hãy tưởng tượng bạn cần xây dựng một **Dây chuyền Kiểm đ�
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │  1. TỔNG ĐẠO DIỄN (Bạn + SPEC.md) ──► Khóa kích thước cổng, nhãn kiện, mã còi báo      │
 │  2. ĐỘI ROBOT LẮP RÁP (Trợ lý AI) ──► Dựng nhanh 4 trạm phân loại theo hợp đồng kiểu   │
-│  3. THANH TRA VẬT LÝ (rustc + Clippy) ─► Soi từng mối nối mượn/sở hữu trước giờ chạy  │
+│  3. THANH TRA VẬT LÝ (rustc + Clippy) ─► Soi từng mối nối mượn/sở hữu trước giờ chạy   │
 ├─────────────────────────┬───────────────────────────┬──────────────────────────────────┤
-│ TRẠM 1: CỔNG AN NINH CLI│ TRẠM 2: BĂNG CHUYỀN LASER │ TRẠM 3 & 4: SỔ CÁI & BẢNG BÁO  │
+│ TRẠM 1: CỔNG AN NINH CLI│ TRẠM 2: BĂNG CHUYỀN LASER │ TRẠM 3 & 4: SỔ CÁI & BẢNG BÁO    │
 │ (CliAction & OsString)  │ (Bounded Streaming & Slice│ (Bounded Stats & Writer Trait)   │
 │                         │                           │                                  │
 │ • Đọc thẻ yêu cầu gốc   │ • Chỉ có ĐÚNG 1 khay đựng │ • Sổ cái ghi đếm theo nhóm IP/lỗi│
@@ -188,9 +188,9 @@ LƯỢT DÒNG #1 ("192.168.1.100 GET /index.html 200 4096\n"):
   ┌─────────────────────────────────┐        ┌──────────────────────────────────────────┐
   │ raw_buf  : Vec<u8>  (ptr|43|256)├───────►│ [b"192.168.1.100 GET /index.html ..."]   │
   │ line_buf : String   (ptr|43|256)├───┐    └──────────────────────────────────────────┘
-  └─────────────────────────────────┘   │    ┌──────────────────────────────────────────┐
-                                        └───►│ "192.168.1.100 GET /index.html 200 4096\n"│
-                                             └▲───────────────▲─────────────────────────┘
+  └─────────────────────────────────┘   │    ┌────────────────────────────────────────────┐
+                                        └───►│ "192.168.1.100 GET /index.html 200 4096\n" │
+                                             └▲───────────────▲───────────────────────────┘
   Lúc gọi `ingest_line(1, &line_buf)`:        │               │
   `entry: LogEntry<'a>` trên Stack:           │               │
    ├── raw_ip: &'a str  (ptr, len=13) ────────┘ (Zero-Copy!)  │

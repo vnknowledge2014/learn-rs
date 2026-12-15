@@ -23,7 +23,7 @@ Trước khi đi vào từng phép dịch byte Little-Endian và máy trạng th
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG ĐỜI SỐNG: TRANG SỔ TAY HAI ĐẦU & BÀN HỌC THƯ VIỆN               │
+│            HÌNH TƯỢNG ĐỜI SỐNG: TRANG SỔ TAY HAI ĐẦU & BÀN HỌC THƯ VIỆN                │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
 │ [1. KIẾN TRÚC SLOTTED-PAGE: TỜ GIẤY 4096 Ô CHỮ VIẾT NGƯỢC TỪ HAI ĐẦU]                  │
@@ -39,7 +39,7 @@ Trước khi đi vào từng phép dịch byte Little-Endian và máy trạng th
 │ │                                                                                    │ │
 │ ├ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -┤ │
 │ │ Bản ghi 2: [Lê Hoàng Cường - Hạng Kim Cương (66B)]   ▲ Dữ liệu mọc NGƯỢC lên trên  │ │
-│ │ (Vùng chết 50B do Bản ghi 1 cũ bị xóa — chờ nén trang)                              │ │
+│ │ (Vùng chết 50B do Bản ghi 1 cũ bị xóa — chờ nén trang)                             │ │
 │ │ Bản ghi 0: [Nguyễn Văn An - Hà Nội (46B)]                                          │ │
 │ └────────────────────────────────────────────────────────────────────────────────────┘ │
 │                                                                                        │

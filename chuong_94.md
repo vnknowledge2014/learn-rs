@@ -23,19 +23,19 @@ Sau khi đã nắm vững nền tảng biểu diễn từ vựng, đại số tu
 Tất cả các cơ chế trên sẽ được chúng ta kiến tạo hoàn toàn bằng **Rust 2024 thuần `std`** trong [`code/ch94/src/main.rs`](./code/ch94/src/main.rs) với `#![forbid(unsafe_code)]`, không sử dụng bất kỳ thư viện bên ngoài nào, tuân thủ nghiêm ngặt nguyên tắc named fields, không cảnh báo biên dịch (`-D warnings`) và cấm tuyệt đối định danh phi ASCII (`-F non-ascii-idents`).
 
 ```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        KIẾN TRÚC TỔNG THỂ HẠ TẦNG CHƯƠNG 94                             │
-├───────────────────────────────────────────┬────────────────────────────────────────────┤
-│      1. ĐỘNG CƠ TIỀN HUẤN LUYỆN           │      2. ĐỘNG CƠ PHỤC VỤ SUY LUẬN           │
-│         (Pretraining Pipeline)            │         (Inference Serving Engine)         │
-├───────────────────────────────────────────┼────────────────────────────────────────────┤
-│ • CausalDataLoader (mini-batch, shift)    │ • KvCache liên tục + RoPE incremental      │
-│ • clip_grad_norm_l2 (chống nổ gradient)   │ • PagedKvBlockTable (vLLM Copy-on-Write)   │
-│ • AdamW (Decoupled Weight Decay, 1D params)│ • RadixPrefixTree (SGLang LRU Cache)      │
-│ • MuonOptimizer (Newton–Schulz 5 bước, 2D)│ • TokenSampler (temp, top-k, top-p, min-p) │
-│ • Lịch học: CosineSchedule vs WsdSchedule │ • speculative_generate (chấp nhận chuẩn)   │
-│ • Kiểm chứng sai phân hữu hạn < 1e-8      │ • Int8Linear (Lượng tử hóa đối xứng i8)    │
-└───────────────────────────────────────────┴────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│                        KIẾN TRÚC TỔNG THỂ HẠ TẦNG CHƯƠNG 94                              │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│      1. ĐỘNG CƠ TIỀN HUẤN LUYỆN             │      2. ĐỘNG CƠ PHỤC VỤ SUY LUẬN           │
+│         (Pretraining Pipeline)              │         (Inference Serving Engine)         │
+├─────────────────────────────────────────────┼────────────────────────────────────────────┤
+│ • CausalDataLoader (mini-batch, shift)      │ • KvCache liên tục + RoPE incremental      │
+│ • clip_grad_norm_l2 (chống nổ gradient)     │ • PagedKvBlockTable (vLLM Copy-on-Write)   │
+│ • AdamW (Decoupled Weight Decay, 1D params) │ • RadixPrefixTree (SGLang LRU Cache)       │
+│ • MuonOptimizer (Newton–Schulz 5 bước, 2D)  │ • TokenSampler (temp, top-k, top-p, min-p) │
+│ • Lịch học: CosineSchedule vs WsdSchedule   │ • speculative_generate (chấp nhận chuẩn)   │
+│ • Kiểm chứng sai phân hữu hạn < 1e-8        │ • Int8Linear (Lượng tử hóa đối xứng i8)    │
+└─────────────────────────────────────────────┴────────────────────────────────────────────┘
 ```
 
 ---
@@ -76,33 +76,33 @@ Tất cả các cơ chế trên sẽ được chúng ta kiến tạo hoàn toàn
 Hãy hình dung quá trình tiền huấn luyện một mô hình ngôn ngữ lớn giống như việc rèn đúc một thanh bảo kiếm bằng hợp kim siêu vật liệu trong không gian không trọng lực:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                    HÌNH TƯỢNG: XƯỞNG LUYỆN KIM VŨ TRỤ                        │
-│                                                                              │
-│  1. ĐỊNH TUYẾN KIM LOẠI (PARAMETER ROUTING):                                 │
-│     • Khối thân kiếm (Ma trận 2D):                                           │
-│       Diện tích lớn, chịu lực đa chiều ──> Đưa vào Buồng Nén Từ Tính [MUON]   │
-│     • Chi tiết khắc rãnh & chuôi kiếm (Vector 1D, Biases, RMSNorm, Embed):   │
-│       Từng điểm tinh tế riêng lẻ ──> Đưa vào Tia Laser Tinh Chỉnh [ADAMW]     │
-│                                                                              │
-│  2. BUỒNG NÉN TỪ TÍNH NEWTON–SCHULZ (MUON ORTHOGONALIZATION):                │
-│     Một khối kim loại thô bị méo mó (Gradient có giá trị kỳ dị lệch lạc):    │
-│      [ Chiều dài: 1000m | Chiều rộng: 1m ] (Suy biến hình học nghiêm trọng)  │
-│     5 chu kỳ nén từ tính với hệ số bậc 3 (3.4445, -4.7750, 2.0315):          │
-│      Vòng 1: Ép phẳng các góc nhọn                                           │
-│      Vòng 2: Nắn các trục lệch                                               │
-│      Vòng 3-5: Hoàn thiện mặt cầu trực giao hoàn hảo (Gram matrix X^T X ≈ I)  │
-│                                                                              │
-│  3. LÒ NHIỆT LUYỆN THEO LỊCH WSD (WARMUP - STABLE - DECAY):                  │
-│     Nhiệt độ (Tốc độ học lr)                                                 │
-│       ▲                                                                      │
-│  base │       ┌────────────────────────┐ (Pha STABLE: Rèn đúc liên tục,      │
-│       │      /                          \             lưu phôi bất cứ lúc nào)│
-│       │     / (Pha WARMUP:               \ (Pha DECAY: Làm nguội tinh thể,   │
-│       │    /   Làm nóng đều kim loại)     \            khóa cứng vân thép)   │
-│   min └────┴──────────────────────────────┴────────► Thời gian (Bước học)   │
-│            0   T_warmup                T_stable    T_total                   │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────┐
+│                    HÌNH TƯỢNG: XƯỞNG LUYỆN KIM VŨ TRỤ                          │
+│                                                                                │
+│  1. ĐỊNH TUYẾN KIM LOẠI (PARAMETER ROUTING):                                   │
+│     • Khối thân kiếm (Ma trận 2D):                                             │
+│       Diện tích lớn, chịu lực đa chiều ──> Đưa vào Buồng Nén Từ Tính [MUON]    │
+│     • Chi tiết khắc rãnh & chuôi kiếm (Vector 1D, Biases, RMSNorm, Embed):     │
+│       Từng điểm tinh tế riêng lẻ ──> Đưa vào Tia Laser Tinh Chỉnh [ADAMW]      │
+│                                                                                │
+│  2. BUỒNG NÉN TỪ TÍNH NEWTON–SCHULZ (MUON ORTHOGONALIZATION):                  │
+│     Một khối kim loại thô bị méo mó (Gradient có giá trị kỳ dị lệch lạc):      │
+│      [ Chiều dài: 1000m | Chiều rộng: 1m ] (Suy biến hình học nghiêm trọng)    │
+│     5 chu kỳ nén từ tính với hệ số bậc 3 (3.4445, -4.7750, 2.0315):            │
+│      Vòng 1: Ép phẳng các góc nhọn                                             │
+│      Vòng 2: Nắn các trục lệch                                                 │
+│      Vòng 3-5: Hoàn thiện mặt cầu trực giao hoàn hảo (Gram matrix X^T X ≈ I)   │
+│                                                                                │
+│  3. LÒ NHIỆT LUYỆN THEO LỊCH WSD (WARMUP - STABLE - DECAY):                    │
+│     Nhiệt độ (Tốc độ học lr)                                                   │
+│       ▲                                                                        │
+│  base │       ┌────────────────────────┐ (Pha STABLE: Rèn đúc liên tục,        │
+│       │      /                          \             lưu phôi bất cứ lúc nào) │
+│       │     / (Pha WARMUP:               \ (Pha DECAY: Làm nguội tinh thể,     │
+│       │    /   Làm nóng đều kim loại)     \            khóa cứng vân thép)     │
+│   min └────┴──────────────────────────────┴────────► Thời gian (Bước học)      │
+│            0   T_warmup                T_stable    T_total                     │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 1. **Phân loại cấu trúc (Routing)**:
@@ -124,40 +124,40 @@ Hãy hình dung quá trình tiền huấn luyện một mô hình ngôn ngữ l�
 Khi mô hình đã được rèn đúc xong và bước vào trạm phục vụ hàng triệu người dùng, một bài toán giao thông khổng lồ xuất hiện:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG: TRẠM DỊCH VỤ PHỤC VỤ SUY LUẬN CAO TỐC                 │
-│                                                                              │
-│  1. BÃI ĐỖ XE PHÂN TRANG (PAGEDATTENTION):                                   │
-│     • Cách truyền thống: Mỗi xe (request) đăng ký trước một làn đường dài    │
-│       thênh thang 2048 mét. Dù xe mới đi được 10 mét, không ai được vào làn  │
-│       đó ──> 80% bãi đỗ bị bỏ hoang (Phân mảnh ngoài)!                       │
-│     • PagedAttention: Bãi đỗ chia thành các ô tiêu chuẩn 4 chỗ (Block).      │
-│       Xe cần bao nhiêu chỗ, trạm phát bấy nhiêu thẻ từ. Các ô nằm rải rác     │
-│       nhưng được kết nối bằng bản đồ logic trong máy tính điều hành.         │
-│     • Copy-on-Write: Hai xe chạy chung hành trình đầu? Chia sẻ chung ô đỗ!   │
-│       Chỉ khi một xe rẽ hướng khác mới cần cấp thêm ô mới.                   │
-│                                                                              │
-│  2. LÀN ĐƯỜNG ƯU TIÊN VÉ ĐIỆN TỬ (RADIX PREFIX TREE):                        │
-│     Hàng nghìn người dùng gửi cùng một nội quy hệ thống dài 1000 từ:        │
-│      Khách 1: [ Nội quy 1000 từ ] + "Hãy làm thơ"                            │
-│      Khách 2: [ Nội quy 1000 từ ] + "Hãy viết code"                          │
-│     Cây Radix nhận diện ngay thẻ vé [ Nội quy 1000 từ ] đã đỗ sẵn ở Block 1..250!│
-│     Không tính toán lại một giây nào! Tái sử dụng thẳng bộ nhớ đệm KV!       │
-│                                                                              │
-│  3. CẶP ĐÔI CÔNG CHỨNG VIÊN (SPECULATIVE DECODING):                          │
-│     • Trợ lý thực tập trẻ (Draft Model nhỏ): Đánh máy siêu tốc 4 từ dự thảo. │
-│     • Chuyên gia trưởng (Target Model lớn): Đọc lướt qua một lượt duy nhất. │
-│       - Nếu trợ lý viết đúng: Ký duyệt ngay cả 4 từ + Viết thêm từ thứ 5!    │
-│       - Nếu trợ lý viết sai ở từ thứ 2: Sửa lại từ thứ 2 bằng mực đỏ,        │
-│         xé bỏ từ 3 & 4.                                                      │
-│       Hiệu quả: Chuyên gia chỉ đọc 1 lần nhưng duyệt được nhiều từ cùng lúc! │
-│                                                                              │
-│  4. THÙNG HÀNG CONTAINER TIÊU CHUẨN (INT8 QUANTIZATION):                     │
-│     Hàng hóa cồng kềnh (Số thực f64/f32 chiếm 4-8 byte) được nén gọn gàng    │
-│     thành các hộp kim loại chuẩn 1 byte (i8 từ -127 đến +127).               │
-│     Mỗi thùng dán một nhãn tỉ lệ co dãn (Scale Factor). Khi mở thùng,        │
-│     nhân lại với tỉ lệ: sai số hầu như không đáng kể (Cosine sim > 0.999).   │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│            HÌNH TƯỢNG: TRẠM DỊCH VỤ PHỤC VỤ SUY LUẬN CAO TỐC                      │
+│                                                                                   │
+│  1. BÃI ĐỖ XE PHÂN TRANG (PAGEDATTENTION):                                        │
+│     • Cách truyền thống: Mỗi xe (request) đăng ký trước một làn đường dài         │
+│       thênh thang 2048 mét. Dù xe mới đi được 10 mét, không ai được vào làn       │
+│       đó ──> 80% bãi đỗ bị bỏ hoang (Phân mảnh ngoài)!                            │
+│     • PagedAttention: Bãi đỗ chia thành các ô tiêu chuẩn 4 chỗ (Block).           │
+│       Xe cần bao nhiêu chỗ, trạm phát bấy nhiêu thẻ từ. Các ô nằm rải rác         │
+│       nhưng được kết nối bằng bản đồ logic trong máy tính điều hành.              │
+│     • Copy-on-Write: Hai xe chạy chung hành trình đầu? Chia sẻ chung ô đỗ!        │
+│       Chỉ khi một xe rẽ hướng khác mới cần cấp thêm ô mới.                        │
+│                                                                                   │
+│  2. LÀN ĐƯỜNG ƯU TIÊN VÉ ĐIỆN TỬ (RADIX PREFIX TREE):                             │
+│     Hàng nghìn người dùng gửi cùng một nội quy hệ thống dài 1000 từ:              │
+│      Khách 1: [ Nội quy 1000 từ ] + "Hãy làm thơ"                                 │
+│      Khách 2: [ Nội quy 1000 từ ] + "Hãy viết code"                               │
+│     Cây Radix nhận diện ngay thẻ vé [ Nội quy 1000 từ ] đã đỗ sẵn ở Block 1..250! │
+│     Không tính toán lại một giây nào! Tái sử dụng thẳng bộ nhớ đệm KV!            │
+│                                                                                   │
+│  3. CẶP ĐÔI CÔNG CHỨNG VIÊN (SPECULATIVE DECODING):                               │
+│     • Trợ lý thực tập trẻ (Draft Model nhỏ): Đánh máy siêu tốc 4 từ dự thảo.      │
+│     • Chuyên gia trưởng (Target Model lớn): Đọc lướt qua một lượt duy nhất.       │
+│       - Nếu trợ lý viết đúng: Ký duyệt ngay cả 4 từ + Viết thêm từ thứ 5!         │
+│       - Nếu trợ lý viết sai ở từ thứ 2: Sửa lại từ thứ 2 bằng mực đỏ,             │
+│         xé bỏ từ 3 & 4.                                                           │
+│       Hiệu quả: Chuyên gia chỉ đọc 1 lần nhưng duyệt được nhiều từ cùng lúc!      │
+│                                                                                   │
+│  4. THÙNG HÀNG CONTAINER TIÊU CHUẨN (INT8 QUANTIZATION):                          │
+│     Hàng hóa cồng kềnh (Số thực f64/f32 chiếm 4-8 byte) được nén gọn gàng         │
+│     thành các hộp kim loại chuẩn 1 byte (i8 từ -127 đến +127).                    │
+│     Mỗi thùng dán một nhãn tỉ lệ co dãn (Scale Factor). Khi mở thùng,             │
+│     nhân lại với tỉ lệ: sai số hầu như không đáng kể (Cosine sim > 0.999).        │
+└───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Sự kết hợp của 4 giải pháp này tạo nên một cỗ máy phục vụ suy luận hiện đại:
@@ -448,27 +448,27 @@ Tại **Chương 86: Gương Ngữ Cảnh Sống (LiveContextMirror - CLM) & Kin
 Bây giờ, khi đứng ở tầng hạ tầng phục vụ suy luận của Chương 94, bạn có thể nhìn thấy lý do toán học và kinh tế học đằng sau bất biến đó:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│        SỰ KẾT HỢP GIỮA LIVE CONTEXT MIRROR (CH 86) VÀ RADIX TREE (CH 94)    │
-│                                                                              │
-│  YÊU CẦU 1 (Lượt 1):                                                         │
-│  [ System Prompt ] [ Lịch sử Chat Lượt 1 ] [ Câu hỏi mới 1 ]                │
-│  ├── Khớp Radix: ──┤ ── Khớp Radix: ─────┤ ── Prefill mới: ─┤               │
-│  │  (Block 0..50)  │ │   (Block 51..80)   │ │  (Cấp Block 81)│               │
-│                                                                              │
-│  YÊU CẦU 2 (Lượt 2) - NẾU BẢO TOÀN THỨ TỰ (Prefix Stable):                  │
-│  [ System Prompt ] [ Lịch sử Chat Lượt 1 ] [ Lời đáp 1 ] [ Câu hỏi mới 2 ]  │
-│  ├── CACHE HIT 100%! ────────────────────┤ ── Prefill ngắn: ──────────────┤  │
-│  │  Tái sử dụng ngay Block 0..81!         │ │  (Chỉ tính 20 token mới)     │  │
-│  │  Thời gian TTFT: 15 mili-giây          │ │                              │  │
-│                                                                              │
-│  YÊU CẦU 2 (Lượt 2) - NẾU BỊ ĐẢO THỨ TỰ HOẶC TIÊM LỆNH VÀO GIỮA:             │
-│  [ System Prompt ] [ CHÈN RÁC ] [ Lịch sử Chat Lượt 1 ] [ Câu hỏi mới 2 ]   │
-│  ├── CACHE MISS! ────────────────────────────────────────────────────────┤  │
+┌────────────────────────────────────────────────────────────────────────────────┐
+│        SỰ KẾT HỢP GIỮA LIVE CONTEXT MIRROR (CH 86) VÀ RADIX TREE (CH 94)       │
+│                                                                                │
+│  YÊU CẦU 1 (Lượt 1):                                                           │
+│  [ System Prompt ] [ Lịch sử Chat Lượt 1 ] [ Câu hỏi mới 1 ]                   │
+│  ├── Khớp Radix: ──┤ ── Khớp Radix: ─────┤ ── Prefill mới: ─┤                  │
+│  │  (Block 0..50)  │ │   (Block 51..80)   │ │  (Cấp Block 81)│                 │
+│                                                                                │
+│  YÊU CẦU 2 (Lượt 2) - NẾU BẢO TOÀN THỨ TỰ (Prefix Stable):                     │
+│  [ System Prompt ] [ Lịch sử Chat Lượt 1 ] [ Lời đáp 1 ] [ Câu hỏi mới 2 ]     │
+│  ├── CACHE HIT 100%! ────────────────────┤ ── Prefill ngắn: ──────────────┤    │
+│  │  Tái sử dụng ngay Block 0..81!         │ │  (Chỉ tính 20 token mới)     │   │
+│  │  Thời gian TTFT: 15 mili-giây          │ │                              │   │
+│                                                                                │
+│  YÊU CẦU 2 (Lượt 2) - NẾU BỊ ĐẢO THỨ TỰ HOẶC TIÊM LỆNH VÀO GIỮA:               │
+│  [ System Prompt ] [ CHÈN RÁC ] [ Lịch sử Chat Lượt 1 ] [ Câu hỏi mới 2 ]      │
+│  ├── CACHE MISS! ────────────────────────────────────────────────────────┤     │
 │  │  Toàn bộ cây Radix bị trượt (Cache Miss 100%) từ điểm chèn rác!          │  │
 │  │  Phải tính toán lại toàn bộ KV-cache từ đầu! TTFT vọt lên 2.500 mili-giây│  │
-│  │  Chi phí token API đội lên gấp 2.0x!                                      │  │
-└──────────────────────────────────────────────────────────────────────────────┘
+│  │  Chi phí token API đội lên gấp 2.0x!                                      │ │
+└────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Quy tắc vàng của tác tử tự hành**:

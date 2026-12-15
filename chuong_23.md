@@ -23,7 +23,7 @@ Hãy hình dung toàn bộ quy trình vận hành của một **macro thủ tụ
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │     HÌNH TƯỢNG ĐỜI SỐNG: DÂY CHUYỀN THẺ BÀI · KÍNH HIỂN VI SYN · MÁY DẬP QUOTE         │
-├─────────────────────────────┬────────────────────────────┬─────────────────────────────┤
+├────────────────────────────────────────────────────────────────────────────────────────┤
 │ 1. BĂNG CHUYỀN THẺ BÀI      │ 2. KÍNH HIỂN VI SYN        │ 3. MÁY DẬP GIỮ TỌA ĐỘ QUOTE │
 │ (TokenStream / TokenTree)   │ (AST Parsing & Traversal)  │ (Code Gen & Span Tracking)  │
 │                             │                            │                             │

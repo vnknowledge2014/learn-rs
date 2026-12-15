@@ -170,7 +170,7 @@ Lệnh Rust                              Quyền của `tx` (R W O)   Ý nghĩa 
 let tx = store.begin();               │ tx: [R W O]             │ Mở giao dịch mới (Active)
 store.write(&tx, "k", "100")?;        │ tx: [R W O] (mượn `&tx`)│ Mượn đọc bất biến -> dùng nhiều lần
 store.commit(tx);                     │ tx: [- - -] (MOVED!)    │ Nhận `tx` THEO GIÁ TRỊ -> tiêu thụ!
-let x = store.read(&tx, "k");         │ ❌ LỖI E0382!           │ Cấm đọc/ghi/commit lại giao dịch đã đóng!
+let x = store.read(&tx, "k");         │ [X] LỖI E0382!           │ Cấm đọc/ghi/commit lại giao dịch đã đóng!
 
 [B] KIỂM TRA MƯỢN CHỐNG CON TRỎ LƠ LỬNG KHI CHUỖI PHIÊN BẢN TÁI CẤP PHÁT (REALLOCATION)
 ──────────────────────────────────────────────────────────────────────────────────────────
@@ -178,7 +178,7 @@ Lệnh Rust                              Quyền của `store` (R W O)│ Lý do
 ──────────────────────────────────────┼─────────────────────────┼─────────────────────────
 let bal = store.read(&tx, "k");       │ store: [R - -]          │ `bal: Option<&str>` trỏ THẲNG vào Heap
                                       │ (`bal` giữ mượn `&store`)│ của `VersionedRecord.value` (0 copy!)
-store.write(&tx2, "k", "200")?;       │ ❌ LỖI E0502!           │ `Vec<VersionedRecord>::push` có thể
+store.write(&tx2, "k", "200")?;       │ [X] LỖI E0502!           │ `Vec<VersionedRecord>::push` có thể
                                       │ (cần `store: [- W -]`)   │ cấp phát vùng Heap mới & giải phóng cũ!
 println!("{:?}", bal);                │ (`bal` dùng sau ghi)    │ Nếu C++ cho phép: `bal` thành UAF ngay!
 ```

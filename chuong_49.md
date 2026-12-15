@@ -27,16 +27,16 @@ Mục tiêu học tập của chương này:
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│            HÌNH TƯỢNG HÓA: QUÁN PHỞ MỖI BÀN MỘT BỒI BÀN VS QUÁN CÀ PHÊ THẺ RUNG           │
+│            HÌNH TƯỢNG HÓA: QUÁN PHỞ MỖI BÀN MỘT BỒI BÀN VS QUÁN CÀ PHÊ THẺ RUNG          │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
 │ [1. ĐỒNG BỘ CHẶN: 1 OS THREAD = 1 KẾT NỐI (NGỒI CHỜ ĐỜ ĐẪN BÊN BẾP)]                     │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
-│ │ Khách 1 gọi món ──► Bồi bàn #1 xuống bếp ĐỨNG BẤT ĐỘNG 10 phút chờ nước dùng sôi!    │ │
-│ │ Khách 2 gọi món ──► Bồi bàn #2 xuống bếp ĐỨNG BẤT ĐỘNG 10 phút...                    │ │
-│ │   • 10.000 khách cần 10.000 bồi bàn -> Tốn 10.000 phòng nghỉ (Stack + Kernel struct).│ │
-│ │   • Quản lý chạy qua lại nhắc từng người (Context Switch) mệt hơn cả nấu ăn!         │ │
-│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌───────────────────────────────────────────────────────────────────────────────────────┐│
+│ │ Khách 1 gọi món ──► Bồi bàn #1 xuống bếp ĐỨNG BẤT ĐỘNG 10 phút chờ nước dùng sôi!     ││
+│ │ Khách 2 gọi món ──► Bồi bàn #2 xuống bếp ĐỨNG BẤT ĐỘNG 10 phút...                     ││
+│ │   • 10.000 khách cần 10.000 bồi bàn -> Tốn 10.000 phòng nghỉ (Stack + Kernel struct). ││
+│ │   • Quản lý chạy qua lại nhắc từng người (Context Switch) mệt hơn cả nấu ăn!          ││
+│ └───────────────────────────────────────────────────────────────────────────────────────┘│
 │                                                                                          │
 │ [2. BẤT ĐỒNG BỘ TOKIO + EPOLL: ÍT NHÂN VIÊN + BẢNG ĐÈN BẾP + THẺ RUNG WAKER]             │
 │ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
@@ -297,11 +297,11 @@ KIẾN TRÚC BỘ LẬP LỊCH CẮP VIỆC (WORK-STEALING SCHEDULER) CỦA TOKI
   │  └─────────────────────┘  │       │  └─────────────────────┘  │
   │  local: [1, 2, 3, 4 | 5]  │       │  local: [Trống]           │
   │          ▲            ▲   │       │         ▲                 │
-  │  Thief   │            │   │       │         │                 │
-  │  cắp 1/2 │            └───┼── Chủ nhân lấy LIFO (`pop_back`)  │
-  │  (FIFO)  │                │                 │                 │
-  └──────────┼────────────────┘                 │                 │
-             └────── cắp `[1, 2, 3]` sang ──────┘                 │
+  │  Thief   │  Chủ nhân  │   │       │         │                 │
+  │  cắp 1/2 │  lấy LIFO  │   │       │         │                 │
+  │  (FIFO)  │ (`pop_back`)   │       │         │                 │
+  └──────────┼────────────────┘       └─────────┼─────────────────┘
+             └────── cắp `[1, 2, 3]` sang ──────┘
              (cài đặt ở `step_worker`: đẩy 2..3 vào local, chạy 1 ngay!)
 ```
 

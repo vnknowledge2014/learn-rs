@@ -31,42 +31,42 @@ Mục tiêu học tập:
 Nếu muốn ghi nhớ toàn bộ cơ chế vi kiến trúc CPU mà không cần học thuộc hàng trăm trang tài liệu phần cứng Intel/ARM, hãy hình dung CPU là một **nhà xưởng chế tác dữ liệu siêu tốc**, nơi mỗi tầng kỹ thuật trong `ch80` tương ứng với một tình huống vật lý cụ thể ngoài đời thực:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│        HÌNH TƯỢNG ĐỜI SỐNG: 5 CƠ CHẾ HIỆU NĂNG CPU BÊN TRONG MỘT NHÀ XƯỞNG SIÊU TỐC           │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                               │
-│  [1] PHÂN CẤP BỘ NHỚ = TỪ BÀN TAY TỚI THƯ VIỆN THÀNH PHỐ (TỈ LỆ L1 : RAM = 1 : 75)            │
-│      • Thanh ghi (1 chu kỳ)   : Đồ nghề cầm sẵn trên hai bàn tay (~vài trăm byte).            │
-│      • Cache L1 (4 chu kỳ)    : Mặt bàn làm việc ngay trước ngực (32 KB).                     │
-│      • Cache L2 (12 chu kỳ)   : Kệ sách sau lưng chỉ cần xoay ghế (256 KB).                   │
-│      • Cache L3 (40 chu kỳ)   : Tủ hồ sơ chung ở phòng bên cạnh (16 MB).                      │
-│      • RAM (300 chu kỳ)       : Đi bộ ra THƯ VIỆN THÀNH PHỐ (32 GB) — chậm gấp 75 lần L1!     │
-│      • SSD NVMe (200.000 ck)  : Gửi thư yêu cầu tới kho ngoại ô.                              │
-│                                                                                               │
-│  [2] DÒNG CACHE 64 BYTE = MỘT VỈ TRỨNG 8 QUẢ (f64) & BÃI ĐỖ XE CHIA KHU (SET-ASSOCIATIVE)     │
-│      • Không bao giờ được mua lẻ 1 quả trứng (8 byte): mỗi lần đi RAM, phải xách cả VỈ 8 QUẢ! │
-│      • Duyệt theo HÀNG: ăn hết 8 quả trong vỉ rồi mới đi xách vỉ mới → 1 lần trượt / 8 ô.    │
-│      • Duyệt theo CỘT : bóc ĐÚNG 1 quả rồi ném 7 quả còn lại (phí 87,5%) → trượt MỖI ô!       │
-│      • Xung đột tập hợp: Bãi xe có 64 khu, mỗi khu chỉ có 8 chỗ. Nếu mọi xe đều mang biển số  │
-│        chia hết cho 64 (bước nhảy lũy thừa 2), TẤT CẢ dồn vào Khu 0 rồi đá nhau ra ngoài dù   │
-│        63 khu còn lại vẫn bỏ trống hoàn toàn! Giải pháp: đệm +1 ô để đổi bước nhảy!           │
-│                                                                                               │
-│  [3] DỰ ĐOÁN RẼ NHÁNH = TRẠM THU PHÍ CÓ CỜ HIỆU 2-BIT VS CẦU VƯỢT KHÔNG RẼ NHÁNH              │
-│      • Mảng ĐÃ SẮP XẾP: 50.000 xe rẽ trái liên tiếp, rồi 50.000 xe rẽ phải → đoán đúng ~99,9%.│
-│      • Mảng NGẪU NHIÊN: trái-phải-phải-trái hỗn loạn → đoán đúng 50%, cứ 2 xe thì 1 xe phải   │
-│        phanh gấp và lùi lại dọn sạch cả dây chuyền 18 trạm (`MISPREDICT_PENALTY = 18`).       │
-│      • Mã KHÔNG RẼ NHÁNH: xây cầu vượt nối thẳng bằng số học — không có trạm gác để đoán sai! │
-│                                                                                               │
-│  [4] ILP (SONG SONG MỨC LỆNH) = 1 ĐẦU BẾP KHUẤY 1 NỒI VS 4 ĐẦU BẾP KHUẤY 4 NỒI ĐỘC LẬP        │
-│      • 1 biến tích lũy `s += a[i]`: có thuê 4 đầu bếp cũng phải đứng xếp hàng vì người sau    │
-│        chờ người trước khuấy xong mới bỏ tiếp gia vị → thông lượng kẹt ở 1 chuỗi phụ thuộc.   │
-│      • 4 biến tích lũy `s0..s3`: 4 đầu bếp khuấy song song 4 nồi nhỏ rồi đổ chung ở bước cuối.│
-│                                                                                               │
-│  [5] SIMD & PHẦN DƯ = XE BUÝT 8 CHỖ NGỒI (AVX2/AVX-512) VS TAXI CHỞ KHÁCH LẺ                  │
-│      • Chở 1.024 người bằng xe buýt 8 chỗ → đúng 128 chuyến đầy, tăng tốc gần 8,00×.          │
-│      • Chở 1.001 người → 125 chuyến xe buýt + 1 chuyến taxi chở 1 người lẻ (phần dư).         │
-│      • Chở đúng 7 người → xe buýt 8 chỗ không chạy nổi đủ tải, cả 7 người đi lẻ → tăng tốc 1×!│
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│        HÌNH TƯỢNG ĐỜI SỐNG: 5 CƠ CHẾ HIỆU NĂNG CPU BÊN TRONG MỘT NHÀ XƯỞNG SIÊU TỐC            │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                                │
+│  [1] PHÂN CẤP BỘ NHỚ = TỪ BÀN TAY TỚI THƯ VIỆN THÀNH PHỐ (TỈ LỆ L1 : RAM = 1 : 75)             │
+│      • Thanh ghi (1 chu kỳ)   : Đồ nghề cầm sẵn trên hai bàn tay (~vài trăm byte).             │
+│      • Cache L1 (4 chu kỳ)    : Mặt bàn làm việc ngay trước ngực (32 KB).                      │
+│      • Cache L2 (12 chu kỳ)   : Kệ sách sau lưng chỉ cần xoay ghế (256 KB).                    │
+│      • Cache L3 (40 chu kỳ)   : Tủ hồ sơ chung ở phòng bên cạnh (16 MB).                       │
+│      • RAM (300 chu kỳ)       : Đi bộ ra THƯ VIỆN THÀNH PHỐ (32 GB) — chậm gấp 75 lần L1!      │
+│      • SSD NVMe (200.000 ck)  : Gửi thư yêu cầu tới kho ngoại ô.                               │
+│                                                                                                │
+│  [2] DÒNG CACHE 64 BYTE = MỘT VỈ TRỨNG 8 QUẢ (f64) & BÃI ĐỖ XE CHIA KHU (SET-ASSOCIATIVE)      │
+│      • Không bao giờ được mua lẻ 1 quả trứng (8 byte): mỗi lần đi RAM, phải xách cả VỈ 8 QUẢ!  │
+│      • Duyệt theo HÀNG: ăn hết 8 quả trong vỉ rồi mới đi xách vỉ mới → 1 lần trượt / 8 ô.      │
+│      • Duyệt theo CỘT : bóc ĐÚNG 1 quả rồi ném 7 quả còn lại (phí 87,5%) → trượt MỖI ô!        │
+│      • Xung đột tập hợp: Bãi xe có 64 khu, mỗi khu chỉ có 8 chỗ. Nếu mọi xe đều mang biển số   │
+│        chia hết cho 64 (bước nhảy lũy thừa 2), TẤT CẢ dồn vào Khu 0 rồi đá nhau ra ngoài dù    │
+│        63 khu còn lại vẫn bỏ trống hoàn toàn! Giải pháp: đệm +1 ô để đổi bước nhảy!            │
+│                                                                                                │
+│  [3] DỰ ĐOÁN RẼ NHÁNH = TRẠM THU PHÍ CÓ CỜ HIỆU 2-BIT VS CẦU VƯỢT KHÔNG RẼ NHÁNH               │
+│      • Mảng ĐÃ SẮP XẾP: 50.000 xe rẽ trái liên tiếp, rồi 50.000 xe rẽ phải → đoán đúng ~99,9%. │
+│      • Mảng NGẪU NHIÊN: trái-phải-phải-trái hỗn loạn → đoán đúng 50%, cứ 2 xe thì 1 xe phải    │
+│        phanh gấp và lùi lại dọn sạch cả dây chuyền 18 trạm (`MISPREDICT_PENALTY = 18`).        │
+│      • Mã KHÔNG RẼ NHÁNH: xây cầu vượt nối thẳng bằng số học — không có trạm gác để đoán sai!  │
+│                                                                                                │
+│  [4] ILP (SONG SONG MỨC LỆNH) = 1 ĐẦU BẾP KHUẤY 1 NỒI VS 4 ĐẦU BẾP KHUẤY 4 NỒI ĐỘC LẬP         │
+│      • 1 biến tích lũy `s += a[i]`: có thuê 4 đầu bếp cũng phải đứng xếp hàng vì người sau     │
+│        chờ người trước khuấy xong mới bỏ tiếp gia vị → thông lượng kẹt ở 1 chuỗi phụ thuộc.    │
+│      • 4 biến tích lũy `s0..s3`: 4 đầu bếp khuấy song song 4 nồi nhỏ rồi đổ chung ở bước cuối. │
+│                                                                                                │
+│  [5] SIMD & PHẦN DƯ = XE BUÝT 8 CHỖ NGỒI (AVX2/AVX-512) VS TAXI CHỞ KHÁCH LẺ                   │
+│      • Chở 1.024 người bằng xe buýt 8 chỗ → đúng 128 chuyến đầy, tăng tốc gần 8,00×.           │
+│      • Chở 1.001 người → 125 chuyến xe buýt + 1 chuyến taxi chở 1 người lẻ (phần dư).          │
+│      • Chở đúng 7 người → xe buýt 8 chỗ không chạy nổi đủ tải, cả 7 người đi lẻ → tăng tốc 1×! │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Năm hình ảnh trên hé lộ một sự thật then chốt: **tối ưu CPU sâu không phải là viết những dòng Rust kỳ quặc khó đọc, mà là thiết kế luồng dữ liệu khớp với vật lý phần cứng**. Khi bạn chọn `Vec<T>` thay vì danh sách liên kết, duyệt theo hàng thay vì cột, đệm thêm một phần tử để né bước nhảy lũy thừa 2, tách 4 biến tích lũy cho vòng lặp cộng, hoặc dùng lát cắt `.chunks_exact(8)` + `.remainder()`, bạn đang tự tay dọn sạch những vật cản vô hình để cả bộ nạp trước phần cứng (*hardware prefetcher*), bộ dự đoán nhánh, bộ thực thi ngoài thứ tự và đơn vị vector SIMD cùng chạy ở công suất tối đa.
@@ -202,10 +202,10 @@ MÁY TRẠNG THÁI BỘ ĐẾM BÃO HÒA 2-BIT (`BranchPredictor`) & ĐƯỜNG �
         (actual = false)              (actual = false)              (actual = false)
       ┌──────────────────┐          ┌──────────────────┐          ┌──────────────────┐
       ▼                  │          ▼                  │          ▼                  │
-  ┌────────┐          ┌──┴─────┐          ┌────────┐          ┌──┴─────┐
-  │ 0: Chắc│          │1: Có lẽ│          │2: Có lẽ│          │ 3: Chắc│
-  │ KHÔNG  │          │ KHÔNG  │          │  CÓ    │          │  CÓ    │
-  └────────┘          └────────┘          └────────┘          └────────┘
+  ┌────────┐          ┌──┴─────┐          ┌────────┐          ┌────┴────┐
+  │ 0: Chắc│          │1: Có lẽ│          │2: Có lẽ│          │ 3: Chắc │
+  │ KHÔNG  │          │ KHÔNG  │          │  CÓ    │          │  CÓ     │
+  └────────┘          └────────┘          └────────┘          └─────────┘
       ▲    │          ▲        │          ▲        │          ▲        │
       └────┘          └────────┴──────────┘        └──────────┴────────┘
    (actual=false)       (actual = true)     (actual = true)     (actual = true)

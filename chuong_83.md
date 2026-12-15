@@ -38,7 +38,7 @@ Trước khi đi sâu vào các phương trình vi phân ngẫu nhiên, đa th�
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  1. QUYỀN CHỌN = VÉ ĐẶT CHỖ CÓ THỂ KHÔNG DÙNG (BẤT ĐỐI XỨNG LÃI/LỖ)         │
+│  1. QUYỀN CHỌN = VÉ ĐẶT CHỖ CÓ THỂ KHÔNG DÙNG (BẤT ĐỐI XỨNG LÃI/LỖ)          │
 │                                                                              │
 │   Ví dụ: Quyền MUA ở giá thực hiện K = 100, trả phí quyền chọn 5 đơn vị:     │
 │                                                                              │
@@ -47,19 +47,19 @@ Trước khi đi sâu vào các phương trình vi phân ngẫu nhiên, đa th�
 │        │            ╱   ← Lãi KHÔNG GIỚI HẠN khi S vượt qua 105              │
 │      0 ├──────────┬───────                                                   │
 │        │         ╱ 105 (điểm hòa vốn = K + phí)                              │
-│     −5 │────────╱     ← Lỗ TỐI ĐA ĐƯỢC KHÓA CỨNG = phí đã trả (−5)          │
+│     −5 │────────╱     ← Lỗ TỐI ĐA ĐƯỢC KHÓA CỨNG = phí đã trả (−5)           │
 │        └────────┴───────────► giá tài sản cơ sở (S)                          │
 │                100 (giá thực hiện K)                                         │
 │                                                                              │
 │   Nếu S < 100 lúc đáo hạn: bạn XÉ BỎ VÉ, chỉ mất phí 5. Nếu S = 130:         │
 │   bạn dùng vé mua ở 100 rồi bán ngay 130 → lãi ròng 30 − 5 = +25.            │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│  2. GREEKS = 5 ĐỒNG HỒ CẢM BIẾN TRÊN BẢNG LÁI QUẢN TRỊ RỦI RO               │
+│  2. GREEKS = 5 ĐỒNG HỒ CẢM BIẾN TRÊN BẢNG LÁI QUẢN TRỊ RỦI RO                │
 │                                                                              │
 │   • Delta  Δ  = Đồng hồ tốc độ: giá quyền đổi bao nhiêu khi S tăng 1?        │
 │                 (Call: 0 → +1; Put: −1 → 0; ngang tiền Δ_Call ≈ +0,5)        │
 │   • Gamma  Γ  = Đồng hồ gia tốc / độ cong: Delta nhảy nhanh tới mức nào?     │
-│                 (Đạt đỉnh khi ngang tiền & sắp đáo hạn — nguy hiểm nhất!)     │
+│                 (Đạt đỉnh khi ngang tiền & sắp đáo hạn — nguy hiểm nhất!)    │
 │   • Vega   ν  = Cảm biến áp suất biến động: giá quyền đổi khi σ tăng 1%?     │
 │   • Theta  Θ  = Đồng hồ cát mài mòn: giá mất bao nhiêu mỗi NGÀY trôi qua?    │
 │   • Rho    ρ  = Cảm biến lãi suất: giá đổi bao nhiêu khi r tăng 1%?          │
@@ -77,7 +77,7 @@ Trước khi đi sâu vào các phương trình vi phân ngẫu nhiên, đa th�
 │   Vì giá trị thời gian tỷ lệ với √T, đạo hàm theo thời gian tỷ lệ −1/(2√T):  │
 │   càng gần đáo hạn, người MUA mất giá càng nhanh, người BÁN thu tiền càng lẹ │
 ├──────────────────────────────────────────────────────────────────────────────┤
-│  4. ⚠ NGHỊCH LÝ QUYỀN BÁN CHÂU ÂU SÂU TRONG TIỀN: RẺ HƠN GIÁ TRỊ NỘI TẠI!   │
+│  4. [!] NGHỊCH LÝ QUYỀN BÁN CHÂU ÂU SÂU TRONG TIỀN: RẺ HƠN GIÁ TRỊ NỘI TẠI!  │
 │                                                                              │
 │    S = 50, K = 100, r = 5%/năm, T = 2 năm, σ = 15%                           │
 │    • Giá trị NỘI TẠI nếu thực thi ngay hôm nay  = 100 − 50 = 50,00           │

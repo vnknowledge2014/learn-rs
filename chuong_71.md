@@ -34,9 +34,9 @@ Trước khi viết từng phép dịch bit hay tính bất đẳng thức quoru
 │                                                                                               │
 │  [1] KHOẢNG CÁCH XOR = "KHÁC NHAU TỪ CHỮ SỐ ĐẦU TIÊN NÀO TRONG MÃ BƯU CHÍNH?"                 │
 │      • Nút A = 1011 0110   vs   Nút B = 1011 0010                                             │
-│      • A ⊕ B = 0000 0100   → Khớp trọn 5 bit đầu, chỉ lệch ở bit thứ 2 (từ phải sang)!       │
-│      • Không phải khoảng cách địa lý: A ở Hà Nội và B ở Tokyo vẫn là "hàng xóm sát vách"     │
-│        nếu mã định danh của chúng chia sẻ tiền tố nhị phân dài; mỗi lượt hỏi cắt ĐÔI cây!    │
+│      • A ⊕ B = 0000 0100   → Khớp trọn 5 bit đầu, chỉ lệch ở bit thứ 2 (từ phải sang)!        │
+│      • Không phải khoảng cách địa lý: A ở Hà Nội và B ở Tokyo vẫn là "hàng xóm sát vách"      │
+│        nếu mã định danh của chúng chia sẻ tiền tố nhị phân dài; mỗi lượt hỏi cắt ĐÔI cây!     │
 │                                                                                               │
 │  [2] BẢNG ĐỊNH TUYẾN K-BUCKET = "TÔI QUEN NHIỀU NGƯỜI CÙNG PHƯỜNG, ÍT NGƯỜI NGOÀI CHÂU LỤC"   │
 │      ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
@@ -46,19 +46,19 @@ Trước khi viết từng phép dịch bit hay tính bất đẳng thức quoru
 │      │  Thùng 1  (chỉ 2 ID cạnh nhà)                  : nhớ tối đa K người                  │ │
 │      │  Thùng 0  (đúng 1 ID đối diện)                 : nhớ tối đa 1 người  ← Gần, nhớ dày  │ │
 │      └──────────────────────────────────────────────────────────────────────────────────────┘ │
-│      • Chống mạo danh: ai quen LÂU NĂM được giữ lại ở đầu danh sách; người lạ mới gõ cửa    │
+│      • Chống mạo danh: ai quen LÂU NĂM được giữ lại ở đầu danh sách; người lạ mới gõ cửa      │
 │        khi bàn đã đủ K ghế sẽ bị từ chối (trừ khi người cũ không còn phản hồi khi ping).      │
 │                                                                                               │
 │  [3] GOSSIP = TIN ĐỒN TRONG LÀNG CÓ SỔ NHẬT KÝ CHỐNG KỂ LẠI                                   │
 │      • Vòng 0:  ● (1 người biết)                                                              │
 │      • Vòng 1:  ● ──► ● ● ● (kể cho fanout = 3 hàng xóm → 4 người biết)                       │
-│      • Vòng 2:  Mỗi người mới kể tiếp cho 3 người khác → tăng theo cấp số nhân O(log N)!     │
-│      • Quy tắc vàng: mỗi người ghi vào sổ `seen` — ai nghe tin LẦN HAI lập tức im lặng,      │
+│      • Vòng 2:  Mỗi người mới kể tiếp cho 3 người khác → tăng theo cấp số nhân O(log N)!      │
+│      • Quy tắc vàng: mỗi người ghi vào sổ `seen` — ai nghe tin LẦN HAI lập tức im lặng,       │
 │        không kể tiếp nữa. Nhờ vậy tin đồn không bao giờ biến thành tiếng vọng vô tận.         │
 │                                                                                               │
 │  [4] BYZANTINE = HỘI ĐỒNG CHUNG CÓ KẺ HAI LÒNG (KẺ ĐƯA THƯ NÓI HAI LỜI)                       │
 │      • CFT (Raft): tướng chỉ có thể ngủ gật (Silent) → quá bán 3/5 đủ quyết định.             │
-│      • BFT: tướng có thể nói X với nhóm trái và nói Y với nhóm phải (Equivocating)!          │
+│      • BFT: tướng có thể nói X với nhóm trái và nói Y với nhóm phải (Equivocating)!           │
 │      • Nếu hội đồng có n = 5 tướng, f = 1 kẻ gian:                                            │
 │        - Quorum q = 3: Nhóm {A,B,E} và {C,D,E} chỉ trùng đúng 1 người là E — đúng kẻ phản bội!│
 │        - Quorum q = 4: Nhóm {A,B,C,E} và {A,B,D,E} trùng 3 người → ít nhất 2 người trung thực!│
@@ -103,13 +103,13 @@ SƠ ĐỒ BỘ NHỚ & DIỄN BIẾN HÀNG ĐỢI `RoutingTable::insert` (`K = 4
 ───────────────────────────────────────────────────────────────────────────────────────────────
 
   STACK (khung hàm caller)                   HEAP (cấp phát bởi Vec & VecDeque)
-  ┌─────────────────────────┐                ┌──────────────────────────────────────────┐
-  │ table: RoutingTable     │                │ buckets: [VecDeque; 64]                  │
-  │  • own_id: 0u64 (8 B)   │                │  ...                                     │
+  ┌─────────────────────────┐                ┌───────────────────────────────────────────┐
+  │ table: RoutingTable     │                │ buckets: [VecDeque; 64]                   │
+  │  • own_id: 0u64 (8 B)   │                │  ...                                      │
   │  • buckets: Vec         │───────────────►│  buckets[3] (khoảng cách d ∈ [8, 16)):    │
-  │    ptr | len=64 | cap=64│                │   [front]  8 ─► 9 ─► 10 ─► 11  [back]    │
-  └─────────────────────────┘                │            ▲ cũ nhất       ▲ mới liên lạc│
-                                             └──────────────────────────────────────────┘
+  │    ptr | len=64 | cap=64│                │   [front]  8 ─► 9 ─► 10 ─► 11  [back]     │
+  └─────────────────────────┘                │            ▲ cũ nhất       ▲ mới liên lạc │
+                                             └───────────────────────────────────────────┘
 
   TRƯỜNG HỢP A — Nút đã biết (insert(NodeId(8))):
     1. `leading_bit_diff(8)` = 3 (vì `0 ^ 8 = 0b1000`, bit cao nhất ở vị trí 3).

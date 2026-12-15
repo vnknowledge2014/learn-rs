@@ -30,11 +30,11 @@ Mục tiêu học tập của chương này:
 ├──────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                      │
 │ [1. DANH SÁCH LIÊN KẾT: CHUỖI PHONG BÌ TRUY TÌM KHO BÁU]                             │
-│   ┌───────────────┐      ┌───────────────┐      ┌───────────────┐      ┌──────────┐  │
-│   │ Phong bì #1   │      │ Phong bì #2   │      │ Phong bì #3   │      │   None   │  │
-│   │ Dữ liệu: 10   │────► │ Dữ liệu: 20   │────► │ Dữ liệu: 30   │────► │ (Kết thúc│  │
-│   │ "Tới cầu thang│      │ "Tới ghế đá"  │      │ "Hết đường"   │      │  chuỗi)  │  │
-│   └───────────────┘      └───────────────┘      └───────────────┘      └──────────┘  │
+│   ┌───────────────┐      ┌───────────────┐      ┌───────────────┐      ┌───────────┐ │
+│   │ Phong bì #1   │      │ Phong bì #2   │      │ Phong bì #3   │      │   None    │ │
+│   │ Dữ liệu: 10   │────► │ Dữ liệu: 20   │────► │ Dữ liệu: 30   │────► │ (Kết thúc │ │
+│   │ "Tới cầu thang│      │ "Tới ghế đá"  │      │ "Hết đường"   │      │  chuỗi)   │ │
+│   └───────────────┘      └───────────────┘      └───────────────┘      └───────────┘ │
 │   · Thêm đầu chuỗi: chỉ cần viết Phong bì #0 trỏ tới Phong bì #1 (không dời các tờ). │
 │   · Tìm tờ thứ 100: bắt buộc đọc lần lượt từ tờ #1 qua 99 tờ phía trước -> O(N).     │
 │                                                                                      │
@@ -42,7 +42,7 @@ Mục tiêu học tập của chương này:
 │                                                                                      │
 │   · Box<T>      : Hộp két sắt ĐỘC QUYỀN — chỉ 1 người giữ chìa; mất người -> hủy két.│
 │   · Rc<T>       : Căn hộ ĐỒNG SỞ HỮU — gắn cảm biến đếm số chìa khóa chính (`strong`)│
-│                   đang lưu hành; chỉ dọn dẹp phòng khi người cuối trả chìa (= 0).   │
+│                   đang lưu hành; chỉ dọn dẹp phòng khi người cuối trả chìa (= 0).    │
 │   · Weak<T>     : Thẻ khách tham quan (`weak`) — gõ cửa xem nhà còn người ở không;   │
 │                   không tính vào số chủ nhà -> KHÔNG BAO GIỜ giữ căn hộ kẹt mãi mãi! │
 │   · RefCell<T>  : Bác bảo vệ trực cửa lúc chạy — kiểm thẻ: nhiều người vào ĐỌC chung │
@@ -101,15 +101,15 @@ BỐ CỤC VẬT LÝ TRONG RAM: `BrokenNode` VS `Option<Box<Node<i32>>>` (KIẾN
 
 [B] BỌC GIÁN TIẾP BẰNG `Box<T>` + TỐI ƯU HÓA KHE TRỐNG (NICHE OPTIMIZATION):
     Stack (`list: LinkedList<i32>`):             Heap (Cấp phát động từng nút rời):
-    ┌──────────────────┬──────────────┐          ┌───────────────┬──────────────────┐
+    ┌──────────────────┬──────────────┐          ┌──────────────────────────────────┐
     │ head (8 bytes)   │ length (8 B) │ ───────► │ value: 30 (4B)│ next: 0x7f..a080 │
     │ = 0x7f..a040     │ = 2          │          │ + 4B padding  │ (8 bytes)        │
     └──────────────────┴──────────────┘          └───────────────┴─────────┬────────┘
                                                                            │
-                                                 ┌─────────────────────────▼────────┐
-                                                 │ value: 10 (4B)│ next: 0x00..0000 │
-                                                 │ + 4B padding  │ (= Option::None!)│
-                                                 └──────────────────────────────────┘
+                                                 ┌─────────────────▼─────────────────┐
+                                                 │ value: 10 (4B)│ next: 0x00..0000  │
+                                                 │ + 4B padding  │ (= Option::None!) │
+                                                 └───────────────────────────────────┘
 
     ĐẶC ĐIỂM MẪU BIT (NICHE OPTIMIZATION):
     · `Box<T>` bên trong bọc `NonNull<T>`: địa chỉ `0x0000_0000_0000_0000` (NULL) BẤT HỢP PHÁP.
@@ -323,15 +323,15 @@ MÁY TRẠNG THÁI `RefCell<T>` & ĐỒ THỊ `DoublyLinkedList<T>` (`Rc<RefCell
                │                             └───────────────────────────┘
                │ borrow_mut() / drop(RefMut)
                ▼
-    ┌──────────────────────────────────────┐
-    │ ExclusiveWrite (borrow = -1)         │ (Đúng 1 tác giả độc quyền)
-    │ · Cấm MỌI `borrow()` lẫn `borrow_mut()` khác cùng lúc -> trả `Err` / `panic!`
-    └──────────────────────────────────────┘
+    ┌──────────────────────────────────────────────────────────────────────────────────┐
+    │ ExclusiveWrite (borrow = -1)         (Đúng 1 tác giả độc quyền)                  │
+    │ · Cấm MỌI `borrow()` lẫn `borrow_mut()` khác cùng lúc -> trả `Err` / `panic!`    │
+    └──────────────────────────────────────────────────────────────────────────────────┘
 
 [B] DANH SÁCH LIÊN KẾT ĐÔI `DoublyLinkedList<T>` (MỌI LIÊN KẾT ĐỀU HỢP PHÁP TRONG SAFE RUST):
 
     Stack (`DoublyLinkedList`):
-    ┌──────────────┬──────────────┬────────────┐
+    ┌──────────────┐              ┌────────────┐
     │ head: Some ──┼──┐           │ tail: Some ┼───┐
     └──────────────┘  │           └────────────┘   │
                       ▼                            ▼
@@ -339,7 +339,7 @@ MÁY TRẠNG THÁI `RefCell<T>` & ĐỒ THỊ `DoublyLinkedList<T>` (`Rc<RefCell
             │ DNode A          │        │ DNode B          │
             │ strong=1, weak=1 │        │ strong=2, weak=0 │  (1 từ A.next + 1 từ tail)
             │ next: Some(Rc B) ┼──────► │ next: None       │
-            │ prev: None       │ ◄─Weak─┼─ prev: Some(Wk A)│
+            │ prev: None       │ ◄─Weak─│ prev: Some(Wk A) │
             └──────────────────┘        └──────────────────┘
 
     ĐIỂM MẤU CHỐT KHI `pop_front` / `pop_back` ĐỂ `Rc::try_unwrap` THÀNH CÔNG:

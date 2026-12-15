@@ -30,30 +30,30 @@ Mục tiêu học tập:
 ├───────────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                               │
 │  [1] WARP = TIỂU ĐỘI 32 NGƯỜI DIỄU HÀNH ĐỒNG BỘ (SIMT LOCKSTEP & PHÂN KỲ WARP)                │
-│      • Cả 32 người BẮT BUỘC bước theo CÙNG MỘT NHỊP CÒI chỉ huy ở cùng một thời điểm.        │
-│      • Nếu gặp ngã rẽ: 16 người số chẵn rẽ trái, 16 người số lẻ rẽ phải:                     │
+│      • Cả 32 người BẮT BUỘC bước theo CÙNG MỘT NHỊP CÒI chỉ huy ở cùng một thời điểm.         │
+│      • Nếu gặp ngã rẽ: 16 người số chẵn rẽ trái, 16 người số lẻ rẽ phải:                      │
 │        → Lượt 1: 16 người rẽ trái đi, 16 người rẽ phải ĐỨNG CHỜ (đeo mặt nạ tắt hoạt động).   │
-│        → Lượt 2: 16 người rẽ phải đi, 16 người rẽ trái ĐỨNG CHỜ.                             │
-│        → Tốn GẤP ĐÔI thời gian (`slowdown = 2.0x`), hiệu suất toàn tiểu đội tụt còn 50%!     │
+│        → Lượt 2: 16 người rẽ phải đi, 16 người rẽ trái ĐỨNG CHỜ.                              │
+│        → Tốn GẤP ĐÔI thời gian (`slowdown = 2.0x`), hiệu suất toàn tiểu đội tụt còn 50%!      │
 │      • Cách sửa: Xếp cả Tiểu đội 0 (32 người đầu) rẽ trái, cả Tiểu đội 1 rẽ phải!             │
-│        → Tỉ lệ hai nhánh vẫn 50/50, NHƯNG KHÔNG AI ĐỨNG CHỜ (`slowdown = 1.0x`)!             │
+│        → Tỉ lệ hai nhánh vẫn 50/50, NHƯNG KHÔNG AI ĐỨNG CHỜ (`slowdown = 1.0x`)!              │
 │                                                                                               │
-│  [2] GỘP TRUY CẬP = 32 NGƯỜI CÙNG NHẶT HÀNG TRÊN MỘT THÙNG HÀNG 128 BYTE (COALESCING)        │
+│  [2] GỘP TRUY CẬP = 32 NGƯỜI CÙNG NHẶT HÀNG TRÊN MỘT THÙNG HÀNG 128 BYTE (COALESCING)         │
 │      • Xe nâng kho (Global VRAM) mỗi chuyến chỉ chở đúng từng thùng 128 byte (= 32 số f32).   │
 │      • GỘP ĐƯỢC (SoA, stride = 1): người i lấy đúng ngăn thứ i → [0][1][2]...[31]             │
 │        → Xe nâng chỉ chạy ĐÚNG 1 CHUYẾN chở trọn 128 byte có ích (hiệu suất 100%).            │
 │      • KHÔNG GỘP (AoS, stride = 32): người i lấy ngăn i×32 → [0].....[32].....[64]...         │
 │        → 32 ngăn nằm ở 32 thùng khác nhau → Xe nâng phải chạy 32 CHUYẾN cho cùng 128 byte!    │
 │                                                                                               │
-│  [3] BỜ NGÂN HÀNG = 32 QUẦY THANH TOÁN TÁCH BIỆT TRONG BỘ NHỚ CHIA SẺ (BANK CONFLICTS)       │
+│  [3] BỜ NGÂN HÀNG = 32 QUẦY THANH TOÁN TÁCH BIỆT TRONG BỘ NHỚ CHIA SẺ (BANK CONFLICTS)        │
 │      • Trong xưởng có 32 quầy thu ngân song song (`Bank 0` .. `Bank 31`).                     │
 │      • Lát `tile[32][32]` đọc theo cột (`i * 32`): cả 32 người cùng ùa vào QUẦY SỐ 0!         │
 │        → Xếp hàng 32 lượt nối đuôi nhau (`conflict_degree = 32`) — chậm gấp 32 lần!           │
 │      • MẸO ĐỆM `+1` (`tile[32][33]`): thêm 1 ô trống vô hình ở cuối mỗi hàng.                 │
 │        → Người 0 → ô 0 (Quầy 0), Người 1 → ô 33 (Quầy 1), ..., Người 31 → ô 1023 (Quầy 31)!   │
-│        → Cả 32 người thanh toán CÙNG MỘT LÚC. Tốn thêm 1/32 diện tích để nhanh gấp 32 lần!   │
+│        → Cả 32 người thanh toán CÙNG MỘT LÚC. Tốn thêm 1/32 diện tích để nhanh gấp 32 lần!    │
 │                                                                                               │
-│  [4] RÚT GỌN CÂY & CHIA LÁT & CHIẾM DỤNG = LOẠI TRỰC TIẾP · BÀN BẾP · LUÂN PHIÊN TỔ ĐỘI      │
+│  [4] RÚT GỌN CÂY & CHIA LÁT & CHIẾM DỤNG = LOẠI TRỰC TIẾP · BÀN BẾP · LUÂN PHIÊN TỔ ĐỘI       │
 │      • Cộng 1 triệu số: CPU làm từng bước mất 1.000.000 nhịp; GPU tổ chức giải đấu loại trực  │
 │        tiếp theo cây nhị phân hoàn tất trong đúng log2(1.048.576) = 20 vòng!                  │
 │      • Chia lát GEMM: Thay vì chạy ra kho tổng (VRAM) lấy từng hạt gạo cho mỗi phép nhân, cả  │
@@ -107,10 +107,10 @@ AQUASCOPE / EXECUTION TRACE: PHÂN CẤP GRID → BLOCK → WARP & BẪY `thread
       │ Warp 0: [Lane 00 .. Lane 31]   │ Warp 1: [Lane 32 .. Lane 63]   │ Warp 2: [64 .. 95]     │
       │ (32/32 luồng có việc)          │ (32/32 luồng có việc)          │ (32/32 luồng có việc)  │
       └────────────────────────────────┴────────────────────────────────┴────────────────────────┘
-      ┌────────────────────┬─────────────────────────────────────────────────────────────────────┐
-      │ Warp 3: [96 .. 99] │ [X X X X X X X X X X X X X X X X X X X X X X X X X X X X] (28 làn X)│
-      │ (CHỈ 4 làn sống!)  │ ◄─ Tốn đủ 1 slot warp trên SM nhưng 28 làn chết vĩnh viễn!         │
-      └────────────────────┴─────────────────────────────────────────────────────────────────────┘
+      ┌────────────────────┬──────────────────────────────────────────────────────────────────────┐
+      │ Warp 3: [96 .. 99] │ [X X X X X X X X X X X X X X X X X X X X X X X X X X X X] (28 làn X) │
+      │ (CHỈ 4 làn sống!)  │ ◄─ Tốn đủ 1 slot warp trên SM nhưng 28 làn chết vĩnh viễn!           │
+      └────────────────────┴──────────────────────────────────────────────────────────────────────┘
   ► Quy tắc sắt: `threads_per_block` LUÔN phải là bội số của `32` (thường dùng `128`, `256` hoặc `512`).
 ```
 

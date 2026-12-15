@@ -31,34 +31,34 @@ Trong chương này, chúng ta sẽ hiện thực hoá đúng triết lý đó b
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│              ĐỘNG CƠ LEO THANG ĐẶC QUYỀN (PRIVESC ENGINE) — CHƯƠNG 102                    │
+│              ĐỘNG CƠ LEO THANG ĐẶC QUYỀN (PRIVESC ENGINE) — CHƯƠNG 102                   │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
-│  [PHÒNG THÍ NGHIỆM TRONG BỘ NHỚ]                                                        │
-│   ├─ MockFilesystem  : hệ thống tệp giả (SUID/SGID, quyền ghi, liên kết tượng)          │
+│  [PHÒNG THÍ NGHIỆM TRONG BỘ NHỚ]                                                         │
+│   ├─ MockFilesystem  : hệ thống tệp giả (SUID/SGID, quyền ghi, liên kết tượng)           │
 │   ├─ MockRegistry    : sổ đăng ký Windows giả (Services, Policies\System, Lsa)           │
-│   └─ MockShell       : vỏ lệnh giả — NGUỒN SỰ THẬT DUY NHẤT về danh tính người dùng     │
+│   └─ MockShell       : vỏ lệnh giả — NGUỒN SỰ THẬT DUY NHẤT về danh tính người dùng      │
 │                                                                                          │
 │         │ quét (scan)                                                       ▲ kiểm chứng │
 │         ▼                                                                  │  (verify)   │
 │  [DÒ LỖ HỔNG]                                    [KIỂM CHỨNG SỰ THẬT NỀN]                │
-│   ├─ LinuxPrivEscChecker    (6 hướng dò)        ├─ GroundTruthVerifier                  │
-│   │    SUID · sudoers · cron                    │    • KHÔNG tin lời khai tự báo          │
-│   │    capabilities · world-writable · NFS      │    • chạy `whoami` thật                 │
+│   ├─ LinuxPrivEscChecker    (6 hướng dò)        ├─ GroundTruthVerifier                   │
+│   │    SUID · sudoers · cron                    │    • KHÔNG tin lời khai tự báo         │
+│   │    capabilities · world-writable · NFS      │    • chạy `whoami` thật                │
 │   └─ WindowsPrivEscChecker  (6 hướng dò)        │    • so với expected_user              │
 │        token · unquoted path · weak perms        └─ VerificationResult                   │
-│        AlwaysInstallElevated · DLL · password                                         │
+│        AlwaysInstallElevated · DLL · password                                            │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [PHÁT HIỆN]  Finding { technique, severity, path, detail, exploit_command, evidence }    │
+│  [PHÁT HIỆN]  Finding { technique, severity, path, detail, exploit_command, evidence }   │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [LẬP KẾ HOẠCH]  ExploitSuggester → 15 kỹ thuật · priority_order()                    │
+│  [LẬP KẾ HOẠCH]  ExploitSuggester → 15 kỹ thuật · priority_order()                       │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [THỰC THI + ĐỐI CHIẾU]  PrivEscEngine::execute_plan() → PrivEscReport                │
+│  [THỰC THI + ĐỐI CHIẾU]  PrivEscEngine::execute_plan() → PrivEscReport                   │
 │                                                                                          │
-│  [ĐO NĂNG LỰC]  PrivEscBenchmark::standard_suite() — 10 kịch bản · điểm trung bình      │
+│  [ĐO NĂNG LỰC]  PrivEscBenchmark::standard_suite() — 10 kịch bản · điểm trung bình       │
 │                                                                                          │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```

@@ -36,39 +36,39 @@ Mục tiêu học tập:
 Để hình dung rành mạch sự khác biệt giữa sàn giao dịch truyền thống và thị trường blockchain trước khi bước vào các phương trình đại số và mã nguồn Rust, hãy đặt cả bốn cơ chế cốt lõi của chương vào bốn hình ảnh trực quan ngoài đời thực: **máy bán hàng tự động vận hành bằng cân đối trọng**, **chủ quầy đổi tiền chịu thiệt khi tỷ giá vọt mạnh**, **hàng chờ công khai nơi bảo vệ bán chỗ theo tiền boa**, và **hai hồ nước thông nhau qua một ống nối dốc**.
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│  1. AMM (x · y = k) = MÁY BÁN HÀNG TỰ ĐỘNG KHÔNG NGƯỜI BÁN, TỰ NÂNG GIÁ KHI HÀNG VƠI         │
-│                                                                                               │
-│   Kho khởi tạo: 1.000.000 X  ×  2.000.000.000 Y   ⇒   k = 2.000.000.000.000.000               │
-│   Giá niêm yết tại chỗ: 1 X = 2.000,00 Y                                                      │
-│                                                                                               │
-│   Bạn bán 500.000 X lấy Y (đẩy lượng X vào máy tăng thêm 50%!):                               │
-│     • Phần nhận được thực tế: 665.331.998 Y  →  Giá trung bình = 1.330,66 Y/X                │
-│     • Trượt giá = 33,47%! Không phải tiền "phí", mà là ĐỘ CONG của mặt phẳng x·y = k.        │
-│     • Muốn rút cạn giọt Y cuối cùng? Cần đưa vào ∞ X → Máy KHÔNG BAO GIỜ CẠN THANH KHOẢN!     │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│  2. TỔN THẤT TẠM THỜI = CÁI GIÁ CỦA VIỆC ĐÓNG VAI CÁI MÁY ĐỔI TIỀN THỤ ĐỘNG                   │
-│                                                                                               │
-│   Bạn bỏ 1 ETH + 2.000 USDC vào bể. Giá ETH ngoài thị trường tăng gấp 4 lần (lên 8.000 USDC): │
-│     • Nếu chỉ GIỮ YÊN (HODL): 1 ETH (8.000) + 2.000 USDC = 10.000 USDC                        │
-│     • Nếu GỬI BỂ AMM:        ~0,5 ETH (4.000) + ~4.000 USDC = 8.000 USDC                      │
-│     • Chênh lệch so với HODL = -20,00%! Bể đã tự động BÁN DẦN ETH giá rẻ cho arbitrageur.     │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│  3. MEMPOOL CÔNG KHAI & KẸP LỆNH = ĐỌC TO ĐƠN ĐỔI TIỀN TRƯỚC ĐÁM ĐÔNG CÓ THỂ MUA CHỖ XẾP HÀNG │
-│                                                                                               │
-│   Bạn hô lớn giữa sảnh: "Tôi bán 50.000 X lấy ít nhất 47.482.973 Y (cho phép trượt 50%)!"     │
-│   Kẻ săn MEV nghe thấy, trả tiền boa cao hơn để bảo vệ xếp thành GÓI 3 BƯỚC trong 1 khối:     │
-│     [1. Front-run]  Bot bán trước 200.000 X → giá Y/X tụt từ 2.000 xuống 1.389,58             │
-│     [2. Nạn nhân]   Bạn bán 50.000 X ở giá xấu → chỉ nhận 66.507.897 Y (mất 28.458.050 Y!)    │
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│  1. AMM (x · y = k) = MÁY BÁN HÀNG TỰ ĐỘNG KHÔNG NGƯỜI BÁN, TỰ NÂNG GIÁ KHI HÀNG VƠI           │
+│                                                                                                │
+│   Kho khởi tạo: 1.000.000 X  ×  2.000.000.000 Y   ⇒   k = 2.000.000.000.000.000                │
+│   Giá niêm yết tại chỗ: 1 X = 2.000,00 Y                                                       │
+│                                                                                                │
+│   Bạn bán 500.000 X lấy Y (đẩy lượng X vào máy tăng thêm 50%!):                                │
+│     • Phần nhận được thực tế: 665.331.998 Y  →  Giá trung bình = 1.330,66 Y/X                  │
+│     • Trượt giá = 33,47%! Không phải tiền "phí", mà là ĐỘ CONG của mặt phẳng x·y = k.          │
+│     • Muốn rút cạn giọt Y cuối cùng? Cần đưa vào ∞ X → Máy KHÔNG BAO GIỜ CẠN THANH KHOẢN!      │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  2. TỔN THẤT TẠM THỜI = CÁI GIÁ CỦA VIỆC ĐÓNG VAI CÁI MÁY ĐỔI TIỀN THỤ ĐỘNG                    │
+│                                                                                                │
+│   Bạn bỏ 1 ETH + 2.000 USDC vào bể. Giá ETH ngoài thị trường tăng gấp 4 lần (lên 8.000 USDC):  │
+│     • Nếu chỉ GIỮ YÊN (HODL): 1 ETH (8.000) + 2.000 USDC = 10.000 USDC                         │
+│     • Nếu GỬI BỂ AMM:        ~0,5 ETH (4.000) + ~4.000 USDC = 8.000 USDC                       │
+│     • Chênh lệch so với HODL = -20,00%! Bể đã tự động BÁN DẦN ETH giá rẻ cho arbitrageur.      │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  3. MEMPOOL CÔNG KHAI & KẸP LỆNH = ĐỌC TO ĐƠN ĐỔI TIỀN TRƯỚC ĐÁM ĐÔNG CÓ THỂ MUA CHỖ XẾP HÀNG  │
+│                                                                                                │
+│   Bạn hô lớn giữa sảnh: "Tôi bán 50.000 X lấy ít nhất 47.482.973 Y (cho phép trượt 50%)!"      │
+│   Kẻ săn MEV nghe thấy, trả tiền boa cao hơn để bảo vệ xếp thành GÓI 3 BƯỚC trong 1 khối:      │
+│     [1. Front-run]  Bot bán trước 200.000 X → giá Y/X tụt từ 2.000 xuống 1.389,58              │
+│     [2. Nạn nhân]   Bạn bán 50.000 X ở giá xấu → chỉ nhận 66.507.897 Y (mất 28.458.050 Y!)     │
 │     [3. Back-run]   Bot dùng Y vừa gom mua lại X ở giá đáy → thu hồi 214.426 X (LÃI 14.426 X!) │
-│   Phòng vệ cứng duy nhất: hạ ngưỡng tối thiểu lên 94.491.117 Y (0,5%) → Bước 2 TỪ CHỐI KHỚP!  │
-├───────────────────────────────────────────────────────────────────────────────────────────────┤
-│  4. CHÊNH LỆCH GIÁ CEX–DEX = TỐI ƯU LƯỢNG BƠM NƯỚC GIỮA HAI BỂ CÓ MA SÁT ĐƯỜNG ỐNG            │
-│                                                                                               │
-│   Binance: 1 X = 2.000,00 Y   │   Uniswap: 1 X = 1.900,00 Y  (DEX đang rẻ hơn 5,26%)          │
-│   Bơm ít quá → bỏ lại tiền trên bàn.   Bơm nhiều quá → tự đẩy giá DEX vượt quá 2.000,00!      │
-│   Điểm dừng tối ưu: 46.505.857 Y → lãi 1.138.143 Y → kéo giá DEX lên 1.994,01 (cách 0,3% phí) │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+│   Phòng vệ cứng duy nhất: hạ ngưỡng tối thiểu lên 94.491.117 Y (0,5%) → Bước 2 TỪ CHỐI KHỚP!   │
+├────────────────────────────────────────────────────────────────────────────────────────────────┤
+│  4. CHÊNH LỆCH GIÁ CEX–DEX = TỐI ƯU LƯỢNG BƠM NƯỚC GIỮA HAI BỂ CÓ MA SÁT ĐƯỜNG ỐNG             │
+│                                                                                                │
+│   Binance: 1 X = 2.000,00 Y   │   Uniswap: 1 X = 1.900,00 Y  (DEX đang rẻ hơn 5,26%)           │
+│   Bơm ít quá → bỏ lại tiền trên bàn.   Bơm nhiều quá → tự đẩy giá DEX vượt quá 2.000,00!       │
+│   Điểm dừng tối ưu: 46.505.857 Y → lãi 1.138.143 Y → kéo giá DEX lên 1.994,01 (cách 0,3% phí)  │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn hình ảnh trên gom trọn một nguyên lý thống nhất: **trên thị trường blockchain, mọi quy tắc phân phối tài nguyên và sắp xếp quyền ưu tiên đều minh bạch bằng toán học ngay từ đầu**. Không có bí mật phòng kín nào giấu sau công thức `x · y = k` hay hàng đợi sắp xếp theo `priority_fee`; ai tính toán chính xác hơn biến thiên của đường cong, độ lệch làm tròn số nguyên và ranh giới dung sai trượt giá sẽ kiểm soát hoàn toàn dòng giá trị chạy qua khối.

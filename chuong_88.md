@@ -35,15 +35,15 @@ Chương này tiếp nối trực tiếp nền tảng vòng lặp tác tử ở 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                 6 TRỤ CỘT KỸ NGHỆ TÁC TỬ TRONG CHƯƠNG 88                    │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│ 1. SUY LUẬN CÓ CẤU TRÚC: Tree-of-Thoughts (Game of 24), Self-Consistency,  │
+│ 1. SUY LUẬN CÓ CẤU TRÚC: Tree-of-Thoughts (Game of 24), Self-Consistency,   │
 │    Plan-and-Solve Runner, Reflexion Verbal Loop, CognitiveTool5Op.          │
-│ 2. ĐỒ THỊ KÉP VĨ MÔ: InfoGraph (cắt lát 1-hop giảm >60% token) + PlanDag   │
-│    (sóng song song Kahn, chống chu trình, retry budget, AoT Compiler).     │
-│ 3. MÁY TRẠNG THÁI NÚT: StateGraph<S> (Reducers: Overwrite/Append/Sum) +    │
+│ 2. ĐỒ THỊ KÉP VĨ MÔ: InfoGraph (cắt lát 1-hop giảm >60% token) + PlanDag    │
+│    (sóng song song Kahn, chống chu trình, retry budget, AoT Compiler).      │
+│ 3. MÁY TRẠNG THÁI NÚT: StateGraph<S> (Reducers: Overwrite/Append/Sum) +     │
 │    Điểm kiểm soát tất định Stripe Blueprints (Checksum, Verify, Rollback).  │
-│ 4. NGẮT CAN THIỆP HITL: Accept/Edit/Respond/Ignore + SỬA LỖI EDGE CASE #5  │
+│ 4. NGẮT CAN THIỆP HITL: Accept/Edit/Respond/Ignore + SỬA LỖI EDGE CASE #5   │
 │    (truy vết khoá bị xoá vào ProceduralMemory::tool_override_rules).        │
-│ 5. BỘ NHỚ NHẬN THỨC & LƯỠNG THỜI GIAN: CognitiveMemory4Tier (MEM1),        │
+│ 5. BỘ NHỚ NHẬN THỨC & LƯỠNG THỜI GIAN: CognitiveMemory4Tier (MEM1),         │
 │    BiTemporalGraph (ValidTime x TxTime), BdiEngine (Endurant vs Perdurant). │
 │ 6. TRUY XUẤT LAI HYBRID RAG: MarkdownHeadingChunker (SỬA LỖI #1 & #2) +     │
 │    HybridRetriever BM25 + Dense + RRF (SỬA LỖI #3) + SpanCitationVerifier.  │
@@ -78,32 +78,32 @@ Mục tiêu học tập của chương:
 Mỗi chuyến bay chuẩn bị cất cánh, hạ cánh hoặc chuyển hướng giống như một **nhiệm vụ tác tử**. Nếu để mỗi phi công tự nhìn qua kính buồng lái rồi tự quyết định đường bay theo chuỗi suy nghĩ ngẫu hứng của mình (CoT ngây thơ), thảm hoạ va chạm trên không chắc chắn sẽ xảy ra chỉ trong vòng vài phút. Thay vào đó, toàn bộ vùng trời và mặt đất được quản lý bằng một hệ thống điều phối đa tầng vô cùng tinh vi:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│  HÌNH TƯỢNG HÓA: HỆ THỐNG ĐIỀU PHỐI KHÔNG LƯU VÀ BẢN ĐỒ BAY                  │
-│                                                                              │
-│    [RADAR 1-HOP INFOGRAPH]                 [LỊCH TRÌNH BAY PLANDAG]          │
-│    Chỉ hiển thị bán kính 5 dặm quanh       Lập lịch đợt sóng hạ cánh         │
-│    đường băng thay vì toàn bộ địa cầu      song song không xung đột          │
-│    ==> Giảm > 60% quá tải thị giác!        ==> Phân rã Kahn Ready Waves!     │
-│             │                                           │                    │
-│             └─────────────────────┬─────────────────────┘                    │
-│                                   ▼                                          │
-│                      [THÁP CHỈ HUY STATEGRAPH]                               │
-│                      Ghi nhật ký hộp đen tất định (Stripe Blueprints)        │
-│                      Mỗi giây lập một Checkpoint kèm Checksum & Private Log  │
-│                                   │                                          │
-│             ┌─────────────────────┴─────────────────────┐                    │
-│             ▼                                           ▼                    │
-│    [TIẾP CẬN BÌNH THƯỜNG]                      [TÌNH HUỐNG NGUY HIỂM]        │
-│    Cho phép hạ cánh                            Kích hoạt ngắt khẩn cấp HITL: │
-│    - Giữ nguyên lộ trình                       - ACCEPT: Cho tiếp tục        │
-│    - Thuật toán ToT tính                       - EDIT: Đổi đường băng và     │
-│      góc hạ cánh tối ưu                          XOÁ BỎ lệnh bay vào mây     │
-│    - Gộp dữ liệu hành trình                    - RESPOND: Yêu cầu bay vòng   │
-│      (Reducers: Sum, Append)                   - IGNORE: Huỷ quyền hạ cánh   │
-│                                                          vào ProceduralMemory│
-│                                                         (Hộp đen kinh nghiệm)│
-└──────────────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────┐
+│  HÌNH TƯỢNG HÓA: HỆ THỐNG ĐIỀU PHỐI KHÔNG LƯU VÀ BẢN ĐỒ BAY                   │
+│                                                                               │
+│    [RADAR 1-HOP INFOGRAPH]                 [LỊCH TRÌNH BAY PLANDAG]           │
+│    Chỉ hiển thị bán kính 5 dặm quanh       Lập lịch đợt sóng hạ cánh          │
+│    đường băng thay vì toàn bộ địa cầu      song song không xung đột           │
+│    ==> Giảm > 60% quá tải thị giác!        ==> Phân rã Kahn Ready Waves!      │
+│             │                                           │                     │
+│             └─────────────────────┬─────────────────────┘                     │
+│                                   ▼                                           │
+│                      [THÁP CHỈ HUY STATEGRAPH]                                │
+│                      Ghi nhật ký hộp đen tất định (Stripe Blueprints)         │
+│                      Mỗi giây lập một Checkpoint kèm Checksum & Private Log   │
+│                                   │                                           │
+│             ┌─────────────────────┴─────────────────────┐                     │
+│             ▼                                           ▼                     │
+│    [TIẾP CẬN BÌNH THƯỜNG]                      [TÌNH HUỐNG NGUY HIỂM]         │
+│    Cho phép hạ cánh                            Kích hoạt ngắt khẩn cấp HITL:  │
+│    - Giữ nguyên lộ trình                       - ACCEPT: Cho tiếp tục         │
+│    - Thuật toán ToT tính                       - EDIT: Đổi đường băng và      │
+│      góc hạ cánh tối ưu                          XOÁ BỎ lệnh bay vào mây      │
+│    - Gộp dữ liệu hành trình                    - RESPOND: Yêu cầu bay vòng    │
+│      (Reducers: Sum, Append)                   - IGNORE: Huỷ quyền hạ cánh    │
+│                                                          vào ProceduralMemory │
+│                                                         (Hộp đen kinh nghiệm) │
+└───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 2.1. Màn hình Radar Cắt Lát Ngữ Cảnh 1-Hop (InfoGraph Slice)
@@ -251,17 +251,17 @@ Hệ thống Rust kiểm soát chặt chẽ: phương thức `execute_step` sẽ
 Hệ thống tác tử cấp cao được vận hành bởi hai đồ thị đối ngẫu: một đồ thị mô tả không gian tri thức (`InfoGraph`) và một đồ thị điều phối luồng thực thi (`PlanDag`).
 
 ```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                       SO SÁNH BẢN CHẤT ĐỒ THỊ KÉP                          │
-├───────────────────────────────────┬─────────────────────────────────────────┤
-│    ĐỒ THỊ TRI THỨC (INFOGRAPH)    │       ĐỒ THỊ KẾ HOẠCH (PLANDAG)         │
-├───────────────────────────────────┼─────────────────────────────────────────┤
-│ Biểu diễn: Thực thể tri thức      │ Biểu diễn: Tác vụ thực thi có thứ tự    │
-│ Đỉnh (Nodes): Hàm, struct, bảng DB│ Đỉnh (Nodes): Nhiệm vụ con, lệnh gọi tool│
-│ Cạnh (Edges): "calls", "defines"  │ Cạnh (Edges): "depends_on"              │
-│ Thuật toán: 1-Hop Neighborhood    │ Thuật toán: Kahn Topological Waves      │
-│ Mục tiêu: Tiết kiệm >60% token rác│ Mục tiêu: Song song hoá và chống bế tắc │
-└───────────────────────────────────┴─────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────┐
+│                       SO SÁNH BẢN CHẤT ĐỒ THỊ KÉP                              │
+├────────────────────────────────────────────────────────────────────────────────┤
+│    ĐỒ THỊ TRI THỨC (INFOGRAPH)     │       ĐỒ THỊ KẾ HOẠCH (PLANDAG)           │
+├────────────────────────────────────┼───────────────────────────────────────────┤
+│ Biểu diễn: Thực thể tri thức       │ Biểu diễn: Tác vụ thực thi có thứ tự      │
+│ Đỉnh (Nodes): Hàm, struct, bảng DB │ Đỉnh (Nodes): Nhiệm vụ con, lệnh gọi tool │
+│ Cạnh (Edges): "calls", "defines"   │ Cạnh (Edges): "depends_on"                │
+│ Thuật toán: 1-Hop Neighborhood     │ Thuật toán: Kahn Topological Waves        │
+│ Mục tiêu: Tiết kiệm >60% token rác │ Mục tiêu: Song song hoá và chống bế tắc   │
+└────────────────────────────────────┴───────────────────────────────────────────┘
 ```
 
 #### 1. InfoGraph & Kỹ thuật Cắt lát Ngữ cảnh 1 bước (1-Hop Slice)

@@ -22,21 +22,21 @@ Mục tiêu học tập của chương này:
 Hãy hình dung toàn bộ quy trình vận hành một **trạm phân phối điện và bưu phẩm thông minh**, nơi ba khái niệm cốt lõi của chương ánh xạ trực tiếp sang ba vật thể quen thuộc trong đời sống hằng ngày:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                  HÌNH TƯỢNG ĐỜI SỐNG VỀ ENUM, OPTION<T> VÀ MATCH                 │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│   Ổ CẮM ĐIỆN ĐA NĂNG    │   BƯU KIỆN BÍ MẬT NIÊM PHONG  │  TRẠM PHÂN LOẠI THƯ    │
-│      (Rust `enum`)      │         (`Option<T>`)         │        (`match`)       │
-│                         │                               │                        │
-│ - Hoặc phích 2 chấu tròn│ - Cầm hộp từ bên ngoài không  │ - Có 5 sọt thư cố định │
-│ - Hoặc phích 3 chấu dẹt │   nhìn xuyên vào được ruột    │   ứng với từng trạng   │
-│ - Hoặc cáp USB-C 5V     │ - Chỉ có đúng 2 khả năng thật │   thái đơn hàng        │
-│ - Tại một thời điểm chỉ │   + Some(quà): mở ra mới dùng │ - Quy tắc Vét cạn:     │
-│   cắm ĐÚNG MỘT chuẩn    │   + None: hộp trống hoàn toàn │   KHÔNG ĐƯỢC bỏ rơi lá │
-│ - Không bao giờ tồn tại │ - Cấm tuyệt đối giả vờ lấy    │   thư nào trên sàn     │
-│   trạng thái nửa nọ nửa │   món đồ khi chưa mở hộp      │ - Thêm quận mới -> bắt │
-│   kia gây chập cháy     │ - Hộp rỗng NPO không tốn thêm │   buộc đặt thêm sọt!   │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│                  HÌNH TƯỢNG ĐỜI SỐNG VỀ ENUM, OPTION<T> VÀ MATCH                  │
+├───────────────────────────────────────────────────────────────────────────────────┤
+│   Ổ CẮM ĐIỆN ĐA NĂNG     │   BƯU KIỆN BÍ MẬT NIÊM PHONG  │  TRẠM PHÂN LOẠI THƯ    │
+│      (Rust `enum`)       │         (`Option<T>`)         │        (`match`)       │
+│                          │                               │                        │
+│ - Hoặc phích 2 chấu tròn │ - Cầm hộp từ bên ngoài không  │ - Có 5 sọt thư cố định │
+│ - Hoặc phích 3 chấu dẹt  │   nhìn xuyên vào được ruột    │   ứng với từng trạng   │
+│ - Hoặc cáp USB-C 5V      │ - Chỉ có đúng 2 khả năng thật │   thái đơn hàng        │
+│ - Tại một thời điểm chỉ  │   + Some(quà): mở ra mới dùng │ - Quy tắc Vét cạn:     │
+│   cắm ĐÚNG MỘT chuẩn     │   + None: hộp trống hoàn toàn │   KHÔNG ĐƯỢC bỏ rơi lá │
+│ - Không bao giờ tồn tại  │ - Cấm tuyệt đối giả vờ lấy    │   thư nào trên sàn     │
+│   trạng thái nửa nọ nửa  │   món đồ khi chưa mở hộp      │ - Thêm quận mới -> bắt │
+│   kia gây chập cháy      │ - Hộp rỗng NPO không tốn thêm │   buộc đặt thêm sọt!   │
+└──────────────────────────┴───────────────────────────────┴────────────────────────┘
 ```
 
 - **Ổ cắm điện đa năng giống `enum` mang dữ liệu (Kiểu Tổng)**: Một bộ nguồn đa chuẩn trên bàn làm việc có thể chấp nhận phích cắm hai chấu tròn (chỉ mang thông số điện áp), phích ba chấu công nghiệp (mang thêm dây tiếp địa bảo vệ), hoặc đầu nối USB-C thông minh (mang cả dữ liệu thương lượng công suất). Tại một thời điểm vật lý bất kỳ, khe cắm chỉ chứa **duy nhất một loại đầu nối** kèm đúng bộ thông số đi cùng loại đó. Bạn không bao giờ rơi vào tình huống vô lý như "đầu cắm là USB-C nhưng lại mang dây tiếp địa của phích ba chấu" bởi cấu trúc vật lý của ổ cắm đã loại trừ hoàn toàn tổ hợp lai tạp ấy.

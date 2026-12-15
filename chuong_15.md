@@ -22,11 +22,11 @@ Mục tiêu học tập của chương này:
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────┐
 │            MÔ HÌNH ĐỜI SỐNG: BA TRỢ LÝ BỎ TÚI (Fn, FnMut, FnOnce) & VALI move    │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
+├──────────────────────────────────────────────────────────────────────────────────┤
 │    TRỢ LÝ 1: THẺ VÀNG   │      TRỢ LÝ 2: THẺ XANH       │   TRỢ LÝ 3: THẺ ĐỎ     │
 │          (Fn)           │           (FnMut)             │       (FnOnce)         │
 │                         │                               │                        │
-│ - Chỉ nhìn bảng số liệu │ - Cầm bút ghi thêm nhật ký  │ - Niêm phong cả thẻ    │
+│ - Chỉ nhìn bảng số liệu │ - Cầm bút ghi thêm nhật ký    │ - Niêm phong cả thẻ    │
 │   và đọc báo cáo (&T)   │   vào sổ công tác (&mut T)    │   khóa két sắt (T)     │
 │ - Không sửa, không xóa  │ - Trạng thái sổ thay đổi sau  │ - Chuyển phát đi nơi   │
 │   bất kỳ dữ liệu nào    │   mỗi lần gọi vào phòng       │   khác và tiêu hủy     │

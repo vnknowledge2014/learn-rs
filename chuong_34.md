@@ -26,7 +26,7 @@ Mục tiêu học tập của chương này:
 │           HÌNH TƯỢNG ĐỜI SỐNG: QUẦY BÁN HÀNG TỐC ĐỘ CAO & KHO THÙNG SẮT BẤT BIẾN             │
 ├──────────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                              │
-│ [1] SỔ TAY CÀI THẮT LƯNG (WAL): Ghi nối đuôi cực nhanh, chữ ký xác nhận trước khi giao hàng │
+│ [1] SỔ TAY CÀI THẮT LƯNG (WAL): Ghi nối đuôi cực nhanh, chữ ký xác nhận trước khi giao hàng  │
 │     ┌────────────────────────────────────────────────────────────────────────────┐           │
 │     │ [#01 PUT An=100k | CRC32] [#02 PUT Bình=50k | CRC32] [#03 DEL An | CRC32]  │           │
 │     └────────────────────────────────────────────────────────────────────────────┘           │
@@ -34,7 +34,7 @@ Mục tiêu học tập của chương này:
 │                                                                                              │
 │ [2] BẢNG GHIM GIẤY NHỚ TRÊN BÀN (MEMTABLE trên RAM): Xếp sẵn A-Z, có tờ giấy "ĐÃ XÓA!"       │
 │     ┌─────────────────────────────┐                                                          │
-│     │ "An"   -> ĐÃ XÓA (Tombstone)│ ◄── Không xé bỏ tên An! Phải kẹp tờ "ĐÃ XÓA" để chặn    │
+│     │ "An"   -> ĐÃ XÓA (Tombstone)│ ◄── Không xé bỏ tên An! Phải kẹp tờ "ĐÃ XÓA" để chặn     │
 │     │ "Bình" -> 50k (seq #2)      │     người hỏi tìm xuống các thùng sắt cũ trong kho!      │
 │     └──────────────┬──────────────┘                                                          │
 │                    │ Khi đầy bàn -> Đóng thùng mới, ghi vào Sổ Kiểm Kê MANIFEST, rồi lau bàn │
@@ -103,12 +103,12 @@ Tại sao không thể tin tưởng `File::write_all` hay `File::flush()`? Như 
   └──────────────────┴──────────────────┴──────────────────┘
 
   [CHUỖI KHUNG BẢN GHI NỐI TIẾP TỪ OFFSET 8 TRỞ ĐI]
-  ┌────────────┬────────┬────────────┬────────────┬──────────────┬──────────────┬────────────┐
-  │ seq: u64LE │ op: u8 │ klen:u32LE │ vlen:u32LE │ key UTF-8    │ val UTF-8    │ crc32:u32LE│
-  │ 8 bytes    │ 1 byte │ 4 bytes    │ 4 bytes    │ klen bytes   │ vlen bytes   │ 4 bytes    │
-  │ (đơn điệu) │ 1=Put  │            │            │              │ (0 nếu Del)  │ IEEE802.3  │
-  │            │ 2=Del  │            │            │              │              │            │
-  └────────────┴────────┴────────────┴────────────┴──────────────┴──────────────┴────────────┘
+  ┌────────────┬────────┬────────────┬────────────┬──────────────┬──────────────┬─────────────┐
+  │ seq: u64LE │ op: u8 │ klen:u32LE │ vlen:u32LE │ key UTF-8    │ val UTF-8    │ crc32:u32LE │
+  │ 8 bytes    │ 1 byte │ 4 bytes    │ 4 bytes    │ klen bytes   │ vlen bytes   │ 4 bytes     │
+  │ (đơn điệu) │ 1=Put  │            │            │              │ (0 nếu Del)  │ IEEE802.3   │
+  │            │ 2=Del  │            │            │              │              │             │
+  └────────────┴────────┴────────────┴────────────┴──────────────┴──────────────┴─────────────┘
    └───────────────────────── TOÀN BỘ PHẦN NÀY ĐƯỢC BẢO VỆ BỞI CRC32 ───────────┘
 
   HAI KỊCH BẢN LỖI TRÊN ĐĨA KHI MỞ LẠI `WalLog::open`:
@@ -183,10 +183,10 @@ Hãy đồng thời quan sát hai sơ đồ kiến trúc dưới góc nhìn củ
     vẫn chỉ chiếm đúng 24 byte (`ptr == 0` biểu diễn biến thể `None` = Tombstone, 0 byte thừa)!
 
   TRÊN ĐĨA (`SSTable` — Mảng byte liên tiếp Little-Endian, không con trỏ, không padding):
-  ┌──────────┬──────────┬──────────┬──────────┬───────────┬──────────────┐
-  │ seq: u64 │ tomb: u8 │ klen:u32 │ vlen:u32 │ b"user:02"│ b"Bình"      │
-  │ 8 byte   │ 1 byte   │ 4 byte   │ 4 byte   │ 7 byte    │ 5 byte       │
-  └──────────┴──────────┴──────────┴──────────┴───────────┴──────────────┘
+  ┌──────────┬──────────┬──────────┬──────────┬────────────┬──────────────┐
+  │ seq: u64 │ tomb: u8 │ klen:u32 │ vlen:u32 │ b"user:02" │ b"Bình"      │
+  │ 8 byte   │ 1 byte   │ 4 byte   │ 4 byte   │ 7 byte     │ 5 byte       │
+  └──────────┴──────────┴──────────┴──────────┴────────────┴──────────────┘
 
   [2] PHÂN TÍCH QUYỀN AQUASCOPE (`R / W / O`) TRONG `MiniLsmEngine`:
   Mã nguồn Rust                           Quyền trên `engine`        Rủi ro nếu C++ cho phép chạy
@@ -223,22 +223,22 @@ Khi `MemTable` chạm ngưỡng (`memtable_max_entries` hoặc `memtable_max_byt
   BỐ CỤC TỆP SSTABLE (`LS34`) — `SsTableBuilder` -> `SsTableReader`
 
   Offset 0
-  ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-  │ [VÙNG 1: DATA REGION] — Các cặp (key, ValueEntry) sắp xếp tăng dần nghiêm ngặt theo key │
-  │  Offset 0   : [k00="user:01", seq=1, live, val="An"]   ◄── SparseIndex[0] = ("user:01",0)│
-  │               [k01="user:02", seq=2, live, val="Bình"]                                   │
-  │               ... (mỗi `sparse_index_interval` khóa tạo 1 mốc chỉ mục)                   │
-  │  Offset B1  : [k04="user:05", seq=5, live, val="Giang"]◄── SparseIndex[1] = ("user:05",B1│
-  ├──────────────────────────────────────────────────────────────────────────────────────────┤
-  │ [VÙNG 2: INDEX & BOUNDS REGION] (tại `index_offset`)                                     │
-  │  [min_key: "user:01"][max_key: "user:12"][count: u32][SparseEntry("user:01", 0), ...]    │
-  ├──────────────────────────────────────────────────────────────────────────────────────────┤
-  │ [VÙNG 3: BLOOM FILTER REGION] (tại `bloom_offset`)                                       │
-  │  [num_bits: u32 LE][num_hashes: u8][bitset bytes...]                                     │
-  ├──────────────────────────────────────────────────────────────────────────────────────────┤
-  │ [VÙNG 4: FIXED FOOTER — ĐÚNG 32 BYTE TẠI `file_len - 32 .. file_len`]                    │
-  │  [index_offset:8B][bloom_offset:8B][entry_count:4B][body_crc:4B][footer_crc:4B]["LS34":4B]│
-  └──────────────────────────────────────────────────────────────────────────────────────────┘
+  ┌────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ [VÙNG 1: DATA REGION] — Các cặp (key, ValueEntry) sắp xếp tăng dần nghiêm ngặt theo key    │
+  │  Offset 0   : [k00="user:01", seq=1, live, val="An"]   ◄── SparseIndex[0] = ("user:01",0)  │
+  │               [k01="user:02", seq=2, live, val="Bình"]                                     │
+  │               ... (mỗi `sparse_index_interval` khóa tạo 1 mốc chỉ mục)                     │
+  │  Offset B1  : [k04="user:05", seq=5, live, val="Giang"]◄── SparseIndex[1] = ("user:05",B1  │
+  ├────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ [VÙNG 2: INDEX & BOUNDS REGION] (tại `index_offset`)                                       │
+  │  [min_key: "user:01"][max_key: "user:12"][count: u32][SparseEntry("user:01", 0), ...]      │
+  ├────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ [VÙNG 3: BLOOM FILTER REGION] (tại `bloom_offset`)                                         │
+  │  [num_bits: u32 LE][num_hashes: u8][bitset bytes...]                                       │
+  ├────────────────────────────────────────────────────────────────────────────────────────────┤
+  │ [VÙNG 4: FIXED FOOTER — ĐÚNG 32 BYTE TẠI `file_len - 32 .. file_len`]                      │
+  │  [index_offset:8B][bloom_offset:8B][entry_count:4B][body_crc:4B][footer_crc:4B]["LS34":4B] │
+  └────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Khi khởi động hoặc sau khi xả bảng mới, `SsTableReader::open` **chỉ thực hiện 1 lần nhảy tới `file_len - 32`** để kiểm chứng `Footer` (xác thực `SST_MAGIC = "LS34"` và `footer_crc`), rồi nạp duy nhất Vùng 2 (**biên `[min_key, max_key]` + `sparse_index`**) và Vùng 3 (**`BloomFilter`**) lên RAM. Toàn bộ Vùng 1 chứa hàng chục đến hàng trăm megabyte giá trị thực tế vẫn nằm yên trên đĩa cứng! Hãy theo dõi 4 tầng lọc thông minh mỗi khi `SsTableReader::get(key)` được gọi:

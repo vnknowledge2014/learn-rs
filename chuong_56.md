@@ -35,34 +35,34 @@ Mục tiêu học tập của chương này:
 Để nắm bắt mối quan hệ hữu cơ giữa bốn tầng kỹ nghệ này trước khi bước vào cấu trúc dữ liệu Rust, hãy hình dung bạn đang điều hành một **Trung tâm Điều phối Chuyên gia Cấp cao** có một cố vấn xuất sắc nhưng mắc chứng **mất trí nhớ ngắn hạn hoàn toàn sau mỗi lượt làm việc**:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG: CỐ VẤN TÀI BA NHƯNG MẤT TRÍ NHỚ SAU MỖI LƯỢT TRAO ĐỔI (STATELESS LLM)    │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│ [1] CHIẾC BÀN ĐỌC HỮU HẠN (Context Engineering)                                          │
-│     • Mặt bàn chỉ chứa vừa 100 trang hồ sơ + bắt buộc chừa 20 trang giấy trắng để viết   │
-│       báo cáo đầu ra (`WindowBudget`).                                                   │
-│     • Chọn 100 trang nào từ kho 4.000 trang? (Knapsack: mật độ giá trị vs DP tối ưu).    │
-│     • Trang nội quy an toàn GHIM CỨNG ở trang đầu; hồ sơ quan trọng dồn ra ĐẦU & CUỐI   │
-│       (chống quên giữa), hoặc GIỮ CỐ ĐỊNH thứ tự để cố vấn không phải đọc lại từ đầu!    │
-│                                                                                          │
-│ [2] THẺ TỪ RA VÀO & QUY CHUẨN PHÒNG LÀM VIỆC (Harness Engineering)                       │
-│     • Cố vấn chỉ mở được cửa nào có thẻ hợp lệ (`sum_all`, `lookup`, `graph_query`).     │
-│     • Khi bật chế độ Chỉ-Đọc (`read_only_only`), thẻ phòng ghi sổ (`append_audit`) bị    │
-│       khóa cứng ngay tại cổng.                                                           │
-│     • Nếu đưa nhầm yêu cầu, thủ thư trả phiếu lỗi rõ ràng để cố vấn sửa ở lượt sau,      │
-│       chứ không nổ cầu chì sập điện cả tòa nhà (`ToolResult::Failed`, 0 `panic!`).       │
-│                                                                                          │
-│ [3] ĐỒNG HỒ BẤM GIỜ & CẢM BIẾN ĐI LÒNG VÒNG (Loop Engineering)                           │
-│     • Mỗi lượt cố vấn tra cứu, hệ thống kiểm 4 phanh:                                    │
-│       (a) Có kết luận cuối cùng (`Done`); (b) Hết số lượt cho phép (`OutOfCalls`);      │
-│       (c) Tra lại đúng thứ vừa tra (`LoopDetected`); (d) Tổng giấy mang về quá dày       │
-│       (`OutOfTokens`).                                                                   │
-│                                                                                          │
-│ [4] TẤM BẢN ĐỒ QUAN HỆ LIÊN PHÒNG BAN (Graph Engineering)                                │
-│     • Hồ sơ Đơn hàng không ghi tên Kho. Phải lần theo dây: Đơn hàng -> Vận đơn -> Kho,   │
-│       chặn độ sâu (`max_depth`) và đánh dấu phòng đã ghé (`visited`) để khỏi đi vòng tròn!│
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG: CỐ VẤN TÀI BA NHƯNG MẤT TRÍ NHỚ SAU MỖI LƯỢT TRAO ĐỔI (STATELESS LLM)      │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                            │
+│ [1] CHIẾC BÀN ĐỌC HỮU HẠN (Context Engineering)                                            │
+│     • Mặt bàn chỉ chứa vừa 100 trang hồ sơ + bắt buộc chừa 20 trang giấy trắng để viết     │
+│       báo cáo đầu ra (`WindowBudget`).                                                     │
+│     • Chọn 100 trang nào từ kho 4.000 trang? (Knapsack: mật độ giá trị vs DP tối ưu).      │
+│     • Trang nội quy an toàn GHIM CỨNG ở trang đầu; hồ sơ quan trọng dồn ra ĐẦU & CUỐI      │
+│       (chống quên giữa), hoặc GIỮ CỐ ĐỊNH thứ tự để cố vấn không phải đọc lại từ đầu!      │
+│                                                                                            │
+│ [2] THẺ TỪ RA VÀO & QUY CHUẨN PHÒNG LÀM VIỆC (Harness Engineering)                         │
+│     • Cố vấn chỉ mở được cửa nào có thẻ hợp lệ (`sum_all`, `lookup`, `graph_query`).       │
+│     • Khi bật chế độ Chỉ-Đọc (`read_only_only`), thẻ phòng ghi sổ (`append_audit`) bị      │
+│       khóa cứng ngay tại cổng.                                                             │
+│     • Nếu đưa nhầm yêu cầu, thủ thư trả phiếu lỗi rõ ràng để cố vấn sửa ở lượt sau,        │
+│       chứ không nổ cầu chì sập điện cả tòa nhà (`ToolResult::Failed`, 0 `panic!`).         │
+│                                                                                            │
+│ [3] ĐỒNG HỒ BẤM GIỜ & CẢM BIẾN ĐI LÒNG VÒNG (Loop Engineering)                             │
+│     • Mỗi lượt cố vấn tra cứu, hệ thống kiểm 4 phanh:                                      │
+│       (a) Có kết luận cuối cùng (`Done`); (b) Hết số lượt cho phép (`OutOfCalls`);         │
+│       (c) Tra lại đúng thứ vừa tra (`LoopDetected`); (d) Tổng giấy mang về quá dày         │
+│       (`OutOfTokens`).                                                                     │
+│                                                                                            │
+│ [4] TẤM BẢN ĐỒ QUAN HỆ LIÊN PHÒNG BAN (Graph Engineering)                                  │
+│     • Hồ sơ Đơn hàng không ghi tên Kho. Phải lần theo dây: Đơn hàng -> Vận đơn -> Kho,     │
+│       chặn độ sâu (`max_depth`) và đánh dấu phòng đã ghé (`visited`) để khỏi đi vòng tròn! │
+└────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn mảnh ghép trên bổ trợ trực tiếp cho nhau theo một dây chuyền khép kín:
@@ -166,14 +166,14 @@ Hãy quan sát cách Rust bố trí bộ nhớ của `Harness` khi lưu trữ c�
 BỐ CỤC STACK / HEAP & BẢNG PHƯƠNG THỨC ẢO (VTABLE) CỦA `Harness`
 ──────────────────────────────────────────────────────────────────────────────────────────
   STACK (`Harness`)                               HEAP               .RODATA (Vtable Tĩnh)
-  ┌─────────────────────────┐
-  │ max_calls: 5            │
-  │ max_tokens: 500         │
-  │ max_output_chars: 400   │
-  │ read_only_only: true    │
-  │ tools: Vec<Box<dyn Tool>>
-  │  └─ (ptr, len=3, cap=4) │──► [ FatPtr 0 ] ───► CalculatorTool    ──► Vtable<CalculatorTool>
-  └─────────────────────────┘    │ (data,vptr)│    (0 byte ZST!)         { drop, size, align,
+  ┌────────────────────────────┐
+  │ max_calls: 5               │
+  │ max_tokens: 500            │
+  │ max_output_chars: 400      │
+  │ read_only_only: true       │
+  │ tools: Vec<Box<dyn Tool>>  │
+  │  └─ (ptr, len=3, cap=4)    ├──► [ FatPtr 0 ] ───► CalculatorTool    ──► Vtable<CalculatorTool>
+  └────────────────────────────┘    │ (data,vptr)│    (0 byte ZST!)         { drop, size, align,
                                  ├────────────┤                            name, desc, run,
                                  │ FatPtr 1   │──► LookupTool            is_read_only, ... }
                                  │ (data,vptr)│    { store: HashMap } ──► Vtable<LookupTool>

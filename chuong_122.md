@@ -27,35 +27,35 @@ Mục tiêu học tập của chương này:
 Hãy hình dung một tác tử AI thực hiện nhiệm vụ dài hơi giống như một **đoàn thám hiểm liên trạm nhiều ngày trong hang động sâu** — nơi không có sóng điện thoại, ánh sáng hạn chế và mọi sai sót thứ tự đều phải trả giá đắt:
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG: BỐN KHỚP NỐI BẢO VỆ ĐOÀN THÁM HIỂM TÁC TỬ QUA NHIỀU PHIÊN LÀM VIỆC       │
-├──────────────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                          │
-│ [M04] LA BÀN TÁN ĐINH & CUỘN NHẬT KÝ TRƯỢT (`ContextManager`)                            │
-│       • Bàn điều hướng nhỏ (`max_tokens`). La bàn (`System`) và Bản đồ đích (`Goal`)     │
-│         được tán đinh riêng ở mép trái bàn (`pinned_system`, `pinned_goal`).            │
+┌───────────────────────────────────────────────────────────────────────────────────────────┐
+│     HÌNH TƯỢNG: BỐN KHỚP NỐI BẢO VỆ ĐOÀN THÁM HIỂM TÁC TỬ QUA NHIỀU PHIÊN LÀM VIỆC        │
+├───────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                           │
+│ [M04] LA BÀN TÁN ĐINH & CUỘN NHẬT KÝ TRƯỢT (`ContextManager`)                             │
+│       • Bàn điều hướng nhỏ (`max_tokens`). La bàn (`System`) và Bản đồ đích (`Goal`)      │
+│         được tán đinh riêng ở mép trái bàn (`pinned_system`, `pinned_goal`).              │
 │       • Các tờ nhật ký đường đi (`stream`) đầy bàn -> Cuộn các tờ cũ ở đầu dòng thành     │
-│         một mẩu tóm tắt ngắn (`CompactedSummary`), giữ `keep_recent` tờ mới nhất.        │
-│       • La bàn và Đích đến không nằm trên ray trượt nên KHÔNG BAO GIỜ bị đẩy rơi!        │
-│                                                                                          │
-│ [M05] SỔ TAY CHIẾN DỊCH CHỐNG RÁCH TRANG (`MemoryStore` + Atomic `.tmp -> rename`)       │
-│       • Kinh nghiệm sinh tồn (`Fact`, `Preference`, `Procedure`, `Lesson`) được ghi ra   │
-│         sổ bền vững thoát ký tự đặc biệt (`\t`, `\n`, `\`) để không trộn cột.           │
-│       • Khi cập nhật, viết trọn vẹn sang tờ nháp `.tmp` rồi tráo gáy sổ trong một nhịp   │
-│         nguyên tử (`std::fs::rename`) -> mất điện giữa chừng cũng không hỏng sổ cũ!      │
-│                                                                                          │
-│ [M06] Ổ KHÓA CƠ KHÍ BA NẤC & BẢN ĐỒ DAG (`PlanSession<Draft | Executing | Done>`)        │
-│       • Nấc `Draft`: Vẽ đồ thị phụ thuộc. Khi vặn chìa qua `Executing`, thuật toán Kahn  │
-│         kiểm tra không có vòng lặp (`CyclicGraph`) rồi BẺ GÃY chốt bản nháp (move!).   │
-│       • Nấc `Executing`: Chỉ mở khóa các bước mọi tiền đề đã `Completed` (`ready_steps`).│
-│       • Nấc `Done`: Chỉ vặn tới khi không còn bước `Pending`, cho phép đọc `synthesis()`.│
-│                                                                                          │
-│ [M07] BỘ PHÂN LOẠI SỰ CỐ & PHIẾU NHẮC TỰ SỬA (`ReflectionRunner`)                        │
-│       • Gặp cửa khóa chết (`401 Unauthorized` / `Fatal`): Ngắt ngay từ lần 1!            │
-│       • Gặp lỗi điền sai biểu mẫu (`MalformedToolCall`): Kẹp phiếu nhắc đỏ               │
-│         (`reflection_hint`) để người lái sửa tham số ở lượt kế tiếp.                     │
-│       • Gặp nhiễu sóng (`Transient` `429`/`503`): Thử lại có giới hạn `max_attempts`.    │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+│         một mẩu tóm tắt ngắn (`CompactedSummary`), giữ `keep_recent` tờ mới nhất.         │
+│       • La bàn và Đích đến không nằm trên ray trượt nên KHÔNG BAO GIỜ bị đẩy rơi!         │
+│                                                                                           │
+│ [M05] SỔ TAY CHIẾN DỊCH CHỐNG RÁCH TRANG (`MemoryStore` + Atomic `.tmp -> rename`)        │
+│       • Kinh nghiệm sinh tồn (`Fact`, `Preference`, `Procedure`, `Lesson`) được ghi ra    │
+│         sổ bền vững thoát ký tự đặc biệt (`\t`, `\n`, `\`) để không trộn cột.             │
+│       • Khi cập nhật, viết trọn vẹn sang tờ nháp `.tmp` rồi tráo gáy sổ trong một nhịp    │
+│         nguyên tử (`std::fs::rename`) -> mất điện giữa chừng cũng không hỏng sổ cũ!       │
+│                                                                                           │
+│ [M06] Ổ KHÓA CƠ KHÍ BA NẤC & BẢN ĐỒ DAG (`PlanSession<Draft | Executing | Done>`)         │
+│       • Nấc `Draft`: Vẽ đồ thị phụ thuộc. Khi vặn chìa qua `Executing`, thuật toán Kahn   │
+│         kiểm tra không có vòng lặp (`CyclicGraph`) rồi BẺ GÃY chốt bản nháp (move!).      │
+│       • Nấc `Executing`: Chỉ mở khóa các bước mọi tiền đề đã `Completed` (`ready_steps`). │
+│       • Nấc `Done`: Chỉ vặn tới khi không còn bước `Pending`, cho phép đọc `synthesis()`. │
+│                                                                                           │
+│ [M07] BỘ PHÂN LOẠI SỰ CỐ & PHIẾU NHẮC TỰ SỬA (`ReflectionRunner`)                         │
+│       • Gặp cửa khóa chết (`401 Unauthorized` / `Fatal`): Ngắt ngay từ lần 1!             │
+│       • Gặp lỗi điền sai biểu mẫu (`MalformedToolCall`): Kẹp phiếu nhắc đỏ                │
+│         (`reflection_hint`) để người lái sửa tham số ở lượt kế tiếp.                      │
+│       • Gặp nhiễu sóng (`Transient` `429`/`503`): Thử lại có giới hạn `max_attempts`.     │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn mô-đun này gắn khít với nhau thành chuỗi bất biến từ trong ra ngoài: **M04** bảo vệ bộ nhớ làm việc ngắn hạn trong từng phiên, **M05** bảo vệ tri thức tích lũy qua nhiều phiên, **M06** bảo vệ cấu trúc nhân quả giữa các bước hành động bằng hệ thống kiểu tĩnh, và **M07** bảo vệ từng bước thực thi trước lỗi mạng hay lỗi gọi công cụ của mô hình.

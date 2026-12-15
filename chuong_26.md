@@ -33,18 +33,18 @@ Hãy tưởng tượng bạn bước vào khu giữ đồ thông minh của mộ
 │ │  [10 ms] │  [20 ms] │  [30 ms] │  [40 ms] │  [50 ms] │  • Cố định lúc biên dịch│
 │ └──────────┴──────────┴──────────┴──────────┴──────────┘  • Mở trực tiếp O(1)    │
 │                                                                                  │
-│ [2. VECTOR `Vec<T>`: VALI KÉO MỞ RỘNG TRONG KHO TỰ DO (VÙNG NHỚ HEAP)]          │
+│ [2. VECTOR `Vec<T>`: VALI KÉO MỞ RỘNG TRONG KHO TỰ DO (VÙNG NHỚ HEAP)]           │
 │ Thẻ giữ đồ (24B trên Stack)         Khoang chứa liền kề trên Heap                │
 │ ┌────────────────────┐             ┌─────┬─────┬─────┬───────┬───────┬───────┐   │
 │ │ ptr: địa chỉ 0x5000├────────────►│ 10  │ 20  │ 30  │ Trống │ Trống │ Trống │   │
 │ │ len: 3 | cap: 6    │             └─────┴─────┴─────┴───────┴───────┴───────┘   │
 │ └────────────────────┘             • Đầy 6 ngăn -> xin vali to gấp đôi (12 ngăn) │
 │                                                                                  │
-│ [3. SLICE `&[T]`: KHUNG KÍNH SOI CÙNG THƯỚC ĐO ĐỘ DÀI (CON TRỎ BÉO 16 BYTE)]      │
+│ [3. SLICE `&[T]`: KHUNG KÍNH SOI CÙNG THƯỚC ĐO ĐỘ DÀI (CON TRỎ BÉO 16 BYTE)]     │
 │                     │◄────── lát cắt `&[1..4]` ───────►│                         │
 │                     ┌──────────┬──────────┬──────────┐                           │
 │                     │  Ngăn 1  │  Ngăn 2  │  Ngăn 3  │  • Trỏ thẳng vào dữ liệu  │
-│                     │  [20 ms] │  [30 ms] │  [40 ms] │  • Không sao chép đồ đạc │
+│                     │  [20 ms] │  [30 ms] │  [40 ms] │  • Không sao chép đồ đạc  │
 │                     └──────────┴──────────┴──────────┘  • Mang kèm độ dài = 3    │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -80,10 +80,10 @@ SO SÁNH MẬT ĐỘ DÒNG CACHE 64 BYTE: AoS (Array of Structs) vs SoA (Structu
 
 [A] Bố cục AoS: `Vec<Sample>` (kích thước mỗi `Sample` = 24 byte gồm 7 byte đệm căn lề!)
     Dòng cache #1 (64 byte):
-    ┌──────────────────────┬──────────────────────┬────────────────────┐
-    │ Sample[0] (24 byte)  │ Sample[1] (24 byte)  │ 16 byte đầu Smp[2] │
-    │ ts | metric | flg|pad│ ts | metric | flg|pad│ (vắt qua dòng #2!) │
-    └──────────────────────┴──────────────────────┴────────────────────┘
+    ┌───────────────────────┬───────────────────────┬────────────────────┐
+    │ Sample[0] (24 byte)   │ Sample[1] (24 byte)   │ 16 byte đầu Smp[2] │
+    │ ts | metric | flg|pad │ ts | metric | flg|pad │ (vắt qua dòng #2!) │
+    └───────────────────────┴───────────────────────┴────────────────────┘
     -> Mỗi dòng cache 64 byte chỉ chứa trọn vẹn ~2,6 bản ghi `Sample`!
     -> Khi chỉ cộng trường `metric`, 16 byte `ts_ms`, `flags` và `padding` vẫn chiếm 2/3 cache!
 

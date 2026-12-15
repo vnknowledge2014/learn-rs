@@ -35,48 +35,48 @@ Mục tiêu học tập:
 Sự khác biệt lớn nhất khi chuyển từ lập trình Rust/C++ trên CPU sang thiết kế mạch giao dịch trên FPGA không nằm ở cú pháp ngôn ngữ mà ở **mối quan hệ giữa thời gian và không gian**. Hãy hình dung sự tương phản giữa một **nghệ nhân thủ công bậc thầy làm việc một mình trong xưởng** và một **dây chuyền nhà máy cơ khí đúc riêng cho một quy trình duy nhất**:
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│        HÌNH TƯỢNG ĐỜI SỐNG: NGHỆ NHÂN CPU (TUẦN TỰ) VS DÂY CHUYỀN FPGA (KHÔNG GIAN)           │
-├───────────────────────────────────────────────┬───────────────────────────────────────────────┤
-│  CPU — NGHỆ NHÂN THỦ CÔNG ĐƠN LẺ (TUẦN TỰ)    │  FPGA — NHÀ MÁY DÂY CHUYỀN ĐÚC SẴN (KHÔNG GIAN)│
-│  ─────────────────────────────────────────    │  ──────────────────────────────────────────── │
-│  • Làm mọi bước lần lượt bằng ĐÚNG MỘT ĐÔI TAY│  • Mỗi công đoạn là MỘT TRẠM VẬT LÝ RIÊNG:    │
-│    nạp lệnh → giải mã → đọc byte 0 → byte 1.. │    ┌───────┐ ┌───────┐ ┌────────┐ ┌────────┐  │
-│  • Cực kỳ linh hoạt: sáng đan giỏ, chiều rèn  │    │ Tách  │→│ Sổ    │→│ Rủi ro │→│ Đóng   │  │
-│    kiếm chỉ bằng cách đổi tờ giấy hướng dẫn.  │    │trường │ │ lệnh  │ │ hằng   │ │ gói    │  │
-│  • Nhược điểm: MỌI VIỆC PHẢI XẾP HÀNG. Ngay   │    └───────┘ └───────┘ └────────┘ └────────┘  │
-│    cả 8 trường trong 1 gói tin cũng đọc từng  │  • Không linh hoạt, sửa dây chuyền tốn cả giờ,│
-│    mẩu nối tiếp, thỉnh thoảng bị điện thoại   │    NHƯNG KHÔNG CÔNG ĐOẠN NÀO PHẢI CHỜ NHAU.    │
-│    reo (OS interrupt) làm đứt mạch hàng chục  │                                               │
-│    ngàn nhịp!                                 │                                               │
-├───────────────────────────────────────────────┴───────────────────────────────────────────────┤
-│  [1] TÁCH 8 TRƯỜNG TRONG 1 CHU KỲ = BẢNG PHÂN CHIA BƯU PHẨM CÓ 8 MÁNG RƠI ĐỒNG THỜI           │
-│      • CPU:  Cầm gói hàng 20B → đọc byte 0 → đọc bytes 1..4 → đọc bytes 5..12 → đọc bytes 13..│
-│      • FPGA: Cắt sẵn 4 khe rãnh vật lý trên máng trượt tại đúng vị trí 0, 1..4, 5..12, 13..16│
-│              Khoảnh khắc gói hàng đặt xuống băng chuyền, CẢ 4 TRƯỜNG RƠI XUỐNG CÙNG MỘT LÚC!  │
-│                                                                                               │
-│  [2] CÂY XOR RÚT GỌN = GIẢI ĐẤU LOẠI TRỰC TIẾP GIẢM ĐỘ SÂU TỪ n XUỐNG log2(n)                 │
-│      • Cách tuần tự (độ sâu 8):   a ⊕ b ⊕ c ⊕ d ⊕ e ⊕ f ⊕ g ⊕ h   (8 tầng nối đuôi liên tiếp) │
-│      • Cây loại trực tiếp (3 vòng): (a⊕b)   (c⊕d)   (e⊕f)   (g⊕h)  ← Tầng 1: 4 cặp đấu CÙNG LÚC│
-│                                        \     /         \     /                                │
-│                                        ⊕ (tầng 2)      ⊕ (tầng 2)  ← Tầng 2: 2 cặp đấu CÙNG LÚC│
-│                                              \         /                                      │
-│                                               ⊕ (tầng 3)           ← Tầng 3: chung kết!       │
-│      → Độ sâu cây (3 tầng) quyết định nhịp xung tối đa. Ngắn hơn = chạy đồng hồ nhanh hơn!    │
-│                                                                                               │
-│  [3] `if` TRÊN FPGA = TRẠM KIỂM TRA CÓ HAI LÀN CHẠY SONG SONG + CẦN GẠT CHỌN ĐẦU RA          │
-│      • Trên CPU: Xe rẽ trái hay rẽ phải? Đoán đúng đi tiếp, đoán sai phải lùi xe xả cả ống!   │
-│      • Trên FPGA: Cả hai làn TÍNH TOÁN CÙNG LÚC. Cuối làn có bộ chọn (Multiplexer) gạt lấy 1  │
-│        kết quả. Mất diện tích cả 2 làn, NHƯNG MỌI XE RA KHỎI TRẠM ĐÚNG 1 NHỊP — KHÔNG BAO GIỜ │
-│        SAI DỰ ĐOÁN VÀ KHÔNG LỘ XE NÀO CHẬM HƠN XE NÀO!                                        │
-│                                                                                               │
-│  [4] ĐỘ TRỄ (LATENCY) VS THÔNG LƯỢNG (THROUGHPUT) = CHIỀU DÀI BĂNG CHUYỀN VS NHỊP XUẤT XƯỞNG │
-│      • Băng chuyền 5 trạm, mỗi trạm 5 ns:                                                     │
-│        + ĐỘ TRỄ (1 sản phẩm đi từ đầu đến cuối) = 5 × 5 = 25 ns                               │
-│        + THÔNG LƯỢNG (sau khi đầy dây chuyền)   = 1 sản phẩm mỗi 5 ns (200 triệu sp/giây)     │
-│      • Trong HFT, bạn KHÔNG được trả tiền để tạo ra 200 triệu lệnh rác/giây; bạn được trả     │
-│        tiền để ĐƠN HÀNG SỐ 1 CHẠM SÀN TRONG ÍT NANOSECOND NHẤT. Vì vậy, ỐNG NGẮN THẮNG!       │
-└───────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│        HÌNH TƯỢNG ĐỜI SỐNG: NGHỆ NHÂN CPU (TUẦN TỰ) VS DÂY CHUYỀN FPGA (KHÔNG GIAN)             │
+├───────────────────────────────────────────────┬─────────────────────────────────────────────────┤
+│  CPU — NGHỆ NHÂN THỦ CÔNG ĐƠN LẺ (TUẦN TỰ)    │  FPGA — NHÀ MÁY DÂY CHUYỀN ĐÚC SẴN (KHÔNG GIAN) │
+│  ─────────────────────────────────────────    │  ────────────────────────────────────────────   │
+│  • Làm mọi bước lần lượt bằng ĐÚNG MỘT ĐÔI TAY│  • Mỗi công đoạn là MỘT TRẠM VẬT LÝ RIÊNG:      │
+│    nạp lệnh → giải mã → đọc byte 0 → byte 1.. │    ┌───────┐ ┌───────┐ ┌────────┐ ┌────────┐    │
+│  • Cực kỳ linh hoạt: sáng đan giỏ, chiều rèn  │    │ Tách  │→│ Sổ    │→│ Rủi ro │→│ Đóng   │    │
+│    kiếm chỉ bằng cách đổi tờ giấy hướng dẫn.  │    │trường │ │ lệnh  │ │ hằng   │ │ gói    │    │
+│  • Nhược điểm: MỌI VIỆC PHẢI XẾP HÀNG. Ngay   │    └───────┘ └───────┘ └────────┘ └────────┘    │
+│    cả 8 trường trong 1 gói tin cũng đọc từng  │  • Không linh hoạt, sửa dây chuyền tốn cả giờ,  │
+│    mẩu nối tiếp, thỉnh thoảng bị điện thoại   │    NHƯNG KHÔNG CÔNG ĐOẠN NÀO PHẢI CHỜ NHAU.     │
+│    reo (OS interrupt) làm đứt mạch hàng chục  │                                                 │
+│    ngàn nhịp!                                 │                                                 │
+├───────────────────────────────────────────────┴─────────────────────────────────────────────────┤
+│  [1] TÁCH 8 TRƯỜNG TRONG 1 CHU KỲ = BẢNG PHÂN CHIA BƯU PHẨM CÓ 8 MÁNG RƠI ĐỒNG THỜI             │
+│      • CPU:  Cầm gói hàng 20B → đọc byte 0 → đọc bytes 1..4 → đọc bytes 5..12 → đọc bytes 13..  │
+│      • FPGA: Cắt sẵn 4 khe rãnh vật lý trên máng trượt tại đúng vị trí 0, 1..4, 5..12, 13..16   │
+│              Khoảnh khắc gói hàng đặt xuống băng chuyền, CẢ 4 TRƯỜNG RƠI XUỐNG CÙNG MỘT LÚC!    │
+│                                                                                                 │
+│  [2] CÂY XOR RÚT GỌN = GIẢI ĐẤU LOẠI TRỰC TIẾP GIẢM ĐỘ SÂU TỪ n XUỐNG log2(n)                   │
+│      • Cách tuần tự (độ sâu 8):   a ⊕ b ⊕ c ⊕ d ⊕ e ⊕ f ⊕ g ⊕ h   (8 tầng nối đuôi liên tiếp)   │
+│      • Cây loại trực tiếp (3 vòng): (a⊕b)   (c⊕d)   (e⊕f)   (g⊕h)  ← Tầng 1: 4 cặp đấu CÙNG LÚC │
+│                                        \     /         \     /                                  │
+│                                        ⊕ (tầng 2)      ⊕ (tầng 2)  ← Tầng 2: 2 cặp đấu CÙNG LÚC │
+│                                              \         /                                        │
+│                                               ⊕ (tầng 3)           ← Tầng 3: chung kết!         │
+│      → Độ sâu cây (3 tầng) quyết định nhịp xung tối đa. Ngắn hơn = chạy đồng hồ nhanh hơn!      │
+│                                                                                                 │
+│  [3] `if` TRÊN FPGA = TRẠM KIỂM TRA CÓ HAI LÀN CHẠY SONG SONG + CẦN GẠT CHỌN ĐẦU RA             │
+│      • Trên CPU: Xe rẽ trái hay rẽ phải? Đoán đúng đi tiếp, đoán sai phải lùi xe xả cả ống!     │
+│      • Trên FPGA: Cả hai làn TÍNH TOÁN CÙNG LÚC. Cuối làn có bộ chọn (Multiplexer) gạt lấy 1    │
+│        kết quả. Mất diện tích cả 2 làn, NHƯNG MỌI XE RA KHỎI TRẠM ĐÚNG 1 NHỊP — KHÔNG BAO GIỜ   │
+│        SAI DỰ ĐOÁN VÀ KHÔNG LỘ XE NÀO CHẬM HƠN XE NÀO!                                          │
+│                                                                                                 │
+│  [4] ĐỘ TRỄ (LATENCY) VS THÔNG LƯỢNG (THROUGHPUT) = CHIỀU DÀI BĂNG CHUYỀN VS NHỊP XUẤT XƯỞNG    │
+│      • Băng chuyền 5 trạm, mỗi trạm 5 ns:                                                       │
+│        + ĐỘ TRỄ (1 sản phẩm đi từ đầu đến cuối) = 5 × 5 = 25 ns                                 │
+│        + THÔNG LƯỢNG (sau khi đầy dây chuyền)   = 1 sản phẩm mỗi 5 ns (200 triệu sp/giây)       │
+│      • Trong HFT, bạn KHÔNG được trả tiền để tạo ra 200 triệu lệnh rác/giây; bạn được trả       │
+│        tiền để ĐƠN HÀNG SỐ 1 CHẠM SÀN TRONG ÍT NANOSECOND NHẤT. Vì vậy, ỐNG NGẮN THẮNG!         │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Bốn hình ảnh trên gom trọn linh hồn của thiết kế FPGA cho giao dịch: **mọi phép tính trên mạch điện đều chuyển thời gian thành không gian**. Khi bạn viết hai phép so sánh giá và khối lượng trên CPU, bộ xử lý phải thực hiện từng lệnh một qua thời gian trên cùng một ALU. Khi bạn mô tả hai phép so sánh đó cho FPGA, trình tổng hợp đúc hai bộ so sánh bằng transistor đặt cạnh nhau trên mặt silicon để cả hai hoàn thành trong **cùng một nhịp đồng hồ**. Cái giá phải trả không phải là thời gian chạy — mà là **diện tích silicon (số lượng LUT, flip-flop, DSP)** và **tính cứng nhắc lúc biên dịch** (bộ nhớ không thể giãn nở động như `Vec`, mọi kích thước đều phải chốt trước khi nạp xuống chip).
@@ -138,20 +138,20 @@ DẤU VẾT BỘ NHỚ, DÂY NỐI SONG SONG & CÂY XOR TRONG `FieldExtractor` (
           └─┬──┴──────┬──────┴────────────┬────────────┴──────┬──────┴────┬─────┘
             │         │                   │                   │           │
      ┌──────┴─────────┴───────────────────┴───────────────────┴───────────┴──────┐
-     │  [1] TÁCH TRƯỜNG SONG SONG (CHỈ LÀ NỐI DÂY VẬT LÝ — 0 TẦNG LUT!)           │
+     │  [1] TÁCH TRƯỜNG SONG SONG (CHỈ LÀ NỐI DÂY VẬT LÝ — 0 TẦNG LUT!)          │
      │      Tất cả thanh ghi đích nhận giá trị ĐỒNG THỜI tại sườn lên Clock C1:  │
      │      kind = 0x41 ('A') │ symbol = 7 │ price = 8450 │ qty = 100            │
      └───────────────────────────────────────────────────────────────────────────┘
                                           ▲
-     ┌────────────────────────────────────┴──────────────────────────────────────┐
-     │  [2] CÂY RÚT GỌN XOR (`xor_tree` trên 17 byte đầu: độ sâu ⌈log2(17)⌉ = 5) │
-     │                                                                           │
-     │  Tầng 0 (17B): [b0 b1] [b2 b3] ... [b14 b15] [b16 ⊕ 0]  (9 cặp song song) │
-     │  Tầng 1 (9):    [x0 x1] [x2 x3] [x4 x5] [x6 x7] [x8 ⊕ 0]                  │
-     │  Tầng 2 (5):    [y0 y1] [y2 y3] [y4 ⊕ 0]                                  │
-     │  Tầng 3 (3):    [z0 z1] [z2 ⊕ 0]                                          │
-     │  Tầng 4 (2):    [w0 ⊕ w1] ──► `checksum` == `expected` ? → chốt `is_valid`│
-     └───────────────────────────────────────────────────────────────────────────┘
+     ┌─────────────────────────────────────┴──────────────────────────────────────┐
+     │  [2] CÂY RÚT GỌN XOR (`xor_tree` trên 17 byte đầu: độ sâu ⌈log2(17)⌉ = 5)  │
+     │                                                                            │
+     │  Tầng 0 (17B): [b0 b1] [b2 b3] ... [b14 b15] [b16 ⊕ 0]  (9 cặp song song)  │
+     │  Tầng 1 (9):    [x0 x1] [x2 x3] [x4 x5] [x6 x7] [x8 ⊕ 0]                   │
+     │  Tầng 2 (5):    [y0 y1] [y2 y3] [y4 ⊕ 0]                                   │
+     │  Tầng 3 (3):    [z0 z1] [z2 ⊕ 0]                                           │
+     │  Tầng 4 (2):    [w0 ⊕ w1] ──► `checksum` == `expected` ? → chốt `is_valid` │
+     └────────────────────────────────────────────────────────────────────────────┘
   ► Bất biến: Độ sâu cây = 5 << 16 bước tuần tự; mọi trường hợp đều xong trong ĐÚNG 1 chu kỳ!
 ```
 
@@ -202,7 +202,7 @@ BỐ CỤC THANH GHI FPGA & CÂY SO SÁNH 3 TẦNG TRONG `HwOrderBook` (`HW_LEVE
 ──────────────────────────────────────────────────────────────────────────────────────────────────
 
   THANH GHI BÊN MUA (`bids: [HwPriceLevel; 8]` = 8 × 96 bit = 768 Flip-Flop — KHÔNG CẦN SẮP XẾP):
-  ┌────────────┬────────────┬────────────┬────────────┬────────────┬────────────┬────────────┬────────────┐
+  ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┐
   │ Ô 0        │ Ô 1        │ Ô 2        │ Ô 3        │ Ô 4        │ Ô 5        │ Ô 6        │ Ô 7        │
   │ px: 8380   │ px: 8400   │ px: 8390   │ px: 8360   │ px: 8375   │ px: 8350   │ px: 8395   │ px: 8370   │
   │ qty: 100   │ qty: 500   │ qty: 300   │ qty: 200   │ qty: 150   │ qty: 400   │ qty: 250   │ qty: 120   │

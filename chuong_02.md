@@ -20,18 +20,18 @@ Mục tiêu học tập của chương này:
 Hãy hình dung hệ sinh thái phát triển phần mềm Rust như một **xưởng chế tạo thiết bị chính xác đạt chuẩn ISO**, gồm 4 thành phần tách biệt rạch ròi trách nhiệm:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                     XƯỞNG CHẾ TẠO RUST & DÂY CHUYỀN CARGO                        │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│  NGƯỜI QUẢN ĐỐC (CARGO) │    KỸ SƯ KIỂM ĐỊNH (RUSTC)    │ BẢN KÊ KHAI (Cargo.toml)│
-│                         │                               │                        │
-│ - Dựng khung xưởng mới  │ - Soi từng chi tiết kiểu và   │ - Ghi tên, phiên bản   │
-│   (`cargo new`)         │   bộ nhớ trước khi xuất xưởng │ - Edition (`2024`)     │
-│ - Tải đúng phụ tùng từ  │ - Không bao giờ cho phế phẩm  │ - Dải tương thích      │
-│   kho `crates.io`       │   lọt ra thành phẩm nhị phân  │   phụ tùng (`^1.0.2`)  │
-│ - Tái sử dụng phôi cũ   │ - In chẩn đoán màu + gợi ý    │ - Kèm biên bản khóa lô │
-│   trong `target/`       │   sửa chính xác tới từng ký tự│   (`Cargo.lock`)       │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│                     XƯỞNG CHẾ TẠO RUST & DÂY CHUYỀN CARGO                           │
+├─────────────────────────────────────────────────────────────────────────────────────┤
+│  NGƯỜI QUẢN ĐỐC (CARGO) │    KỸ SƯ KIỂM ĐỊNH (RUSTC)     │ BẢN KÊ KHAI (Cargo.toml) │
+│                         │                                │                          │
+│ - Dựng khung xưởng mới  │ - Soi từng chi tiết kiểu và    │ - Ghi tên, phiên bản     │
+│   (`cargo new`)         │   bộ nhớ trước khi xuất xưởng  │ - Edition (`2024`)       │
+│ - Tải đúng phụ tùng từ  │ - Không bao giờ cho phế phẩm   │ - Dải tương thích        │
+│   kho `crates.io`       │   lọt ra thành phẩm nhị phân   │   phụ tùng (`^1.0.2`)    │
+│ - Tái sử dụng phôi cũ   │ - In chẩn đoán màu + gợi ý     │ - Kèm biên bản khóa lô   │
+│   trong `target/`       │   sửa chính xác tới từng ký tự │   (`Cargo.lock`)         │
+└─────────────────────────┴────────────────────────────────┴──────────────────────────┘
 ```
 
 - **`rustup` là Ban quản lý Dây chuyền & Công cụ**: Không phải máy nào cũng chỉ dùng đúng một phiên bản nhà máy. `rustup` giữ cho bạn bộ cài chuẩn (`stable`), bản thử nghiệm (`beta`), bản rò tính năng (`nightly`), công cụ soi lỗi (`clippy`), máy là phẳng định dạng (`rustfmt`) và cả đầu xuất sang vi điều khiển ARM hoặc `wasm32-wasip1` chạy thẳng trong trình duyệt.

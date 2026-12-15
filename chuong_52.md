@@ -27,12 +27,12 @@ Trước khi bước vào bố cục bit của bộ lọc Bloom, giao thức đ�
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│     HÌNH TƯỢNG HÓA: TỦ LẠNH THÔNG MINH CÓ SỔ BẢO VỆ VS QUẦY TIẾP NHẬN HỒ SƠ CÓ BIÊN LAI │
+│     HÌNH TƯỢNG HÓA: TỦ LẠNH THÔNG MINH CÓ SỔ BẢO VỆ VS QUẦY TIẾP NHẬN HỒ SƠ CÓ BIÊN LAI  │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
 │ [1] TẦNG ĐỆM REDIS: TỦ LẠNH THÔNG MINH ĐẶT NGAY TRONG BẾP VS SIÊU THỊ ĐẦU MỐI (DATABASE) │
 │ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
-│ │ Khách hỏi nước -> Cửa vào kiểm tra SỔ DANH MỤC (Bloom Filter) trước:                │ │
+│ │ Khách hỏi nước -> Cửa vào kiểm tra SỔ DANH MỤC (Bloom Filter) trước:                 │ │
 │ │   • Tên món KHÔNG có trong sổ -> Từ chối tức thì (0 lần chạy ra siêu thị!).          │ │
 │ │   • Có trong sổ -> Mở Tủ lạnh (RAM ~100ns):                                          │ │
 │ │       - Còn hạn -> Lấy uống ngay (Cache Hit).                                        │ │
@@ -43,17 +43,17 @@ Trước khi bước vào bố cục bit của bộ lọc Bloom, giao thức đ�
 │ └──────────────────────────────────────────────────────────────────────────────────────┘ │
 │                                                                                          │
 │ [2] HÀNG ĐỢI THÔNG ĐIỆP: BÀN LẤY SỐ CÓ GIỚI HẠN CHỖ, PHIẾU HẸN LEASE & BÀN CÁCH LY DLQ   │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
-│ │ 1. Sảnh chờ chỉ có 100 ghế (Bounded Capacity): Đủ 100 người -> Cổng tạm từ chối      │ │
-│ │    khéo léo (Back-Pressure) để bên trong không sập vì nghẹt thở.                     │ │
-│ │ 2. Khách đưa lại mã phiếu đã nộp (Idempotency Key) -> Máy nhận ra ngay, không xếp    │ │
-│ │    thành hai hồ sơ trùng nhau!                                                       │ │
-│ │ 3. Cán bộ rút 1 hồ sơ kèm đồng hồ bấm giờ 30 giây (Visibility Timeout):              │ │
-│ │    • Làm xong & đóng dấu (Ack) -> Hồ sơ rời khỏi hệ thống sạch sẽ.                   │ │
-│ │    • Cán bộ gục ngã quá 30 giây không báo lại -> Hồ sơ tự quay về hàng chờ!          │ │
-│ │    • Hồ sơ sai biểu mẫu hỏng liên tiếp 3 lần -> Chuyển sang BÀN KHIẾU NẠI RIÊNG (DLQ)│ │
-│ │      để kỹ sư kiểm tra thủ công, trả đường cho hàng nghìn hồ sơ sạch phía sau!       │ │
-│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌───────────────────────────────────────────────────────────────────────────────────────┐│
+│ │ 1. Sảnh chờ chỉ có 100 ghế (Bounded Capacity): Đủ 100 người -> Cổng tạm từ chối       ││
+│ │    khéo léo (Back-Pressure) để bên trong không sập vì nghẹt thở.                      ││
+│ │ 2. Khách đưa lại mã phiếu đã nộp (Idempotency Key) -> Máy nhận ra ngay, không xếp     ││
+│ │    thành hai hồ sơ trùng nhau!                                                        ││
+│ │ 3. Cán bộ rút 1 hồ sơ kèm đồng hồ bấm giờ 30 giây (Visibility Timeout):               ││
+│ │    • Làm xong & đóng dấu (Ack) -> Hồ sơ rời khỏi hệ thống sạch sẽ.                    ││
+│ │    • Cán bộ gục ngã quá 30 giây không báo lại -> Hồ sơ tự quay về hàng chờ!           ││
+│ │    • Hồ sơ sai biểu mẫu hỏng liên tiếp 3 lần -> Chuyển sang BÀN KHIẾU NẠI RIÊNG (DLQ) ││
+│ │      để kỹ sư kiểm tra thủ công, trả đường cho hàng nghìn hồ sơ sạch phía sau!        ││
+│ └───────────────────────────────────────────────────────────────────────────────────────┘│
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
