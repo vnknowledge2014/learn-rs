@@ -709,6 +709,10 @@ function diagramKindForChapter(num, id) {
     return 'iterator-fp';
   }
   if ((num >= 43 && num <= 47) || num === 56 || (num >= 86 && num <= 124)) return 'agent-pure-core';
+  if (num === 125 || num === 128) return 'async-actor-system';
+  if (num === 126) return 'iterator-fp';
+  if (num === 127) return 'agent-pure-core';
+  if (num === 129) return 'ownership-move';
   return 'async-actor-system';
 }
 
@@ -1037,7 +1041,7 @@ for (let i = 0; i < summaryLines.length; i++) {
 // Add Appendix A (Fantasy Land)
 const appendixMeta = {
   id: 'phu-luc-a',
-  number: 125,
+  number: chapters.length + 1,
   file: 'PHU_LUC_A_FANTASY_LAND.md',
   topicId: 3,
   stage: 1,
@@ -1264,7 +1268,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 4081,
+    testsCount: 4238,
   },
   topics,
   chapters: chapterMetaOut,

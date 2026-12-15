@@ -2478,4 +2478,24 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Kế toán chi phí MicroUsd | Integer MicroUsd cost tracking | Tính chi phí bằng số nguyên (1 USD = 1.000.000 micro-USD) để tránh sai số dấu phẩy động kèm cầu dao |
 | Khám phá công cụ MCP miễn phí | Model-free MCP inspection | Giao tiếp `initialize` và `tools/list` qua JSON-RPC 2.0 thuần `std` mà không tốn token LLM |
 
+## 25. Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao (Chủ đề 32: Ch 125–129)
+
+| Tiếng Việt | English | Ghi chú |
+|---|---|---|
+| Ngăn xếp Treiber gắn thẻ thế hệ | Tagged Treiber stack | Đóng gói `(gen_tag, idx)` trong `AtomicU64` trên arena để loại bỏ bài toán ABA và không rò rỉ bộ nhớ |
+| Bộ đọc lạc quan nguyên tử | Boehm-style atomic SeqSnapshot | Dùng các từ `AtomicU64` + bộ đếm chẵn/lẻ `seq` và `fence(Acquire)` loại bỏ hoàn toàn Data Race UB |
+| Bất biến ghim bộ nhớ | Pin & PhantomPinned invariant | Đánh dấu `!Unpin` để giữ cố định địa chỉ đối tượng tự tham chiếu trên heap sau `Box::into_pin` |
+| Cây Đỏ-Đen nghiêng trái | Left-Leaning Red-Black tree (LLRB) | Cây tự cân bằng đẳng cấu cây 2-3 bảo toàn gốc đen, không Đỏ-Đỏ và chiều cao đen đồng nhất |
+| Cây phân đoạn lan truyền lười | Lazy propagation segment tree | Hoãn đẩy cộng đoạn xuống cây con qua sổ nợ `lazy` giúp cả cập nhật và truy vấn đoạn đạt `O(log n)` |
+| Máy trạng thái đa mẫu | Aho-Corasick multi-pattern DFA | Kết hợp Trie và liên kết thất bại BFS tìm đồng thời mọi mẫu chồng chéo trong một lượt quét `O(n + z)` |
+| Luồng cực đại luồng chặn | Dinic blocking-flow algorithm | Luân phiên đồ thị mức BFS và con trỏ cung hiện tại `ptr` khi tìm luồng chặn, đối chiếu Lát cắt Cực tiểu |
+| Phân tích toán tử Pratt | Pratt top-down operator precedence | Gán cặp lực gắn kết `(l_bp, r_bp)` xử lý gọn độ ưu tiên và kết hợp trái/phải của biểu thức |
+| Vá nhãn nhảy bytecode | Bytecode jump backpatching | Ghi nhận vị trí lệnh nhảy rẽ nhánh tạm rồi điền đích chính xác ngay khi biên dịch xong khối |
+| Thu gom rác đánh dấu quét | Mark-Sweep cyclic GC (`GcHeap`) | Pha Mark/Trace qua worklist kết hợp Sweep/free-list thu hồi trọn vẹn cả chu trình tham chiếu vòng |
+| Tối ưu truy vấn theo chi phí | Cost-based optimizer (CBO) | Áp dụng đẩy lọc, tỉa cột và chọn lọc System R để đặt nhánh nhỏ làm phía build của `HashJoin` |
+| Thực thi vector hóa cột | Vectorized `ColumnBatch` execution | Xử lý lô 64 hàng dạng cột với vector chọn lọc `sel`, giảm 64x chi phí gọi ảo kiểu Volcano |
+| Phục hồi ba pha ARIES | ARIES 3-phase crash recovery | Analysis tái dựng `ATT`/`DPT`, Redo lặp lịch sử khi `page_lsn < lsn`, Undo giảm dần LSN |
+| Bản ghi nhật ký bù đắp | Compensation Log Record (CLR) | Ghi chép bước hoàn tác kèm `undo_next_lsn`, đảm bảo lũy đẳng ngay cả khi mất điện lặp lại lúc Undo |
+| Lập trình thời gian hằng | Constant-time & Montgomery ladder | Loại trừ rẽ nhánh bí mật bằng `ct_eq`, `ct_cswap` và đối chiếu byte-for-byte RFC 8439/5869/7748/8446 |
+
 ## Ghi chú về cách dịch

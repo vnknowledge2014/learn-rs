@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 124 chương · 31 chủ đề · 132 crate · 4.081 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 129 chương · 32 chủ đề · 137 crate · 4.238 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–124 | Mười lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–129 | Mười một lĩnh vực Rust & Khoa học Máy tính cốt lõi |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -195,6 +195,16 @@ ch13–20 (FP & Laws) + ch62–63, 68
                           │ PromptReg · MicroUsd · FNV-1a Cache   │
                           │ Pure-std MCP JSON-RPC · 7-Point Audit │
                           └───────────────────────────────────────┘
+
+ch01–36 + ch48–54 + ch74–80 (tự chủ độc lập từng chương sau Ch 30)
+                          │
+                          ▼
+                          ┌─────────────────────────────────────────┐
+                          │ CHỦ ĐỀ 32: CS & SYSTEMS CORE (125–129)  │
+                          │ 125 Atomics/LockFree · 126 Adv DSA      │
+                          │ 127 Compiler/VM/GC · 128 SQL/CBO/ARIES  │
+                          │ 129 Modern Crypto & TLS 1.3 (RFC exact) │
+                          └─────────────────────────────────────────┘
 ```
 
 **Điều kiện tiên quyết thực sự**, không phải gợi ý:
@@ -239,6 +249,11 @@ ch13–20 (FP & Laws) + ch62–63, 68
 | 122 | **121, 20, 87** | Chuyển thể M04–M07: `ContextManager` ghim `System + Goal`, `InMemoryStore`/`JsonFileStore` ghi nguyên tử, Typestate `PlanSession<Draft \| Executing \| Done>` kèm Kahn DAG & `ReflectionRunner` |
 | 123 | **122, 48–50, 88–90** | Chuyển thể M08–M11: `Semaphore` từ `Mutex + Condvar` + `PermitGuard` RAII, `GuardrailEngine` + HITL `ApprovalGate`, `Tracer` JSONL + ASCII timeline & `SubAgentOrchestrator` cô lập ngữ cảnh |
 | **124** | **121, 122, 123** | **Capstone IV (M12–M14)**: hợp nhất `PromptRegistry` versioning/rollback, `CostTracker` số nguyên `MicroUsd(u64)`, `RequestCache` FNV-1a, giao thức **MCP JSON-RPC 2.0 thuần `std`** (`inspect_tools` 0 token LLM) & kiểm toán 7 tiêu chí `ProductionReadinessReport` |
+| 125 | **01–30, 49–50, 74, 80** | Đồng thời tầng thấp: `SpinLock` TTAS, `OneShotSlot` `Drop`, `MiniArc` `Release`/`Acquire`, `TaggedTreiberStack`, `SeqSnapshot`, `SelfRefBuffer` (`Pin` + `!Unpin`) |
+| 126 | **01–30 (25–30)** | DSA nâng cao: AVL, LLRB Red-Black, Lazy Segment Tree, Aho-Corasick, Bellman-Ford, Tarjan SCC, A\*, Dinic Max-Flow & Min-Cut |
+| 127 | **01–30** | Trình biên dịch & Máy ảo bytecode: zero-copy `Lexer`, Pratt Parser, `TypeChecker`, `Compiler` backpatching, Stack `Vm` & Mark-Sweep `GcHeap` |
+| 128 | **01–30, 31–36** | Động cơ SQL & Phục hồi sự cố: `parse_sql`, CBO (Pushdown, Pruning, Join-Order), Volcano vs Vectorized 64-Row `ColumnBatch`, ARIES 3 pha kèm `CLR` |
+| 129 | **01–30, 70, 101** | Mật mã học ứng dụng chuẩn RFC: `ct_eq`/`ct_cswap`, SHA-256, HMAC, HKDF, ChaCha20-Poly1305 AEAD, X25519 & TLS 1.3 Key Schedule |
 
 ---
 
@@ -247,7 +262,7 @@ ch13–20 (FP & Laws) + ch62–63, 68
 Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng đọc song song tám nhánh.
 
 ### Nhánh A — Kỹ sư hệ thống / backend
-`01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng)
+`01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng) → **`125–129`** (đồng thời tầng thấp, DSA nâng cao, trình biên dịch/VM, SQL CBO/ARIES & mật mã học hiện đại)
 
 ### Nhánh B — Giao dịch định lượng & HFT
 `01–30` → `26` → `69` (sổ lệnh nhập môn) → `74–78` → **`85`** → `82–84` (định lượng) → `79–81` (khi cần chạm trần hiệu năng)
@@ -451,6 +466,11 @@ cargo run -p ch121               # Agent Harness M00-03: Baseline vs Vòng lặp
 cargo run -p ch122               # Agent Harness M04-07: Ghim ngữ cảnh, Trí nhớ bền vững, Typestate DAG & Tự phản biện
 cargo run -p ch123               # Agent Harness M08-11: Semaphore song song, HITL guardrails, Tracer JSONL/ASCII & Đa tác tử
 cargo run -p ch124               # Capstone IV (M12-14): PromptRegistry, MicroUsd, Cache FNV-1a, MCP JSON-RPC & Kiểm toán 7 điểm
+cargo run -p ch125               # Đồng thời tầng thấp: SpinLock, OneShot, MiniArc, TaggedTreiberStack, SeqSnapshot & Pin
+cargo run -p ch126               # DSA nâng cao: AVL, LLRB Red-Black, LazySegTree, Aho-Corasick, Bellman-Ford, Tarjan SCC, A* & Dinic
+cargo run -p ch127               # Trình biên dịch & Bytecode VM: Lexer<'src>, Pratt Parser, TypeChecker, Stack VM & Mark-Sweep GcHeap
+cargo run -p ch128               # Động cơ SQL, CBO, Vectorized 64-Row ColumnBatch & Phục hồi sự cố ARIES 3 pha
+cargo run -p ch129               # Mật mã học hiện đại: Constant-Time, ChaCha20-Poly1305, HKDF, X25519 & TLS 1.3 khớp RFC
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.

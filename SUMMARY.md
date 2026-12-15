@@ -274,6 +274,16 @@
 - [Chương 123: Thực Thi Song Song Giới Hạn, Hàng Rào An Toàn HITL, Truy Vết Observability & Đa Tác Tử (Parallel Bounded Execution, Safety Guardrails, Tracing & Sub-Agents)](chuong_123.md)
 - [Chương 124: Đại Dự Án Tích Hợp IV — Khai Thác Sản Xuất, Giao Thức MCP Thuần std & Kiểm Toán Sẵn Sàng (Capstone IV: Production Agent Harness, Pure-std MCP & Readiness Audit)](chuong_124.md) — **đọc sau cùng trong nhóm này**
 
+# Chủ đề 32: Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao (Advanced CS & Systems Core) — Chương 125 đến 129
+
+<!-- Năm mảng nền tảng kinh điển đạt chuẩn giáo trình quốc tế bằng Rust 2024 thuần std: Đồng thời tầng thấp (Atomics, Memory Ordering, Pin, Lock-Free Treiber & Boehm SeqSnapshot), DSA nâng cao (AVL, LLRB, LazySegTree, Aho-Corasick, Bellman-Ford, Tarjan SCC, A*, Dinic Max-Flow), Trình biên dịch & Bytecode VM (Zero-copy Lexer, Pratt Parser, TypeChecker, Stack VM & Mark-Sweep GC), Động cơ SQL + CBO + ARIES 3 pha, và Mật mã học Ứng dụng hiện đại (Constant-time, ChaCha20-Poly1305 RFC 8439, HKDF RFC 5869, X25519 RFC 7748 & TLS 1.3 RFC 8446). -->
+
+- [Chương 125: Đồng thời Tầng thấp — Atomics, Thứ tự Bộ nhớ, Pin & Cấu trúc Không Khóa (Low-Level Concurrency: Atomics, Memory Ordering & Lock-Free)](chuong_125.md)
+- [Chương 126: Cấu trúc Dữ liệu & Thuật toán Nâng cao — AVL, Red-Black, Segment Tree, Aho-Corasick, SCC & Luồng Cực Đại (Advanced DSA: Balanced Trees, Strings & Network Flows)](chuong_126.md)
+- [Chương 127: Trình Biên Dịch & Máy Ảo Bytecode Từ Số Không — Lexer, Pratt Parser, Type Checker & Stack VM (Crafting a Compiler & Bytecode VM)](chuong_127.md)
+- [Chương 128: Động cơ Thực thi SQL, Bộ Tối ưu Hóa Truy vấn & Phục hồi ARIES (SQL Query Execution, CBO & ARIES Crash Recovery)](chuong_128.md)
+- [Chương 129: Mật mã Học Ứng dụng Hiện đại — Constant-Time, ChaCha20-Poly1305, HKDF, X25519 & TLS 1.3 (Applied Modern Cryptography & TLS 1.3)](chuong_129.md)
+
 ---
 
 [Phụ lục A: Bản đồ đầy đủ 24 Cấu trúc Đại số của Fantasy Land trong Rust](PHU_LUC_A_FANTASY_LAND.md)

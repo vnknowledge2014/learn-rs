@@ -1,6 +1,6 @@
 # learn-rs — SOTA Interactive Rust 2024 Curriculum
 
-> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI & agent harness curriculum (124 chapters + Appendix A, 31 topics, 132 pure-std Cargo crates, 4081 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 713 glossary terms).
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI & agent harness curriculum (129 chapters + Appendix A, 32 topics, 137 pure-std Cargo crates, 4238 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 728 glossary terms).
 
 ## Core Entrypoints
 - Home & Reader: https://vnknowledge2014.github.io/learn-rs/
@@ -10,7 +10,7 @@
 - Glossary & rustc Error Reference: https://vnknowledge2014.github.io/learn-rs/#/reference
 - Progress & Quiz Inspector: https://vnknowledge2014.github.io/learn-rs/#/progress
 
-## Topics (31)
+## Topics (32)
 - 01: Lập trình căn bản / Programming Fundamental (5 chapters)
 - 02: Cú pháp & Tư duy thiết kế Rust / Rust Syntax & Design (7 chapters)
 - 03: Lập trình hàm / Functional Programming (9 chapters)
@@ -42,8 +42,9 @@
 - 29: OSWP, Active Directory, OSINT & Red Team Methodology — Phần II / OSWP, Active Directory, OSINT & Red Team Methodology — Phần II (7 chapters)
 - 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm / Building Modern AI Developer Tools from Scratch in Pure Rust & FP (8 chapters)
 - 31: Tác Tử AI Thực Chiến Bằng Rust Thuần std — Agent Harness / Practical AI Agent Harness in Pure std Rust (4 chapters)
+- 32: Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao / Advanced CS & Systems Core (5 chapters)
 
-## Chapters (125)
+## Chapters (130)
 - [ch01](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch01/1): Máy tính hoạt động thế nào? CPU, RAM và Ngôn ngữ máy | EN: How Computers Work: CPU, RAM, Bits & Bytes | Run: `cargo run -p ch01`
 - [ch02](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch02/1): Bắt đầu với Rust & Cargo: Cài đặt và chương trình đầu tiên | EN: Getting Started with Rust & Cargo: Installation and First Program | Run: `cargo run -p ch02`
 - [ch03](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch03/1): Biến, Bất biến và Kiểu dữ liệu nguyên bản | EN: Variables, Mutability & Primitive Types | Run: `cargo run -p ch03`
@@ -168,4 +169,9 @@
 - [ch122](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch122/1): Ngữ Cảnh Trượt, Trí Nhớ Bền Vững, Lập Kế Hoạch Typestate & Tự Phục Hồi | EN: Context Compaction, Persistent Memory, Typestate Planning & Self-Correction | Run: `cargo run -p ch122`
 - [ch123](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch123/1): Thực Thi Song Song Giới Hạn, Hàng Rào An Toàn HITL, Truy Vết Observability & Đa Tác Tử | EN: Parallel Bounded Execution, Safety Guardrails, Tracing & Sub-Agents | Run: `cargo run -p ch123`
 - [ch124](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch124/1): Đại Dự Án Tích Hợp IV — Khai Thác Sản Xuất, Giao Thức MCP Thuần std & Kiểm Toán Sẵn Sàng | EN: Capstone IV: Production Agent Harness, Pure-std MCP & Readiness Audit | Run: `cargo run -p ch124`
+- [ch125](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch125/1): Đồng thời Tầng thấp — Atomics, Thứ tự Bộ nhớ, Pin & Cấu trúc Không Khóa | EN: Low-Level Concurrency: Atomics, Memory Ordering & Lock-Free | Run: `cargo run -p ch125`
+- [ch126](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch126/1): Cấu trúc Dữ liệu & Thuật toán Nâng cao — AVL, Red-Black, Segment Tree, Aho-Corasick, SCC & Luồng Cực Đại | EN: Advanced DSA: Balanced Trees, Strings & Network Flows | Run: `cargo run -p ch126`
+- [ch127](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch127/1): Trình Biên Dịch & Máy Ảo Bytecode Từ Số Không — Lexer, Pratt Parser, Type Checker & Stack VM | EN: Crafting a Compiler & Bytecode VM | Run: `cargo run -p ch127`
+- [ch128](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch128/1): Động cơ Thực thi SQL, Bộ Tối ưu Hóa Truy vấn & Phục hồi ARIES | EN: SQL Query Execution, CBO & ARIES Crash Recovery | Run: `cargo run -p ch128`
+- [ch129](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch129/1): Mật mã Học Ứng dụng Hiện đại — Constant-Time, ChaCha20-Poly1305, HKDF, X25519 & TLS 1.3 | EN: Applied Modern Cryptography & TLS 1.3 | Run: `cargo run -p ch129`
 - [phu-luc-a](https://vnknowledge2014.github.io/learn-rs/#/chapter/phu-luc-a/1): Phụ lục A: Bản đồ đầy đủ 24 Cấu trúc Đại số Fantasy Land trong Rust | EN: Appendix A: All 24 Fantasy Land Algebraic Structures in Rust | Run: `cargo run -p phu_luc_a`
