@@ -1,5 +1,7 @@
 # Chương 51: Dịch vụ REST & gRPC thông lượng cao với Axum & Tonic (High-Throughput REST & gRPC Services with Axum & Tonic)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch51` cài đặt **thuần `std`** bộ mã hóa dây Protobuf (LEB128/ZigZag), khung gRPC 5 byte và bộ định tuyến Tower ở mức giao thức nguyên thủy; mã chạy trên `axum`, `tokio` và `tower` thật nằm tại `code/ch61_axum` và `code/ch49_tokio_prod`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong [Chương 48](./chuong_48.md), bạn đã phân tích sự đánh đổi giữa Khối đơn mô-đun (*Modular Monolith*) và Vi dịch vụ (*Microservices*) qua thang đo ngân sách độ trễ và mật độ bộ nhớ đám mây. Trong [Chương 49](./chuong_49.md) và [Chương 50](./chuong_50.md), bạn đã mở nắp động cơ Tokio Runtime (`epoll`/`kqueue`, `Future`, máy trạng thái không chi phí) và mô hình Actor truyền thông điệp qua kênh. Đến chương này, ta bước lên lớp giao thức mạng và khung dịch vụ nơi mọi yêu cầu đi vào hệ thống phân tán: **REST/JSON tại cổng biên với Axum** và **gRPC/Protobuf ở mạng lưới nội bộ với Tonic**.

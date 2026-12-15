@@ -1,5 +1,7 @@
 # Chương 74: Nền tảng HFT — Đo độ trễ, Vòng Disruptor & Bố cục bộ nhớ (HFT Foundations)
 
+> **Phạm vi thực thi (Clean-Room vs Hardware):** Crate chính `code/ch74` triển khai vòng Disruptor SPSC, biểu đồ độ trễ HDR và kiểm tra căn lề `align(64)` **thuần `std`**; phần đo thực nghiệm đa luồng thật (*False Sharing* & AoS vs SoA bằng `std::hint::black_box` trên phần cứng host) nằm tại companion crate `code/ch80_simd_bench`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong phần lớn các hệ thống phần mềm thông thường — từ máy chủ web ở [Chương 61](./chuong_61.md) đến cơ sở dữ liệu ở [Chương 36](./chuong_36.md) — độ trễ vài mili-giây là con số hoàn toàn chấp nhận được. Thế nhưng khi bước vào **giao dịch tần suất cao (HFT — High-Frequency Trading)** ở các định chế như Jane Street, Optiver, Citadel Securities hay Jump Trading, **mỗi nanosecond có giá trị trực tiếp bằng tiền mặt**. Khi một tin tức vĩ mô vừa chạm sàn chứng khoán hoặc một lệnh lớn vừa quét qua sổ lệnh ở [Chương 69](./chuong_69.md), hàng chục nhà tạo lập thị trường (*market maker*) đồng thời gửi lệnh hủy báo giá cũ và đặt báo giá mới trong vòng chưa đầy một microsecond. Ai đến trước một phần triệu giây sẽ rút được báo giá lỗi thời; ai đến muộn dù chỉ `500 ns` sẽ bị khớp đúng phía bất lợi (*adverse selection*) và gánh lỗ ròng ngay khoảnh khắc giao dịch hoàn tất.
@@ -924,6 +926,17 @@ error[E0499]: cannot borrow `*pool` as mutable more than once at a time
 30 |     *slot_ref = 99;
    |     -------------- first borrow later used here
 ```
+
+### Thực nghiệm đo đạc thực tế trên phần cứng (`code/ch80_simd_bench`)
+
+Chạy benchmark đa luồng thật bằng `cargo run --release -p ch80_simd_bench` (kiến trúc máy chủ kiểm chứng: `x86_64`, `2` luồng OS `std::thread::scope`, mỗi luồng tăng `2.000.000` lần nguyên tử và quét `131.072` bản ghi qua `std::hint::black_box`):
+
+| Phép đo phần cứng thật (`--release`) | Cấu hình chậm (Mặc định) | Cấu hình tối ưu cache/bố cục | Tốc độ cải thiện đo được |
+|---|---|---|---|
+| **Chia sẻ giả đa luồng** (`AdjacentCounters` vs `#[repr(C, align(64))]`) | `70.496 ms` | `11.598 ms` | **Nhanh hơn `6.08×`** |
+| **Quét trường nóng** (`AoS` 64B vs `SoA` mảng liền kề) | `38.847 ms` | `9.007 ms` | **Nhanh hơn `4.31×`** |
+
+Số liệu thực nghiệm khẳng định đúng dự đoán của giao thức MESI và Cache Line `64 byte`: chỉ một thuộc tính `#[repr(C, align(64))]` đã loại bỏ hoàn toàn lưu lượng RFO giữa hai lõi CPU và tăng thông lượng bộ đếm hơn `6` lần mà không cần dùng khóa hay đổi thuật toán.
 
 ---
 

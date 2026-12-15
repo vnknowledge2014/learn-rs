@@ -1,5 +1,7 @@
 # Chương 97: Đại dự án Tích hợp II — Đường ống Micro-LLM Suy luận End-to-End Từ Byte-BPE Tới GRPO & Tác tử Gọi Công cụ Nội sinh (End-to-End Reasoning Micro-LLM & Native Tool Agent)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch97` nối liền toàn bộ chuỗi Byte-BPE → Transformer GQA/SwiGLU → RLVR → Tác tử gọi công cụ **100% thuần `std`** ở kích thước vi mô tất định; các đường ống sản xuất thực tế chạy trên GPU/TPU với trọng số tiền huấn luyện `safetensors`/GGUF và runtime bất đồng bộ phân tán.
+
 ---
 
 ## 1. Giới thiệu & Mục tiêu học tập

@@ -1,5 +1,7 @@
 # Chương 94: Tiền huấn luyện (AdamW, Muon, WSD) & Động cơ Phục vụ Suy luận (PagedAttention, RadixAttention, Giải mã Suy đoán & Int8) (Pretraining Optimizers & LLM Serving Engine)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch94` cài đặt `Muon` (Newton–Schulz), `AdamW`, lịch `WSD`, bảng trang `PagedAttention` và cây tiền tố `RadixAttention` **thuần `std`** để kiểm chứng logic và bất biến định lượng; hệ thống phục vụ thật (`vLLM`/`SGLang`/`llama.cpp`) chạy kernel CUDA/Metal, FSDP/TP/PP và nạp `safetensors`.
+
 ---
 
 ## Giới thiệu & Mục tiêu học tập

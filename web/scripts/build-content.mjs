@@ -1060,7 +1060,10 @@ const COMPANIONS = {
   ch16: ['ch16_mo_rong'],
   ch23: ['ch23_macros'],
   ch24: ['ch24_macros'],
+  ch47: ['ch47_cli_prod'],
+  ch49: ['ch49_tokio_prod'],
   ch61: ['ch61_axum'],
+  ch80: ['ch80_simd_bench'],
 };
 
 const globalErrorsMap = new Map();
@@ -1261,7 +1264,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 4015,
+    testsCount: 4081,
   },
   topics,
   chapters: chapterMetaOut,

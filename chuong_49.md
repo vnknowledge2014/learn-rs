@@ -1,5 +1,7 @@
 # Chương 49: Động cơ bất đồng bộ Tokio Runtime, Vòng lặp sự kiện & Cơ chế Epoll (Asynchronous Tokio Runtime, Event Loops & Epoll)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch49` tự cài đặt máy trạng thái `Future`, `Waker` và bộ lập lịch cắp việc (*work-stealing*) tất định **thuần `std`** để soi rõ cơ chế bên trong Tokio; mẫu thực chiến dùng `tokio` đa luồng thật, `tokio::select!` an toàn hủy và `tracing` nằm tại companion crate `code/ch49_tokio_prod`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong [Chương 48](./chuong_48.md), bạn đã đứng ở góc nhìn của một kiến trúc sư hệ thống để quyết định ranh giới tiến trình, định lượng ngân sách độ trễ mạng và thiết kế các lớp phòng thủ như `CircuitBreaker` hay `BulkheadGate`. Nhưng dù kiến trúc dịch vụ có tinh gọn đến đâu, mọi máy chủ mạng hiệu năng cao cuối cùng đều phải đối mặt với một câu hỏi mang tính vật lý ở tầng hệ điều hành: **làm thế nào một tiến trình đơn lẻ có thể giữ đồng thời hàng trăm nghìn đến hàng triệu kết nối mạng mở mà không làm cạn kiệt bộ nhớ RAM hay đốt sạch chu kỳ CPU cho việc chuyển đổi ngữ cảnh?**
@@ -980,6 +982,15 @@ pub async fn ok_await_in_async_fn() {
     yield_step().await;
 }
 ```
+
+### Cầu nối Production: Companion Crate `code/ch49_tokio_prod` (`tokio` đa luồng + `select!` + `tracing`)
+
+Sau khi tự tay cài `Future`, `Waker` và hàng đợi cắp việc trong `code/ch49`, bạn đối chiếu sang môi trường sản xuất thật tại companion crate `code/ch49_tokio_prod` (`23` kiểm thử `#[tokio::test]`):
+
+- **An toàn hủy trong `tokio::select!` (*Cancellation Safety*)**: `CancelSafeLineReader` giữ bộ đệm `Vec<u8>` thuộc `self` nằm ngoài tương lai tạm sinh bởi `.read_line_cancel_safe()`, chứng minh khi nhánh đồng hồ timeout trong `select!` thắng giữa chừng lúc gói tin mới gửi một nửa, không một byte nào bị thất lạc.
+- **Hòm thư Actor giới hạn & Áp lực ngược (`mpsc` + `Semaphore` + `watch`)**: `spawn_bounded_worker_actor` chặn quá tải bằng `try_dispatch -> MailboxFull`, giới hạn số tác vụ song song thực thi bằng `Semaphore::acquire_owned`, và rút cạn hàng đợi sạch sẽ trước khi thoát khi tín hiệu `watch` bật tắt hệ thống.
+- **Đóng khung TCP nhị phân thật trên `TcpListener` + `tracing`**: truyền tải `[u32 BE len][JSON]` qua `127.0.0.1:0` có trần `MAX_FRAME_BYTES = 64 KiB` chống OOM DoS và gắn span `#[tracing::instrument]`.
+- **Lệnh kiểm thử**: `cargo test -p ch49_tokio_prod`.
 
 ---
 

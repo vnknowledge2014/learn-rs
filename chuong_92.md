@@ -1,5 +1,7 @@
 # Chương 92: Bộ tách từ Byte-Level BPE Tăng tốc Heap, Tensor Bước nhảy & Động cơ Vi phân ngược Autograd (Byte-Level Heap BPE, Strided Tensor & Reverse-Mode Autograd)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch92` chạy thuật toán BPE và động cơ Autograd `f64` đơn luồng **thuần `std`** ở kích thước vi mô để kiểm chứng gradient từng phần tử (`< 1e-8`); huấn luyện quy mô lớn dùng tensor GPU (`Burn`/`Candle`/`tch-rs`) và nạp trọng số `safetensors`/GGUF.
+
 ---
 
 ## Giới thiệu & Mục tiêu học tập

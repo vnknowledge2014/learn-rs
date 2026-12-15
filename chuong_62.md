@@ -1,5 +1,7 @@
 # Chương 62: Phát triển Frontend với Rust & WebAssembly — Hệ phản ứng, Phản ứng mịn & Virtual DOM (Frontend Development)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch62` tự xây dựng lõi hệ thống Signal/Memo/Effect phản ứng mịn và thuật toán đối soát Keyed Virtual DOM **thuần `std`** chạy tất định trên host không cần trình duyệt; để xuất bản ứng dụng WebAssembly thật dùng `wasm-bindgen`, `web-sys` và framework như `Leptos`/`Yew`/`Dioxus`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong nhiều năm, trình duyệt web chỉ có một ngôn ngữ kịch bản thống trị là JavaScript. Khi các ứng dụng web tiến hóa từ vài đoạn hiệu ứng nhỏ thành trình biên tập đồ họa, bảng tính hàng chục nghìn dòng, công cụ CAD hay bảng điều khiển giao dịch thời gian thực, mô hình thực thi thông dịch kèm bộ thu gom rác (*Garbage Collector — GC*) của JavaScript bộc lộ trần giới hạn về độ trễ đuôi và mức tiêu thụ bộ nhớ. Sự ra đời của **WebAssembly (WASM)** — một định dạng mã nhị phân di động, xác minh kiểu an toàn và chạy gần tốc độ mã máy gốc ngay trong hộp cát trình duyệt — đã mở cánh cửa để Rust bước thẳng lên tầng giao diện người dùng qua các framework như [Leptos](https://leptos.dev/), [Yew](https://yew.rs/) và [Dioxus](https://dioxuslabs.com/). Không chỉ chạy nhanh và ổn định không vấp nhịp tạm dừng do GC, Rust trên frontend còn cho phép **chia sẻ chung cấu trúc dữ liệu miền, bộ kiểm chứng đầu vào và giao thức API** giữa backend Axum ([Chương 61](./chuong_61.md)) và giao diện trình duyệt, khóa chặt sai sót kiểu dữ liệu ngay lúc biên dịch.

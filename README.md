@@ -4,7 +4,7 @@ Chào mừng bạn đến với khóa học **Rust Masterclass** bằng tiếng 
 
 Dựa trên cốt lõi của cuốn *Rust All-in-One For Dummies*, giáo trình đã được biên soạn lại hoàn toàn, mở rộng và tùy biến để giải thích những khái niệm phức tạp nhất của khoa học máy tính thông qua các ví dụ thực tế trong đời sống hằng ngày (quán phở, bãi đỗ xe, thư viện, phòng công chứng, cửa kiểm tra sân bay).
 
-**124 chương · 31 chủ đề · 129 crate · 4.015 bài kiểm thử.** Toàn bộ mã nguồn biên dịch được; 129/129 crate đều có bộ kiểm thử tự động riêng.
+**124 chương · 31 chủ đề · 132 crate · 4.081 bài kiểm thử.** Toàn bộ mã nguồn biên dịch được; 132/132 crate đều có bộ kiểm thử tự động riêng.
 
 ---
 
@@ -132,7 +132,7 @@ Toàn bộ văn xuôi, tiêu đề, sơ đồ và bảng biểu vẫn bằng ti�
 
 ## 🛠 Mã Nguồn Chạy Được
 
-Toàn bộ chương trình minh họa nằm trong [`code/`](./code/), tổ chức thành một **Cargo workspace** gồm 129 crate (124 crate chương + 1 crate mở rộng Chương 16 + 2 crate macro thủ tục thật cho Chương 23–24 + 1 crate Axum thật cho Chương 61 + 1 crate Phụ lục A):
+Toàn bộ chương trình minh họa nằm trong [`code/`](./code/), tổ chức thành một **Cargo workspace** gồm 132 crate (124 crate chương + 1 crate mở rộng Chương 16 + 2 crate macro thủ tục thật cho Chương 23–24 + 3 companion crate thực chiến cho Chương 47, 49, 80 + 1 crate Axum thật cho Chương 61 + 1 crate Phụ lục A):
 
 ```bash
 cd code

@@ -1,5 +1,7 @@
 # Chương 96: Huấn luyện Hậu kỳ II — Học Tăng cường Có Phần thưởng Kiểm chứng RLVR: PPO + GAE So với GRPO / Dr. GRPO / DAPO / GSPO (Reinforcement Learning with Verifiable Rewards)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch96` triển khai đầy đủ PPO+GAE, GRPO, Dr. GRPO, DAPO, GSPO và bộ chấm toán học `MathAnswerVerifier` **thuần `std`** chạy dưới 150ms trên CPU; huấn luyện RLVR quy mô lớn sử dụng cụm rollout + GPU learner đa nút (`vLLM` + FSDP/`Burn`/`Candle`).
+
 ## 1. Giới thiệu & Mục tiêu
 
 Trong hành trình phát triển các mô hình ngôn ngữ lớn (Large Language Models - LLMs), nếu giai đoạn tiền huấn luyện (Pre-training) xây dựng nên kho tàng tri thức nền tảng và giai đoạn tinh chỉnh có giám sát (Supervised Fine-Tuning - SFT) định hình phong cách phản hồi của một trợ lý đối thoại, thì giai đoạn **Huấn luyện Hậu kỳ bằng Học Tăng cường (Post-Training Reinforcement Learning)** chính là chìa khóa mở ra năng lực suy luận sâu (Reasoning capability), tự sửa sai (Self-correction) và giải quyết các bài toán phức tạp đòi hỏi nhiều bước tư duy logic (Chain-of-Thought).

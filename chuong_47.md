@@ -1,5 +1,7 @@
 # Chương 47: Dự Án Thực Chiến: Xây Dựng Công Cụ CLI Chuẩn Sản Xuất Bằng Vibe Coding (Capstone Project: AI-Assisted Production CLI Tool)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch47` chạy **100% thuần `std`** để bóc tách nguyên lý phân tích tham số biên-nghiêm, I/O đệm và mã thoát UNIX không phụ thuộc thư viện ngoài; phiên bản thực chiến dùng `clap` v4 derive, `thiserror` và `serde_json` được cung cấp tại companion crate `code/ch47_cli_prod`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Lúc 02:14 sáng trên cụm máy chủ thanh toán, một đợt tăng đột biến các mã lỗi HTTP `503 Service Unavailable` kích hoạt cảnh báo khẩn cấp. Kỹ sư trực ca cần bóc tách nhanh tệp nhật ký truy cập nặng `12 GB` của máy chủ cổng API để xác định địa chỉ IP nào đang gây ngập luồng và đường dẫn cuối nào đang sập. Trong cơn vội vàng, anh nhờ trợ lý AI viết một công cụ dòng lệnh phân tích nhật ký chỉ bằng một câu lệnh ngắn gọn rồi chạy thẳng trên container vận hành bị giới hạn bộ nhớ `512 MB` RAM. Công cụ do AI sinh ra dùng lệnh đọc trọn tệp vào chuỗi (`fs::read_to_string` hoặc `readlines()` trong Python), cố gắng xin hệ điều hành cấp phát liên tiếp hơn `12 GB` bộ nhớ ảo cho một biến chuỗi đơn lẻ. Chưa đầy ba giây sau, nhân hệ điều hành Linux kích hoạt **OOM Killer**, bắn tín hiệu `SIGKILL` tiêu diệt tiến trình phân tích ngay trước khi bất kỳ số liệu nào kịp xuất hiện. Tệ hơn nữa, khi kỹ sư sửa vội sang đọc từng dòng, một dòng nhật ký bị cắt ngang chứa byte nhị phân hỏng từ kết nối đứt gãy lập tức làm hàm `.unwrap()` của bộ phân tích hoảng loạn (`panic!`), đánh sập chương trình ngay tại dòng thứ `4.102` và che khuất hoàn toàn cụm lỗi `503` nằm ở đoạn cuối tệp.
@@ -824,6 +826,15 @@ pub fn phase2_fixed(args: &[String]) {
     }
 }
 ```
+
+### Cầu nối Production: Companion Crate `code/ch47_cli_prod` (`clap` + `thiserror` + `serde_json`)
+
+Crate chính `code/ch47` cố tình viết bộ phân tích tham số và thoát chuỗi JSON bằng tay để bạn hiểu rõ hợp đồng biên POSIX/RFC 8259 ở tầng nguyên thủy. Trong dự án thực chiến, bạn tái sử dụng đúng kiến trúc 4 tầng đó kết hợp hệ sinh thái crate chuẩn công nghiệp tại companion crate `code/ch47_cli_prod`:
+
+- **`clap` v4 (`#[derive(Parser)]`, `Subcommand`, `ValueEnum`)**: sinh `--help`, kiểm tra `--input=-access.log`, bắt lỗi nhập sai ngay tại tầng biên qua bộ xác thực `FromStr` cho kiểu bọc `HttpStatusFilter(u16)` (`100..=599`) và `NonZeroUsize`.
+- **`thiserror` v2 (`CliError`)**: ánh xạ tường minh từng nhóm lỗi sang đúng mã thoát UNIX (`0` đạt chuẩn SLA, `2` lỗi cú pháp/ngữ nghĩa tham số CLI, `1` lỗi I/O hoặc vượt ngưỡng SLA `--max-error-pct`).
+- **`serde_json` (`to_writer_pretty`)**: tuần tự hóa cấu trúc `AuditSummary` an toàn tuyệt đối kể cả đường dẫn chứa dấu ngoặc kép `/api/"quoted"` hoặc byte hỏng `0xFF` trên luồng `BufRead` với bộ nhớ cố định.
+- **Lệnh kiểm thử**: `cargo test -p ch47_cli_prod` (`21` kiểm thử bao phủ parse cờ, streaming O(1) bộ nhớ, JSON escaping và mã thoát).
 
 ---
 

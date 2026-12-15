@@ -1,5 +1,7 @@
 # Chương 95: Huấn luyện Hậu kỳ I — Tinh chỉnh Có Mặt nạ SFT, LoRA Trộn Không Chi phí, Mô hình Phần thưởng & Năm Hàm Ưu tiên DPO/IPO/SimPO/ORPO/KTO (Supervised Fine-Tuning, LoRA & Preference Alignment)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch95` chứng minh toán học SFT có mặt nạ, hợp nhất `LoRA` (`< 1e-12`) và cả 5 hàm mất mát ưu tiên **thuần `std`** trên dữ liệu vi mô tất định; huấn luyện hậu kỳ mô hình thật đòi hỏi GPU `bfloat16`/`fp8` và dữ liệu hội thoại lớn.
+
 ---
 
 ## Giới thiệu & Mục tiêu học tập

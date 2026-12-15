@@ -1,5 +1,7 @@
 # Chương 72: Hợp đồng thông minh với Rust — CosmWasm & Solana (Smart Contracts in Rust)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate `code/ch72` tự cài môi trường hợp đồng `Store`/`Env`/`MessageInfo` và mô hình tài khoản `split_at_mut` **thuần `std`** không cần node blockchain hay trình giả lập Wasm ngoài; triển khai on-chain thực tế dùng SDK `cosmwasm-std` hoặc `anchor-lang` / `solana-program`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Từ [Chương 70](./chuong_70.md) đến [Chương 71](./chuong_71.md), chúng ta đã xây dựng lõi mật mã của chuỗi khối (SHA-256, cây Merkle, UTXO, Bằng chứng công việc) và lớp mạng ngang hàng P2P (Kademlia, Gossip, đồng thuận Byzantine). Nhưng một chuỗi khối chỉ có khả năng chuyển đồng tiền gốc từ địa chỉ này sang địa chỉ khác vẫn giống một cuốn sổ cái kế toán thụ động. Bước nhảy vọt biến blockchain thành một "máy tính toàn cầu không thể tắt" đến từ **hợp đồng thông minh (*smart contract*)** — những đoạn mã tự thực thi được triển khai trực tiếp lên trạng thái đồng thuận của mạng lưới để quản lý tài sản số, sàn giao dịch phi tập trung hay hợp đồng ký quỹ mà không cần bên trung gian.

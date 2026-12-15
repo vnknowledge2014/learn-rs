@@ -1,5 +1,7 @@
 # Chương 73: Ethereum với Rust — Keccak-256, ABI, RLP & Alloy (Ethereum Tooling in Rust)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate `code/ch73` tự triển khai Keccak-256, mã hóa ABI, RLP và cấu trúc EIP-1559 **100% thuần `std`** kiểm chứng từng byte với chữ ký ERC-20 chuẩn; kết nối RPC mạng Ethereum thật sử dụng crate `alloy` hoặc `ethers-rs`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Ở [Chương 70](./chuong_70.md) và [Chương 71](./chuong_71.md), chúng ta đã dựng lõi blockchain theo mô hình UTXO dùng hàm băm SHA-256 cùng mạng ngang hàng P2P, rồi bước sang [Chương 72](./chuong_72.md) để đối chiếu hai mô hình hợp đồng thông minh viết bằng Rust là CosmWasm và Solana. Bước sang **Ethereum (EVM)**, toàn bộ ngăn xếp mật mã và tuần tự hóa lại vận hành theo một ngôn ngữ hoàn toàn khác: Ethereum không dùng SHA-256 như Bitcoin, cũng không dùng tài khoản tách rời gắn chữ ký Ed25519 như Solana, mà đứng trên một nền móng gồm **Keccak-256**, **chữ ký hàm 4-byte**, **mã hóa ABI 32-byte theo cấu trúc đầu–đuôi**, **tuần tự hóa RLP song ánh**, và **phong bì giao dịch EIP-1559**. Mọi công cụ sản xuất lớn của hệ sinh thái Ethereum bằng Rust hiện nay — từ thư viện `alloy-rs`, bộ thực thi `revm` cho đến nút đồng thuận `reth` — thực chất đều là những lớp trừu tượng hiệu năng cao bọc quanh năm cơ chế lõi này.

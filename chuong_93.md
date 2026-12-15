@@ -1,5 +1,7 @@
 # Chương 93: Từ GPT-2 Cổ điển Đến Bộ giải mã Hiện đại — RMSNorm, RoPE/YaRN, SwiGLU, GQA, DeepSeek MLA, DeltaNet & MoE (Modern Transformer Decoder Architectures)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch93` triển khai toán học giải tích và đạo hàm ngược **thuần `std`** (`d_model` vi mô `16–32`) nhằm chứng minh mọi biến thể chuẩn hóa/attention SOTA không cần GPU; sản xuất quy mô tỷ tham số sử dụng `bfloat16`, FlashAttention kernel GPU và framework `Burn`/`Candle`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Năm 2019, khi OpenAI công bố mô hình GPT-2 với 1,5 tỷ tham số, thế giới lập trình đã chứng kiến sự định hình của cấu trúc Transformer Decoder tự hồi quy (Autoregressive Decoder-Only Transformer). GPT-2 đại diện cho thế hệ kiến trúc cổ điển: chuẩn hóa tầng trước khối chú ý (`Pre-LN LayerNorm`), hàm kích hoạt phi tuyến tính mượt mà `GELU`, cơ chế chú ý đa đầu đầy đủ (`Multi-Head Attention` - MHA), và mã hóa vị trí tuyệt đối (`Absolute Positional Embeddings`). Trong gần nửa thập kỷ sau đó, cấu trúc này là tiêu chuẩn vàng của ngành xử lý ngôn ngữ tự nhiên.

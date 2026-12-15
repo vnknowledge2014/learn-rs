@@ -1,5 +1,7 @@
 # Chương 68: Lập trình Game — Vòng Lặp, Vật Lý, Va Chạm & ECS (Game Development in Rust)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate `code/ch68` dựng từ số không vòng lặp bước cố định (*fixed timestep*), bộ tích phân Symplectic Euler, SAT/Spatial Hash và lõi ECS hướng dữ liệu **thuần `std`** không mở cửa sổ đồ họa; sản phẩm game hoàn chỉnh dùng `Bevy` hoặc `wgpu`/`rapier` trên cùng các bất biến vật lý này.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong toàn bộ các loại phần mềm phổ thông mà người dùng cuối từng chạm tới, trò chơi điện tử thời gian thực đặt ra một bài toán kỹ thuật khắc nghiệt nhất về ngân sách thời gian. Một ứng dụng web phản hồi trong `80 mili-giây` thường được khen là mượt mà; trái lại, một trò chơi chạy ở `60 khung hình/giây` (*frames per second — fps*) chỉ có vỏn vẹn **`16,67 mili-giây`** cho mỗi chu kỳ để thu thập tín hiệu bàn phím/chuột, giải mã gói tin mạng, tích phân chuyển động vật lý cho hàng nghìn vật thể, phát hiện và tách va chạm, cập nhật trí tuệ nhân tạo, dựng lại cây cảnh và gửi lệnh vẽ xuống GPU qua tầng đồ họa ([Chương 63](./chuong_63.md)). Ở màn hình `144 Hz` hay kính thực tế ảo, ngân sách ấy co rút xuống chỉ còn **`6,94 mili-giây`** — và chỉ cần **một khung hình duy nhất** vượt ngưỡng (`frame hitch`), người chơi không chỉ nhìn thấy hình ảnh khựng lại trên màn hình mà còn *cảm nhận* độ trễ trực tiếp qua phản xạ tay-mắt.

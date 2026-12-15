@@ -1,5 +1,7 @@
 # Chương 66: Lập trình nhúng & `no_std` — Rust Trên Con Chip 32 KB RAM (Embedded Rust)
 
+> **Phạm vi thực thi (Clean-Room vs Hardware):** Crate `code/ch66` dùng `#![no_std]` thật nhưng ánh xạ ngoại vi lên `FakeRegisters` tất định trên host để kiểm thử trạng thái thanh ghi, ngắt & typestate GPIO không cần bo mạch vật lý; nạp xuống phần cứng thật (STM32/ESP32/RP2040) cần crate HAL tương ứng cùng `probe-rs`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong suốt 65 chương trước, hầu hết các ví dụ đều dựa trên ba điểm tựa mặc định của hệ điều hành đa dụng: có một nhân hệ điều hành (OS Kernel) quản lý tiến trình và bảng trang bộ nhớ ảo, có bộ cấp phát vùng nhớ tự do (*Heap allocator*) sẵn sàng cấp phát `Vec` hay `String` mỗi khi cần mở rộng dữ liệu, và có luồng chuẩn để in thông báo lỗi khi chương trình gặp sự cố. Trên một vi điều khiển (*Microcontroller Unit — MCU*) giá vài chục nghìn đồng nằm trong bộ điều khiển động cơ, thiết bị y tế hay vệ tinh quỹ đạo thấp, **cả ba điểm tựa đó đều biến mất**. Con chip chỉ có vỏn vẹn `32 KB` bộ nhớ SRAM, `128 KB` bộ nhớ Flash, không có đơn vị quản lý bộ nhớ ảo MMU (*Memory Management Unit*), không có hệ điều hành dọn dẹp tài nguyên khi tiến trình chết, và phần sụn (*firmware*) của bạn phải chạy liên tục hàng năm trời mà không được phép rò rỉ dù chỉ một byte mỗi giờ.

@@ -1,5 +1,7 @@
 # Chương 81: Mô hình lập trình GPU — SIMT, Gộp truy cập & Bờ ngân hàng (LeetGPU)
 
+> **Phạm vi thực thi (Clean-Room vs Hardware):** Crate `code/ch81` mô hình hóa toán học SIMT (warp divergence, memory coalescing 128 byte, xung đột shared-memory `gcd(stride, 32)` và đường mái Roofline) trên CPU **thuần `std`** không phụ thuộc driver GPU; biên dịch kernel chạy trên GPU thật đòi hỏi CUDA (`cudarc`/`nvcc`) hoặc `wgpu` Compute Shader (WGSL).
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong kiến trúc máy tính hiện đại, cú nhảy từ lập trình CPU sang lập trình GPU là nơi nhiều kỹ sư phần mềm giàu kinh nghiệm vấp ngã nặng nề nhất. Sai lầm gốc rễ nằm ở một giả định nghe có vẻ hợp lý nhưng hoàn toàn sai lầm: tưởng rằng GPU chỉ là "một CPU có vài nghìn lõi chạy song song độc lập". Thực tế, một bộ xử lý đồ họa trung tâm dữ liệu như NVIDIA H100 SXM đạt thông lượng tính toán lý thuyết khoảng `67 TFLOPS` ở độ chính xác đơn (`FP32`) và tới `989 TFLOPS` trên nhân Tensor `FP16`, trong khi băng thông bộ nhớ toàn cục (*High Bandwidth Memory — HBM3*) dừng quanh mức `3,35 TB/s`. Khi đặt hai con số này cạnh nhau trên mô hình đường mái (*Roofline model*), tỷ lệ cân bằng giữa tính toán và băng thông (*ridge point*) vọt lên hàng chục phép tính dấu phẩy động trên mỗi byte dữ liệu đọc từ VRAM — thậm chí gần `300 FLOP/byte` cho nhân Tensor!

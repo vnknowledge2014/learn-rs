@@ -1,5 +1,7 @@
 # Chương 52: Tầng lưu trữ đệm phân tán Redis & Hàng đợi thông điệp (Distributed Caching with Redis & Message Queuing)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch52` tự cài giao thức RESP2/RESP3, bộ đệm LRU/TTL, băm nhất quán và hàng đợi thông điệp **100% thuần `std`** với đồng hồ ảo `VirtualClock` để kiểm thử tất định ngoại tuyến (không cần chạy tiến trình Redis thật); để kết nối mạng Tokio thật hãy tham chiếu kèm `code/ch49_tokio_prod`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong kiến trúc hệ thống phân tán hiệu năng cao ([Chủ đề 9](./chuong_48.md)), dịch vụ web viết bằng `Axum` hay `gRPC` ở [Chương 51](./chuong_51.md) có thể tiếp nhận hàng trăm nghìn yêu cầu mỗi giây ngay trên tầng mạng. Nhưng tốc độ ở cửa vào không đồng nghĩa với năng lực chịu tải của toàn hệ thống: ngay phía sau lớp API đó là cơ sở dữ liệu quan hệ (như PostgreSQL hoặc MySQL) — nơi mọi truy vấn ghi đều phải đi qua khóa bản ghi, nhật ký ghi trước WAL ([Chương 34](./chuong_34.md)), kiểm soát đồng thời MVCC ([Chương 35](./chuong_35.md)) và thao tác đẩy dữ liệu bền vững xuống ổ đĩa cứng. Một cụm cơ sở dữ liệu quan hệ thông thường có trần thông lượng thực tế từ vài nghìn đến vài chục nghìn giao dịch mỗi giây tùy cấu hình phần cứng; khi lưu lượng tăng vọt gấp mười lần hoặc hàng trăm lần trong vài giây, chính cơ sở dữ liệu trở thành điểm nghẽn cổ chai kéo sập toàn bộ hạ tầng.

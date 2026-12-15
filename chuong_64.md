@@ -1,5 +1,7 @@
 # Chương 64: Hệ điều hành từ bên trong — Lập lịch CPU, Bộ nhớ ảo & Bế tắc (Operating Systems Internals)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch64` mô phỏng tất định nhân HĐH (bộ lập lịch MLFQ, bảng trang MMU/TLB, thuật toán thay trang & Banker tránh deadlock) **thuần `std`** trên user-space để mọi `#[test]` chạy được trên macOS/Linux/Windows; nhân OS thật đòi hỏi `#![no_std]`, bootloader và ngắt phần cứng (xem tiếp [Chương 66](./chuong_66.md)).
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong suốt 63 chương trước, mọi chương trình Rust bạn viết đều ngầm dựa vào một lớp hạ tầng ẩn phía dưới phần mềm ứng dụng: gọi `std::thread::spawn` để chạy song song nhiều luồng như ở [Chương 40](./chuong_40.md) và [Chương 50](./chuong_50.md), xin cấp phát vùng nhớ cho `Vec` trên Heap như ở [Chương 05](./chuong_05.md) và [Chương 26](./chuong_26.md), hay mở socket mạng bất đồng bộ với `epoll` như ở [Chương 49](./chuong_49.md). Người điều phối thầm lặng đứng sau toàn bộ các thao tác đó chính là **nhân hệ điều hành (*Operating System Kernel*)**. Nếu [Chương 37](./chuong_37.md) đã phác họa tấm bản đồ tĩnh của không gian địa chỉ ảo trong một tiến trình, thì Chương 64 mở hẳn nắp ca-pô để phân tích cơ chế động bên trong trọng tài tối cao của máy tính: cách nhân phân chia từng lát thời gian CPU, cách phần cứng MMU phối hợp với thuật toán thay trang để tạo ảo giác RAM vô tận, và cách hệ thống phát hiện hoặc ngăn chặn trạng thái treo cứng vĩnh viễn do bế tắc.

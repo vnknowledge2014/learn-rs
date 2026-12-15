@@ -1,5 +1,7 @@
 # Chương 63: Ứng dụng Desktop & Đa nền tảng — Tauri 2.0, gpui & wgpu (Desktop & Cross-Platform Apps)
 
+> **Phạm vi thực thi (Clean-Room vs Production):** Crate chính `code/ch63` mô phỏng kiến trúc Elm (Model–Update–View), hàng đợi Effect và cầu nối IPC có kiểm tra năng lực **thuần `std`** chạy được cả ở CI headless; để dựng cửa sổ GUI hoặc GPU shader thật cần tích hợp `Tauri 2.0`, `gpui` hoặc `wgpu`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong nhiều năm, lập trình viên muốn xây dựng một ứng dụng desktop chạy được cả trên Windows, macOS lẫn Linux thường phải đối mặt với một sự đánh đổi nghiệt ngã: hoặc viết ba mã nguồn riêng biệt bằng Swift/AppKit, C#/WPF và GTK/Qt với chi phí bảo trì nhân ba, hoặc đóng gói cả một trình duyệt Chromium kèm máy ảo Node.js qua Electron khiến một ứng dụng ghi chú đơn giản ngốn tới `150 MB` dung lượng đĩa và hàng trăm megabyte RAM ngay lúc vừa mở cửa sổ. Hệ sinh thái Rust mở ra một con đường thứ ba: **hiệu năng mã máy gốc, an toàn bộ nhớ lúc biên dịch, và khả năng dùng chung một lõi nghiệp vụ duy nhất xuyên suốt nhiều nền tảng**. Từ những ứng dụng [Tauri 2.0](https://tauri.app/) siêu nhẹ, trình soạn thảo mã tốc độ cao [Zed](https://zed.dev/) chạy trên engine [gpui](https://www.gpui.rs/) ở nhịp `120 FPS`, cho tới các phần mềm CAD, trình giả lập và game xây trên [wgpu](https://wgpu.rs/), Rust đã chứng minh vị thế vững chắc trên màn hình desktop hiện đại.

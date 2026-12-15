@@ -1,5 +1,7 @@
 # Chương 80: Hiệu năng CPU sâu — Cache, Dự đoán rẽ nhánh, ILP & SIMD (LeetCPU)
 
+> **Phạm vi thực thi (Clean-Room vs Hardware):** Crate chính `code/ch80` cung cấp mô phỏng tập hợp dòng cache `CacheSim`, bộ dự đoán rẽ nhánh và phân tích phụ thuộc ILP chạy tất định; phần thực thi lệnh phần cứng thật (`std::arch` NEON/AVX2, tách rẽ nhánh và benchmark `Instant::now`) nằm tại companion crate `code/ch80_simd_bench`.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Hầu hết các giáo trình thuật toán nhập môn đều dạy rằng hiệu năng chương trình chỉ phụ thuộc vào độ phức tạp tiệm cận Big-O (đã trực quan hóa ở [Chương 25](./chuong_25.md)): thuật toán $O(n)$ luôn thắng $O(n \log n)$, và hai vòng lặp cùng chạm $n^2$ phần tử với số phép cộng giống hệt nhau sẽ chạy nhanh ngang nhau. Trên một mô hình máy Turing trừu tượng, nhận định đó có vẻ hợp lý. Thế nhưng khi chạy trên silicon thật — từ lõi Apple Silicon M-series trên laptop đến máy chủ AMD EPYC hoặc Intel Xeon trong trung tâm dữ liệu — **bộ xử lý hiện đại không phải là máy tính tuần tự chi phí đồng nhất**. Hai đoạn mã cùng độ phức tạp $O(n^2)$ hoặc thậm chí một thuật toán có *nhiều phép tính hơn* vẫn có thể nhanh hơn đối thủ từ **5 đến 30 lần** chỉ vì cách nó sắp xếp dữ liệu trong bộ nhớ, tránh làm nghẽn đường ống lệnh, và tận dụng các đơn vị tính toán song song bên trong mỗi lõi CPU.
@@ -774,6 +776,19 @@ error[E0499]: cannot borrow `acc[_]` as mutable more than once at a time
 ```
 
 Notice how `rustc` not only catches the type and borrow violations at compile time, it also points straight to the zero-cost safe solution: `.split_at_mut(...)` (or `.chunks_exact_mut(...)`) proves to both the borrow checker and LLVM that `lane0` and `lane1` never alias in memory.
+
+### Thực nghiệm đo đạc thực tế trên phần cứng (`code/ch80_simd_bench`)
+
+Companion crate `code/ch80_simd_bench` dùng trực tiếp `std::arch` (`x86_64` AVX2+FMA 8 làn `f32x8` hoặc `aarch64` NEON 4 làn `f32x4`) và `std::hint::black_box` để đo trên phần cứng thật bằng `cargo run --release -p ch80_simd_bench` (`arch=x86_64`, `simd_backend=x86_64-avx2-fma-8x32`):
+
+| Thử nghiệm thực tế (`--release`) | Đường cơ sở (Scalar / Unpadded / Branchy) | Bản tối ưu phần cứng (`std::arch` / `align(64)` / `SoA` / Branchless) | Kết quả đo thật |
+|---|---|---|---|
+| **Tích vô hướng vector 65.536 `f32`** | `38.810 ms` (vòng lặp scalar) | `6.136 ms` (`AVX2 + FMA` 8 làn) | **Nhanh hơn `6.33×`** |
+| **Quét bộ nhớ `AoS` vs `SoA` (131.072 mục)** | `38.847 ms` (lẫn đệm lạnh) | `9.007 ms` (tách cột liền kề) | **Nhanh hơn `4.31×`** |
+| **Chia sẻ giả 2 luồng OS (`2M` lần/luồng)** | `70.496 ms` (chung dòng 64B) | `11.598 ms` (`#[repr(C, align(64))]`) | **Nhanh hơn `6.08×`** |
+| **Lọc ngưỡng 50% ngẫu nhiên** | `10.455 ms` (`if x > thresh`) | `10.383 ms` (`mask * x`) | **`1.01×`** (LLVM tự sinh lệnh `cmov` ở `-O3`!) |
+
+Kết quả phép đo thứ tư là bài học kỹ nghệ quan trọng: **luôn đo lại trên bản `--release` thay vì đoán mò**. Với biểu thức tích lũy đơn giản `if x > thresh { acc += x; }`, trình tối ưu hóa LLVM của Rust ở chế độ phát hành đã tự chuyển nhánh nhảy thành lệnh điều kiện không rẽ nhánh `cmov`; bạn chỉ cần viết phiên bản branchless tường minh khi phần thân nhánh phức tạp hơn hoặc khi kiểm tra hợp ngữ thấy nhánh nhảy vẫn còn.
 
 ---
 
