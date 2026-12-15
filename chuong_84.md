@@ -1234,3 +1234,11 @@ Chương 84 khép lại bộ ba **OpenAlgo** (Chương 82–84) và cũng hoàn 
 - **Chạy kiểm chứng bất biến trước khi tin kết quả**: Mọi hàm trong giáo trình đều khóa chặt tính chất toán học bằng bài kiểm thử tất định — trung bình phần dư bằng `0`, phần dư trực giao với biến giải thích, ngang giá quyền chọn mua–bán, bất biến cắt ngắn chống nhìn trộm tương lai và $\text{ES} \ge \text{VaR}$.
 - **Kiểu dữ liệu là nơi mã hóa quy tắc an toàn**: Số nguyên tick `Price` cho nến OHLCV, `Option<T>` cho trường hợp suy biến hay thiếu dữ liệu làm ấm, `sort_by(f64::total_cmp)` chống bẫy `NaN`, và lát cắt bất biến `&[f64]` chặn rò rỉ dữ liệu tương lai ngay ở tầng API.
 - **Biết ranh giới của mọi mô hình toán học**: Tương quan cao không đồng nghĩa đồng liên kết; Vega gần `0` phá hủy điều kiện số khi giải ngược biến động ngụ ý; và một mô hình thắng lớn trong mẫu hoàn toàn có thể chỉ là kết quả của việc khớp nhiễu ngẫu nhiên nếu chưa vượt qua kiểm định tiến ngoài mẫu.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Fischer Black & Myron Scholes — *The Pricing of Options and Corporate Liabilities* (Journal of Political Economy 81(3), 1973) & John C. Hull — *Options, Futures, and Other Derivatives*.
+2. Ernest P. Chan — *Algorithmic Trading: Winning Strategies and Their Rationale* (Wiley, 2013): Cointegration, ADF & Kalman Filter.
+3. Marcos López de Prado — *Advances in Financial Machine Learning* (Wiley, 2018): Walk-Forward Analysis & anti-lookahead invariants.

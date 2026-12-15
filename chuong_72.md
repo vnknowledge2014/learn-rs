@@ -1253,3 +1253,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Satoshi Nakamoto — *Bitcoin: A Peer-to-Peer Electronic Cash System* (2008) & NIST *FIPS 180-4: Secure Hash Standard (SHA-256)*.
+2. Petar Maymounkov & David Mazières — *Kademlia: A Peer-to-Peer Information System Based on the XOR Metric* (IPTPS, 2002) & Miguel Castro, Barbara Liskov — *Practical Byzantine Fault Tolerance* (OSDI, 1999).
+3. Gavin Wood — *Ethereum Yellow Paper* (Keccak-256, RLP, EIP-1559), *Ethereum Contract ABI Specification*, & *CosmWasm / Solana Runtime Architecture*.

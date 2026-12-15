@@ -1328,3 +1328,11 @@ fn main() -> Result<(), DataError> {
 
 Chú ý cách `std::thread::scope` cho phép các luồng con mượn trực tiếp `&by_col` và `&on_col` từ `Table` với **0 khóa `Mutex`**, **0 bộ đếm nguyên tử** và **0 `Arc::clone`**. Tính chất kết hợp của vị nhóm tích `StatsMonoid` biến một bài toán tổng hợp có vẻ tuần tự thành quy trình Map-Reduce sạch sẽ, không tranh chấp khóa và mở rộng tuyến tính theo số nhân CPU!
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ritchie Vink et al. — *Polars Architecture & Expression Engine* (<https://docs.pola.rs/>).
+2. Apache Software Foundation — *Apache Arrow Columnar Memory Format Specification* (<https://arrow.apache.org/docs/format/Columnar.html>).
+3. Daniel J. Abadi, Peter A. Boncz & Stavros Harizopoulos — *The Design and Implementation of Modern Column-Oriented Database Systems* (Now Publishers, 2013).

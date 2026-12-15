@@ -166,7 +166,7 @@ Nhờ bảng chuyển DFA nối sẵn qua `fail`, hàm `find_all(haystack)` ch�
 
 ---
 
-## 5. Đồ thị Nâng cao: Bellman-Ford, Tarjan SCC, A\* & Dinic Max-Flow
+## 5. Đồ thị Nâng cao: Bellman-Ford, Tarjan SCC, A-Star & Dinic Max-Flow
 
 ### Bellman-Ford & Phát hiện Chu trình Âm
 Khi trọng số cạnh mang giá trị âm (ví dụ chênh lệch tỷ giá hối đoái quy về $-\log(\text{rate})$ để tìm cơ hội kinh doanh chênh lệch giá — arbitrage), tham lam kiểu Dijkstra sai vì đỉnh đã đóng vẫn có thể giảm chi phí sau khi đi qua cạnh âm. `bellman_ford` thực hiện tối đa $V - 1$ pha nới lỏng (relaxation) toàn bộ tập cạnh `E`. Nếu sang lượt thứ $V$ vẫn còn cạnh `(u, v, w)` làm giảm `dist[v]`, theo nguyên lý Dirichlet chắc chắn tồn tại đường đi đi qua ít nhất một đỉnh lặp lại tạo thành **chu trình tổng trọng số âm** đi tới được từ `src`.
@@ -185,7 +185,7 @@ Nếu trong Tarjan SCC ta viết nhầm `else if disc[v] < disc[u]` mà quên đ
 
 </details>
 
-### Tìm Đường Dẫn Hướng A\* (Admissible Heuristic)
+### Tìm Đường Dẫn Hướng A-Star (Admissible Heuristic)
 A\* mở rộng Dijkstra bằng cách gán mức ưu tiên `f(n) = g(n) + h(n)` trong hàng đợi ưu tiên (`BinaryHeap<Reverse<...>>`), với `g(n)` là chi phí thực từ điểm xuất phát và `h(n)` là hàm ước lượng tới đích. Miễn `h(n)` là **thu nạp được (admissible)** — tức không bao giờ ước lượng lố chi phí thực tế ($0 \le h(n) \le h^*(n)$), như khoảng cách **Manhattan** $|r_1 - r_2| + |c_1 - c_2|$ trên lưới di chuyển 4 hướng chi phí 1 — A\* **đảm bảo tìm đúng đường đi ngắn nhất** mà cắt tỉa mạnh vùng không gian đi lệch khỏi đích.
 
 ### Luồng Cực Đại & Lát Cắt Cực Tiểu: Thuật toán Dinic (1970)

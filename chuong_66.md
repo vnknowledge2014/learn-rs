@@ -1240,3 +1240,11 @@ fn main() -> Result<(), EmbeddedError> {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. The Embedded Rust Working Group — *The Embedded Rust Book* (<https://docs.rust-embedded.org/book/>): `no_std`, MMIO & Typestate Peripheral Patterns.
+2. David Money Harris & Sarah L. Harris — *Digital Design and Computer Architecture: RISC-V Edition* (Morgan Kaufmann, 2021): cổng logic, Flip-Flop, Pipeline & Critical Path.
+3. Samit Basu — *RHDL: Hardware Design Language in Rust* & Jane Street — *Hardcaml Hardware Design Documentation*.

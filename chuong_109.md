@@ -1000,3 +1000,11 @@ Checklist khi áp dụng nguyên lý này vào **dự án phòng thủ hoặc la
 - [SYNINT](https://github.com/gs-ai/SYNINT), [SpiderFoot fork](https://github.com/poppopjmp/spiderfoot), [argus-os](https://github.com/AXRoux/argus-os) và [agentic-osint-agent](https://github.com/thunderstornX/agentic-osint-agent): các kho kiến trúc tham chiếu theo kỷ luật phòng sạch.
 
 Chương trước: [Chương 108 — Active Directory Attack Paths & Detection](chuong_108.md). Tiếp tục theo [ROADMAP](ROADMAP.md) và outline Phần II; không có liên kết tới chương chưa được publish.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

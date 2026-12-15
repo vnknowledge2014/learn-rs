@@ -1467,3 +1467,11 @@ fn main() -> Result<(), ScalingError> {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Martin Kleppmann — *Designing Data-Intensive Applications (DDIA)* (O'Reilly, 2017): Ch. 5–6 (Replication, Partitioning & Load Balancing).
+2. David Karger et al. — *Consistent Hashing and Random Trees: Distributed Caching Protocols for Relieving Hot Spots* (ACM STOC, 1997).
+3. Marc Brooker — *AWS Builders' Library: Timeouts, Retries, and Backoff with Jitter* & *Token Bucket Rate Limiting*.

@@ -1048,3 +1048,11 @@ Checklist xác minh chất lượng trước khi đóng góp chương mới vào
 - [`code-yeongyu/oh-my-openagent`](https://github.com/code-yeongyu/oh-my-openagent) (`v5.1.101`, commit `f6fa4db30c3f41d82b9fa14d2bd9dd31355a0690`): kiến trúc 5-tier hooks, `omo-config-core`, `model-core`, `hashline-core`, `prompt-async-gate`, `background-agent`, `boulder-state`, `senpi-task/src/dag/`, `ast-grep-mcp` và `lsp-core`.
 
 Chương trước: [Chương 113 — Xây Dựng OpenCode Từ Đầu](chuong_113.md) · Chương tiếp theo: [Chương 115 — Xây Dựng OpenCode Rune Từ Đầu](chuong_115.md). Đọc tiếp lộ trình toàn bộ giáo trình tại [ROADMAP](ROADMAP.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

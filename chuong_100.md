@@ -3235,3 +3235,11 @@ fn test_rfi_detection_and_php_base64_decoding() {
 ---
 
 **Chúc mừng bạn đã hoàn thành Chương 100!** Giờ đây bạn không chỉ hiểu *tại sao* SQL Injection nguy hiểm, mà còn tự tay viết được cả động cơ khai thác, cả bộ kiểm thử bảo mật LLM — và quan trọng hơn, bạn đã hiểu rõ **đường ranh giới đạo đức** nơi kỹ năng này được phép vận hành.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

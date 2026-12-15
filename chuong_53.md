@@ -1256,3 +1256,11 @@ fn linearizable_router_blocks_stale_reads_and_converges_after_partition() {
 
 Bộ định tuyến `LinearizableKvRouter` hợp nhất đầy đủ tính năng cốt lõi của một kho lưu trữ khóa–giá trị chuẩn `CP/EC` xây dựng trên Raft: mọi lệnh ghi chỉ hoàn tất sau khi sao chép quá bán và cam kết theo đúng quy tắc Hình 8, trong khi mọi lệnh đọc tuyến tính phải đi qua hàng rào heartbeat `ReadIndex` để đóng kín cửa sổ đọc cũ khi mạng chia cắt Leader cũ sang nhánh thiểu số.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

@@ -2317,3 +2317,11 @@ pub fn main() {
 Chương 88 đã trang bị cho bạn toàn bộ bộ khung nhận thức và cấu trúc điều phối vĩ mô: từ suy luận cây ý nghĩ ToT giải quyết bế tắc tham lam của CoT, phân rã đợt sóng song song qua đồ thị PlanDag của Kahn, đến điểm kiểm soát tất định Stripe Blueprints, ngắt duyệt HITL phát hiện xoá khoá tham số, và hệ thống truy xuất lai BM25 + Dense + RRF chuẩn xác.
 
 Những mảnh ghép kiến trúc này chính là nền móng để bước sang **[Chương 89: Độ bền Phục hồi Sự cố — Cổng Mô hình, Nhật ký WAL, Cây Phiên, Outbox, Saga & Giao thức MCP + A2A + ANP](./chuong_89.md)**, nơi chúng ta sẽ biến các đồ thị và máy trạng thái này thành các dịch vụ bền vững, miễn nhiễm với sự cố sập nguồn và sẵn sàng giao tiếp liên tác tử qua các giao thức mở.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

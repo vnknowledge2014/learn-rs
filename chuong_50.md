@@ -1142,3 +1142,11 @@ fn exercise_3_resilient_batch_recovers_and_enforces_restart_budget() {
 
 Bài giải cho thấy cách tầng caller phối hợp với cơ chế giám sát phản ứng của `SupervisorHandle`: không dùng `sleep` dò trạng thái, chịu được sự cố đột ngột của Worker qua `ReplyDropped` + `await_generation`, và tự động dừng an toàn khi ngân sách khởi động lại cạn kiệt.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

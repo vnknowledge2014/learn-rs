@@ -911,3 +911,11 @@ fn two_stacks_preserve_fifo_and_amortized_transfer_bound() {
 
 Điểm tinh tế ở chữ ký `peek(&mut self)` cho thấy rõ quy tắc mượn của Rust phản ánh đúng thực tế vận hành: vì hàm `peek` có thể kích hoạt thao tác dịch chuyển nội bộ từ `inbox` sang `outbox` ở lần đọc đầu tiên (*lazy flush*), nó **bắt buộc phải xin quyền mượn khả biến `&mut self`** dù về mặt logic chỉ trả về tham chiếu đọc `&T`.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest & Clifford Stein — *Introduction to Algorithms (CLRS)*, 4th ed. (MIT Press, 2022): Tiệm cận Big-O, Cấu trúc dữ liệu cơ bản, Bảng băm & Đồ thị.
+2. Alexis Beingessner — *Learn Rust With Entirely Too Many Linked Lists* (<https://rust-unofficial.github.io/too-many-lists/>): sở hữu con trỏ thông minh `Box`, `Rc` và `RefCell`.
+3. Rust Standard Library Docs — *`std::collections` (`VecDeque`, `BTreeMap`, `HashMap`)* (<https://doc.rust-lang.org/std/collections/>).

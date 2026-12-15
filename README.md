@@ -90,7 +90,7 @@ Tóm tắt từng chủ đề:
 **Phụ lục tra cứu:**
 - **[Lộ trình học tập](./ROADMAP.md)**: đồ thị phụ thuộc giữa các chương, tám nhánh học theo mục tiêu, bản đồ phủ 15 nguồn kỹ nghệ tác tử & LLM từ số không, bản đồ phủ 33 kho Red/Blue team cho Chủ đề 28, bản đồ phủ các kho công cụ AI hiện đại cho Chủ đề 30, bản đồ phủ khóa **Agent Harness (Modules 00–14)** cho Chủ đề 31, bản đồ phủ đầy đủ OpenAlgo (13 khoá / 407 chương), LeetCPU (22 bài) và LeetGPU (99 thử thách) — kèm danh sách những gì **cố tình không** có trong giáo trình.
 - **[Phụ lục A: 24 Cấu trúc Đại số Fantasy Land trong Rust](./PHU_LUC_A_FANTASY_LAND.md)**: bản đồ đầy đủ từ Setoid tới Profunctor, mỗi cấu trúc kèm định nghĩa, luật, ánh xạ sang thư viện chuẩn Rust và mã chạy được. Đọc sau Chương 18–20.
-- **[Bảng thuật ngữ Việt–Anh](./GLOSSARY.md)**: 732 thuật ngữ đối chiếu nhất quán trên toàn hệ thống (76 thuật ngữ bảo mật ở mục 21, 40 thuật ngữ hệ thống công cụ AI & FP ở mục 23, 12 thuật ngữ Agent Harness & MCP ở mục 24), cộng hơn 1500 cặp đối chiếu định danh cũ ↔ mới cho ai đã đọc bản trước.
+- **[Bảng thuật ngữ Việt–Anh](./GLOSSARY.md)**: 728 thuật ngữ đối chiếu nhất quán trên toàn hệ thống (bao gồm bảo mật mục 21, công cụ AI & FP mục 23, Agent Harness & MCP mục 24, và 15 thuật ngữ KHMT & hệ thống cốt lõi ở mục 25), cộng hơn 1500 cặp đối chiếu định danh cũ ↔ mới cho ai đã đọc bản trước.
 
 ---
 

@@ -3153,3 +3153,11 @@ fn test_watchdog_passes_on_healthy_run() {
 **Chúc mừng bạn đã hoàn thành trọn vẹn Chương 105 — chương khép kín Chủ đề 28 của giáo trình `learn-rs`!**
 
 Giờ đây bạn đã nắm được toàn bộ chuỗi kỹ năng: từ quản lý bộ nhớ an toàn, actor, typestate, cho tới đồ thị trạng thái, cổng HITL, hiến pháp tác tử, học tăng cường, mô phỏng đối kháng — và giờ là **một hệ thống pentest tự hành đa tác tử có đầy đủ kiểm toán**. Hãy nhớ rằng năng lực này chỉ có giá trị khi đi kèm **trách nhiệm**: mọi dòng mã trong chương này đều chạy trên dữ liệu tổng hợp tất định, và đó chính là ranh giới giữa một kỹ sư tài giỏi và một kẻ tấn công.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

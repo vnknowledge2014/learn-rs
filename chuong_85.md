@@ -1433,3 +1433,11 @@ pub fn main() {
 
 Chiến lược `NetArbStrategy` nối liền hai phần kiến thức: nó dùng hàm định giá thực tế của AMM ([Chương 78](./chuong_78.md)) để triệt tiêu các tín hiệu lỗ sau phí và trượt giá trước khi phát ý định, rồi ủy thác toàn bộ phần bất đối xứng khớp cho cơ chế phòng vệ `PlaceHedged` của hệ sinh thái tích hợp.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Barry Johnson — *Algorithmic Trading and DMA* (tích hợp Matching Engine, Market Data Feed, Strategy & Pre-Trade RiskGate).
+2. Irene Aldridge — *High-Frequency Trading: A Practical Guide to Algorithmic Strategies and Trading Systems*, 2nd ed. (Wiley, 2013).
+3. FoundationDB & TigerBeetle Engineering — *Deterministic Simulation Testing (DST) with Virtual Clocks*.

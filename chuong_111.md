@@ -1043,3 +1043,11 @@ Checklist trước khi bàn giao một engagement mô phỏng hoặc kiểm th�
 - [RFC 2606 — Reserved Top Level DNS Names](https://www.rfc-editor.org/rfc/rfc2606) và [FIPS 180-4 — Secure Hash Standard](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf): tên miền giả định `.example` và SHA-256 dùng cho bằng chứng & audit log.
 
 Chương trước: [Chương 110 — Post-Exploitation & Persistence Audit](chuong_110.md) · Chương tiếp theo: [Chương 112 — Red Team Capstone II](chuong_112.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

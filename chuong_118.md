@@ -1193,3 +1193,11 @@ pub fn exercise_geo_mentions_sov_monoid_and_mcp() {
 - [RFC 9309 — Robots Exclusion Protocol](https://www.rfc-editor.org/rfc/rfc9309) và [RFC 9110 — Retry-After](https://www.rfc-editor.org/rfc/rfc9110).
 
 Chương trước: [Chương 117 — Xây Dựng Oh-My-Pi Từ Đầu](chuong_117.md) · Chương tiếp theo: [Chương 119 — Xây Dựng OpenDesign Từ Đầu](chuong_119.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

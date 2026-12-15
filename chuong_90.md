@@ -3563,3 +3563,11 @@ pub fn verify_exercise_3() {
 ---
 
 Chương trước: [Chương 89 — Độ bền Phục hồi Sự cố, WAL, Cây Phiên, Saga & Giao thức MCP + A2A + ANP](./chuong_89.md) | Chương tiếp: [Chương 91 — Đại dự án Tích hợp I: Bộ khung Tác tử Lập trình Tự hành An toàn End-to-End](./chuong_91.md). Tham khảo thêm [ROADMAP](./ROADMAP.md) và [Bảng thuật ngữ](./GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

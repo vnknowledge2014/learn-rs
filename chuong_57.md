@@ -1137,3 +1137,11 @@ mod exercise_3 {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. OWASP Foundation — *OWASP Top 10:2021* & *Web Security Testing Guide (WSTG)* (<https://owasp.org/>).
+2. Dafydd Stuttard & Marcus Pinto — *The Web Application Hacker's Handbook*, 2nd ed. (Wiley, 2011).
+3. OffSec — *WEB-300 / OSWE (Offensive Security Web Expert)* phương pháp kiểm toán mã nguồn hộp trắng (*white-box source auditing*).

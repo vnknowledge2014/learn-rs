@@ -1933,3 +1933,11 @@ mod ex5_tests {
 Chương 94 đã khép lại hoàn chỉnh hai trụ cột kỹ thuật giúp một mô hình ngôn ngữ lớn chuyển từ bản thiết kế kiến trúc sang hệ thống có thể huấn luyện ổn định và phục vụ hàng nghìn luồng đồng thời: bộ tối ưu kết hợp `AdamW`–`Muon` (trực giao hóa Newton–Schulz 5 bước) với lịch học `WsdSchedule`, cùng hạ tầng suy luận `PagedKvBlockTable` (Copy-on-Write), `RadixPrefixTree` (LRU có ghim), lấy mẫu `min-p`, giải mã suy đoán không chệch `speculative_decode_step` và lượng tử `Int8Linear`.
 
 Bước tiếp theo ở **[Chương 95: Huấn luyện Hậu kỳ I — Tinh chỉnh Có Mặt nạ SFT, LoRA Trộn Không Chi phí, Mô hình Phần thưởng & Năm Hàm Ưu tiên DPO/IPO/SimPO/ORPO/KTO](./chuong_95.md)** sẽ đưa mô hình đã tiền huấn luyện đi qua giai đoạn căn chỉnh hành vi và học theo sở thích con người.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

@@ -1090,3 +1090,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ulrich Drepper — *What Every Programmer Should Know About Memory* (Red Hat, 2007): Cache lines, Prefetching, False Sharing & AoS vs SoA.
+2. David B. Kirk & Wen-mei W. Hwu — *Programming Massively Parallel Processors (PMPP)*, 4th ed. (Morgan Kaufmann, 2022): SIMT Warps, Coalesced Access & Shared Memory Bank Conflicts.
+3. Agner Fog — *Optimizing Subroutines in Assembly Language & Microarchitecture* & *LeetCPU / LeetGPU Public Challenge Taxonomies*.

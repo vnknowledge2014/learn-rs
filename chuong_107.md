@@ -983,3 +983,11 @@ Checklist khi chuyển kiến thức vào **lab riêng được ủy quyền**:
 - [Microsoft Learn — Kerberos SPN](https://learn.microsoft.com/windows/win32/ad/service-principal-names): SPN trong AD.
 
 Chương trước: [Chương 106 — Wireless Security & OSWP Lab](chuong_106.md). Tiếp tục theo [ROADMAP](ROADMAP.md) và outline Phần II; không có liên kết tới chương chưa được publish.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

@@ -1220,3 +1220,11 @@ Checklist khi thực hiện audit hậu khai thác trong **lab được ủy quy
 - [FIPS 180-4 — Secure Hash Standard](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf): SHA-256 dùng kiểm chứng tính toàn vẹn của `Artifact` và `input_hash`.
 
 Chương trước: [Chương 109 — Agentic OSINT & Evidence Graph](chuong_109.md). Tiếp tục theo [ROADMAP](ROADMAP.md) và outline Phần II; không có liên kết tới chương chưa được publish.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

@@ -2450,3 +2450,10 @@ mod extra_tests {
 
 Chương trước: [Chương 97 — Đại dự án Tích hợp II](chuong_97.md) | Chương tiếp: [Chương 99 — Bộ Công cụ Thâm nhập Mạng](chuong_99.md). Tham khảo thêm [ROADMAP](ROADMAP.md) và [Bảng thuật ngữ](GLOSSARY.md).
 
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

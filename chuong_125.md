@@ -69,7 +69,7 @@ Liệu kết quả `(r1, r2) == (0, 0)` có thể xảy ra không?
 
 ---
 
-## 2. SpinLock\<T\> & TTAS Backoff — Thiết kế Khóa xoay Không Đốt Cache
+## 2. SpinLock & TTAS Backoff — Thiết kế Khóa xoay Không Đốt Cache
 
 Trong hệ điều hành nhân thực hoặc mã vòng kín dưới micro-giây, chi phí gọi syscall ngủ luồng của `std::sync::Mutex` có thể đắt hơn chính đoạn critical section. `SpinLock<T>` giữ CPU quay tại chỗ bằng `AtomicBool` và cung cấp RAII guard:
 
@@ -114,7 +114,7 @@ impl<T> SpinLock<T> {
 
 ---
 
-## 3. OneShotChannel\<T\> & Drop Check — Khởi tạo An toàn với `MaybeUninit<T>`
+## 3. OneShotChannel & Drop Check — Khởi tạo An toàn với `MaybeUninit<T>`
 
 Khi hai luồng chỉ cần trao tay đúng một thông điệp `T` (tương tự `tokio::sync::oneshot`), ta muốn truyền tải trực tiếp vào một khe `MaybeUninit<T>` không bọc `Mutex<Option<T>>`. Tuy nhiên, nếu dùng một biến `ready: AtomicBool` đơn lẻ, điều gì xảy ra nếu *hai* luồng cùng gọi `send` hoặc `Receiver` đọc đúng lúc `Sender` mới ghi xong một nửa struct?
 
@@ -164,7 +164,7 @@ Nếu lúc này bên nhận trả ngay `None`, giá trị `val` vừa gửi ở 
 
 ---
 
-## 4. MiniArc\<T\> — Tại sao `Drop` cần `fetch_sub(Release)` + `fence(Acquire)`?
+## 4. MiniArc — Tại sao Drop cần fetch_sub(Release) + fence(Acquire)?
 
 Mỗi khi một bản sao `MiniArc<T>` bị hủy, bộ đếm tham chiếu giảm 1. Có một câu hỏi kinh điển từng làm đau đầu nhiều kỹ sư C++: nếu mọi luồng đều chỉ đọc `&T`, tại sao `Drop` lại cần thứ tự bộ nhớ mạnh hơn `Relaxed`?
 

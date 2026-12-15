@@ -1305,3 +1305,11 @@ fn main() -> Result<(), PipelineError> {
 ---
 
 *Tới đây bạn đã nối liền được toàn bộ tầng ứng dụng từ Backend ([Chương 61](./chuong_61.md)), Frontend WebAssembly ([Chương 62](./chuong_62.md)) tới Desktop & Đa nền tảng bằng chung một lõi Rust thuần túy. Ở [Chương 64](./chuong_64.md), chúng ta sẽ lật nắp ca-pô đi xuống tầng nền tảng nhất của máy tính: nhân Hệ điều hành, bộ lập lịch CPU, bộ nhớ ảo và phát hiện bế tắc. Quay lại [Mục lục](./SUMMARY.md).*
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Tokio Contributors — *`axum` Web Framework & Extractor Architecture* (<https://docs.rs/axum/>).
+2. The Rust and WebAssembly Working Group — *The Rust and WebAssembly Book* (<https://rustwasm.github.io/docs/book/>) & *Leptos Reactive Book*.
+3. Evan Czaplicki — *The Elm Architecture (TEA)*, *Tauri 2.0 Architecture* & *Learn `wgpu`*.

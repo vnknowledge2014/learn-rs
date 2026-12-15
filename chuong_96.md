@@ -2047,3 +2047,11 @@ mod ex6_tests {
 ---
 
 Với việc hoàn thành Chương 96, bạn đã trang bị đầy đủ cơ sở toán học và mã nguồn thực chiến của động cơ hậu huấn luyện RLVR hiện đại nhất thế giới. Ở chương tiếp theo ([Chương 97 — Đại Dự Án Tích Hợp II](./chuong_97.md)), chúng ta sẽ kết nối toàn bộ các mắt xích từ Byte-BPE, RMSNorm/RoPE/GQA, Muon Optimizer, Masked SFT LoRA, đến RLVR GRPO để vận hành một đường ống Micro-LLM hoàn chỉnh tự suy luận và tự gọi công cụ nội sinh!
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

@@ -1293,3 +1293,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Jason Gregory — *Game Engine Architecture*, 3rd ed. (A K Peters/CRC Press, 2018): Fixed-Timestep Loop, Physics Integration & ECS.
+2. Robert Nystrom — *Game Programming Patterns* (<https://gameprogrammingpatterns.com/>): Game Loop, Update Method & Data Locality.
+3. Glenn Fiedler — *Fix Your Timestep!* (<https://gafferongames.com/post/fix_your_timestep/>) & *Bevy Engine ECS Book*.

@@ -3945,3 +3945,11 @@ fn test_position_swapped_judge() {
 ---
 
 Đến đây, bạn đã hoàn thành trọn vẹn **Chương 91 — Đại dự án Tích hợp I**. Bạn đã chứng minh được rằng bằng ngôn ngữ Rust 2024 thuần túy với thư viện chuẩn `std`, chúng ta hoàn toàn có thể xây dựng một bộ khung tác tử lập trình tự hành an toàn, vững chắc như bàn thạch, sẵn sàng đối mặt với mọi thử thách khắt khe nhất của kỷ nguyên điện toán tự hành!
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

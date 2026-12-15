@@ -765,3 +765,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Steve Klabnik & Carol Nichols — *The Rust Programming Language* (Ch. 4 & Ch. 10.3: Ownership, Borrowing & Lifetimes).
+2. Will Crichton & Shriram Krishnamurthi — *Rust Book Experiment (Brown University)* (<https://rust-book.cs.brown.edu/>): mô hình quyền đọc/ghi/sở hữu.
+3. Nicholas Matsakis & Felix Klock — *RFC 2094: Non-Lexical Lifetimes (NLL)* (<https://rust-lang.github.io/rfcs/2094-nll.html>).

@@ -1035,3 +1035,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Steve Klabnik & Carol Nichols — *The Rust Programming Language* (Ch. 5–10: Struct, Enum, Error Handling, Trait & Generics).
+2. Jon Gjengset — *Rust for Rustaceans* (No Starch Press, Ch. 1–2: Type Design & Trait Bounds).
+3. Andrew Gallant (BurntSushi) — *Error Handling in Rust* & *The Rust Reference: Trait System* (<https://doc.rust-lang.org/reference/>).

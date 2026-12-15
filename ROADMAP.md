@@ -325,6 +325,24 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 
 ---
 
+## 3.3 Ma trận Chọn Lộ Trình Agentic AI (Không đọc trùng lặp)
+
+Giáo trình có 5 cụm chương về AI / Tác tử phục vụ 5 mục tiêu hoàn toàn khác nhau — chọn đúng lộ trình để không phải đọc lặp lại khái niệm nền:
+
+| Cụm chương | Trọng tâm kỹ thuật & Sản phẩm đầu ra | Đọc khi nào |
+|---|---|---|
+| **Ch 43–47** *(Vibe Coding)* | Quy trình làm việc với AI IDE (`AGENTS.md`, Spec-Driven Development, TDD, `rustc` làm trọng tài, CLI `clap` + `thiserror`) | Mới bắt đầu hợp tác với trợ lý AI viết mã Rust hàng ngày |
+| **Ch 56** *(Kỹ nghệ Tác tử)* | Toàn cảnh nhập môn: context budget, công cụ định kiểu, vòng lặp có phanh, đồ thị tri thức nhập môn | Muốn nắm bức tranh tổng thể 4 trụ cột chỉ trong 1 chương |
+| **Ch 86–91** *(Agent SOTA Sản xuất)* | Mẫu sản xuất chuyên sâu: SSE streaming, kinh tế KV-cache, nén 2 tầng, InfoGraph/PlanDag + HITL StateGraph, WAL/Saga, LoopDrill & Coding-Agent ★ | Cần xây dựng nền tảng điều phối tác tử quy mô sản xuất với độ tin cậy cao |
+| **Ch 113–120** *(Tái cấu trúc CLI AI Thuần hàm)* | Giải phẫu 7 công cụ thật (`opencode`, `oh-my-openagent`, `rune`, `pi`, `oh-my-pi`, `open-seo`, `open-design`) theo **Lõi Thuần Hàm / Vỏ Mệnh Lệnh** & Capstone III ★ | Cần thiết kế IDE/CLI AI thuần hàm tái lập từng bit, CQRS, Policy đại số, CoW/Zipper |
+| **Ch 121–124** *(Agent Harness Thuần `std`)* | Chuyển thể trực tiếp 15 mô-đun `agent-harness-course` từ single LLM call (`--ollama` tùy chọn) → Typestate Plan → Semaphore + HITL → JSON-RPC MCP & Capstone IV ★ | Cần lộ trình thực hành gọn nhẹ từ số 0 tới Harness & MCP hoàn chỉnh chỉ bằng Rust `std` |
+
+**Hai đường đọc gợi ý (không chồng chéo):**
+- **Fast-Track Thực chiến (9 chương):** `Ch 43–47` *(hoặc bỏ qua nếu đã thạo quy trình AI IDE)* → `Ch 56` → **`Ch 121–124`** (tự dựng toàn bộ Harness + MCP + kiểm toán 7 tiêu chí từ đầu).
+- **Deep-Track Kiến trúc sư (18 chương):** `Ch 56` → **`Ch 86–91`** *(kiến trúc sản xuất & độ bền)* → **`Ch 113–120`** *(tái cấu trúc sạch công cụ AI mã nguồn mở theo FP Core / Shell)*.
+
+---
+
 ## 4. Bản đồ phủ OpenAlgo (13 khoá · 407 chương)
 
 Nguồn: <https://www.openalgo.in/learn> (kiểm kê ngày 05/09/2026). Yêu cầu ban đầu là "tất cả các bài học trong phần learn nên được dạy bằng Rust". Dưới đây là trạng thái thật của từng khoá, kể cả những khoá **không** được chuyển và lý do.

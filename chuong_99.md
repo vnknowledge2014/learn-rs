@@ -2257,3 +2257,11 @@ fn test_diff_maps_detects_changes() {
 ---
 
 **Chúc mừng bạn đã hoàn thành Chương 99!** Giờ đây bạn không chỉ hiểu Rust mà còn hiểu **cách hai máy nói chuyện với nhau ở tầng byte**: cách đàm phán, cách relay không chết, cách đọc "biển số" của một dịch vụ, và cả cách **giả mạo** — hiểu đủ sâu để bảo vệ, chứ không phải để phá hoại.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

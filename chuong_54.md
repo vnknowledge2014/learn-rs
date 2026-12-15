@@ -1243,3 +1243,11 @@ fn main() -> io::Result<()> {
 
 Bài giải cho thấy vì sao các hệ thống phân tán quy mô địa lý chọn **Saga bù trừ** thay cho khóa toàn cầu **2PC**: mỗi phân mảnh tự cam kết giao dịch cục bộ xuống WAL riêng (`sync_data()`) mà không giữ khóa mạng xuyên dịch vụ, và khi chặng sau thất bại thì chạy ngược giao dịch bù (`cancel_order`) để khôi phục trạng thái nhất quán cuối cùng (chấp nhận trạng thái trung gian nhìn thấy được trong khoảnh khắc ngắn giữa hai bước).
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

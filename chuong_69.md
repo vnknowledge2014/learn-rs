@@ -1161,3 +1161,11 @@ fn replaying_the_log_rebuilds_the_book() {
 
 Thứ tự ghi nhật ký trước rồi mới biến đổi trạng thái giúp toàn bộ sổ lệnh khôi phục được trạng thái xác định ngay cả sau sự cố nguồn điện, đồng thời cung cấp vết kiểm toán từng sự kiện cho tầng đối soát và gỡ lỗi sau giao dịch.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Barry Johnson — *Algorithmic Trading and DMA* (4Myeloma Press, 2010): cơ chế Limit Order Book (Price-Time Priority) & Matching Engine.
+2. Martin D. Gould, Mason A. Porter, Stacy Williams, Mark McDonald, Daniel J. Fenn & Sam D. Howison — *Limit Order Books* (Quantitative Finance 13(11), 2013).
+3. Ernest P. Chan — *Quantitative Trading: How to Build Your Own Algorithmic Trading Business*, 2nd ed. (Wiley, 2021).

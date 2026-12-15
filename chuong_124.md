@@ -1350,3 +1350,11 @@ pub fn main() {
 ---
 
 Chương trước: [Chương 123 — Thực Thi Song Song Giới Hạn, Hàng Rào An Toàn HITL, Truy Vết Observability & Đa Tác Tử](chuong_123.md). Khám phá toàn cảnh tại [OUTLINE Chủ đề 31](docs/CHU_DE_31_OUTLINE.md), [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Jimmy Lee — *Agent Harness Course (`jiminelee/agent-harness-course`, MIT)* (<https://jiminelee.github.io/agent-harness-course/>): Modules 00–14.
+2. *JSON-RPC 2.0 Specification* (<https://www.jsonrpc.org/specification>) & *Model Context Protocol (MCP) Specification* (<https://modelcontextprotocol.io/>).
+3. IETF *RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format* (2017) & Martin Fowler — *Circuit Breaker Pattern*.

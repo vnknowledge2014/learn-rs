@@ -2152,3 +2152,11 @@ cargo test --manifest-path code/Cargo.toml -p ch101
 ```
 
 **50 bài kiểm thử** sẽ xác nhận rằng MD5, MD4, HMAC, SHA-256, PBKDF2, RC4, AES-256, CBC-CTS, ASN.1 DER và bốn loại thông điệp Kerberos đều đang hoạt động đúng — một cách chắc chắn hơn nhiều so với "copy đoạn code từ blog rồi hy vọng nó chạy".
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

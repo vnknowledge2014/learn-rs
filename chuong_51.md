@@ -1214,3 +1214,11 @@ fn ex3_hybrid_gateway_audit_verifies_limits_deadlines_and_wire_savings() {
 
 Bài tập hợp nhất này kiểm chứng toàn bộ hành trình của một yêu cầu qua kiến trúc lai hoàn chỉnh: từ định tuyến kiểu tĩnh, phân tầng middleware Tower (`MetricsLayer`, `RateLimitLayer`, `DeadlineLayer`), mã hóa Protobuf qua `Http2Multiplexer` tới `ProductGrpcServer` nội bộ, bảo đảm tỷ lệ tiết kiệm băng thông gRPC so với JSON cũng như phân loại chính xác thống kê `2xx`/`4xx`/`5xx`.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

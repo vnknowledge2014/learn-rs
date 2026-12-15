@@ -2440,3 +2440,11 @@ mod ex4_tests {
 Chương 93 đã hoàn tất hành trình giải phẫu và tự cài đặt toàn bộ thế hệ khối giải mã Transformer hiện đại bằng Rust 2024 thuần `std`: từ chuẩn hóa `RMSNorm` kèm đạo hàm giải tích, `RoPE`/`YaRN` phân nửa vector, cổng `SwiGLU`, `GQA` với `QK-RMSNorm` và cửa sổ trượt, cho tới đột phá nén KV tiềm ẩn `DeepSeek MLA`, đệ quy tuyến tính $O(N)$ `GatedDeltaNet` và hỗn hợp chuyên gia thưa `SparseMoE` có cân bằng tải.
 
 Khi các khối giải mã này đã sẵn sàng về mặt đại số và bất biến, bước tiếp theo ở **[Chương 94: Tiền huấn luyện (AdamW, Muon, WSD) & Động cơ Phục vụ Suy luận (PagedAttention, RadixAttention, Giải mã Suy đoán & Int8)](./chuong_94.md)** sẽ lắp chúng vào dây chuyền huấn luyện bằng `AdamW`/`Muon` (trực giao hóa Newton–Schulz) và hạ tầng suy luận tốc độ cao với phân trang bộ nhớ ảo `PagedAttention`, cây tiền tố `RadixAttention`, giải mã suy đoán và lượng tử hóa `Int8`.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

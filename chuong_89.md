@@ -2644,3 +2644,11 @@ fn test_aging_priority_queue_anti_starvation() {
 ---
 
 Chương trước: [Chương 88 — Suy luận Có Cấu trúc, Kỹ nghệ Đồ thị Kép, Máy Trạng thái HITL & Truy xuất Lai BM25 + RRF](./chuong_88.md) | Chương tiếp: [Chương 90 — Điều phối Đa Tác tử, Cổng Kỷ luật Bàn thợ, Hiến pháp, Bánh cóc Tự tiến hóa & Diễn tập LoopDrill](./chuong_90.md). Tham khảo thêm [ROADMAP](./ROADMAP.md) và [Bảng thuật ngữ](./GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

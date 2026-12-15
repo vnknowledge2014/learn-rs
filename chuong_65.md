@@ -994,3 +994,11 @@ fn main() -> Result<(), NetError> {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Remzi H. Arpaci-Dusseau & Andrea C. Arpaci-Dusseau — *Operating Systems: Three Easy Pieces (OSTEP)*: Lập lịch CPU, Paging (Bélády's Anomaly) & Deadlocks.
+2. James F. Kurose & Keith W. Ross — *Computer Networking: A Top-Down Approach*, 8th ed. (Pearson, 2021).
+3. IETF Standards — *RFC 9293 (TCP)*, *RFC 5681 (TCP Congestion Control — AIMD)*, *RFC 4632 (CIDR)* & *RFC 1035 (DNS)*.

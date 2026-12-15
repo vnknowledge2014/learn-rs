@@ -1,5 +1,7 @@
 # Chương 56: Kỹ nghệ Ngữ cảnh, Bộ khung, Vòng lặp và Đồ thị cho Tác tử AI (Context, Harness, Loop & Graph Engineering)
 
+> **Vị trí trong Lộ trình Agentic AI:** **Chương 56** là chương bản lề nhập môn tổng hợp cả 4 trụ cột Context / Harness / Loop / Graph trong một bài học. Sau chương này, hãy chọn **Ch 121–124** (*Fast-Track* 4 chương dựng Agent Harness + MCP thuần `std`) hoặc **Ch 86–91** (*Deep-Track* sản xuất SSE, KV-cache, WAL/Saga, LoopDrill) tại [ROADMAP.md](./ROADMAP.md) để tránh đọc trùng khái niệm.
+
 ## Giới thiệu & Mục tiêu học tập
 
 Trong [Chủ đề 8 (Chương 43–47)](./chuong_43.md), bạn đã làm quen với tư duy tổng đạo diễn kiến trúc khi làm việc cùng mô hình ngôn ngữ lớn (*Large Language Model — LLM*) thông qua kỹ nghệ câu lệnh (*Prompt Engineering*), quản lý cửa sổ ngữ cảnh ban đầu ở [Chương 44](./chuong_44.md) và quy trình phát triển dựa trên đặc tả tại [Chương 45](./chuong_45.md). Tuy nhiên, khi chuyển từ việc lập trình tương tác trong trình soạn thảo sang xây dựng **tác tử AI tự hành (*Autonomous AI Agent*)** chạy trong sản xuất, việc viết một câu lệnh khéo léo chỉ còn chiếm phần nhỏ của bài toán. Ranh giới giữa một bản thử nghiệm đồ chơi và một hệ thống tác tử vận hành tin cậy nằm ở bốn tầng kỹ nghệ phần mềm hệ thống: **Kỹ nghệ Ngữ cảnh (*Context Engineering*)**, **Kỹ nghệ Bộ khung (*Harness Engineering*)**, **Kỹ nghệ Vòng lặp (*Loop Engineering*)** và **Kỹ nghệ Đồ thị (*Graph Engineering*)**.
@@ -1104,3 +1106,11 @@ mod exercise_3 {
 
 Bài tập hợp nhất này khép lại toàn bộ kiến trúc bốn tầng trong thực tế: `KnowledgeGraph` phát hiện cả tập đơn hàng gián tiếp bị ảnh hưởng qua `reverse_impact`, quy hoạch động `OptimalKnapsackDp` chọn tập mẩu tối ưu quanh quy tắc SLA ghim cứng, và `Harness` chỉ-đọc điều phối `GraphQueryTool` trong vòng lặp có phanh để ra kết luận chính xác.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Nelson F. Liu et al. — *Lost in the Middle: How Language Models Use Long Contexts* (TACL, 2024).
+3. Shunyu Yao et al. — *ReAct: Synergizing Reasoning and Acting in Language Models* (ICLR, 2023).

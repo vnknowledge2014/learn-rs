@@ -1045,3 +1045,11 @@ pub fn exercise_step6_and_7_advisor_prefix_steering_and_speculative()
 - [can1357/oh-my-pi (`v19.4.6` @ `fd4503d9cf0441b001e047d5f5cea82f0f493e33`)](https://github.com/can1357/oh-my-pi): các thành phần tham chiếu trực tiếp `crates/edit`, `crates/iso`, `packages/coding-agent/src/{export/ttsr.ts,session/ttsr-coordinator.ts,internal-urls,tools/resolve.ts,task,advisor}`, và `packages/agent/src/{append-only-context,live-steering,speculative-execution}.ts`.
 
 Chương trước: [Chương 116 — Pi](chuong_116.md) · Chương tiếp theo: [Chương 118 — Xây Dựng OpenSEO Từ Đầu](chuong_118.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

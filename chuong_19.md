@@ -1157,3 +1157,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Scott Wlaschin — *Domain Modeling Made Functional* (Pragmatic Bookshelf, 2018): thiết kế kiểu đại số và Typestate.
+2. Bartosz Milewski — *Category Theory for Programmers* (Blurb, 2018): Semigroup, Monoid, Functor, Applicative & Monad.
+3. Philip Wadler — *Monads for Functional Programming* (Springer LNCS 925, 1995) & Will Crichton — *Type-Level State Machines in Rust*.

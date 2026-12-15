@@ -1026,3 +1026,11 @@ Checklist khi chuyển kiến thức vào **lab riêng được ủy quyền**:
 - [Microsoft Learn — Audit Directory Service Access](https://learn.microsoft.com/windows/security/threat-protection/auditing/audit-directory-service-access): directory access auditing và event 4662 trong hệ thống được cấu hình.
 
 Chương trước: [Chương 107 — Active Directory Fundamentals & Enumeration](chuong_107.md). Tiếp tục theo [ROADMAP](ROADMAP.md) và outline Phần II; không có liên kết tới chương chưa được publish.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

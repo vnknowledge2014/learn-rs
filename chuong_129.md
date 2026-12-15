@@ -101,7 +101,7 @@ Tại sao không băm thẳng `sha256(shared_secret || "key")` để sinh khóa 
 
 ---
 
-## 4. X25519 ECDH trên $\mathbb{F}_{2^{255}-19}$ (RFC 7748)
+## 4. X25519 ECDH trên trường hữu hạn GF(2^255 - 19) (RFC 7748)
 
 Đường cong **Curve25519** định nghĩa trên trường nguyên tố $p = 2^{255} - 19$ theo phương trình Montgomery:
 

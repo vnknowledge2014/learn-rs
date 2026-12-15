@@ -1546,3 +1546,11 @@ pub fn exercise_step5_tui_diff_screen_and_equivalence_law() -> Result<(), Box<dy
 - [ANSI / DEC Synchronized Output (`CSI ?2026h/l`)](https://gist.github.com/christianparpart/d8a62cc1ab659194337d73e399004036): chuẩn đóng khung cập nhật đầu cuối chống rách màn hình.
 
 Chương trước: [Chương 115 — OpenCode Rune](chuong_115.md) · Chương tiếp theo: [Chương 117 — Xây Dựng Oh-My-Pi Từ Đầu](chuong_117.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

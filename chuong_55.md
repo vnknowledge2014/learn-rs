@@ -1356,3 +1356,11 @@ fn main() {
 
 Lời giải hợp nhất cả ba tầng kiểm chứng của chương: dùng `SeededChaosGateway` tiêm lỗi tất định vào `OrderService`, xác thực bất biến bảo toàn tồn kho qua hàng trăm tổ hợp ngẫu nhiên, và dùng `check_u64_property` + `shrink_u64` để thu gọn phản ví dụ về đúng ranh giới lỗi tối thiểu.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Martin Fowler — *The Practical Test Pyramid* (<https://martinfowler.com/articles/practical-test-pyramid.html>).
+2. Koen Claessen & John Hughes — *QuickCheck: A Lightweight Tool for Random Testing of Haskell Programs* (ACM ICFP, 2000 — Property-based testing).
+3. *The Rust Programming Language: Writing Automated Tests* & *The Rustdoc Book (Documentation Tests)*.

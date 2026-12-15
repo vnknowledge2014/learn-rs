@@ -1083,3 +1083,11 @@ fn main() {
 ---
 
 *Tới đây bạn đã nắm trọn mô hình thực thi phần cứng từ FPGA ([Chương 79](./chuong_79.md)), CPU sâu ([Chương 80](./chuong_80.md)) tới GPU SIMT. Ở [Chương 82](./chuong_82.md), ta chuyển sang Chủ đề Tài chính định lượng (OpenAlgo I) để áp dụng tư duy tất định của Rust vào dữ liệu nến, chỉ báo kỹ thuật và phòng chống bẫy nhìn trộm tương lai. Quay lại [Mục lục](./SUMMARY.md).*
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ulrich Drepper — *What Every Programmer Should Know About Memory* (Red Hat, 2007): Cache lines, Prefetching, False Sharing & AoS vs SoA.
+2. David B. Kirk & Wen-mei W. Hwu — *Programming Massively Parallel Processors (PMPP)*, 4th ed. (Morgan Kaufmann, 2022): SIMT Warps, Coalesced Access & Shared Memory Bank Conflicts.
+3. Agner Fog — *Optimizing Subroutines in Assembly Language & Microarchitecture* & *LeetCPU / LeetGPU Public Challenge Taxonomies*.

@@ -974,3 +974,11 @@ Checklist khi áp dụng kiến trúc tác tử đa module vào **phòng lab ri�
 - [MITRE ATT&CK](https://attack.mitre.org/) & [Microsoft AD Security Guidelines](https://learn.microsoft.com/windows-server/identity/ad-ds/plan/security-best-practices/best-practices-for-securing-active-directory): khung tham chiếu telemetry phát hiện và kiểm soát đặc quyền.
 
 Chương trước: [Chương 111 — Methodology, Reporting, CVSS 3.1 & Legal](chuong_111.md) · Chương tiếp theo: [Chương 113 — Xây Dựng OpenCode Từ Đầu](chuong_113.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

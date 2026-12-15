@@ -2,6 +2,8 @@
 
 > **Phạm vi clean-room & ranh giới mô phỏng:** Toàn bộ crate `code/ch113` chạy **100% offline và tất định trên dữ liệu tổng hợp** bằng thư viện chuẩn Rust 2024 (`std`), `#![forbid(unsafe_code)]`, `[dependencies]` để trống. Không có gọi API LLM thật, không mở socket HTTP/SSE, không đọc ghi tệp dự án thật và không sinh tiến trình shell hệ điều hành. Thiết kế tham chiếu kiến trúc đã xác minh của **`anomalyco/opencode` v2.4.5** (MIT, nhánh `dev`, commit `5bfde9dd9d878d58e1921a57044bc732f9a81b49` — tên miền tổ chức mới chuyển hướng từ `sst/opencode`, gồm lõi TypeScript `effect@4.1.0` + Drizzle SQLite cùng hai workspace Rust 2024 gốc `packages/cli-rs` và `packages/process-daemon`, hoàn toàn tách biệt với kho Go cũ `opencode-ai/opencode` đã lưu trữ / `charmbracelet/crush`).
 
+> **Vị trí trong Lộ trình Agentic AI:** **Chủ đề 30 (Ch 113–120)** dành cho kiến trúc sư muốn tái cấu trúc 7 hệ sinh thái công cụ AI thật (`opencode`, `oh-my-openagent`, `rune`, `pi`, `oh-my-pi`, `open-seo`, `open-design`) bằng **Lõi Thuần Hàm (`step(State, Event) -> (State, Vec<Effect>)`)** trên `Mock*`. Nếu mục tiêu của bạn là dựng Harness tiêu chuẩn + MCP trong 4 chương ngắn gọn, xem lộ trình chọn nhánh tại [ROADMAP.md](./ROADMAP.md).
+
 ---
 
 ## 1. Giới thiệu & Mục tiêu học tập
@@ -1100,3 +1102,11 @@ pub fn exercise_crash_recovery_location_and_sse() {
 - Kiến thức nền tảng liên kết: `Chương 18`–`Chương 20` (Monoid, Kleisli, Newtype, Typestate), `Chương 86` (`PicoDollars`, KV-cache), `Chương 87` (công cụ & quyền) và `Chương 89` (WAL & nhật ký bền vững).
 
 Chương trước: [Chương 112 — Red Team Capstone II: Tác tử Đa Module Tự Hành, Điều Phối Scope/Checkpoint, Đối Kháng Red-vs-Blue & Báo Cáo End-to-End](chuong_112.md) · Chương tiếp theo: [Chương 114 — Xây Dựng Oh-My-OpenCode Từ Đầu](chuong_114.md). Tiếp tục theo [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

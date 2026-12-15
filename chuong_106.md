@@ -1079,3 +1079,11 @@ Checklist khi chuyển kiến thức vào **lab riêng được ủy quyền**:
 ---
 
 Chương trước: [Chương 105 — Tác tử Pentest Tự hành](chuong_105.md) | Chương tiếp: [Chương 107 — Active Directory Fundamentals & Enumeration](chuong_107.md). Tham khảo thêm [ROADMAP](ROADMAP.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. IEEE Computer Society — *IEEE 802.11 Wireless LAN MAC & PHY Specifications* & Jens Steube — *PMKID Clientless Attack Model*.
+2. FIRST.org — *Common Vulnerability Scoring System (CVSS) v3.1 Specification Document* & NIST *SP 800-115: Technical Guide to Information Security Testing*.
+3. MITRE Corporation — *ATT&CK Enterprise Matrix* (<https://attack.mitre.org/>) & Will Schroeder et al. — *Active Directory Attack Path Graph Theory*.

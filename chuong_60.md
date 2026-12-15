@@ -1199,3 +1199,11 @@ fn main() -> Result<(), AlgoError> {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest & Clifford Stein — *Introduction to Algorithms (CLRS)*, 4th ed. (MIT Press, 2022): Dynamic Programming (Ch. 14), Greedy (Ch. 15), Number Theory (Ch. 31).
+2. Steven S. Skiena — *The Algorithm Design Manual*, 3rd ed. (Springer, 2020): thiết kế quay lui cắt tỉa nhánh và quy hoạch động.
+3. Antti Laaksonen — *Competitive Programmer's Handbook* (2018).

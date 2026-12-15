@@ -1129,3 +1129,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Lukas Wirth — *The Little Book of Rust Macros* (<https://veykril.github.io/tlborm/>): macro khai báo, TT muncher & Macro Hygiene.
+2. Eugene Kohlbecker, Daniel P. Friedman, Matthias Felleisen & Bruce Duba — *Hygienic Macro Expansion* (ACM LFP, 1986).
+3. David Tolnay — *`syn`, `quote` & `proc_macro2` Architecture* (<https://docs.rs/syn/>) & *The Rust Reference: Procedural Macros*.

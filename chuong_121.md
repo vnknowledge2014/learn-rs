@@ -2,6 +2,8 @@
 
 > **Chuyển thể sạch hoàn toàn sang Rust 2024 thuần `std` (0 crate ngoài)** từ **Modules 00–03** của khóa học [Agent Harness Course (`jiminelee/agent-harness-course`, MIT)](https://jiminelee.github.io/agent-harness-course/). Mọi thử nghiệm mặc định chạy ngoại tuyến và tất định qua `MockLlmProvider` (tương thích `wasm32-wasip1`); trên máy cục bộ native, cờ `--ollama` kết nối trực tiếp tới `127.0.0.1:11434/v1/chat/completions` bằng `std::net::TcpStream` mà không cần bất kỳ thư viện HTTP hay JSON bên ngoài nào.
 
+> **Vị trí trong Lộ trình Agentic AI:** **Chủ đề 31 (Ch 121–124)** là **Fast-Track Thực chiến** (từ 1 lời gọi LLM tới vòng lặp công cụ, Typestate DAG, Semaphore + HITL, JSONL Tracer, MCP JSON-RPC & kiểm toán 7 điểm). Đối chiếu vai trò với Ch 43–47, Ch 56, Ch 86–91 và Ch 113–120 tại [ROADMAP.md](./ROADMAP.md).
+
 ---
 
 ## Giới thiệu & Mục tiêu học tập
@@ -953,3 +955,11 @@ pub fn exercise_http_chunked_and_math_parser() {
 ---
 
 Chương trước: [Chương 120 — Đại Dự Án Tích Hợp III](chuong_120.md) | Chương tiếp: [Chương 122 — Ngữ Cảnh Trượt, Trí Nhớ Bền Vững, Lập Kế Hoạch Typestate & Tự Phục Hồi](chuong_122.md). Tham khảo thêm [OUTLINE Chủ đề 31](docs/CHU_DE_31_OUTLINE.md), [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Jimmy Lee — *Agent Harness Course (`jiminelee/agent-harness-course`, MIT)* (<https://jiminelee.github.io/agent-harness-course/>): Modules 00–14.
+2. *JSON-RPC 2.0 Specification* (<https://www.jsonrpc.org/specification>) & *Model Context Protocol (MCP) Specification* (<https://modelcontextprotocol.io/>).
+3. IETF *RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format* (2017) & Martin Fowler — *Circuit Breaker Pattern*.

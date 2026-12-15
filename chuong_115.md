@@ -1013,3 +1013,11 @@ pub fn exercise_rune_parts_catamorphism_and_contract_monoid() {
 - [anomalyco/rune](https://github.com/anomalyco/rune) (rev `cd14bcba7d5c1778177d0c47c832605f2da0db1e`): nền tảng GPU UI và `Tracked`/`machine`. *(Phân biệt với [Rune-kit/rune](https://github.com/Rune-kit/rune) — một bộ kỹ năng JS độc lập không liên quan.)*
 
 Chương trước: [Chương 114 — Xây Dựng Oh-My-OpenCode Từ Đầu](chuong_114.md) · Chương tiếp theo: [Chương 116 — Xây Dựng Pi Từ Đầu](chuong_116.md). Tiếp tục theo [ROADMAP](ROADMAP.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

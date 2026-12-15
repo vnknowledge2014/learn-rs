@@ -2255,3 +2255,11 @@ Lộ trình tiếp theo trong **Chủ đề 28**:
 ---
 
 **Chúc mừng bạn đã hoàn thành Chương 103!** Giờ đây bạn đã tự tay dựng được cả hai vế của một hệ thống mạng mô phỏng hoàn chỉnh — phía "đi vào" (đường hầm SSH, chuỗi SOCKS) và phía "điều khiển" (khung C2, kênh mã hoá XChaCha20 + X25519/HKDF, lớp vỏ giấu hình dạng) — với toàn bộ mật mã tự cài theo đúng RFC, biên dịch sạch `-D warnings` và đủ 44 bài kiểm thử tất định chứng minh mọi bất biến hoạt động đúng như đặc tả.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

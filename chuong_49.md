@@ -1260,3 +1260,11 @@ fn short_lock_before_await_allows_concurrent_tasks_on_single_thread_without_dead
 
 Quy tắc vàng thực hành với Tokio: **mặc định dùng `std::sync::Mutex` cho trạng thái chia sẻ trong bộ nhớ, nhưng luôn thu gọn phạm vi `{ ... }` để nhả khóa trước mọi `.await`**; chỉ chuyển sang `tokio::sync::Mutex` khi nghiệp vụ thật sự bắt buộc phải giữ khóa bắc qua một thao tác I/O bất đồng bộ.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

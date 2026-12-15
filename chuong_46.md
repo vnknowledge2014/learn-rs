@@ -1014,3 +1014,11 @@ fn t_empty() {}";
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Andrej Karpathy — *Software 3.0 & Spec-Driven AI Engineering* (2025): vai trò kiến trúc sư, quản trị ngữ cảnh và vòng lặp kiểm chứng.
+2. Kent Beck — *Test-Driven Development: By Example* (Addison-Wesley, 2002): dùng TDD làm trọng tài khách quan khi cộng tác với AI.
+3. Rust CLI Working Group — *Command Line Applications in Rust* (<https://rust-cli.github.io/book/>) & *`clap` v4 / `thiserror` v2 Documentation*.

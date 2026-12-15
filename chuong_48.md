@@ -1136,3 +1136,11 @@ Một startup `2` lập trình viên với `500` người dùng/ngày **tuyệt 
 
 Quy tắc vàng của ngành là: **bắt đầu bằng `ModularMonolith` với ranh giới `trait` và sở hữu dữ liệu sạch, chỉ tách thành tiến trình mạng riêng khi xuất hiện nhiều đội phát hành độc lập hoặc một phân hệ có độ lệch tải cực đoan.**
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

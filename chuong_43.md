@@ -1,5 +1,7 @@
 # Chương 43: Tư Duy Vibe Coding: Từ Thợ Gõ Cú Pháp Thành Tổng Đạo Diễn Kiến Trúc (The Vibe Coding Paradigm: System Architect vs Syntax Typist)
 
+> **Vị trí trong Lộ trình Agentic AI:** **Chủ đề 8 (Ch 43–47)** tập trung vào *Vibe Coding & Spec-Driven Development cùng AI IDE* (`AGENTS.md`, `rustc` làm trọng tài, CLI `clap` + `thiserror`). Nếu bạn muốn học trực tiếp kiến trúc bộ khung tác tử từ số 0 bằng thuần `std` thay vì quy trình IDE, có thể nhảy sang **Ch 56** rồi đi thẳng **Ch 121–124** (*Fast-Track*) hoặc **Ch 86–91** (*Deep-Track*) theo bảng chọn tại [ROADMAP.md](./ROADMAP.md).
+
 ## Giới thiệu & Mục tiêu học tập
 
 Tháng 8 năm 2012, công ty giao dịch thuật toán **Knight Capital Group** đánh mất khoảng **440 triệu USD** chỉ trong vòng `45` phút ngay sau khi thị trường chứng khoán New York mở cửa. Nguyên nhân gốc rễ không đến từ lỗi mạng hay phần cứng máy chủ: khi nâng cấp bộ định tuyến lệnh trên tám máy chủ, một máy chủ giữ lại cờ trạng thái cũ (*legacy boolean flag*) kích hoạt nhầm một đoạn mã thử nghiệm cũ từng bị vô hiệu hóa nhiều năm trước. Trong một hệ thống nơi ranh giới giữa các pha nghiệp vụ chỉ dựa vào quy ước truyền miệng và các biến nguyên thủy lỏng lẻo, không có bất kỳ hàng rào biên dịch nào ngăn trạng thái bất hợp lệ tự kích hoạt trên dây chuyền thanh toán thật.
@@ -1209,3 +1211,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Andrej Karpathy — *Software 3.0 & Spec-Driven AI Engineering* (2025): vai trò kiến trúc sư, quản trị ngữ cảnh và vòng lặp kiểm chứng.
+2. Kent Beck — *Test-Driven Development: By Example* (Addison-Wesley, 2002): dùng TDD làm trọng tài khách quan khi cộng tác với AI.
+3. Rust CLI Working Group — *Command Line Applications in Rust* (<https://rust-cli.github.io/book/>) & *`clap` v4 / `thiserror` v2 Documentation*.

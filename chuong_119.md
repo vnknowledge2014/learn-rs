@@ -1061,3 +1061,11 @@ pub fn exercise_step6_and_7_critique_and_mcp_safety() -> Result<(), Box<dyn std:
 - [W3C WCAG 2.1 Contrast (Minimum)](https://www.w3.org/TR/WCAG21/#contrast-minimum): công thức tuyến tính hóa sRGB và tỷ lệ tương phản `4.5:1` / `3.0:1`.
 
 Chương trước: [Chương 118 — OpenSEO](chuong_118.md) · Chương tiếp theo: [Chương 120 — Đại Dự Án Tích Hợp III](chuong_120.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

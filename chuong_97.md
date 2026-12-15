@@ -2903,3 +2903,11 @@ fn test_hitl_override_flow() {
 ---
 
 **Chúc mừng bạn đã hoàn thành trọn vẹn Chương 97 và hoàn tất toàn bộ Đại dự án Tích hợp II của giáo trình `learn-rs`!** Giờ đây, bạn không chỉ làm chủ một ngôn ngữ lập trình hệ thống an toàn bậc nhất thế giới, mà còn sở hữu năng lực tự tay kiến thiết, tối ưu và phục vụ những hệ thống mô hình ngôn ngữ suy luận tự hành tiên tiến nhất từ những nguyên lý toán học đầu tiên.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

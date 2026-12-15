@@ -2702,3 +2702,11 @@ Thuật toán này mang lại trải nghiệm cộng tác mượt mà giữa l�
 *Hết Chương 87. Chúc mừng bạn đã xây dựng thành công bộ khung công cụ định kiểu, chuẩn kỹ năng lũy tiến và cơ chế vá tệp nguyên tử đạt chuẩn an ninh phòng vệ chiều sâu!*
 
 Chương trước: [Chương 86 — Vòng lặp Tác tử Streaming, Kinh tế học KV-Cache, Nén Hai Tầng & Gương Ngữ cảnh Tự quản](chuong_86.md) | Chương tiếp: [Chương 88](chuong_88.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

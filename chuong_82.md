@@ -1133,3 +1133,11 @@ fn main() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Fischer Black & Myron Scholes — *The Pricing of Options and Corporate Liabilities* (Journal of Political Economy 81(3), 1973) & John C. Hull — *Options, Futures, and Other Derivatives*.
+2. Ernest P. Chan — *Algorithmic Trading: Winning Strategies and Their Rationale* (Wiley, 2013): Cointegration, ADF & Kalman Filter.
+3. Marcos López de Prado — *Advances in Financial Machine Learning* (Wiley, 2018): Walk-Forward Analysis & anti-lookahead invariants.

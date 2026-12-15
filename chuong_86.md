@@ -1,5 +1,7 @@
 # Chương 86: Vòng lặp Tác tử Streaming, Kinh tế học KV-Cache, Nén Hai Tầng & Gương Ngữ cảnh Tự quản (Streaming Agent Loop, KV-Cache Economics & Live Context Mirror)
 
+> **Vị trí trong Lộ trình Agentic AI:** **Chủ đề 26 (Ch 86–91)** là lộ trình **Deep-Track cấp sản xuất** (SSE streaming, KV-cache economics, HITL StateGraph, WAL/Saga, LoopDrill & Capstone Coding-Agent). Nếu cần đường ngắn hơn để dựng nhanh Agent Harness + MCP thuần `std` từ đầu, bạn có thể chuyển sang **Ch 121–124** trong [ROADMAP.md](./ROADMAP.md).
+
 ---
 
 ## Giới thiệu & Mục tiêu học tập
@@ -2446,3 +2448,10 @@ mod sol_ex4_tests {
 ```
 </details>
 
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

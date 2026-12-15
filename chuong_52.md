@@ -1385,3 +1385,11 @@ fn order_outbox_pipeline_handles_dedup_backpressure_and_dlq_replay() {
 
 Đường ống `OrderOutboxPipeline` hợp nhất trực tiếp hai lớp bảo vệ của chương: tầng `SafeCacheEngine` bảo đảm trạng thái đơn hàng `order:101` được lưu nhất quán và phục vụ đọc tức thì ở dưới `1 ms`, trong khi tầng `ReliableMessageQueue` hấp thụ biến động lưu lượng bằng áp lực ngược cứng, triệt tiêu trùng lặp khi mạng thử lại và cách ly an toàn mọi thông điệp lỗi sang Hàng đợi Thư chết để không chặn luồng các đơn hàng sạch khác.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Diego Ongaro & John Ousterhout — *In Search of an Understandable Consensus Algorithm (Raft)* (USENIX ATC, 2014).
+2. Seth Gilbert & Nancy Lynch — *Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services* (ACM SIGACT News, 2002 — Định lý CAP).
+3. Luca Palmieri — *Zero To Production In Rust* (2022) & *Tokio Asynchronous Runtime Architecture* (<https://tokio.rs/tokio/tutorial>).

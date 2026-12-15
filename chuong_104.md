@@ -3130,3 +3130,11 @@ mod vuln_db_tests {
 - **Học theo vòng lặp.** Chương 98–103 mỗi chương giải quyết **một** mảnh ghép; Chương 104
   chỉ có ý nghĩa khi bạn đã hiểu rõ từng mảnh ghép đó. Hãy quay lại đọc Chương 102
   (`GroundTruthVerifier`) trước khi đọc lại phần 3.6 ở trên.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.
