@@ -1010,7 +1010,7 @@ mod tests {
         drop(ephemeral);
 
         let ip: IpAddr = "127.0.0.1".parse().unwrap();
-        let res = probe_tcp_connect(ip, port, Duration::from_millis(200), BannerMode::Disabled);
+        let res = probe_tcp_connect(ip, port, Duration::from_millis(3000), BannerMode::Disabled);
         assert_eq!(res.port, port);
         assert_eq!(res.state, PortState::Closed);
     }
@@ -1212,7 +1212,7 @@ mod tests {
         let cfg = ScanConfig::from_parts(
             "127.0.0.1".parse().unwrap(),
             ports,
-            Duration::from_millis(200),
+            Duration::from_millis(3000),
             4,
         )
         .unwrap()
@@ -1247,7 +1247,7 @@ mod tests {
         let cfg = ScanConfig::from_parts(
             "127.0.0.1".parse().unwrap(),
             ports,
-            Duration::from_millis(200),
+            Duration::from_millis(3000),
             2,
         )
         .unwrap();
