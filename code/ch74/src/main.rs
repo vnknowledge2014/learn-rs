@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 74 — Kỹ nghệ độ trễ thấp: đo phân vị thay vì trung bình, vòng đệm
 //! không khoá kiểu Disruptor, chia sẻ giả, bố trí bộ nhớ, và đường nóng không cấp phát.
 //!
@@ -171,7 +170,10 @@ pub struct DisruptorRing<T, const N: usize> {
     _pad3: [u8; CACHE_LINE - 8],
 }
 
-// An toàn: mỗi con trỏ chỉ có ĐÚNG MỘT bên ghi vào.
+// SAFETY: Mỗi con trỏ nguyên tử chỉ do đúng một luồng ghi (`write_pos` bởi
+// luồng sản xuất, `read_pos` bởi luồng tiêu thụ). Khi `T: Send`, quyền sở hữu
+// từng phần tử `T` được chuyển giao an toàn qua hàng rào `Acquire`/`Release`
+// mà không bao giờ có hai luồng truy cập đồng thời cùng một ô trong `slots`.
 unsafe impl<T: Send, const N: usize> Sync for DisruptorRing<T, N> {}
 unsafe impl<T: Send, const N: usize> Send for DisruptorRing<T, N> {}
 
@@ -225,6 +227,8 @@ impl<T, const N: usize> DisruptorRing<T, N> {
         if write - read == N {
             return Err(value);
         }
+        // SAFETY: Luồng sản xuất là bên duy nhất ghi vào ô `slot(write)` trong
+        // khi ô này vẫn nằm ngoài tầm đọc của luồng tiêu thụ (`write - read < N`).
         unsafe {
             (*self.slots.get())[Self::slot(write)] = Some(value);
         }
@@ -240,6 +244,8 @@ impl<T, const N: usize> DisruptorRing<T, N> {
         if read == write {
             return None;
         }
+        // SAFETY: `read < write` đã đồng bộ qua `Acquire` trên `write_pos`, nên
+        // luồng sản xuất đã hoàn tất ghi vào `slot(read)` và không chạm lại ô này.
         let value = unsafe { (*self.slots.get())[Self::slot(read)].take() };
         self.read_pos.store(read + 1, Ordering::Release);
         value
@@ -252,6 +258,8 @@ impl<T, const N: usize> DisruptorRing<T, N> {
         let write = self.write_pos.load(Ordering::Acquire);
         let n = (write - read).min(max);
         for i in 0..n {
+            // SAFETY: `i < n <= write - read`, nên `read + i < write` đã được
+            // luồng sản xuất xuất bản hoàn chỉnh trước hàng rào `Acquire`.
             if let Some(x) = unsafe { (*self.slots.get())[Self::slot(read + i)].take() } {
                 out.push(x);
             }
@@ -468,13 +476,32 @@ fn main() {
     println!("   Trong giao dịch, chính CÁI ĐUÔI đó là lúc bạn mất tiền.");
 
     println!("\n2. CHIA SẺ GIẢ — kích thước quyết định tốc độ");
+    let same = SameLineCounters {
+        a: AtomicUsize::new(1),
+        b: AtomicUsize::new(2),
+    };
+    let split = SplitLineCounters {
+        a: PaddedCounter::new(),
+        b: PaddedCounter::new(),
+    };
+    split.a.value.store(1, Ordering::Relaxed);
+    split.b.value.store(2, Ordering::Relaxed);
+    let same_gap = (&same.b as *const _ as usize) - (&same.a as *const _ as usize);
+    let split_gap = (&split.b as *const _ as usize) - (&split.a as *const _ as usize);
     println!(
-        "   SameLineCounters : {} byte (hai bộ đếm CÙNG một dòng cache)",
-        std::mem::size_of::<SameLineCounters>()
+        "   SameLineCounters : {} byte (khoảng cách a→b = {} B, giá trị = {}/{})",
+        std::mem::size_of::<SameLineCounters>(),
+        same_gap,
+        same.a.load(Ordering::Relaxed),
+        same.b.load(Ordering::Relaxed)
     );
     println!(
-        "   SplitLineCounters: {} byte (mỗi bộ đếm một dòng riêng)",
-        std::mem::size_of::<SplitLineCounters>()
+        "   SplitLineCounters: {} byte (khoảng cách a→b = {} B ≥ CACHE_LINE {}, giá trị = {}/{})",
+        std::mem::size_of::<SplitLineCounters>(),
+        split_gap,
+        CACHE_LINE,
+        split.a.value.load(Ordering::Relaxed),
+        split.b.value.load(Ordering::Relaxed)
     );
     println!(
         "   → Tốn thêm {} byte để tránh ping-pong dòng cache giữa hai lõi.",
@@ -487,16 +514,20 @@ fn main() {
         v.push(i).unwrap();
     }
     println!(
-        "   Đẩy 1024 phần tử → đầy: {} · đẩy thêm → bị từ chối: {}",
+        "   Sức chứa {} · đẩy 1024 phần tử → đầy: {} · đẩy thêm → bị từ chối: {}",
+        v.capacity(),
         v.is_full(),
         v.push(9999).is_err()
     );
+    let first = v.take();
     let mut batch = Vec::new();
     let n = v.take_batch(256, &mut batch);
     println!(
-        "   Lấy một lô 256 → được {} phần tử, còn lại {}",
+        "   Lấy lẻ {:?}, rồi lấy lô 256 → được {} phần tử, còn lại {} (rỗng: {})",
+        first,
         n,
-        v.len()
+        v.len(),
+        v.is_empty()
     );
     println!(
         "   Chỉ số dùng phép AND: 1030 & 1023 = {} (thay cho phép chia)",
@@ -506,6 +537,19 @@ fn main() {
     println!("\n4. BỂ ĐỐI TƯỢNG");
     let mut pool: ObjectPool<OrderPacket> = ObjectPool::new(4);
     let slots: Vec<usize> = (0..4).filter_map(|_| pool.acquire()).collect();
+    *pool.get_mut(slots[0]) = OrderPacket {
+        order_id: 1001,
+        price: 10_050,
+        quantity: 50,
+        symbol_id: 7,
+        side: 1,
+        _reserved: [0; 32],
+    };
+    let pkt = pool.get(slots[0]);
+    println!(
+        "   Nạp OrderPacket #{} (sym={}, side={}, px={}, qty={})",
+        pkt.order_id, pkt.symbol_id, pkt.side, pkt.price, pkt.quantity
+    );
     println!(
         "   Mượn 4/4 → còn rảnh {} · mượn thêm → {:?}",
         pool.available(),
@@ -513,8 +557,9 @@ fn main() {
     );
     pool.release(slots[0]);
     println!(
-        "   Trả 1 lại → còn rảnh {} · số lần hết bể = {}",
+        "   Trả 1 lại → còn rảnh {} · tổng lượt mượn = {} · số lần hết bể = {}",
         pool.available(),
+        pool.acquire_count,
         pool.exhausted_count
     );
     println!(
@@ -524,18 +569,46 @@ fn main() {
 
     println!("\n5. BỐ TRÍ BỘ NHỚ — AoS vs SoA khi quét MỘT trường");
     let n = 100_000;
+    let sample_aos = QuoteAoS {
+        bid_price: 10_050,
+        ask_price: 10_055,
+        timestamp: 1_000_000,
+        flags: 1,
+        symbol_id: 7,
+        bid_qty: 200,
+        ask_qty: 150,
+        _reserved: 0,
+    };
+    let mut soa = QuoteTableSoA::new(n);
+    soa.symbol_id[0] = sample_aos.symbol_id;
+    soa.bid_price[0] = sample_aos.bid_price;
+    soa.ask_price[0] = sample_aos.ask_price;
+    soa.bid_qty[0] = sample_aos.bid_qty;
+    soa.ask_qty[0] = sample_aos.ask_qty;
+    soa.timestamp[0] = sample_aos.timestamp;
     println!(
-        "   Một bản ghi AoS = {} byte",
-        std::mem::size_of::<QuoteAoS>()
+        "   Một bản ghi AoS = {} byte (mẫu sym={}, spread={}, flags={}, ts={}, qty={}/{})",
+        std::mem::size_of::<QuoteAoS>(),
+        sample_aos.symbol_id,
+        sample_aos.ask_price - sample_aos.bid_price,
+        sample_aos.flags,
+        sample_aos.timestamp,
+        sample_aos.bid_qty,
+        sample_aos.ask_qty
     );
-    println!("   Quét {} bản ghi chỉ để lấy `bid_price`:", n);
+    println!(
+        "   Quét {} bản ghi chỉ để lấy `bid_price` (rỗng: {}, tổng mẫu={}):",
+        n,
+        soa.is_empty(),
+        soa.total_bid_price()
+    );
     println!(
         "     AoS phải kéo {:>9} byte từ RAM",
         bytes_to_read_one_field_aos(n)
     );
     println!(
         "     SoA chỉ kéo  {:>9} byte",
-        QuoteTableSoA::new(n).bytes_to_read_one_field()
+        soa.bytes_to_read_one_field()
     );
     println!(
         "   → SoA đọc ít hơn {:.1}× — và đó là băng thông RAM, thứ đắt nhất.",

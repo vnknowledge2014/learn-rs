@@ -18,6 +18,8 @@
 //!    `A2aAgentNode` (Agent-to-Agent với `AgentCard` & `A2aTaskState`) +
 //!    `AnpDiscoveryRegistry` (Agent Network Protocol định tuyến cân bằng tải).
 
+#![forbid(unsafe_code)]
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
@@ -319,7 +321,7 @@ impl CircuitBreaker {
                 opened_at_tick,
                 cooldown_ticks,
             } => {
-                if current_tick >= *opened_at_tick + *cooldown_ticks {
+                if current_tick >= opened_at_tick.saturating_add(*cooldown_ticks) {
                     self.state = CircuitBreakerState::HalfOpen { probe_active: true };
                     true
                 } else {
@@ -614,6 +616,12 @@ impl TurnWal {
     /// Kiểm chứng bất biến `"Model-visible means logged"`:
     /// Chuỗi văn bản dự kiến đưa vào model có khớp hoàn toàn với một khung đã được log chưa?
     pub fn verify_model_visible_logged(&self, session_id: &str, expected_content: &[u8]) -> bool {
+        if expected_content.is_empty() {
+            return self
+                .frames
+                .iter()
+                .any(|f| f.session_id == session_id && f.payload_bytes.is_empty());
+        }
         self.frames.iter().any(|f| {
             f.session_id == session_id
                 && (f.payload_bytes == expected_content
@@ -692,8 +700,16 @@ impl TurnWal {
                     .try_into()
                     .expect("đọc u32 payload_len"),
             ) as usize;
-            let after_payload = after_sess + 4 + payload_len;
-            if after_payload + 32 > bytes.len() {
+            let Some(after_payload) = after_sess
+                .checked_add(4)
+                .and_then(|v| v.checked_add(payload_len))
+            else {
+                break;
+            };
+            if after_payload
+                .checked_add(32)
+                .is_none_or(|end| end > bytes.len())
+            {
                 // Khung rách phần thân payload hoặc checksum: gọt bỏ
                 break;
             }
@@ -1486,6 +1502,7 @@ impl AnpDiscoveryRegistry {
     }
 
     /// Định tuyến tới tác tử có năng lực phù hợp và đang có tải nhỏ nhất (Least-Loaded Routing).
+    /// Phá vỡ thế hòa bằng `agent_id` theo thứ tự từ điển để bảo đảm tính tất định tuyệt đối.
     pub fn route_least_loaded(&self, required_capability: &str) -> Option<String> {
         self.agents
             .values()
@@ -1497,7 +1514,13 @@ impl AnpDiscoveryRegistry {
                         .iter()
                         .any(|c| c == required_capability)
             })
-            .min_by_key(|reg| (reg.in_flight_load, reg.card.cost_tier))
+            .min_by(|a, b| {
+                (a.in_flight_load, a.card.cost_tier, &a.card.agent_id).cmp(&(
+                    b.in_flight_load,
+                    b.card.cost_tier,
+                    &b.card.agent_id,
+                ))
+            })
             .map(|reg| reg.card.agent_id.clone())
     }
 }
@@ -2497,5 +2520,134 @@ mod tests {
         });
         let top = heap.pop().unwrap();
         assert_eq!(top.task.task_id, 1);
+    }
+
+    // Test 36: TurnWal an toàn với lát cắt rỗng và độ dài payload bị biến chất cực đại
+    #[test]
+    fn test_wal_empty_content_and_corrupt_len_truncation() {
+        let mut wal = TurnWal::new();
+        wal.append("s1", WalPayloadKind::UserMessage, b"hello");
+        assert!(!wal.verify_model_visible_logged("s1", b""));
+        wal.append("s1", WalPayloadKind::UserMessage, b"");
+        assert!(wal.verify_model_visible_logged("s1", b""));
+
+        let mut bytes = wal.serialize_to_bytes();
+        // Nối thêm một khung giả có payload_len = u32::MAX để kiểm chứng chống tràn số
+        bytes.extend_from_slice(&3u64.to_be_bytes());
+        bytes.push(1);
+        bytes.extend_from_slice(&2u16.to_be_bytes());
+        bytes.extend_from_slice(b"s1");
+        bytes.extend_from_slice(&u32::MAX.to_be_bytes());
+        bytes.extend_from_slice(&[0u8; 40]);
+
+        let (recovered, count) = TurnWal::recover_from_bytes(&bytes);
+        assert_eq!(count, 2);
+        assert_eq!(recovered.frames.len(), 2);
+    }
+
+    // Test 37: CircuitBreaker chuyển trạng thái HalfOpen -> Open khi probe lỗi, rồi HalfOpen -> Closed khi thành công
+    #[test]
+    fn test_circuit_breaker_half_open_probe_lifecycle() {
+        let mut cb = CircuitBreaker::new(1, 20);
+        let err500 = ErrorClass::Transient5xx {
+            status_code: 500,
+            message: "Internal Error".to_string(),
+        };
+
+        assert!(cb.record_failure(&err500, 10));
+        assert!(!cb.can_execute(29));
+
+        // Đúng tick 30 -> chuyển HalfOpen với 1 probe duy nhất được phép đi qua
+        assert!(cb.can_execute(30));
+        assert!(!cb.can_execute(30));
+
+        // Probe thất bại -> mở lại mạch ngay lập tức
+        assert!(cb.record_failure(&err500, 31));
+        assert!(!cb.can_execute(40));
+
+        // Đợi cooldown lần 2 -> probe thành công -> đóng mạch lại
+        assert!(cb.can_execute(51));
+        cb.record_success();
+        assert_eq!(
+            cb.state,
+            CircuitBreakerState::Closed {
+                consecutive_failures: 0
+            }
+        );
+    }
+
+    // Test 38: AnpDiscoveryRegistry định tuyến tất định khi đồng tải và bỏ qua nút không khỏe
+    #[test]
+    fn test_anp_deterministic_tie_break_and_unhealthy_skip() {
+        let mut reg = AnpDiscoveryRegistry::new();
+        reg.register_agent(AgentCard {
+            agent_id: "worker-z".to_string(),
+            name: "Worker Z".to_string(),
+            capabilities: vec!["audit".to_string()],
+            cost_tier: 2,
+        });
+        reg.register_agent(AgentCard {
+            agent_id: "worker-a".to_string(),
+            name: "Worker A".to_string(),
+            capabilities: vec!["audit".to_string()],
+            cost_tier: 2,
+        });
+        reg.register_agent(AgentCard {
+            agent_id: "worker-sick".to_string(),
+            name: "Sick Worker".to_string(),
+            capabilities: vec!["audit".to_string()],
+            cost_tier: 0,
+        });
+        reg.agents.get_mut("worker-sick").unwrap().is_healthy = false;
+
+        // Bỏ qua worker-sick (unhealthy) và phá hòa worker-a vs worker-z tất định
+        assert_eq!(reg.route_least_loaded("audit").as_deref(), Some("worker-a"));
+    }
+
+    // Test 39: Thứ tự ModelTier và fallback chuỗi Primary -> Secondary -> LocalFallback
+    #[test]
+    fn test_model_tier_and_gateway_fallback_chain() {
+        assert!(ModelTier::Primary < ModelTier::Secondary);
+        assert!(ModelTier::Secondary < ModelTier::LocalFallback);
+
+        struct TieredMock;
+        impl LlmProviderMock for TieredMock {
+            fn call(&self, model: &str, req: &LlmRequest) -> Result<LlmResponse, ErrorClass> {
+                match model {
+                    "primary" => Err(ErrorClass::Transient5xx {
+                        status_code: 503,
+                        message: "Overloaded".to_string(),
+                    }),
+                    "secondary" => Err(ErrorClass::RateLimit429 {
+                        retry_after_ms: 200,
+                    }),
+                    _ => Ok(LlmResponse {
+                        content: format!("local:{}:{}", model, req.prompt),
+                        model_used: model.to_string(),
+                        tokens_used: req.estimated_tokens,
+                        cost_cents: 2,
+                    }),
+                }
+            }
+        }
+
+        let mut gw = LlmGateway::new(
+            TieredMock,
+            "primary".to_string(),
+            "secondary".to_string(),
+            "local-8b".to_string(),
+            100,
+            100,
+            7,
+        );
+        let req = LlmRequest {
+            prompt: "ping".to_string(),
+            estimated_tokens: 16,
+            idempotency_key: "k-fallback".to_string(),
+            allow_fallback: true,
+        };
+        let resp = gw.execute(&req, 1).expect("phải fallback xuống local-8b");
+        assert_eq!(resp.model_used, "local-8b");
+        assert_eq!(gw.spent_cents, 2);
     }
 }

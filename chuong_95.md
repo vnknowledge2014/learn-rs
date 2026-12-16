@@ -1,12 +1,14 @@
 # Chương 95: Huấn luyện Hậu kỳ I — Tinh chỉnh Có Mặt nạ SFT, LoRA Trộn Không Chi phí, Mô hình Phần thưởng & Năm Hàm Ưu tiên DPO/IPO/SimPO/ORPO/KTO (Supervised Fine-Tuning, LoRA & Preference Alignment)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch95` chứng minh toán học SFT có mặt nạ, hợp nhất `LoRA` (`< 1e-12`) và cả 5 hàm mất mát ưu tiên **thuần `std`** trên dữ liệu vi mô tất định; huấn luyện hậu kỳ mô hình thật đòi hỏi GPU `bfloat16`/`fp8` và dữ liệu hội thoại lớn.
+
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **Chương 95** của giáo trình `learn-rs` — chương mở đầu cho giai đoạn **Huấn luyện Hậu kỳ (Post-Training)** thuộc **Chủ đề 27: Kiến trúc, Suy luận & Huấn luyện Hậu kỳ LLM Từ Số Không Bằng Rust Thuần `std`**.
 
-Tại Chương 94, chúng ta đã kiến tạo thành công đường ống tiền huấn luyện (Pretraining) với bộ tối ưu hóa ma trận 2D `Muon`, `AdamW`, lịch học `WSD`, cùng động cơ phục vụ suy luận hiệu năng cao (`PagedAttention`, `RadixAttention`, giải mã suy đoán và lượng tử hóa `Int8`). Tuy nhiên, sau giai đoạn tiền huấn luyện trên hàng nghìn tỷ token thô, một mô hình ngôn ngữ lớn (LLM) mới chỉ là một **"cỗ máy dự đoán từ tiếp theo"** (Next-Token Predictor). 
+Tại [Chương 94](./chuong_94.md), chúng ta đã kiến tạo thành công đường ống tiền huấn luyện (Pretraining) với bộ tối ưu hóa ma trận 2D `Muon`, `AdamW`, lịch học `WSD`, cùng động cơ phục vụ suy luận hiệu năng cao (`PagedAttention`, `RadixAttention`, giải mã suy đoán và lượng tử hóa `Int8`). Tuy nhiên, sau giai đoạn tiền huấn luyện trên hàng nghìn tỷ token thô, một mô hình ngôn ngữ lớn (LLM) mới chỉ là một **"cỗ máy dự đoán từ tiếp theo"** (Next-Token Predictor). 
 
 Nếu bạn hỏi mô hình tiền huấn luyện:
 > *"Thủ đô của Việt Nam là gì?"*
@@ -38,7 +40,7 @@ Tệ hơn nữa, mô hình có thể sinh ra các nội dung độc hại, thiê
 │                    │                                                                   │
 │                    ▼                                                                   │
 │   ┌────────────────────────────────────────────────────────┐                           │
-│   │ 2. THÍCH ỨNG HIỆU QUẢ THAM SỐ (LoRA)                   │ (Chương 95)                │
+│   │ 2. THÍCH ỨNG HIỆU QUẢ THAM SỐ (LoRA)                   │ (Chương 95)               │
 │   │    • Hạ chiều tham số qua ma trận A và B (r << d)      │                           │
 │   │    • Khởi tạo Kaiming A, B = 0: Delta = 0 tại bước 0   │                           │
 │   │    • Hợp nhất không chi phí (Zero-Cost Merge < 1e-12)  │                           │
@@ -46,7 +48,7 @@ Tệ hơn nữa, mô hình có thể sinh ra các nội dung độc hại, thiê
 │                    │                                                                   │
 │                    ▼                                                                   │
 │   ┌────────────────────────────────────────────────────────┐                           │
-│   │ 3. CĂN CHỈNH ƯU TIÊN (Preference Alignment)            │ (Chương 95)                │
+│   │ 3. CĂN CHỈNH ƯU TIÊN (Preference Alignment)            │ (Chương 95)               │
 │   │    • Mô hình phần thưởng: Bradley-Terry Loss           │                           │
 │   │    • Ổn định số học: Hàm 2 nhánh log1mexp              │                           │
 │   │    • 5 Hàm ưu tiên hiện đại: DPO / IPO / SimPO /       │                           │
@@ -55,14 +57,14 @@ Tệ hơn nữa, mô hình có thể sinh ra các nội dung độc hại, thiê
 │                    │                                                                   │
 │                    ▼                                                                   │
 │   ┌────────────────────────────────────────────────────────┐                           │
-│   │ 4. HỌC TĂNG CƯỜNG SUY LUẬN (Reasoning RLVR)            │ (Chương 96)                │
+│   │ 4. HỌC TĂNG CƯỜNG SUY LUẬN (Reasoning RLVR)            │ (Chương 96)               │
 │   │    • PPO + GAE vs GRPO / Dr.GRPO / DAPO / GSPO         │                           │
 │   └────────────────────────────────────────────────────────┘                           │
 │                                                                                        │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Trong chương này, chúng ta sẽ bóc tách toán học, cài đặt từ đầu bằng **Rust 2024 thuần `std`** (không dùng bất kỳ thư viện ngoài nào như `tch`, `candle`, `ndarray` hay `rand`), và kiểm chứng tính đúng đắn với độ chính xác số học $< 10^{-12}$ cho toàn bộ các thành phần trên.
+Trong chương này, chúng ta sẽ bóc tách toán học, cài đặt từ đầu trong [`code/ch95/src/main.rs`](./code/ch95/src/main.rs) bằng **Rust 2024 thuần `std`** với `#![forbid(unsafe_code)]` (không dùng bất kỳ thư viện ngoài nào như `tch`, `candle`, `ndarray` hay `rand`, thuật ngữ Việt–Anh đối chiếu tại [GLOSSARY.md](./GLOSSARY.md)), và kiểm chứng tính đúng đắn với độ chính xác số học $< 10^{-12}$ cho toàn bộ các thành phần trên.
 
 ---
 
@@ -78,9 +80,16 @@ Trong chương này, chúng ta sẽ bóc tách toán học, cài đặt từ đ�
 | **`log1mexp`** | Tính toán $\ln(1 - e^x)$ cho các thuật toán căn chỉnh ưu tiên mà không bị triệt tiêu thảm họa (catastrophic cancellation) | Sai số tuyệt đối $< 10^{-12}$ trên toàn miền $x \in [-10^{-14}, -50.0]$; liên tục mượt mà tại điểm gãy $-\ln 2$ |
 | **`dpo_loss`** | Bỏ qua bước huấn luyện mô hình phần thưởng riêng biệt; tối ưu hóa trực tiếp chính sách thông qua tỷ số xác suất | Đạo hàm khớp sai phân hữu hạn; tăng đơn điệu biên độ $\log \pi(y_w) - \log \pi(y_l)$ qua các bước lặp; hỗ trợ label smoothing |
 | **`ipo_loss`** | Ngăn chặn hiện tượng trôi vô hạn tỷ số xác suất và suy biến phân phối của DPO | Điều hòa bậc hai quanh lề mục tiêu $1/(2\tau)$; đạo hàm tuyến tính đối xứng không dùng sigmoid |
-| **`simpo_loss`** | Loại bỏ mô hình tham chiếu $\pi_{\text{ref}}$ (tiết kiệm 50% RAM), chuẩn hóa độ dài để chống bẫy câu trả lời dài dòng | Chuẩn hóa độ dài chuỗi $1/|y|$; lề $\gamma > 0$ phạt nặng các câu trả lời tương đồng; đạo hàm khớp sai phân hữu hạn |
+| **`simpo_loss`** | Loại bỏ mô hình tham chiếu $\pi_{\text{ref}}$ (tiết kiệm 50% RAM), chuẩn hóa độ dài để chống bẫy câu trả lời dài dòng | Chuẩn hóa độ dài chuỗi $1/\lvert y \rvert$; lề $\gamma > 0$ phạt nặng các câu trả lời tương đồng; đạo hàm khớp sai phân hữu hạn |
 | **`orpo_loss`** | Hậu huấn luyện 1 bước duy nhất (kết hợp SFT và tỷ số Odds Ratio) không cần mô hình tham chiếu | Ứng dụng hàm `log1mexp` ổn định; cân bằng giữa việc học ngôn ngữ và bài trừ câu sai |
 | **`kto_loss`** | Huấn luyện trên dữ liệu phản hồi nhị phân đơn lẻ (không cần cặp so sánh $y_w \succ y_l$) dựa trên Prospect Theory | Đạo hàm mẫu không mong muốn phản ánh tính chất ác cảm mất mát ($\lambda_U > \lambda_D$); khớp sai phân hữu hạn |
+
+### Mục tiêu học tập của chương:
+- Thiết kế `ChatTemplateRenderer` phân tách vai trò hội thoại và gán mặt nạ tổn thất đúng ranh giới trợ lý.
+- Cài đặt `sft_masked_loss` kèm chốt chặn chống chia không sinh `NaN` và kiểm chứng gradient sai phân hữu hạn.
+- Xây dựng `LoraLinear` khởi tạo $B = 0$ và hợp nhất trọng số không chi phí đạt sai số dưới $10^{-12}$.
+- Triển khai `RewardModel` với tổn thất Bradley–Terry có lề và hàm ổn định số học `log1mexp`.
+- Hiện thực hóa và đối chiếu năm hàm căn chỉnh `DPO`, `IPO`, `SimPO`, `ORPO`, `KTO` bằng Rust thuần `std`.
 
 ---
 
@@ -105,14 +114,14 @@ Lúc này, một vị Thầy đồ nghiêm khắc (thuật toán SFT) xuất hi�
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                    HÌNH TƯỢNG: MẶT NẠ SFT (MASKED SFT)                      │
 │                                                                             │
-│  [Lời người dùng / Khách hỏi]: "Thủ đô của Việt Nam là gì?"                │
+│  [Lời người dùng / Khách hỏi]: "Thủ đô của Việt Nam là gì?"                 │
 │   Token:   [ "Thủ", "đô", "của", "Việt", "Nam", "là", "gì", "?" ]           │
-│   Mặt nạ:  [  0.0,   0.0,   0.0,   0.0,    0.0,   0.0,  0.0, 0.0 ]         │
-│   Ý nghĩa: BỊT TAI (Không tính tổn thất, không phạt lỗi)                     │
+│   Mặt nạ:  [  0.0,   0.0,   0.0,   0.0,    0.0,   0.0,  0.0, 0.0 ]          │
+│   Ý nghĩa: BỊT TAI (Không tính tổn thất, không phạt lỗi)                    │
 │                                                                             │
 │  [Lời trợ lý / Thư sinh đáp]:  "Thủ đô của Việt Nam là Hà Nội."             │
-│   Token:   [ "Thủ", "đô", "của", "Việt", "Nam", "là", "Hà", "Nội", "." ]   │
-│   Mặt nạ:  [  1.0,   1.0,   1.0,   1.0,    1.0,   1.0,  1.0,  1.0, 1.0 ]   │
+│   Token:   [ "Thủ", "đô", "của", "Việt", "Nam", "là", "Hà", "Nội", "." ]    │
+│   Mặt nạ:  [  1.0,   1.0,   1.0,   1.0,    1.0,   1.0,  1.0,  1.0, 1.0 ]    │
 │   Ý nghĩa: CHẤM ĐIỂM NGHIÊM KHẮC (Uốn nắn từng từ theo chuẩn mực)           │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -337,6 +346,20 @@ $$W_{\text{base}} = W_{\text{merged}} - \frac{\alpha}{r} B A$$
 Vì các phép tính số thực dấu phẩy động 64-bit (`f64`) có độ chính xác 53 bit định trị, sai số giữa hai vế thỏa mãn:
 $$\max_{i, j} |W_{\text{original}} - W_{\text{recovered}}| < 10^{-12}$$
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Trước khi chuyển sang mô hình phần thưởng, hãy tự kiểm tra ba bất biến nền tảng của SFT có mặt nạ và LoRA:
+
+1. Tại sao trong `sft_masked_loss`, một chuỗi chỉ có lượt `System` và `User` (không có lượt `Assistant`) lại đủ sức phá hỏng toàn bộ trọng số mô hình chỉ sau một bước tối ưu hóa nếu thiếu nhánh rẽ `if total_weight <= 0.0`?
+2. Điều gì xảy ra nếu ta khởi tạo đồng thời cả hai ma trận LoRA $A = 0$ và $B = 0$ (hoặc cả hai đều là Gaussian ngẫu nhiên) thay vì $A \sim \mathcal{N}(0, 2/d_{\text{in}})$ và $B = 0$?
+3. Khi triển khai nhiều adapter LoRA phục vụ nhiều khách hàng khác nhau trên cùng một trọng số gốc $W_{\text{base}}$, tại sao phép gọi lặp lại `merge_lora` rồi `unmerge_lora` trên cùng một bản sao trong bộ nhớ ở độ chính xác thấp (`bf16`) lại nguy hiểm hơn việc giữ nguyên một bản gốc bất biến?
+
+- **Phân tích**:
+  1. Khi `loss_mask` toàn `0.0`, `total_weight = 0.0` và `total_loss = 0.0`, nên phép chia `0.0 / 0.0` sinh `NaN`. Tệ hơn, `NaN` nhân ngược qua tầng Linear và lan vào các trạng thái động lượng $m_t, v_t$ của `AdamW`, làm hỏng vĩnh viễn hàng tỷ tham số chỉ trong một nhịp cập nhật. Chốt chặn trả về `loss = 0.0` và `grad_logits = vec![0.0; ...]` cách ly hoàn toàn mẫu dữ liệu rỗng này.
+  2. Nếu cả $A = 0$ và $B = 0$, ta rơi vào điểm yên ngựa đối xứng chết (dead symmetry): khi lan truyền ngược, $\frac{\partial \mathcal{L}}{\partial B} \propto (\nabla_y \mathcal{L})(Ax)^T = 0$ và $\frac{\partial \mathcal{L}}{\partial A} \propto B^T (\nabla_y \mathcal{L}) x^T = 0$, nên cả hai ma trận kẹt tại `0` mãi mãi. Ngược lại, nếu cả $A$ lẫn $B$ đều ngẫu nhiên khác `0`, tại bước 0 mô hình bị tiêm nhiễu $\Delta W^{(0)} \neq 0$, phá vỡ tri thức tiền huấn luyện ngay trước khi học.
+  3. Trong `f64` (53 bit định trị), sai số một lần `merge` rồi `unmerge` nhỏ hơn $10^{-12}$, nhưng trên phần cứng sản xuất thường dùng `bf16` (chỉ có 7 bit định trị, độ phân giải $\approx 2^{-7} \approx 7.8 \times 10^{-3}$). Nếu cộng rồi trừ $\frac{\alpha}{r}BA$ hàng trăm lần trực tiếp trên cùng vùng nhớ `W_base` dạng `bf16`, sai số làm tròn tích lũy làm lệch dần trọng số gốc ban đầu. Giải pháp sản xuất là giữ `W_base` dạng `f64`/`f32` chuẩn mực hoặc chỉ nạp bản sao khi đổi adapter.
+</details>
+
 ---
 
 ### 3.3 Mô hình phần thưởng & Tổn thất Bradley–Terry
@@ -407,38 +430,52 @@ Chứng minh:
 -2.0┼                                   /
     │                   Nhánh 2        /   Nhánh 1
     │           ln_1p(-exp(x))        /   ln(-expm1(x))
-    │                                / 
+    │                                /
 -5.0┼───────────────────────┬───────/─────────────► x
    -5.0                   -ln(2)   0.0
                        (-0.6931)
 ```
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng các bất biến toán học và số học của `RewardModel`, tổn thất Bradley–Terry và `log1mexp`:
+
+1. Tại sao `RewardModel::score_sequence` bắt buộc phải lấy vector ẩn ở chỉ số `last_non_pad_idx` thay vì lấy phần tử cuối cùng `seq_len - 1` (khi có padding phải) hoặc lấy ở chỉ số `0`?
+2. Trong `bradley_terry_loss(r_w, r_l, margin)`, nếu mô hình chấm câu thắng $r_w = 2.0$, câu thua $r_l = 1.5$ và đặt lề `margin = 0.5`, giá trị $\Delta$, tổn thất $\mathcal{L}_{\text{BT}}$ và cặp gradient `(grad_r_w, grad_r_l)` bằng bao nhiêu? Tổng hai gradient có luôn bằng `0.0` không?
+3. Tại sao thuật toán Martin Mächler (2012) đặt ranh giới chuyển nhánh của `log1mexp(x)` đúng tại $x_0 = -\ln 2 \approx -0.6931$ thay vì tại `-0.1` hay `-5.0`?
+
+- **Phân tích**:
+  1. Do bộ giải mã Transformer dùng mặt nạ nhân quả (causal mask), chỉ vị trí token thực cuối cùng (`last_non_pad_idx`, thường là `<|im_end|>`) mới nhìn thấy trọn vẹn cả lời nhắc $x$ lẫn toàn bộ câu trả lời $y$. Vị trí `0` chỉ thấy mỗi token đầu tiên, còn các vị trí đệm `pad` sau `EOS` chứa trạng thái rác không mang thông tin kết thúc câu hoàn chỉnh.
+  2. Khi $r_w - r_l = 0.5 = \text{margin}$, ta có $\Delta = (2.0 - 1.5) - 0.5 = 0.0$. Khi đó $\sigma(0.0) = 0.5$, $\mathcal{L}_{\text{BT}} = -\ln(0.5) = \ln 2 \approx 0.693147$, còn `grad_r_w = 0.5 - 1.0 = -0.5` và `grad_r_l = +0.5`. Vì $\mathcal{L}_{\text{BT}}$ chỉ phụ thuộc hiệu số $(r_w - r_l)$, theo quy tắc dây chuyền $\frac{\partial \mathcal{L}}{\partial r_w} + \frac{\partial \mathcal{L}}{\partial r_l} = 0.0$ luôn đúng trên mọi điểm, bảo đảm lực đẩy $r_w$ tăng và lực nén $r_l$ giảm luôn cân bằng tuyệt đối.
+  3. Tại điểm $x_0 = -\ln 2$, giá trị $e^{x_0} = 0.5$. Ở bên phải ($-\ln 2 < x < 0$), $e^x > 0.5$ nên phép trừ $1 - e^x$ mất dần chữ số có nghĩa khi $x \to 0$; gọi `(-x.exp_m1()).ln()` bảo toàn trọn vẹn 53 bit định trị. Ở bên trái ($x \le -\ln 2$), $e^x \le 0.5$ nên $1 - e^x \ge 0.5$ nằm cách xa điểm `0`, bảo đảm `(-x.exp()).ln_1p()` không bị mất độ chính xác ngay cả khi $x = -40$ ($e^{-40} \approx 4.2 \times 10^{-18}$).
+</details>
 
 ---
 
 ### 3.5 Năm hàm tổn thất căn chỉnh ưu tiên hiện đại
 
 ```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│               SO SÁNH TOÀN DIỆN 5 THUẬT TOÁN CĂN CHỈNH ƯU TIÊN HIỆN ĐẠI                 │
-├─────────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────────┤
-│ Thuật   │ Mô hình tham │ Pha SFT      │ Chuẩn hóa    │ Định dạng    │ Đặc trưng        │
-│ toán    │ chiếu ref?   │ riêng biệt?  │ độ dài?      │ dữ liệu      │ đột phá          │
-├─────────┼──────────────┼──────────────┼──────────────┼──────────────┼──────────────────┤
-│ **DPO** │ CÓ           │ CÓ           │ KHÔNG        │ Cặp (y_w,y_l)│ Biến đổi dạng    │
-│         │ (2x VRAM)    │              │              │              │ đóng của RLHF    │
-├─────────┼──────────────┼──────────────┼──────────────┼──────────────┼──────────────────┤
-│ **IPO** │ CÓ           │ CÓ           │ KHÔNG        │ Cặp (y_w,y_l)│ Điều hòa bậc hai │
-│         │ (2x VRAM)    │              │              │              │ chống quá khớp   │
-├─────────┼──────────────┼──────────────┼──────────────┼──────────────┼──────────────────┤
-│**SimPO**│ **KHÔNG**    │ CÓ           │ **CÓ**       │ Cặp (y_w,y_l)│ Tiết kiệm 50%    │
-│         │ (1x VRAM)    │              │ (1/len)      │              │ RAM + Lề gamma   │
-├─────────┼──────────────┼──────────────┼──────────────┼──────────────┼──────────────────┤
-│**ORPO** │ **KHÔNG**    │ **KHÔNG**    │ **CÓ**       │ Cặp (y_w,y_l)│ Ghép SFT + Odds  │
-│         │ (1x VRAM)    │ (Hợp nhất)   │ (1/len)      │              │ Ratio 1 bước     │
-├─────────┼──────────────┼──────────────┼──────────────┼──────────────┼──────────────────┤
-│ **KTO** │ CÓ           │ CÓ           │ KHÔNG        │ Đơn lẻ       │ Prospect Theory  │
-│         │ (2x VRAM)    │              │              │ (y, nhị phân)│ Ác cảm mất mát   │
-└─────────┴──────────────┴──────────────┴──────────────┴──────────────┴──────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│               SO SÁNH TOÀN DIỆN 5 THUẬT TOÁN CĂN CHỈNH ƯU TIÊN HIỆN ĐẠI                  │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ Thuật    │ Mô hình tham │ Pha SFT      │ Chuẩn hóa    │ Định dạng     │ Đặc trưng        │
+│ toán     │ chiếu ref?   │ riêng biệt?  │ độ dài?      │ dữ liệu       │ đột phá          │
+├──────────┼──────────────┼──────────────┼──────────────┼───────────────┼──────────────────┤
+│ **DPO**  │ CÓ           │ CÓ           │ KHÔNG        │ Cặp (y_w,y_l) │ Biến đổi dạng    │
+│          │ (2x VRAM)    │              │              │               │ đóng của RLHF    │
+├──────────┼──────────────┼──────────────┼──────────────┼───────────────┼──────────────────┤
+│ **IPO**  │ CÓ           │ CÓ           │ KHÔNG        │ Cặp (y_w,y_l) │ Điều hòa bậc hai │
+│          │ (2x VRAM)    │              │              │               │ chống quá khớp   │
+├──────────┼──────────────┼──────────────┼──────────────┼───────────────┼──────────────────┤
+│**SimPO** │ **KHÔNG**    │ CÓ           │ **CÓ**       │ Cặp (y_w,y_l) │ Tiết kiệm 50%    │
+│          │ (1x VRAM)    │              │ (1/len)      │               │ RAM + Lề gamma   │
+├──────────┼──────────────┼──────────────┼──────────────┼───────────────┼──────────────────┤
+│**ORPO**  │ **KHÔNG**    │ **KHÔNG**    │ **CÓ**       │ Cặp (y_w,y_l) │ Ghép SFT + Odds  │
+│          │ (1x VRAM)    │ (Hợp nhất)   │ (1/len)      │               │ Ratio 1 bước     │
+├──────────┼──────────────┼──────────────┼──────────────┼───────────────┼──────────────────┤
+│ **KTO**  │ CÓ           │ CÓ           │ KHÔNG        │ Đơn lẻ        │ Prospect Theory  │
+│          │ (2x VRAM)    │              │              │ (y, nhị phân) │ Ác cảm mất mát   │
+└──────────┴──────────────┴──────────────┴──────────────┴───────────────┴──────────────────┘
 ```
 
 ---
@@ -589,15 +626,63 @@ Trong kiến trúc Transformer, một câu hỏi quan trọng là: **Nên gắn 
   $$\Delta W = \text{diag}(d_B) \cdot B \cdot \text{diag}(d_A) \cdot A$$
   Giảm số lượng tham số cần huấn luyện thêm $10$ lần so với LoRA truyền thống.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy đối chiếu động lực học gradient của năm hàm căn chỉnh ưu tiên và các biến thể LoRA hiện đại:
+
+1. Tại sao `DPO` có thể dùng tổng log xác suất thô mà không chia cho độ dài $|y|$, còn `SimPO` bắt buộc phải chuẩn hóa $\frac{1}{|y|} \log \pi_\theta(y)$ và cộng thêm lề $\gamma > 0$?
+2. Khi tập dữ liệu cặp so sánh chứa khoảng $15\%$ nhãn nhiễu (người gán nhãn mâu thuẫn), tại sao `IPO` chống suy biến phân phối tốt hơn `DPO`, và cái giá phải trả trong cấu hình tốc độ học là gì?
+3. Trong `KTO`, tại sao đường cơ sở $z_{\text{ref}}$ bắt buộc phải tách khỏi đồ thị đạo hàm (stop-gradient) và tại sao hệ số $\lambda_U$ (mẫu xấu) lại đặt lớn hơn $\lambda_D$ (mẫu tốt)?
+
+- **Phân tích**:
+  1. Trong `DPO`, hàm thưởng ngầm là $\beta (\log \pi_\theta(y) - \log \pi_{\text{ref}}(y))$: phép trừ mô hình tham chiếu $\pi_{\text{ref}}$ tự động triệt tiêu phần lớn mức phạt cộng dồn theo độ dài chuỗi. Khi `SimPO` bỏ $\pi_{\text{ref}}$ để tiết kiệm $50\%$ VRAM, tổng $\log \pi_\theta(y) = \sum_{t=1}^{|y|} \log p_\theta(y_t \mid y_{<t})$ luôn âm hơn theo độ dài $|y|$; nếu không chia cho $|y|$, câu ngắn hơn luôn có lợi thế giả tạo hoặc bị thao túng độ dài, và thiếu lề $\gamma > 0$ mô hình sẽ ngừng mở rộng khoảng cách ngay khi biên độ vừa chạm $0$.
+  2. Trên cặp nhãn nhiễu bị đảo ngược, `DPO` cố đẩy tỷ số $\pi_\theta / \pi_{\text{ref}} \to \infty$ ở các mẫu sạch để bù trừ, dẫn đến sụp đổ entropy ngôn ngữ. `IPO` thay bằng tổn thất bình phương $\left(h - \frac{1}{2\tau}\right)^2$: đạo hàm $2\left(h - \frac{1}{2\tau}\right)$ kéo cả hai phía về đúng đích hữu hạn $\frac{1}{2\tau}$. Tuy nhiên, vì đạo hàm `IPO` tăng tuyến tính không chặn (khác Sigmoid bị chặn trên bởi $1$), những mẫu lệch chuẩn lớn sẽ sinh gradient rất lớn, đòi hỏi tốc độ học nhỏ hơn hoặc gradient clipping chặt chẽ hơn.
+  3. Đường cơ sở $z_{\text{ref}} = \mathbb{E}[\beta(\log \pi_\theta - \log \pi_{\text{ref}})]$ là điểm tham chiếu trung hòa theo Lý thuyết Triển vọng. Nếu cho phép gradient chảy ngược qua $z_{\text{ref}}$, mô hình sẽ tối ưu hóa đường tắt bằng cách trực tiếp hạ điểm trung bình $z_{\text{ref}}$ thay vì cải thiện chất lượng câu trả lời. Đặt $\lambda_U > \lambda_D$ (thường $\lambda_U \approx 1.33, \lambda_D = 1.0$) phản ánh tính ác cảm mất mát và giúp kìm hãm việc mô hình nâng bừa xác suất trên các dữ liệu đơn lẻ mất cân bằng.
+</details>
+
+---
+
+### 3.10 Bảng Đối chiếu Liên Ngôn ngữ/Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi hiện thực hóa đường ống hậu huấn luyện (`Masked SFT`, `LoRA`, `RewardModel`, `DPO/IPO/SimPO/ORPO/KTO`) từ mức nguyên thủy số học, lựa chọn ngôn ngữ quyết định độ an toàn bộ nhớ, độ chính xác của `log1mexp` và tính tái lập thực nghiệm:
+
+| Chiều kỹ thuật | `Python / PyTorch` (`PEFT` + `TRL`) | `C++20 / CUDA` (`llama.cpp` / kernels) | `Rust 2024` (`ch95` thuần `std`) |
+|---|---|---|---|
+| **Mặt nạ SFT & Chốt chặn `0/0`** | Dựa vào `ignore_index = -100`; tự viết vòng lặp chia trung bình mặt nạ vẫn dễ nổ `NaN` khi một micro-batch toàn token prompt. | Con trỏ `float* mask` rời khỏi kích thước `logits`; chia `sum / count` thiếu kiểm tra sinh `NaN` im lặng qua toàn batch. | `sft_masked_loss` kiểm tra đồng thời kích thước lát cắt `seq_len * vocab_size` và khóa `if total_weight <= 0.0` trả về `0.0`. |
+| **Gắn & Hợp nhất `LoRA`** | Bọc `nn.Linear` bằng lớp động Python gây chi phí điều phối `15%–30%` khi suy luận; quên `.merge_and_unload()` làm chậm phục vụ. | Phép cộng con trỏ `W += scale * B * A` dễ vướng lỗi bí danh bộ nhớ (`aliasing`) hoặc lệch stride hàng/cột `row-major` vs `col-major`. | `LoraLinear` tách rõ `&self` (`merge_lora`) và khôi phục `unmerge_lora` đạt sai số $< 10^{-12}$, không có con trỏ treo hay `unsafe`. |
+| **Ổn định số học `log1mexp` & `log_sigmoid`** | Viết `torch.log(1 - p)` ở `fp16`/`bf16` dễ sinh `-inf` khi $p \to 1$; phụ thuộc ẩn vào hàm nội bộ từng phiên bản PyTorch. | Tự viết `std::log(1.0 - std::exp(x))` gặp triệt tiêu thảm họa ngay tại $x = -10^{-14}$ và underflow ở $x = -50$. | Cài đặt tường minh thuật toán Mächler 2 nhánh tách tại `-LN_2` dùng `exp_m1` và `ln_1p`, độ chính xác $< 10^{-12}$ trên toàn miền $(-\infty, 0)$. |
+| **Kiểm chứng đạo hàm 5 hàm ưu tiên** | Phụ thuộc hoàn toàn vào băng autograd ngầm; lỗi nhầm dấu `beta` hay quên `1 / len` trong `SimPO`/`ORPO` khó bị phát hiện sớm. | Tự viết kernel backward CUDA rất dễ sai chuyển vị $B^T$ hoặc hệ số co giãn $\alpha / r$ trong `lora_backward`. | Mọi hàm tổn thất và `lora_backward` trả gradient giải tích tường minh và bị ép kiểm chứng sai phân trung tâm $< 10^{-7}$ trong `cargo test`. |
+| **Tính tất định & Tái lập** | Khởi tạo Kaiming trong `torch.randn` phụ thuộc seed CPU/GPU khác nhau và thuật toán cộng song song bất định trên CUDA. | Phụ thuộc bộ sinh số nền tảng (`std::mt19937` hoặc cuRAND) và cờ tối ưu `-ffast-math` có thể phá vỡ chuẩn IEEE 754. | `#![forbid(unsafe_code)]`, 0 crate ngoài, `SplitMix64` Box–Muller tất định từng bit và 40 kiểm thử chạy dưới `50 ms`. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Chia chuẩn hóa tổn thất SFT trực tiếp mà không kiểm tra mặt nạ rỗng**:
+   - ❌ **Đối mẫu**: Tính `total_loss / loss_mask.iter().sum::<f64>()` trực tiếp — khi một mẫu bị cắt cụt ở độ dài `max_seq_len` chỉ còn lại phần prompt, phép chia `0.0 / 0.0` đẻ ra `NaN` và phá hỏng toàn bộ trọng số.
+   - ✅ **Chuẩn mực**: Luôn kiểm tra `if total_weight <= 0.0` ngay đầu `sft_masked_loss` để trả về `SftLossResult` toàn `0.0` an toàn tuyệt đối.
+2. **Bẫy độ ưu tiên toán tử `-x.exp()` trong `log_sigmoid` và `log1mexp`**:
+   - ❌ **Đối mẫu**: Viết `-(-x.exp()).ln_1p()` (trong Rust `-x.exp()` được hiểu là `-(x.exp())`) khiến `log_sigmoid(0.0)` trả về `-inf` và đánh sập tính toán xác suất.
+   - ✅ **Chuẩn mực**: Đóng ngoặc tường minh `-((-x).exp().ln_1p())` trong `log_sigmoid` và tách 2 nhánh `(-x.exp_m1()).ln()` / `(-x.exp()).ln_1p()` tại `-std::f64::consts::LN_2` trong `log1mexp`.
+3. **Tính trực tiếp `(1.0 - s.exp()).ln()` trong hàm Odds Ratio (`ORPO`)**:
+   - ❌ **Đối mẫu**: Khi mô hình trở nên tự tin vào câu thắng ($s = \frac{1}{\lvert y \rvert} \log \pi_\theta(y) \to -10^{-14}$), `s.exp()` làm tròn thành `1.0` trong `f64`, biến `or_loss` và đạo hàm `d_log_odds` thành `-inf` / `NaN`.
+   - ✅ **Chuẩn mực**: Kẹp nhẹ cận trên `s.min(-1e-12)` kết hợp `log1mexp(s)` và tính mẫu số đạo hàm trực tiếp bằng `-s.exp_m1()`.
+4. **Cố mượn `&mut self` trong khi vẫn giữ tham chiếu lát cắt `&self` khi hợp nhất LoRA**:
+   - ❌ **Đối mẫu**: Giữ `let slice = &self.lora_a[..]` rồi gọi phương thức cập nhật `self.apply_delta(slice)` trên `&mut self` (bị từ chối ngay lúc biên dịch bởi lỗi `E0502`).
+   - ✅ **Chuẩn mực**: Tính toàn bộ ma trận `ba = matmul(&self.lora_b, &self.lora_a, ...)` hoặc trả về một `Vec<f64>` mới qua `merge_lora(&self)`, bảo đảm quyền sở hữu rạch ròi và tách biệt đọc–ghi.
+5. **Bỏ qua chuẩn hóa độ dài trong `SimPO` hoặc kiểm chứng đạo hàm thiếu đối chiếu số học**:
+   - ❌ **Đối mẫu**: Dùng tổng `log_pi_w` chưa chia cho `len_w` trong `SimPO` (tạo thiên kiến câu cụt hoặc câu lan man) hoặc chỉ assert `loss.is_finite()` khi viết công thức gradient phức tạp như `ORPO`.
+   - ✅ **Chuẩn mực**: Ép kiểm tra `assert!(len_w > 0)` rồi chuẩn hóa `log_pi_w / (len_w as f64)`, đồng thời kiểm chứng cả hai gradient `grad_log_pi_w` và `grad_log_pi_l` bằng sai phân trung tâm `< 10^{-7}`.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ các cấu trúc dữ liệu và giải thuật toán trên đã được đóng gói hoàn chỉnh trong crate `code/ch95` với `edition = "2024"`, danh mục `[dependencies]` hoàn toàn rỗng.
+Toàn bộ các cấu trúc dữ liệu và giải thuật toán trên đã được đóng gói hoàn chỉnh trong [`code/ch95/src/main.rs`](./code/ch95/src/main.rs) với `edition = "2024"`, `#![forbid(unsafe_code)]`, danh mục `[dependencies]` hoàn toàn rỗng và `40` kiểm thử tất định.
 
-Dưới đây là các lát cắt mã nguồn quan trọng nhất và giải thích cơ chế tương ứng:
+Thay vì gộp một khối mã nguyên khối dài hàng nghìn dòng, tám phân đoạn dưới đây bóc tách từng mô-đun cốt lõi kèm điểm định hướng kiến trúc:
 
 ### 4.1 Cấu trúc LoRALinear và cơ chế hợp nhất không chi phí
+
+**Điểm định hướng**: `LoraLinear` đóng gói trọng số gốc đóng băng `base_weight` cùng hai ma trận thích ứng `lora_a` ($r \times d_{\text{in}}$) và `lora_b` ($d_{\text{out}} \times r$), cung cấp `lora_forward` (hai nhánh song song) và `merge_lora` (hợp nhất trực tiếp để triệt tiêu độ trễ suy luận).
 
 ```rust
 #[derive(Debug, Clone, PartialEq)]
@@ -644,6 +729,8 @@ impl LoraLinear {
 
 ### 4.2 Hàm ổn định số học `log1mexp`
 
+**Điểm định hướng**: Tách miền $(-\infty, 0)$ tại đúng $-\ln 2$ (`-std::f64::consts::LN_2`) để ngăn triệt tiêu thảm họa khi $x \to 0^-$ và ngăn underflow khi $x \to -\infty$.
+
 ```rust
 pub fn log1mexp(x: f64) -> f64 {
     assert!(x < 0.0, "log1mexp chỉ xác định trên khoảng số thực âm (-inf, 0)");
@@ -659,6 +746,8 @@ pub fn log1mexp(x: f64) -> f64 {
 ```
 
 ### 4.3 ChatTemplateRenderer và Masked SFT Loss
+
+**Điểm định hướng**: Khóa mặt nạ toàn bộ token hệ thống/người dùng về `0.0`, chỉ tính Cross-Entropy trên token trợ lý và trả sớm `0.0` an toàn khi `total_weight <= 0.0` để chặn `NaN`.
 
 ```rust
 pub fn sft_masked_loss(
@@ -714,6 +803,8 @@ pub fn sft_masked_loss(
 ```
 
 ### 4.4 Các hàm tổn thất ưu tiên căn chỉnh mô hình (DPO, IPO, SimPO, ORPO, KTO)
+
+**Điểm định hướng**: Ba hàm ưu tiên đầu (`dpo_loss`, `ipo_loss`, `simpo_loss`) trình bày tiến trình cải tiến từ tỷ số tham chiếu cổ điển (`DPO` + label smoothing), điều hòa lề bậc hai (`IPO`) tới chuẩn hóa độ dài không cần mô hình tham chiếu (`SimPO`).
 
 ```rust
 // 1. Direct Preference Optimization (DPO)
@@ -799,6 +890,8 @@ pub fn simpo_loss(
 
 ### 4.5 Hàm Odds Ratio Preference Optimization (ORPO) và Ứng dụng log1mexp
 
+**Điểm định hướng**: `orpo_loss` kết hợp tổn thất SFT trực tiếp trên câu thắng với tỷ số Log-Odds được ổn định bằng `log1mexp` và mẫu số đạo hàm `-expm1(s)`.
+
 ```rust
 pub fn orpo_loss(
     log_pi_w: f64,
@@ -850,6 +943,8 @@ pub fn orpo_loss(
 
 ### 4.6 Hàm Kahneman–Tversky Optimization (KTO) và Trọng số Ác cảm Mất mát
 
+**Điểm định hướng**: `kto_loss` xử lý dữ liệu phản hồi nhị phân đơn lẻ quanh đường cơ sở `kl_baseline` đã tách gradient với trọng số phạt bất đối xứng `lambda_undesirable > lambda_desirable`.
+
 ```rust
 pub fn kto_loss(
     log_pi: f64,
@@ -886,6 +981,8 @@ pub fn kto_loss(
 
 ### 4.7 Kiểm chứng Đạo hàm Giải tích bằng Sai phân Hữu hạn Trung tâm
 
+**Điểm định hướng**: `check_grad_central_diff` dùng sai phân trung tâm $O(\epsilon^2)$ làm chuẩn vàng tự động kiểm chứng mọi gradient giải tích của SFT, LoRA, Bradley–Terry và cả 5 hàm ưu tiên.
+
 ```rust
 pub fn check_grad_central_diff<F>(mut f: F, theta: f64, analytical_grad: f64, eps: f64) -> f64
 where
@@ -906,6 +1003,8 @@ $$\frac{f(\theta + \epsilon) - f(\theta - \epsilon)}{2\epsilon} = f'(\theta) + \
 Với $\epsilon = 10^{-6}$, sai số xấp xỉ lý thuyết là $\approx \frac{10^{-12}}{6} f'''(\theta) \sim 10^{-12}$, cho phép chúng ta kiểm chứng tính đúng đắn của đạo hàm giải tích tới ngưỡng sai lệch khắt khe $< 10^{-7}$.
 
 ### 4.8 Vòng lặp Tối ưu hóa Vi mô 15 bước
+
+**Điểm định hướng**: Đoạn kiểm chứng thực nghiệm xác nhận gradient giải tích của `dpo_loss` đẩy biên độ `log_pi_w - log_pi_l` tăng đơn điệu từ `0.0` lên trên `0.25` chỉ sau 15 bước cập nhật.
 
 ```rust
 // Mô phỏng 15 bước tối ưu hóa DPO để kiểm chứng tính tăng đơn điệu của biên độ ưu tiên
@@ -1094,7 +1193,8 @@ pub fn safe_log_odds(s: f64) -> f64 {
 #### Trường hợp 4: Lệch kích thước ma trận trong `lora_backward`
 
 *Mã nguồn gây lỗi*:
-```rust
+```rust,ignore
+// ❌ ĐOẠN MÃ SAI KÍCH THƯỚC MA TRẬN (dùng `rust,ignore` để minh họa):
 // Giả sử grad_output: out_features x 1, x: in_features x 1
 // Lỗi: nhân x * grad_output thay vì grad_output * h^T
 let grad_b = matmul(&x, &grad_output, in_features, 1, out_features); // SAI THỨ TỰ!
@@ -1123,14 +1223,19 @@ for i in 0..out_features {
 #### Trường hợp 5: Xung đột mượn khả biến trong hợp nhất trọng số LoRA
 
 *Mã nguồn gây lỗi*:
-```rust
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH E0502 (dùng `rust,ignore` để minh họa):
 impl LoraLinear {
-    pub fn merge_in_place(&mut self) {
-        // Lỗi E0502: Mượn self.lora_b và self.lora_a đồng thời với việc sửa self.base_weight
-        let ba = matmul(&self.lora_b, &self.lora_a, self.out_features, self.rank, self.in_features);
-        for (w, delta) in self.base_weight.iter_mut().zip(ba) {
-            *w += self.scaling * delta;
+    fn apply_scaled(&mut self, delta: &[f64]) {
+        for (w, &d) in self.base_weight.iter_mut().zip(delta) {
+            *w += self.scaling * d;
         }
+    }
+
+    pub fn merge_in_place(&mut self) {
+        let a_view = &self.lora_a[..];
+        // Lỗi E0502: Mượn bất biến self.lora_a vẫn đang sống khi gọi &mut self
+        self.apply_scaled(a_view);
     }
 }
 ```
@@ -1147,6 +1252,114 @@ impl LoraLinear {
         }
     }
 }
+```
+
+---
+
+### Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0308`, `E0277`, `E0502`, `E0382`)
+
+Đoạn mã dưới đây tổng hợp bốn lỗi biên dịch điển hình nhất khi tự xây dựng bộ tinh chỉnh SFT/LoRA và hàm ưu tiên trong Rust 2024 (gắn `rust,ignore` để minh họa chẩn đoán thật của trình biên dịch):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh họa E0308, E0277, E0502, E0382):
+struct LoraAdapterStub {
+    base_weight: Vec<f64>,
+    lora_a: Vec<f64>,
+    scaling: f64,
+}
+
+impl LoraAdapterStub {
+    fn apply_delta(&mut self, delta: &[f64]) {
+        for (w, &d) in self.base_weight.iter_mut().zip(delta) {
+            *w += self.scaling * d;
+        }
+    }
+
+    fn merge_with_borrow_bug(&mut self) {
+        let a_slice = &self.lora_a[..];
+        self.apply_delta(a_slice); // E0502: vừa mượn bất biến self.lora_a vừa gọi &mut self
+    }
+}
+
+struct DpoConfigStub {
+    beta: f64,
+}
+
+fn log_config<T: std::fmt::Debug>(cfg: &T) {
+    println!("{cfg:?}");
+}
+
+fn sft_move_bug(logits: Vec<f64>) -> f64 {
+    let shifted = logits;
+    logits.len() as f64 + shifted[0] // E0382: logits đã bị move
+}
+
+fn simpo_margin_bug(beta: f64, len_w: usize) -> f64 {
+    let norm: f64 = len_w; // E0308: expected f64, found usize
+    beta / norm
+}
+
+fn main() {
+    let mut stub = LoraAdapterStub {
+        base_weight: vec![1.0, 2.0],
+        lora_a: vec![0.1, 0.2],
+        scaling: 2.0,
+    };
+    stub.merge_with_borrow_bug();
+    log_config(&DpoConfigStub { beta: 0.1 }); // E0277: thiếu Debug
+    let _ = (sft_move_bug, simpo_margin_bug);
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0308]: mismatched types
+  --> src/main.rs:34:21
+   |
+34 |     let norm: f64 = len_w; // E0308: expected f64, found usize
+   |               ---   ^^^^^ expected `f64`, found `usize`
+   |               |
+   |               expected due to this
+   |
+help: you can cast a `usize` to an `f64`, producing the floating point representation of the integer, rounded if necessary
+   |
+34 |     let norm: f64 = len_w as f64; // E0308: expected f64, found usize
+   |                           ++++++
+
+error[E0277]: `DpoConfigStub` doesn't implement `Debug`
+  --> src/main.rs:45:16
+   |
+45 |     log_config(&DpoConfigStub { beta: 0.1 }); // E0277: thiếu Debug
+   |     ---------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `DpoConfigStub`
+   |     |
+   |     required by a bound introduced by this call
+   |
+help: consider annotating `DpoConfigStub` with `#[derive(Debug)]`
+   |
+20 + #[derive(Debug)]
+21 | struct DpoConfigStub {
+
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> src/main.rs:16:9
+   |
+15 |         let a_slice = &self.lora_a[..];
+   |                        ----------- immutable borrow occurs here
+16 |         self.apply_delta(a_slice); // E0502: vừa mượn bất biến self.lora_a...
+   |         ^^^^^-----------^^^^^^^^^
+   |         |    |
+   |         |    immutable borrow later used by call
+   |         mutable borrow occurs here
+
+error[E0382]: borrow of moved value: `logits`
+  --> src/main.rs:30:5
+   |
+28 | fn sft_move_bug(logits: Vec<f64>) -> f64 {
+   |                 ------ move occurs because `logits` has type `Vec<f64>`, which does not implement the `Copy` trait
+29 |     let shifted = logits;
+   |                   ------ value moved here
+30 |     logits.len() as f64 + shifted[0] // E0382: logits đã bị move
+   |     ^^^^^^ value borrowed here after move
 ```
 
 ---
@@ -1178,12 +1391,14 @@ impl LoraLinear {
 Trong kỹ thuật QLoRA (Dettmers et al., 2023), ma trận trọng số gốc $W_{\text{base}}$ được nén xuống số nguyên có dấu 8-bit `i8` đối xứng theo từng hàng kèm vector tỉ lệ `scales: Vec<f64>`. Nhánh LoRA $A$ và $B$ vẫn duy trì độ chính xác `f64`.
 Hãy cài đặt struct `QloraLinear` với phương thức `forward(&self, x: &[f64]) -> Vec<f64>` thực hiện giải lượng tử hóa động on-the-fly mà không cần lưu trữ ma trận `f64` đầy đủ trong RAM.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 1</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Tính `scale = max(|w|) / 127.0` theo từng hàng `0..out_features`, lưu `quantized_base` dạng `i8` đối xứng `[-127, 127]`, rồi khi suy luận chỉ giải lượng tử trực tiếp phép nhân `scales[r] * sum_c (quantized_base[r, c] as f64) * x[c]` cộng với nhánh LoRA `scaling * B(Ax)`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-use std::f64;
-
 /// Tầng QLoRA kết hợp trọng số gốc Int8 lượng tử hóa đối xứng theo hàng và nhánh LoRA f64
 pub struct QloraLinear {
     pub quantized_base: Vec<i8>, // out_features x in_features
@@ -1271,9 +1486,8 @@ impl QloraLinear {
 }
 
 #[cfg(test)]
-mod tests {
+mod ex1_tests {
     use super::*;
-
     #[test]
     fn test_qlora_forward_preserves_accuracy() {
         let in_f = 4;
@@ -1303,8 +1517,12 @@ Trong một số bài toán tóm tắt văn bản, việc chia tuyến tính đ�
 $$L(y) = \left( \frac{5 + |y|}{6} \right)^\alpha, \quad \alpha \in [0.5, 1.0]$$
 Hãy cài đặt hàm `simpo_nonlinear_loss` tính toán tổn thất và gradient giải tích chính xác đối với log xác suất.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 2</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Tính `norm_len = ((5.0 + len as f64) / 6.0).powf(alpha)` cho cả `y_w` và `y_l`, sau đó đạo hàm theo `log_pi_w` chỉ đơn giản là `(beta / norm_len_w) * (sigmoid(h) - 1.0)`.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn simpo_nonlinear_loss(
@@ -1346,7 +1564,7 @@ fn log_sigmoid_stable(x: f64) -> f64 {
 }
 
 #[cfg(test)]
-mod tests {
+mod ex2_tests {
     use super::*;
 
     #[test]
@@ -1378,8 +1596,12 @@ mod tests {
 Trong thuật toán KTO thực tế, đường cơ sở $z_{\text{ref}} = \mathbb{E}[\beta (\log \pi - \log \pi_{\text{ref}})]$ không thể biết trước chính xác cho toàn bộ kho ngữ liệu. Thay vào đó, người ta sử dụng bộ ước lượng trung bình động hàm mũ (Exponential Moving Average - EMA) để cập nhật $z_{\text{ref}}$ sau mỗi batch mà không cho phép gradient lan truyền qua đường cơ sở này.
 Hãy cài đặt struct `KtoOnlineTracker` duy trì trạng thái $z_{\text{ref}}$ và phương thức `step`.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 3</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Tính tổn thất KTO bằng đường cơ sở `self.kl_baseline` đã đóng băng của bước trước với hàm ổn định `-log_sigmoid(diff)` (cẩn thận không viết biểu thức để `.abs()` lệch dấu), rồi mới cập nhật `self.kl_baseline` bằng trung bình động EMA.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub struct KtoOnlineTracker {
@@ -1399,7 +1621,15 @@ impl KtoOnlineTracker {
         }
     }
 
-    /// Cập nhật đường cơ sở KL trung bình động và trả về tổn thất cho mẫu hiện tại
+    fn neg_log_sigmoid(x: f64) -> f64 {
+        if x >= 0.0 {
+            (-x).exp().ln_1p()
+        } else {
+            -x + x.exp().ln_1p()
+        }
+    }
+
+    /// Cập nhật đường cơ sở KL trung bình động và trả về `(loss, grad_log_pi)` cho mẫu hiện tại
     pub fn update_and_loss(
         &mut self,
         log_pi: f64,
@@ -1413,12 +1643,12 @@ impl KtoOnlineTracker {
         // 1. Tính toán tổn thất dựa trên baseline đã đóng băng của bước trước
         let (loss, grad_r) = if is_desirable {
             let diff = r - self.kl_baseline;
-            let l = lambda_d * if diff >= 0.0 { -((-diff).exp().ln_1p()) } else { diff - (diff.exp().ln_1p()) }.abs();
+            let l = lambda_d * Self::neg_log_sigmoid(diff);
             let sig = 1.0 / (1.0 + (-diff).exp());
             (l, lambda_d * (sig - 1.0))
         } else {
             let diff = self.kl_baseline - r;
-            let l = lambda_u * if diff >= 0.0 { -((-diff).exp().ln_1p()) } else { diff - (diff.exp().ln_1p()) }.abs();
+            let l = lambda_u * Self::neg_log_sigmoid(diff);
             let sig = 1.0 / (1.0 + (-diff).exp());
             (l, lambda_u * (1.0 - sig))
         };
@@ -1433,7 +1663,7 @@ impl KtoOnlineTracker {
 }
 
 #[cfg(test)]
-mod tests {
+mod ex3_tests {
     use super::*;
 
     #[test]
@@ -1442,11 +1672,13 @@ mod tests {
         assert_eq!(tracker.kl_baseline, 0.0);
 
         // Mẫu 1: log_pi = -1.0, log_ref = -2.0 => r = 0.1 * 1.0 = 0.1
-        tracker.update_and_loss(-1.0, -2.0, true, 1.0, 1.33);
+        let (loss1, grad1) = tracker.update_and_loss(-1.0, -2.0, true, 1.0, 1.33);
+        assert!(loss1 > 0.0 && grad1 < 0.0);
         assert!((tracker.kl_baseline - 0.1).abs() < 1e-12);
 
         // Mẫu 2: r = 0.2 => baseline = 0.9 * 0.1 + 0.1 * 0.2 = 0.11
-        tracker.update_and_loss(0.0, -2.0, true, 1.0, 1.33);
+        let (loss2, _) = tracker.update_and_loss(0.0, -2.0, true, 1.0, 1.33);
+        assert!(loss2 > 0.0);
         assert!((tracker.kl_baseline - 0.11).abs() < 1e-12);
     }
 }
@@ -1464,8 +1696,12 @@ $$w_t = \gamma^{T - t}, \quad \gamma \in (0, 1]$$
 với $t$ là chỉ số lượt trợ lý và $T$ là tổng số lượt trợ lý.
 Hãy viết struct `DecayedChatMasker` gán trọng số mặt nạ thực tế cho chuỗi token hội thoại.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 4</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Với mỗi token, trả về `0.0` nếu không thuộc trợ lý; ngược lại dùng `total_turns.saturating_sub(turn_id)` làm số mũ cho `self.gamma.powi(...)` để tránh tràn số nguyên âm.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub struct DecayedChatMasker {
@@ -1495,7 +1731,7 @@ impl DecayedChatMasker {
 }
 
 #[cfg(test)]
-mod tests {
+mod ex4_tests {
     use super::*;
 
     #[test]
@@ -1533,33 +1769,132 @@ Hãy cài đặt hàm tính tỷ lệ tập trung năng lượng phổ Frobenius
 $$E(r) = \frac{\sum_{i=1}^r \sigma_i^2}{\sum_{i=1}^{\min(m, n)} \sigma_i^2}$$
 và kiểm chứng rằng với ma trận tích $B A$, toàn bộ năng lượng phổ kỳ dị sau thứ hạng $r$ hoàn toàn bằng $0.0$.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 5</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
+
+Các bình phương giá trị kỳ dị $\sigma_i^2$ của ma trận $M \in \mathbb{R}^{m \times n}$ chính là các trị riêng của ma trận Gram đối xứng $M^T M$ (khi $m \ge n$) hoặc $M M^T$ (khi $m < n$). Dùng phép quay Jacobi cổ điển chéo hóa ma trận Gram, sắp xếp giảm dần bằng `total_cmp`, rồi lấy tổng $r$ trị riêng đầu tiên chia cho tổng bình phương Frobenius $\|M\|_F^2$.
+</details>
+
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn lora_energy_ratio(ba: &[f64], rows: usize, cols: usize, rank: usize) -> f64 {
     assert_eq!(ba.len(), rows * cols);
-    assert!(rank <= rows.min(cols));
+    let k = rows.min(cols);
+    assert!(rank <= k);
+    if rank == 0 {
+        return 0.0;
+    }
 
-    // Năng lượng Frobenius toàn phần của ma trận tích B * A: ||BA||_F^2 = sum(M[i,j]^2)
+    // Năng lượng Frobenius toàn phần: ||M||_F^2 = sum(M[i, j]^2)
     let total_frobenius_sq: f64 = ba.iter().map(|&v| v * v).sum();
     if total_frobenius_sq <= 1e-12 {
         return 1.0;
     }
 
-    // Vì rank(BA) <= r, theo định lý Eckart-Young-Mirsky, ma trận BA có tối đa r giá trị kỳ dị khác 0.
-    // Do đó, năng lượng tích lũy của top-r giá trị kỳ dị của BA chiếm chính xác 100% tổng năng lượng Frobenius!
-    1.0
+    // Dựng ma trận Gram đối xứng kích thước k x k để tìm đúng các sigma_i^2
+    let mut gram = vec![0.0; k * k];
+    if rows >= cols {
+        for i in 0..k {
+            for j in i..k {
+                let mut sum = 0.0;
+                for r in 0..rows {
+                    sum += ba[r * cols + i] * ba[r * cols + j];
+                }
+                gram[i * k + j] = sum;
+                gram[j * k + i] = sum;
+            }
+        }
+    } else {
+        for i in 0..k {
+            for j in i..k {
+                let mut sum = 0.0;
+                for c in 0..cols {
+                    sum += ba[i * cols + c] * ba[j * cols + c];
+                }
+                gram[i * k + j] = sum;
+                gram[j * k + i] = sum;
+            }
+        }
+    }
+
+    // Chéo hóa trị riêng Jacobi cổ điển cho ma trận đối xứng
+    for _sweep in 0..64 {
+        let mut max_off = 0.0_f64;
+        let mut p = 0;
+        let mut q = 0;
+        for i in 0..k {
+            for j in (i + 1)..k {
+                let val = gram[i * k + j].abs();
+                if val > max_off {
+                    max_off = val;
+                    p = i;
+                    q = j;
+                }
+            }
+        }
+        if max_off <= 1e-15 {
+            break;
+        }
+
+        let app = gram[p * k + p];
+        let aqq = gram[q * k + q];
+        let apq = gram[p * k + q];
+        let tau = (aqq - app) / (2.0 * apq);
+        let t = if tau >= 0.0 {
+            1.0 / (tau + (1.0 + tau * tau).sqrt())
+        } else {
+            -1.0 / (-tau + (1.0 + tau * tau).sqrt())
+        };
+        let c = 1.0 / (1.0 + t * t).sqrt();
+        let s = t * c;
+
+        gram[p * k + p] = app - t * apq;
+        gram[q * k + q] = aqq + t * apq;
+        gram[p * k + q] = 0.0;
+        gram[q * k + p] = 0.0;
+
+        for r in 0..k {
+            if r == p || r == q {
+                continue;
+            }
+            let arp = gram[r * k + p];
+            let arq = gram[r * k + q];
+            let new_rp = c * arp - s * arq;
+            let new_rq = s * arp + c * arq;
+            gram[r * k + p] = new_rp;
+            gram[p * k + r] = new_rp;
+            gram[r * k + q] = new_rq;
+            gram[q * k + r] = new_rq;
+        }
+    }
+
+    let mut sigma_sq: Vec<f64> = (0..k).map(|i| gram[i * k + i].max(0.0)).collect();
+    sigma_sq.sort_by(|a, b| b.total_cmp(a));
+    let captured: f64 = sigma_sq.iter().take(rank).sum();
+    (captured / total_frobenius_sq).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
-mod tests {
+mod ex5_tests {
     use super::*;
 
     #[test]
     fn test_lora_rank_energy_exactness() {
-        let ba = vec![1.0, 2.0, 3.0, 4.0];
-        let ratio = lora_energy_ratio(&ba, 2, 2, 1);
+        // 1. Ma trận đầy đủ hạng 2: sigma_1^2 = 4, sigma_2^2 = 1 => E(1) = 0.80 < 0.85, E(2) = 1.0
+        let full = vec![2.0, 0.0, 0.0, 1.0];
+        assert!((lora_energy_ratio(&full, 2, 2, 1) - 0.80).abs() < 1e-12);
+        assert!((lora_energy_ratio(&full, 2, 2, 2) - 1.0).abs() < 1e-12);
+
+        // 2. Ma trận tích LoRA hạng 1: B (3x1) * A (1x4) có toàn bộ năng lượng sau hạng 1 bằng 0
+        let b = [1.5, -0.5, 2.0];
+        let a = [0.4, -1.2, 0.8, 0.3];
+        let mut ba = vec![0.0; 12];
+        for r in 0..3 {
+            for c in 0..4 {
+                ba[r * 4 + c] = b[r] * a[c];
+            }
+        }
+        let ratio = lora_energy_ratio(&ba, 3, 4, 1);
         assert!((ratio - 1.0).abs() < 1e-12);
     }
 }
@@ -1576,8 +1911,12 @@ Trong quá trình căn chỉnh DPO, nếu các ma trận adapter $A$ và $B$ c�
 $$\theta_{t+1} = \theta_t \cdot (1 - \eta \lambda) - \eta \cdot \nabla_\theta \mathcal{L}_{\text{DPO}}$$
 với $\eta$ là tốc độ học và $\lambda$ là hệ số suy giảm trọng số.
 
-<details>
-<summary>Gợi ý & Lời giải bài tập 6</summary>
+<details><summary><b>Bài tập 6 — Gợi ý</b></summary>
+
+Nhân trước phần tử `*b_val` với hệ số phân rã tách rời `(1.0 - lr * weight_decay)` trước khi trừ `lr * g_val`, đảm bảo weight decay không trộn vào độ lớn gradient như L2 regularization cổ điển.
+</details>
+
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 pub fn dpo_step_with_weight_decay(
@@ -1594,7 +1933,7 @@ pub fn dpo_step_with_weight_decay(
 }
 
 #[cfg(test)]
-mod tests {
+mod ex6_tests {
     use super::*;
 
     #[test]
@@ -1615,4 +1954,12 @@ mod tests {
 
 ---
 
-Chúc mừng bạn đã hoàn thành **Chương 95**! Bạn đã nắm vững và tự tay kiến tạo toàn bộ các công nghệ hậu huấn luyện hiện đại bậc nhất của kỷ nguyên LLM 2024–2026. Ở chương tiếp theo, **Chương 96**, chúng ta sẽ tiến lên đỉnh cao cuối cùng: **Học tăng cường có phần thưởng kiểm chứng được (Reinforcement Learning with Verifiable Rewards - RLVR)** với họ thuật toán `GRPO`, `Dr.GRPO`, `DAPO` và `GSPO`!
+Chúc mừng bạn đã hoàn thành **Chương 95** và toàn bộ bộ kiểm thử trong [`code/ch95/src/main.rs`](./code/ch95/src/main.rs)! Bạn đã nắm vững và tự tay kiến tạo toàn bộ các công nghệ hậu huấn luyện hiện đại bậc nhất của kỷ nguyên LLM 2024–2026. Ở chương tiếp theo, **[Chương 96: Học tăng cường có phần thưởng kiểm chứng được (RLVR)](./chuong_96.md)**, chúng ta sẽ tiến lên đỉnh cao cuối cùng: họ thuật toán `PPO + GAE`, `GRPO`, `Dr.GRPO`, `DAPO` và `GSPO`!
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

@@ -67,6 +67,7 @@ function splitTableRow(line) {
   const cells = [];
   let current = '';
   let backtickTicks = 0;
+  let inMath = false;
 
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i];
@@ -96,7 +97,18 @@ function splitTableRow(line) {
       continue;
     }
 
-    if (ch === '|' && backtickTicks === 0) {
+    if (ch === '$' && backtickTicks === 0) {
+      if (trimmed[i + 1] === '$') {
+        current += '$$';
+        i++;
+        continue;
+      }
+      inMath = !inMath;
+      current += ch;
+      continue;
+    }
+
+    if (ch === '|' && backtickTicks === 0 && !inMath) {
       cells.push(current.trim());
       current = '';
       continue;
@@ -252,8 +264,9 @@ function parseInline(input) {
       }
       if (found !== -1 && found > i + 1) {
         const tex = input.slice(i + 1, found).trim();
-        // Avoid accidental match on plain numbers like $5...$10
-        if (tex && !/^\d[\d.,]*$/.test(tex)) {
+        const isUnescapedCurrencySpan =
+          /^\d[\d.,]*\s+(?:so với|và|hoặc|tới|đến|cho|and|or|to|vs\.?|per)\b/i.test(tex);
+        if (tex && !isUnescapedCurrencySpan) {
           flush();
           nodes.push({
             kind: 'math',
@@ -322,7 +335,8 @@ function parseInline(input) {
   return nodes;
 }
 
-const BOX_DRAWING_RE = /[┌┐└┘│─┬┴┼▶▼▲◄═║╔╗╚╝╠╣╦╩╬]/;
+const BOX_DRAWING_RE = /[┌┐└┘├┤│─┬┴┼▶►▼▲◄═║╔╗╚╝╠╣╦╩╬╭╮╰╯]/;
+const DIAGRAM_LANGS = new Set(['', 'text', 'ascii', 'plaintext', 'txt', 'diagram']);
 
 function isSpecialBlockStart(lines, idx) {
   const line = lines[idx];
@@ -376,7 +390,7 @@ function parseBlocks(lines) {
         code.includes('❌') ||
         /\/\/\s*(LỖI|ERROR|BÁO LỖI|KHÔNG BIÊN DỊCH)/i.test(code);
       const isAsciiDiagram =
-        (lang === '' || lang === 'text' || lang === 'ascii') && BOX_DRAWING_RE.test(code);
+        DIAGRAM_LANGS.has(lang) && BOX_DRAWING_RE.test(code);
       const runnable =
         lang === 'rust' &&
         !isCompileFail &&
@@ -585,7 +599,7 @@ function parseBlocks(lines) {
             // Extract just one fenced block cleanly
             const fMatch = nxt.match(/^\s*(`{3,}|~{3,})(.*)$/);
             const fence = fMatch[1];
-            const lang = fMatch[2].trim().split(/\s+/)[0]?.toLowerCase() ?? 'rust';
+            const rawLang = (fMatch[2].trim().split(/\s+/)[0] ?? '').toLowerCase();
             const closeRe = new RegExp(`^\\s*${fence[0]}{${fence.length},}\\s*$`);
             const cLines = [];
             idx++;
@@ -595,13 +609,15 @@ function parseBlocks(lines) {
             }
             if (idx < lines.length) idx++;
             const code = cLines.join('\n');
+            const isAsciiDiagram = DIAGRAM_LANGS.has(rawLang) && BOX_DRAWING_RE.test(code);
+            const effectiveLang = rawLang || (isAsciiDiagram ? 'text' : 'rust');
             nestedCode.push({
               kind: 'code',
-              lang: lang || 'rust',
+              lang: effectiveLang,
               code,
-              isAsciiDiagram: false,
+              isAsciiDiagram,
               isCompileFail: code.includes('❌') || /LỖI/i.test(code),
-              runnable: lang === 'rust' && /\b(fn|let|println!)/.test(code),
+              runnable: !isAsciiDiagram && effectiveLang === 'rust' && /\b(fn|let|println!)/.test(code),
             });
             void parsedSub;
             continue;
@@ -693,6 +709,12 @@ function diagramKindForChapter(num, id) {
     return 'iterator-fp';
   }
   if ((num >= 43 && num <= 47) || num === 56 || (num >= 86 && num <= 124)) return 'agent-pure-core';
+  if (num === 125 || num === 128) return 'async-actor-system';
+  if (num === 126) return 'iterator-fp';
+  if (num === 127) return 'agent-pure-core';
+  if (num === 129) return 'ownership-move';
+  if (num === 130 || num === 131 || num === 133) return 'agent-pure-core';
+  if (num === 132) return 'async-actor-system';
   return 'async-actor-system';
 }
 
@@ -702,22 +724,105 @@ function stageForTopic(topicId) {
   return 3;
 }
 
-const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120, 124]);
+const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120, 124, 133]);
 
-function truncateWords(text, maxWords = 24) {
+function texToReadable(tex) {
+  return String(tex ?? '')
+    .replace(/\\(?:text|mathrm|textbf|mathit|mathsf|mathbf)\{([^}]*)\}/g, '$1')
+    .replace(/\\mathcal\{O\}/g, 'O')
+    .replace(/\\mathbb\{([A-Z])\}/g, '$1')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\le(?:q)?/g, '≤')
+    .replace(/\\ge(?:q)?/g, '≥')
+    .replace(/\\ne(?:q)?/g, '≠')
+    .replace(/\\times/g, '×')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\leftrightarrow/g, '↔')
+    .replace(/\\(?:to|rightarrow)/g, '→')
+    .replace(/\\leftarrow/g, '←')
+    .replace(/\\in/g, '∈')
+    .replace(/\\notin/g, '∉')
+    .replace(/\\sum/g, '∑')
+    .replace(/\\prod/g, '∏')
+    .replace(/\\infty/g, '∞')
+    .replace(/\\alpha/g, 'α')
+    .replace(/\\beta/g, 'β')
+    .replace(/\\gamma/g, 'γ')
+    .replace(/\\theta/g, 'θ')
+    .replace(/\\lambda/g, 'λ')
+    .replace(/\\mu/g, 'μ')
+    .replace(/\\sigma/g, 'σ')
+    .replace(/\\pm/g, '±')
+    .replace(/\\log/g, 'log')
+    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^}]*)\}/g, 'sqrt($1)')
+    .replace(/\^2\b/g, '²')
+    .replace(/\^3\b/g, '³')
+    .replace(/\^\{([^}]*)\}/g, '^$1')
+    .replace(/_\{([^}]*)\}/g, '_$1')
+    .replace(/\\([a-zA-Z]+)/g, '$1')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeEnSte100(text) {
+  return text
+    .replace(/\bParadigms\b/g, 'Models')
+    .replace(/\bparadigms\b/g, 'models')
+    .replace(/\bParadigm\b/g, 'Model')
+    .replace(/\bparadigm\b/g, 'model')
+    .replace(/\bUtilize\b/g, 'Use')
+    .replace(/\butilize\b/g, 'use')
+    .replace(/\bLeverage\b/g, 'Use')
+    .replace(/\bleverage\b/g, 'use')
+    .replace(/\bFacilitate\b/g, 'Help')
+    .replace(/\bfacilitate\b/g, 'help')
+    .replace(/\bEnsure\b/g, 'Make sure')
+    .replace(/\bensure\b/g, 'make sure')
+    .replace(/\bSeamless\b/g, 'Direct')
+    .replace(/\bseamless\b/g, 'direct')
+    .replace(/\bRobust\b/g, 'Reliable')
+    .replace(/\brobust\b/g, 'reliable');
+}
+
+function finalizeSentence(s) {
+  const trimmed = s.trim().replace(/[,:;—–-]+$/, '').trim();
+  if (!trimmed) return '';
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+function summarizeSteSentence(text, maxWords = 28) {
   const clean = stripMarkdown(text)
+    .replace(/…+/g, '.')
+    .replace(/\.{2,}/g, '.')
     .replace(/\s+([:;,.)!?])(?=\s|$)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
-  // Prefer keeping the first crisp sentence if it fits within budget
-  const firstSentence = clean.split(/(?<=[.!?])\s+/)[0] ?? clean;
-  const fWords = firstSentence.split(' ');
-  if (fWords.length >= 6 && fWords.length <= maxWords) {
-    return firstSentence;
+  if (!clean) return '';
+
+  const sentences = clean.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const first = sentences[0] ?? clean;
+  if (first.split(' ').length <= maxWords) {
+    return finalizeSentence(first);
   }
-  const words = clean.split(' ');
-  if (words.length <= maxWords) return clean;
-  return words.slice(0, maxWords).join(' ').replace(/[,:;—-]+$/, '') + '…';
+
+  const withoutParens = first.replace(/\s*\([^)]{8,}\)/g, '').replace(/\s+/g, ' ').trim();
+  if (withoutParens.split(' ').length <= maxWords) {
+    return finalizeSentence(withoutParens);
+  }
+
+  const words = withoutParens.split(' ');
+  const prefix = words.slice(0, maxWords).join(' ');
+  const clauseMatch = prefix.match(/^(.{20,}?)(?:[;:—–]|,\s+)(?=[^;:—–,]+$)/);
+  if (clauseMatch && clauseMatch[1].split(' ').length >= 6) {
+    return finalizeSentence(clauseMatch[1]);
+  }
+  return finalizeSentence(prefix);
+}
+
+function truncateWords(text, maxWords = 24) {
+  return summarizeSteSentence(text, maxWords);
 }
 
 function collectObjectivesList(introSections) {
@@ -749,28 +854,31 @@ function buildSte100Summary(meta, sections, errorRows) {
     for (const item of objList.items) {
       if (viPoints.length >= 3) break;
       const plain = spansToPlain(item.spans);
-      if (plain.length > 12) viPoints.push(truncateWords(plain, 24));
+      if (plain.length > 12) viPoints.push(summarizeSteSentence(plain, 28));
     }
   }
 
-  const exSec = sections.find((s) => s.kind === 'exercises');
-  if (exSec && viPoints.length < 4) {
-    for (const blk of exSec.blocks) {
-      if (blk.kind === 'list') {
-        for (const item of blk.items) {
-          if (viPoints.length >= 4) break;
-          const plain = spansToPlain(item.spans);
-          if (plain.length > 15 && !/bài tập/i.test(plain.slice(0, 18))) {
-            viPoints.push(truncateWords(plain, 24));
+  if (viPoints.length < 2) {
+    for (const sec of sections) {
+      if (sec.kind === 'exercises' || sec.kind === 'errors') continue;
+      for (const blk of sec.blocks) {
+        if (viPoints.length >= 3) break;
+        if (blk.kind === 'paragraph') {
+          const plain = spansToPlain(blk.spans);
+          if (plain.length > 24 && !/^(lưu ý|note|tip)/i.test(plain)) {
+            const summaryLine = summarizeSteSentence(plain, 26);
+            if (summaryLine && !viPoints.includes(summaryLine)) {
+              viPoints.push(summaryLine);
+            }
           }
         }
-        break;
       }
+      if (viPoints.length >= 3) break;
     }
   }
 
   if (viPoints.length === 0) {
-    viPoints.push(truncateWords(`${meta.titleVi}: nắm vững cơ chế và chạy mẫu kiểm chứng.`, 24));
+    viPoints.push(summarizeSteSentence(`${meta.titleVi}: nắm vững cơ chế và chạy mẫu kiểm chứng.`, 26));
   }
   if (meta.cargoCmd) {
     viPoints.push(`Chạy \`${meta.cargoCmd}\` trong thư mục \`code/\` để kiểm chứng.`);
@@ -781,7 +889,7 @@ function buildSte100Summary(meta, sections, errorRows) {
   }
 
   const enPoints = [
-    truncateWords(`Goal: Master ${meta.titleEn}.`, 22),
+    sanitizeEnSte100(summarizeSteSentence(`Goal: Master ${meta.titleEn}.`, 24)),
     meta.cargoCmd
       ? `Run \`${meta.cargoCmd}\` inside \`code/\` to execute the verified example.`
       : `Inspect every code block directly inside the Rust Lab.`,
@@ -809,7 +917,7 @@ function spansToPlain(spans) {
     spans
       .map((sp) => {
         if (sp.kind === 'br') return ' ';
-        if (sp.kind === 'math') return sp.tex;
+        if (sp.kind === 'math') return texToReadable(sp.tex);
         if (sp.kind === 'code') return `\`${sp.text}\``;
         return sp.text ?? '';
       })
@@ -947,7 +1055,7 @@ for (let i = 0; i < summaryLines.length; i++) {
 // Add Appendix A (Fantasy Land)
 const appendixMeta = {
   id: 'phu-luc-a',
-  number: 125,
+  number: chapters.length + 1,
   file: 'PHU_LUC_A_FANTASY_LAND.md',
   topicId: 3,
   stage: 1,
@@ -970,7 +1078,10 @@ const COMPANIONS = {
   ch16: ['ch16_mo_rong'],
   ch23: ['ch23_macros'],
   ch24: ['ch24_macros'],
+  ch47: ['ch47_cli_prod'],
+  ch49: ['ch49_tokio_prod'],
   ch61: ['ch61_axum'],
+  ch80: ['ch80_simd_bench'],
 };
 
 const globalErrorsMap = new Map();
@@ -1171,7 +1282,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 2642,
+    testsCount: 4362,
   },
   topics,
   chapters: chapterMetaOut,
@@ -1204,6 +1315,106 @@ ${sitemapUrls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}
 </urlset>
 `;
 writeFileSync(join(WEB_ROOT, 'public/sitemap.xml'), sitemapXml, 'utf8');
+
+// Build llms.txt index for LLM agents and search crawlers
+const topicIndexLines = topics.map(
+  (t) => `- ${t.code}: ${t.titleVi} / ${t.titleEn} (${t.chapterIds.length} chapters)`,
+);
+const chapterIndexLines = chapterMetaOut.map(
+  (c) =>
+    `- [${c.id}](${siteUrl}/#/chapter/${c.id}/1): ${c.titleVi} | EN: ${c.titleEn}${c.cargoCmd ? ` | Run: \`${c.cargoCmd}\`` : ''}`,
+);
+const llmsTxt = `# learn-rs — SOTA Interactive Rust 2024 Curriculum
+
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.4.0 & agent harness curriculum (${metaJson.stats.chapters} chapters + Appendix A, ${topics.length} topics, ${workspaceMembers.length} pure-std Cargo crates, ${metaJson.stats.testsCount} unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and ${glossaryEntries.length} glossary terms).
+
+## Core Entrypoints
+- Home & Reader: ${siteUrl}/
+- Learning Roadmap (Tracks A–H): ${siteUrl}/#/roadmap
+- Simulation Hub & 3D Teardowns: ${siteUrl}/#/hub
+- WASM Rust 2024 Sandbox: ${siteUrl}/#/sandbox
+- Glossary & rustc Error Reference: ${siteUrl}/#/reference
+- Progress & Quiz Inspector: ${siteUrl}/#/progress
+- Agent Skill Pack (agentskills.io ZIP): ${siteUrl}/learn-rs-skill.zip
+
+## Topics (${topics.length})
+${topicIndexLines.join('\n')}
+
+## Chapters (${chapterMetaOut.length})
+${chapterIndexLines.join('\n')}
+`;
+writeFileSync(join(WEB_ROOT, 'public/llms.txt'), llmsTxt, 'utf8');
+
+// Package deterministic single-entry Store ZIP for `skills/learn-rs/SKILL.md`
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let b = 0; b < 8; b++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildSingleFileZip(entryName, contentBuf) {
+  const nameBuf = Buffer.from(entryName, 'utf8');
+  const sum = crc32(contentBuf);
+  const dosTime = 0x0000;
+  const dosDate = 0x5421; // 2022-01-01 fixed timestamp for reproducible builds
+  const lfh = Buffer.alloc(30 + nameBuf.length);
+  lfh.writeUInt32LE(0x04034b50, 0);
+  lfh.writeUInt16LE(20, 4);
+  lfh.writeUInt16LE(0x0800, 6);
+  lfh.writeUInt16LE(0, 8);
+  lfh.writeUInt16LE(dosTime, 10);
+  lfh.writeUInt16LE(dosDate, 12);
+  lfh.writeUInt32LE(sum, 14);
+  lfh.writeUInt32LE(contentBuf.length, 18);
+  lfh.writeUInt32LE(contentBuf.length, 22);
+  lfh.writeUInt16LE(nameBuf.length, 26);
+  lfh.writeUInt16LE(0, 28);
+  nameBuf.copy(lfh, 30);
+
+  const cdh = Buffer.alloc(46 + nameBuf.length);
+  cdh.writeUInt32LE(0x02014b50, 0);
+  cdh.writeUInt16LE(20, 4);
+  cdh.writeUInt16LE(20, 6);
+  cdh.writeUInt16LE(0x0800, 8);
+  cdh.writeUInt16LE(0, 10);
+  cdh.writeUInt16LE(dosTime, 12);
+  cdh.writeUInt16LE(dosDate, 14);
+  cdh.writeUInt32LE(sum, 16);
+  cdh.writeUInt32LE(contentBuf.length, 20);
+  cdh.writeUInt32LE(contentBuf.length, 24);
+  cdh.writeUInt16LE(nameBuf.length, 28);
+  cdh.writeUInt16LE(0, 30);
+  cdh.writeUInt16LE(0, 32);
+  cdh.writeUInt16LE(0, 34);
+  cdh.writeUInt16LE(0, 36);
+  cdh.writeUInt32LE(0, 38);
+  cdh.writeUInt32LE(0, 42);
+  nameBuf.copy(cdh, 46);
+
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cdh.length, 12);
+  eocd.writeUInt32LE(lfh.length + contentBuf.length, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([lfh, contentBuf, cdh, eocd]);
+}
+
+const skillMdPath = join(REPO_ROOT, 'skills/learn-rs/SKILL.md');
+if (existsSync(skillMdPath)) {
+  const skillBytes = readFileSync(skillMdPath);
+  const zipBytes = buildSingleFileZip('learn-rs/SKILL.md', skillBytes);
+  writeFileSync(join(WEB_ROOT, 'public/learn-rs-skill.zip'), zipBytes);
+}
 
 console.log(
   `Built content: ${metaJson.stats.chapters} chapters (+ Appendix A), ${topics.length} topics, ${workspaceMembers.length} crates, ${glossaryEntries.length} glossary terms, ${rustcErrors.length} rustc error codes.`,

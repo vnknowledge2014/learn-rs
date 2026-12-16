@@ -1,10 +1,11 @@
-#![allow(dead_code)]
 //! Chương 75 — Xử lý luồng dữ liệu thị trường: giao thức nhị phân kiểu ITCH,
 //! phát hiện khe số thứ tự, dựng sổ lệnh L2/L3 từ bản tin gia tăng, và kiểm
 //! tra chất lượng dữ liệu.
 //!
 //! Đây là chặng đầu tiên trong ngân sách tick-to-trade của Chương 74. Sai ở
 //! đây thì mọi thứ phía sau đều tính trên dữ liệu rác.
+
+#![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, HashMap};
 

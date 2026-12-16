@@ -2,11 +2,11 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **Chương 99** — chương thứ hai của **Chủ đề 28** (Bộ công cụ thâm nhập mạng) trong giáo trình `learn-rs`. Sau Chương 98 (Phòng thí nghiệm Khai thác Nhị phân: mẫu tuần hoàn, mã hoá shellcode & chuỗi ROP), chương này đưa bạn ra khỏi tầng ứng dụng để chạm vào **tầng giao thức mạng** — nơi mà mọi lời nói giữa hai máy đều được mã hoá thành những chuỗi byte có thời gian sống rất ngắn.
 
-Chín mươi tám chương trước đã dạy bạn làm chủ Rust ở mức hệ thống: quyền sở hữu bộ nhớ, hệ thống phân loại kiểu tĩnh, lập trình đồng thời, bộ nhớ Disruptor không khóa, kiến trúc LLM/RLVR... Bây giờ, để khép kín chủ đề, chúng ta sẽ viết một bộ công cụ "đỏ" (red-team) hoàn chỉnh: **một proxy SOCKS5**, **một bộ chuyển tiếp cổng TCP**, **một máy nhận dạng dịch vụ**, **một trình lập bản đồ mạng**, và **hai bộ phân tích/ghi gói ARP & DNS kèm khả năng giả mạo**.
+Chín mươi tám chương trước đã dạy bạn làm chủ Rust ở mức hệ thống: quyền sở hữu bộ nhớ, hệ thống phân loại kiểu tĩnh, lập trình đồng thời, bộ nhớ Disruptor không khóa, kiến trúc LLM/RLVR. Bây giờ, để khép kín chủ đề, chúng ta sẽ viết một bộ công cụ "đỏ" (red-team) hoàn chỉnh: **một proxy SOCKS5**, **một bộ chuyển tiếp cổng TCP**, **một máy nhận dạng dịch vụ**, **một trình lập bản đồ mạng**, và **hai bộ phân tích/ghi gói ARP & DNS kèm khả năng giả mạo**.
 
 > ⚠️ **Nguyên tắc đạo đức — đọc trước khi chạy mã**
 >
@@ -24,41 +24,41 @@ Toàn bộ crate được viết bằng **100% Rust 2024 thuần `std`**, `[depe
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│              BỘ CÔNG CỤ THÂM NHẬP MẠNG CH99 — KIẾN TRÚC 8 THÀNH PHẦN                      │
+│              BỘ CÔNG CỤ THÂM NHẬP MẠNG CH99 — KIẾN TRÚC 8 THÀNH PHẦN                   │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
-│  [1] SplitMix64 — RNG tất định                                                        │
-│       ├─ Sinh thứ tự quét cổng ngẫu nhiên hoá (Fisher–Yates)                            │
-│       └─ Jitter port scan: không để nạn nhân đoán trước thứ tự quét                      │
+│  [1] SplitMix64 — RNG tất định                                                         │
+│       ├─ Sinh thứ tự quét cổng ngẫu nhiên hoá (Fisher–Yates)                           │
+│       └─ Jitter port scan: không để nạn nhân đoán trước thứ tự quét                    │
 │                                                                                        │
 │  [2] Socks5Server / Socks5Client — Proxy SOCKS5 (RFC 1928 + RFC 1929)                  │
 │       ├─ Bắt tay 3 bước: Greeting → Method Selection → Request CONNECT                 │
 │       ├─ Xác thực: 0x00 (không xác thực) | 0x02 (user/pass theo RFC 1929)              │
-│       └─ Ràng buộc an toàn: chỉ CONNECT, chỉ IPv4/loopback                              │
+│       └─ Ràng buộc an toàn: chỉ CONNECT, chỉ IPv4/loopback                             │
 │                                                                                        │
-│  [3] TcpPortForwarder + bidirectional_relay — Chuyển tiếp cổng TCP                       │
-│       ├─ Relay hai chiều bằng 2 luồng + mô hình half-close (shutdown Write)             │
-│       └─ RAII: Drop tự tắt cờ `active`                                                  │
+│  [3] TcpPortForwarder + bidirectional_relay — Chuyển tiếp cổng TCP                     │
+│       ├─ Relay hai chiều bằng 2 luồng + mô hình half-close (shutdown Write)            │
+│       └─ RAII: Drop tự tắt cờ `active`                                                 │
 │                                                                                        │
 │  [4] ServiceFingerprinter — Nhận dạng dịch vụ từ banner                                │
-│       ├─ 10 probe mặc định: HTTP/SSH/SMTP/MySQL/FTP/Redis/SMB/LDAP/POP3/IMAP            │
+│       ├─ 10 probe mặc định: HTTP/SSH/SMTP/MySQL/FTP/Redis/SMB/LDAP/POP3/IMAP           │
 │       ├─ Trích phiên bản bằng "regex-lite" tự viết (không crate ngoài)                 │
-│       └─ Chấm điểm tin cậy theo cổng + phiên bản + độ đặc thù của mẫu khớp               │
+│       └─ Chấm điểm tin cậy theo cổng + phiên bản + độ đặc thù của mẫu khớp             │
 │                                                                                        │
 │  [5] NetworkMapper — Lập bản đồ mạng                                                   │
 │       └─ Báo cáo văn bản có thứ tự tất định (sắp xếp theo IP)                          │
 │                                                                                        │
-│  [6] ArpPacket — Phân tích & đầu độc bộ nhớ đệm ARP (RFC 826)                         │
-│       ├─ Tải ARP 28 byte, tự nhận diện khung Ethernet 14 byte phía trước                │
-│       └─ spoof_reply_for(): gói "IP của gateway nằm ở MAC của kẻ tấn công"              │
+│  [6] ArpPacket — Phân tích & đầu độc bộ nhớ đệm ARP (RFC 826)                          │
+│       ├─ Tải ARP 28 byte, tự nhận diện khung Ethernet 14 byte phía trước               │
+│       └─ spoof_reply_for(): gói "IP của gateway nằm ở MAC của kẻ tấn công"             │
 │                                                                                        │
-│  [7] DnsPacket — Phân tích & giả mạo phản hồi DNS (RFC 1035)                          │
-│       ├─ Mã hoá/giải mã tên miền có nén (con trỏ 0xC0)                                  │
-│       └─ spoof_response(): chèn bản ghi A giả vào câu trả lời                            │
+│  [7] DnsPacket — Phân tích & giả mạo phản hồi DNS (RFC 1035)                           │
+│       ├─ Mã hoá/giải mã tên miền có nén (con trỏ 0xC0)                                 │
+│       └─ spoof_response(): chèn bản ghi A giả vào câu trả lời                          │
 │                                                                                        │
-│  [8] IpHeader + NetworkSimulator — Nền tảng phân tích & mô phỏng                        │
-│       ├─ Suy luận hệ điều hành từ TTL (64/128/255) & cửa sổ TCP (65535/8192/29200)      │
-│       └─ Mạng giả lập 5 máy chủ: web01 / db01 / files01 / mail01 / router.lab            │
+│  [8] IpHeader + NetworkSimulator — Nền tảng phân tích & mô phỏng                       │
+│       ├─ Suy luận hệ điều hành từ TTL (64/128/255) & cửa sổ TCP (65535/8192/29200)     │
+│       └─ Mạng giả lập 5 máy chủ: web01 / db01 / files01 / mail01 / router.lab          │
 │                                                                                        │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -90,6 +90,17 @@ Mọi hệ thống trong `learn-rs` đều được định nghĩa thông qua c�
 | **6** | **ARP Wire-Fidelity (Round-trip)** | Mã hoá rồi giải mã phải giữ nguyên mọi trường: $\forall p \in \text{ArpPacket},\ \text{parse}(\text{to\_bytes}(p)) = p$. | `test_28`, `test_29`, `test_30`: round-trip tải thô, round-trip khung Ethernet 14 byte, từ chối opcode sai. |
 | **7** | **DNS Name Compression Correctness** | Con trỏ nén phải cho đúng tên miền và đúng offset quay lại: $\text{decode}(\text{encode}(n)) = n$ và $\text{offset}_{next} = \text{offset}_{con trỏ} + 2$. | `test_33` … `test_40`: round-trip gói truy vấn, giải mã con trỏ nén, round-trip gói phản hồi có bản ghi A. |
 | **8** | **Simulation ↔ Fingerprint Consistency** | Mọi dịch vụ trong mô phỏng đều phải được fingerprint nhận dạng đúng tên, và gói đầu độc phải mã hoá/giải mã tròn vẹn. | `test_42`: 5 host, 16 cổng mở, `http` trên cổng 80, gói ARP độc hại round-trip. |
+
+### Mục tiêu học tập
+
+Sau khi hoàn tất chương này, bạn sẽ thực hiện thành thạo:
+
+- Xây dựng proxy SOCKS5 ba bước theo RFC 1928 và xác thực RFC 1929 trên loopback.
+- Cài đặt bộ chuyển tiếp cổng TCP hai luồng dùng kỹ thuật half-close và mẫu RAII.
+- Nhận dạng mười dịch vụ qua banner bằng chiến lược hai tầng và trích xuất phiên bản.
+- Suy luận hệ điều hành từ TTL và cửa sổ TCP kết hợp bản đồ mạng tất định.
+- Phân tích gói ARP 28 byte tự dò khung Ethernet và tạo phản hồi đầu độc mô phỏng.
+- Mã hóa và giải mã gói DNS hỗ trợ con trỏ nén 14 bit kèm chốt chống lặp.
 
 ---
 
@@ -279,6 +290,53 @@ impl Drop for TcpPortForwarder {
 
 Khi forwarder rơi khỏi phạm vi — dù do trả về sớm, do `panic`, hay do `?` — Rust **tự động** gọi `Drop`, và cờ `active` được tắt. Không có cách nào "quên" dọn dẹp. Đây là ưu điểm lớn nhất của Rust so với C++ về mặt quản lý vòng đời tài nguyên.
 
+#### 3.2.4 Vết byte thực thi: Bắt tay SOCKS5 + RFC 1929 và vòng đời Half-Close
+
+Để kết nối lý thuyết thành luồng dữ liệu thực tế trên dây, hãy theo dõi vết byte từng khung khi một phiên `Socks5Client::connect(proxy, target, Some(("scanner", "s3cret")))` đi qua `Socks5Server` tới đích `127.0.0.1:80` rồi truyền `"ping"` và đóng một chiều:
+
+```text
+LUỒNG BYTE BẮT TAY SOCKS5 (RFC 1928 + RFC 1929) & HALF-CLOSE RELAY
+────────────────────────────────────────────────────────────────────────────────────────────
+[1] Greeting (Client -> Proxy):
+    05 02 00 02
+    │  │  └──┴── METHODS = [0x00 (NoAuth), 0x02 (User/Pass)]
+    │  └──────── NMETHODS = 2
+    └─────────── VER = 0x05
+
+[2] Method Selection (Proxy -> Client):
+    05 02       (vì server.require_auth == true nên chọn bắt buộc 0x02)
+
+[3] Sub-negotiation RFC 1929 (Client -> Proxy -> Client):
+    -> 01 07 "scanner" 06 "s3cret"    (VER=1, ULEN=7, USER, PLEN=6, PASS)
+    <- 01 00                          (STATUS=0x00: hợp lệ; sai trả 01 01 + Err)
+
+[4] CONNECT Request & Reply (Client -> Proxy -> Upstream -> Client):
+    -> 05 01 00 01  7F 00 00 01  00 50   (CMD=CONNECT, ATYP=IPv4, 127.0.0.1, port 80)
+       [Proxy kiểm tra target.ip().is_loopback() -> TcpStream::connect(127.0.0.1:80)]
+    <- 05 00 00 01  7F 00 00 01  <ephemeral_be_2B>   (REP=0x00, BND.ADDR/BND.PORT)
+
+[5] Relay hai luồng & Half-close:
+    Thread T1 (a_reader -> b_writer): đọc "ping" (4B) -> ghi sang backend -> client gọi
+       shutdown(Write) -> T1 đọc Ok(0) -> gọi b_writer.shutdown(Shutdown::Write)!
+    Thread T2 (b_reader -> a_writer): backend đọc EOF, đẩy nốt 4B echo "ping" về client ->
+       backend đóng socket -> T2 đọc Ok(0) -> gọi a_writer.shutdown(Shutdown::Write).
+    Tổng session.relayed_bytes = 4 + 4 = 8 byte (bảo toàn 100% dù T1 kết thúc trước T2).
+```
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy dự đoán hành vi của `Socks5Server` và `bidirectional_relay` trong ba tình huống biên dưới đây trước khi mở phần phân tích:
+
+1. Một máy chủ SOCKS5 được cấu hình bằng `.with_auth(vec![("scanner".into(), "s3cret".into())])`, nhưng client chỉ gửi gói greeting `[0x05, 0x01, 0x00]` (chỉ hỗ trợ không xác thực). Máy chủ sẽ ghi chính xác những byte nào xuống socket trước khi trả về `Err`?
+2. Khi chạy ở cấu hình mặc định (`handle_client` dùng `default_resolver`), client gửi yêu cầu `CONNECT` với `ATYP = 0x03` và tên miền `"db.corp.local"`. Tại sao proxy từ chối ở bước 3 mà không phát sinh bất kỳ truy vấn UDP nào ra cổng `53` của hệ điều hành?
+3. Trong `bidirectional_relay(a, b)`, nếu lập trình viên thay `dst.shutdown(Shutdown::Write)` ở cuối `relay_half` thành `dst.shutdown(Shutdown::Both)` — hoặc trong bài kiểm thử dùng chung một socket `try_clone()` cho cả app lẫn relay — hậu quả gì sẽ xảy ra ở chiều ngược lại?
+
+- **Phân tích**:
+  1. Vì `self.require_auth` là `true` nhưng `!methods.contains(&0x02)` (`offers_userpass == false`), `handle_client_with_target` ghi đúng `2` byte `[0x05, 0xFF]` (RFC 1928: *no acceptable methods*) rồi trả về `Err("Máy chủ yêu cầu xác thực user/pass nhưng client không hỗ trợ")`. Việc gửi `[0x05, 0xFF]` trước khi đóng giúp client hiểu rõ lý do bị từ chối thay vì thấy kết nối rớt đột ngột.
+  2. `default_resolver` chỉ gọi `host.parse::<IpAddr>()` và kiểm tra `ip.is_loopback()`. Chuỗi `"db.corp.local"` không phải địa chỉ IP dạng văn bản nên `parse()` trả `Err` ngay trong bộ nhớ (không gọi `ToSocketAddrs` / `getaddrinfo` của OS), khiến `resolver` trả `None` và server báo `Err("Không phân giải được tên miền: db.corp.local")`.
+  3. Gọi `Shutdown::Both` trên `b_writer` sẽ cắt luôn khả năng **đọc** từ phía `b` ngay tại nhân hệ điều hành (trên cùng socket descriptor chia sẻ qua `try_clone()`), khiến luồng `T2` đang đọc phản hồi từ `b_reader` nhận EOF hoặc lỗi tức thì và làm mất dữ liệu đang trên đường quay về. Tương tự trong bài kiểm thử (`test_15`), dùng chung một cặp socket với `try_clone()` khiến `shutdown(Write)` của relay xuyên sang socket của ứng dụng, gây `UnexpectedEof` khi ứng dụng gọi `read_exact` — đó là lý do bắt buộc phải tách hai đầu qua `connected_pair()`.
+</details>
+
 ### 3.3 Nhận dạng dịch vụ (Service Fingerprinting)
 
 #### 3.3.1 Mô hình probe – banner – matcher
@@ -410,6 +468,20 @@ $$\text{sort\_by\_key}((ip, \_)) \Rightarrow \text{thứ tự tất định} \Ri
 
 Đây là bài học lớn: **mọi đầu ra mà con người đọc hoặc máy so sánh đều phải tất định**.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba kịch bản trên `ServiceFingerprinter`, nhận dạng hệ điều hành và `NetworkMapper`:
+
+1. Máy chủ web `web01.lab` lắng nghe thêm một cổng phụ `8080` và trả về banner `b"HTTP/1.0 403 Forbidden\r\nServer: nginx/1.18.0\r\n\r\n"`. Khi gọi `fingerprinter.fingerprint(8080, banner)`, tầng tìm kiếm nào khớp được dịch vụ, mẫu nào trong `matchers` khớp đầu tiên, và giá trị chính xác của `confidence` bằng bao nhiêu?
+2. Một gói TCP/IP từ máy mục tiêu có `IpHeader::ttl == 64` nhưng cờ SYN có kích thước cửa sổ `window == 65535`. Hai hàm `detect_os_from_ttl(64)` và `detect_os_from_window(65535)` trả về kết quả gì, và vì sao kỹ thuật viên pentest không được kết luận mù quáng từ một dấu hiệu đơn lẻ?
+3. Giả sử bạn gọi tuần tự `mapper.add_host(ip, Some("web01.lab".into()))`, rồi `mapper.add_host(ip, None)`, sau đó gọi `mapper.record_service(ip, 80, "http".into())` hai lần liên tiếp và `mapper.record_service(ip, 22, "ssh".into())`. Tại sao chuỗi trả về từ `mapper.to_report()` luôn giống nhau từng byte trên mọi lần chạy dù `NetworkMapper::hosts` dùng `HashMap` có `RandomState`?
+
+- **Phân tích**:
+  1. Danh mục chuẩn không có probe nào đặt `port == 8080`, nên **Tầng 1** (khớp cổng) không tìm thấy probe và chuyển sang **Tầng 2** (quét toàn danh mục với `port_matched = false`, $C_{\text{port}} = 0.40$). Trong probe `http`, `matchers` là `[("http", "HTTP/1."), ("http", "Server:")]`; mẫu đầu tiên (`index = 0`, `"HTTP/1."`) khớp trước nên cộng $\beta = 0.15$. `extract_version("http", ...)` ưu tiên đọc sau `Server:` nên lấy được `"nginx/1.18.0"` ($v \neq \emptyset$, cộng $\alpha = 0.25$). Tổng điểm tin cậy: $C = 0.40 + 0.25 + 0.15 = 0.80$.
+  2. `detect_os_from_ttl(64)` trả về `OperatingSystem::Linux`, còn `detect_os_from_window(65535)` trả về `OperatingSystem::Windows`. Sự xung đột này xảy ra khi đi qua thiết bị NAT/proxy viết lại trường cửa sổ, máy chủ cấu hình lại `sysctl` (`net.ipv4.ip_default_ttl`), hoặc hệ thống đánh lừa bộ quét (*honeypot*); đối chiếu hai tín hiệu giúp cảnh báo dấu hiệu bất thường thay vì tin tuyệt đối.
+  3. Thứ nhất, `add_host` kiểm tra `if hostname.is_some()` nên lần gọi `None` không ghi đè `"web01.lab"`; `record_service` kiểm tra `!entry.open_ports.contains(&port)` nên cổng `80` không bị lặp lại. Thứ hai, `to_report()` thu thập các mục từ `HashMap` vào `Vec`, gọi `ordered.sort_by_key(|(ip, _)| **ip)` và `ports.sort_unstable()` trước khi định dạng chuỗi, triệt tiêu hoàn toàn tính ngẫu nhiên của bảng băm.
+</details>
+
 ### 3.6 Gói ARP và đầu độc bộ nhớ đệm ARP (RFC 826)
 
 #### 3.6.1 Bố cục tải ARP
@@ -540,9 +612,91 @@ for i = n-1 downto 1:
 
 Điểm mấu chốt của chương: **rng phải tất định**. `SplitMix64` với hạt giống cố định cho cùng một thứ tự quét trên mọi máy, mọi lần chạy — điều này làm cho **bài kiểm thử có tính lặp lại (repeatable)**.
 
+#### 3.9.3 Vết byte con trỏ nén DNS `0xC0` và đối chiếu offset ARP
+
+Khi triển khai bộ giải mã nhị phân ở tầng 2 và tầng 7, sai lệch chỉ `1` byte trên con trỏ offset cũng đủ làm hỏng toàn bộ phần thân gói phía sau. Sơ đồ vết byte dưới đây mô tả chính xác cách `decode_name` và `ArpPacket::parse` xử lý hai tình huống nhạy cảm nhất:
+
+```text
+VẾT BYTE CON TRỎ NÉN DNS (RFC 1035 §4.1.4) TRONG `decode_name(bytes, offset)`
+────────────────────────────────────────────────────────────────────────────────────────────
+Offset:   [12..29]                                   [29..31]      [31..35]
+Nội dung: 03 'w''w''w' 07 "example" 03 "com" 00   |  C0 0C     |  00 01 00 01 ...
+          ▲                                          ▲  ▲         ▲
+          └── Đích nhảy: pointer = 0x000C = 12       │  │         └── next_offset = 29 + 2 = 31
+                                                     │  │             (chốt ngay khi jumps == 0!)
+                                                     └──┴── 0xC0 & 0x3F = 0, ghép byte kế 0x0C -> 12
+
+Quá trình thực thi khi gọi `decode_name(bytes, 29)`:
+  1. `pos = 29`, đọc `len = 0xC0` -> phát hiện `len & 0xC0 == 0xC0` (hai bit cao = 11).
+  2. Vì `jumps == 0`: chốt `next_offset = 29 + 2 = 31` (nơi chứa QTYPE/TYPE ngay sau con trỏ!).
+  3. Tăng `jumps = 1` (kiểm tra `jumps > 16` để chặn vòng lặp), nhảy `pos = 12`.
+  4. Tại `pos = 12..29`: đọc lần lượt `"www"`, `"example"`, `"com"`, gặp `0x00` -> dừng!
+  5. Vì `jumps > 0`, KHÔNG ghi đè `next_offset`; trả về `Ok(("www.example.com", 31))`.
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy kiểm tra ba bẫy nhị phân phổ biến trong ARP, DNS và IPv4/PRNG:
+
+1. `ArpPacket::parse` nhận một mảng `42` byte gồm `14` byte Ethernet header (6 byte MAC đích, 6 byte MAC nguồn, `0x0806`) nối tiếp bởi `28` byte ARP Request từ `10.10.10.5` hỏi tìm MAC của gateway `10.10.10.254`. Hàm chọn nhánh `offset` nào, và khi dựng gói đầu độc `spoof_reply_for(&request, attacker_mac, gateway_ip)`, vì sao `sender_ip` phải là `gateway_ip` còn `target_ip` lại là `request.sender_ip`?
+2. Cho một gói DNS bị chế tác độc hại có đúng `2` byte `[0xC0, 0x00]` tại vị trí `0`, rồi gọi `decode_name(&[0xC0, 0x00], 0)`. Hàm trả về kết quả gì và cơ chế nào bảo vệ tiến trình không bị treo vĩnh viễn hay tràn ngăn xếp?
+3. Vì sao `IpHeader::parse` phải kiểm tra đồng thời `bytes.len() >= 20`, `version == 4` và `ihl >= 5`? Đồng thời, vì sao phương thức `SplitMix64::shuffled_ports(&self, ports: &[u16])` nhận `&self` và sao chép `let mut rng = *self;` thay vì nhận `&mut self`?
+
+- **Phân tích**:
+  1. Tại `offset = 0`, `looks_like_arp_payload(&bytes[0..])` trả `false` (vì byte `0..6` là MAC đích, không khớp `htype=1, ptype=0x0800, hlen=6, plen=4`), nên hàm kiểm tra `bytes.len() >= 14 && looks_like_arp_payload(&bytes[14..])` và chọn `offset = 14`. Khi đầu độc bộ nhớ đệm ARP của nạn nhân, kẻ tấn công phải đóng vai người **trả lời** (`ArpOp::Reply`) cho câu hỏi *"Ai giữ IP của gateway?"*: do đó trường khai báo nguồn phải là `(sender_ip = gateway_ip, sender_mac = attacker_mac)`, còn trường đích gửi về chính là máy nạn nhân vừa hỏi `(target_ip = request.sender_ip, target_mac = request.sender_mac)`.
+  2. Con trỏ `[0xC0, 0x00]` giải mã thành `pointer = 0`, tự trỏ quay lại chính vị trí `0`. Nhờ viết bằng vòng lặp `loop` (không đệ quy nên **không bao giờ tràn Call Stack**) kết hợp biến đếm `jumps`, sau 17 lần nhảy (`jumps > 16`), hàm lập tức thoát an toàn với `Err("Phát hiện vòng lặp con trỏ nén tên miền DNS")`.
+  3. Trong IPv4, `IHL` đo độ dài header theo đơn vị từ `32-bit` (`4` byte): giá trị `< 5` nghĩa là header nhỏ hơn `20` byte — một gói tin bất hợp pháp theo RFC 791 (kể cả khi đệm rác đủ 20 byte tổng). Còn `SplitMix64::shuffled_ports(&self, ...)` tạo bản sao `let mut rng = *self` (vì `SplitMix64` triển khai `Copy` với duy nhất `u64`), giúp hàm có tính thuần khiết theo cấu hình gốc: gọi `rng.shuffled_ports(&ports)` nhiều lần với cùng `rng` luôn trả về cùng một hoán vị quét cổng mà không làm biến đổi trạng thái của caller.
+</details>
+
+---
+
+### 3.10 Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực Effective Rust 2024
+
+Bảng đối chiếu dưới đây lý giải vì sao tự xây dựng bộ công cụ thâm nhập mạng bằng **Rust 2024 thuần `std`** loại bỏ được cả lớp lỗi bộ nhớ, rò rỉ tài nguyên và hành vi bất định vốn thường gặp khi viết bằng `C/C++`, `Python` hay `Go`:
+
+| Khía cạnh thiết kế | `C / C++` (`raw sockets` / `libpcap`) | `Python` (`Scapy` / `Impacket`) | `Go` (`net` / `gopacket`) | `Rust 2024` (`ch99` thuần `std`) |
+|---|---|---|---|---|
+| **Phân tích nhị phân (ARP / DNS / IPv4)** | Ép kiểu con trỏ struct (`reinterpret_cast`), dễ gặp lỗi lệch căn chỉnh (*alignment*), *endianness* và tràn đệm khi gói bị cắt ngắn. | Chậm ở mức vòng lặp byte; giải nén qua `struct.unpack` dễ ném ngoại lệ `struct.error` ở runtime nếu thiếu kiểm tra biên. | Thao tác `[]byte` an toàn biên nhưng thiếu `Result` cưỡng chế xử lý lỗi ở điểm gọi; con trỏ nén DNS sai vẫn dễ thành vòng lặp nếu quên đếm jump. | Làm việc trực tiếp trên `&[u8]` qua `u16::from_be_bytes`, kiểm tra độ dài rõ ràng ở từng bước, chống lặp `jumps > 16` và trả `Result<T, String>`. |
+| **Proxy SOCKS5 & Tách tên miền** | Quản lý trạng thái kết nối bằng con trỏ thô; quên `free()` ở nhánh lỗi gây rò rỉ bộ nhớ. | Bắt tay tuần tự dễ bị ngắt giữa chừng; chuỗi byte tên miền không phải UTF-8 dễ gây `UnicodeDecodeError`. | Dễ viết bằng `net.Conn` nhưng lỗi hay bị bỏ qua hoặc trộn lẫn giữa logic bắt tay với DNS hệ điều hành thật. | Máy trạng thái `handle_client_with_target` luôn trả `Result`, giải mã tên miền an toàn bằng `from_utf8_lossy`, tiêm `resolver` để khóa chặt trên loopback. |
+| **Relay TCP hai chiều & Vòng đời** | Dùng `select`/`poll` hoặc `pthread`; rất dễ quên `close(fd)` hay tắt nhầm cả hai chiều bằng `SHUT_RDWR`. | GIL hạn chế song song đa luồng thật; đóng socket phụ thuộc GC nếu không bọc `with` cẩn thận. | `goroutine` nhẹ nhưng rất dễ rò rỉ *goroutine* nếu quên đồng bộ EOF hai chiều (`CloseWrite`). | `try_clone()` chia 2 luồng + `Shutdown::Write` (*half-close*) bảo toàn chiều ngược lại, kết hợp `impl Drop` tự tắt `active` theo chuẩn RAII. |
+| **Nhận dạng dịch vụ & Trích phiên bản** | Dùng `PCRE`/`regex` C dễ dính lỗi bộ đệm hoặc chi phí liên kết động ngoài. | Thường gọi `re.search` — có nguy cơ *ReDoS* (bùng nổ quay lui) trên banner độc hại dài. | `regexp` an toàn RE2 nhưng kéo thêm máy trạng thái lớn cho tác vụ quét banner đơn giản. | `find_bytes` dùng `windows()` + `take_token`/`take_line` thuần `std`: độ phức tạp tuyến tính $O(n)$, 0 crate ngoài, 0 nguy cơ quay lui. |
+| **Tính tất định & An toàn phòng thí nghiệm** | `rand()` toàn cục phụ thuộc seed hệ thống; dễ vô tình gửi gói ra NIC thật nếu dùng raw socket. | `random` toàn cục và `dict`/`set` ở các phiên bản cũ dễ làm lệch thứ tự báo cáo; Impacket dễ chạm mạng thật nếu gõ nhầm IP. | `map` cố tình **xáo trộn ngẫu nhiên** thứ tự duyệt ở mỗi lần chạy, làm sai lệch báo cáo so sánh giữa hai lần quét. | `SplitMix64` tái lập từng bit, `NetworkMapper::to_report()` sắp xếp tường minh theo IP và cổng, khóa cứng loopback-only không bao giờ chạm mạng thật. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Tắt toàn bộ socket hoặc dùng chung một socket trong bài kiểm thử relay**:
+   - ❌ **Đối mẫu**: Gọi `dst.shutdown(Shutdown::Both)` trong `relay_half` khi một chiều vừa đọc được EOF, hoặc `try_clone()` cùng một `TcpStream` cho cả phía ứng dụng và phía relay — lệnh đóng một chiều sẽ cắt ngang dữ liệu đang quay về trên chiều ngược lại.
+   - ✅ **Chuẩn mực**: Dùng `dst.shutdown(Shutdown::Write)` (*half-close*) để báo hết dữ liệu chiều gửi mà vẫn giữ nguyên chiều đọc, và trong kiểm thử phải tạo hai cặp socket tách biệt qua `connected_pair()`.
+2. **Duyệt trực tiếp `HashMap` khi sinh báo cáo hoặc danh sách cổng mở**:
+   - ❌ **Đối mẫu**: In trực tiếp `for (ip, info) in &self.hosts` trong `NetworkMapper::to_report()` — `RandomState` của Rust khiến thứ tự máy chủ nhảy ngẫu nhiên giữa các lần chạy, phá hỏng phép so sánh thay đổi mạng (*network diff*).
+   - ✅ **Chuẩn mực**: Thu thập tham chiếu vào `Vec`, gọi `ordered.sort_by_key(|(ip, _)| **ip)` và `ports.sort_unstable()` trước khi định dạng chuỗi, bảo đảm báo cáo tất định 100%.
+3. **Giải mã con trỏ nén DNS `0xC0` cập nhật sai `next_offset` hoặc thiếu chặn vòng lặp**:
+   - ❌ **Đối mẫu**: Cập nhật `next_offset` thành vị trí byte `0x00` ở cuối tên miền đích thay vì ngay sau 2 byte con trỏ, hoặc không giới hạn số bước nhảy (`jumps`) — gặp gói `[0xC0, 0x00]` tự trỏ sẽ kẹt vòng lặp vô hạn.
+   - ✅ **Chuẩn mực**: Chỉ chốt `next_offset = pos + 2` tại lần nhảy đầu tiên (`if jumps == 0`) và trả về `Err` ngay khi `jumps > 16` trong `decode_name`.
+4. **Dùng `.unwrap()` hoặc `String::from_utf8(...).unwrap()` trên gói tin và banner thô**:
+   - ❌ **Đối mẫu**: Giả định banner dịch vụ (MySQL `\x0a...`, SMB `\xFFSMB`) hoặc trường `USER`/`PASS` SOCKS5 luôn là UTF-8 hợp lệ và đủ độ dài — chỉ một gói cắt ngắn hay byte `0xFF` sẽ làm sập cả tiến trình proxy.
+   - ✅ **Chuẩn mực**: Phân tích trực tiếp trên lát cắt `&[u8]` (`find_bytes`, `read_exact`), chuyển chuỗi hiển thị bằng `String::from_utf8_lossy`, và truyền lỗi tiếng Việt qua `Result<T, String>`.
+5. **Khai báo kiểu số thực mơ hồ và so sánh `assert_eq!` trên điểm tin cậy `f64`**:
+   - ❌ **Đối mẫu**: Viết `let mut c = if port_matched { 0.60 } else { 0.40 }; c.min(1.0)` (lỗi `E0689`) hoặc dùng `assert_eq!(m.confidence, 1.0)` dễ hỏng do sai số dấu phẩy động IEEE-754.
+   - ✅ **Chuẩn mực**: Chỉ định tường minh `let mut confidence: f64 = ...`, kẹp bằng `.min(1.0)`, và kiểm chứng kết quả dấu phẩy động theo ngưỡng dung sai `(a - b).abs() < 1e-12` (hoặc ngưỡng `>= 0.9`).
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
+
+Toàn bộ mã nguồn thực chiến đã được cài đặt, định dạng và kiểm chứng trọn vẹn 42 bài test tại [`code/ch99/src/main.rs`](./code/ch99/src/main.rs) (`3.063` dòng). Để tránh các khối mã nguyên khối dài quá 300 dòng gây khó theo dõi, chương trình được chia thành **19 đoạn trích ngắn gọn (`4.1`–`4.19`)** tương ứng với **12 phân khu** trong tệp mã nguồn gốc:
+
+| Phân khu trong `code/ch99/src/main.rs` | Thành phần chính | Mục tương ứng |
+|---|---|---|
+| **Phân khu 1** (`SplitMix64`) | PRNG tất định + `shuffled_ports` (Fisher–Yates) | `4.1` |
+| **Phân khu 2** (`Socks5Server` / `Socks5Client`) | Bắt tay 3 bước RFC 1928, RFC 1929, khóa loopback | `4.2` – `4.4` |
+| **Phân khu 3** (`TcpPortForwarder` / `bidirectional_relay`) | Relay 2 luồng + half-close + RAII `Drop` | `4.5` – `4.6` |
+| **Phân khu 4** (`ServiceFingerprinter` / `OperatingSystem`) | 10 probe mặc định, công thức tin cậy, regex-lite, TTL/Window | `4.7` – `4.8` |
+| **Phân khu 5** (`NetworkMapper` / `HostInfo`) | Tổng hợp host, chống trùng cổng, báo cáo sắp xếp IP | `4.9` |
+| **Phân khu 6** (`ArpPacket` / `ArpOp`) | Tự dò header Ethernet 14B, round-trip 28B, `spoof_reply_for` | `4.10` – `4.11` |
+| **Phân khu 7** (`DnsPacket` / `decode_name`) | Nhãn tên miền, con trỏ nén `0xC0`, FNV-1a ID, `spoof_response` | `4.12` – `4.14` |
+| **Phân khu 8 – 10** (`IpHeader` / `NetworkSimulator` / `spawn_echo_server`) | Phân tích IPv4, mô phỏng 5 host, hex dump, echo loopback | `4.15` – `4.17` |
+| **Phân khu 11 – 12** (`fn main` & `mod tests`) | Kịch bản chạy end-to-end và 42 bài test bất biến tất định | `4.18` – `4.19` |
 
 Trong phần này, chúng ta đi qua những đoạn mã **nguyên văn** từ `code/ch99/src/main.rs`.
 
@@ -901,7 +1055,7 @@ pub fn extract_version(service: &str, response: &[u8]) -> String {
             find_version_token(&line).unwrap_or(line)
         }
         "redis" => match find_bytes(response, b"redis_version:") {
-            Some(pos) => take_token(response, pos + 13),
+            Some(pos) => take_token(response, pos + 14),
             None => String::new(),
         },
         "smb" => match response.first() {
@@ -1137,7 +1291,7 @@ pub fn decode_name(bytes: &[u8], offset: usize) -> Result<(String, usize), Strin
 ### 4.13 Mã hoá và giải mã gói DNS
 
 ```rust,ignore
-impl ArpPacket {
+impl DnsPacket {
     /// Mã hoá gói DNS thành mảng byte
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -1171,7 +1325,7 @@ impl ArpPacket {
         out
     }
 }
-// ... (xem đầy đủ impl ArpPacket trong code/ch99/src/main.rs)
+// ... (xem đầy đủ impl DnsPacket trong code/ch99/src/main.rs)
 ```
 
 ```rust
@@ -1375,13 +1529,13 @@ pub fn spawn_echo_server() -> SocketAddr {
 
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
 
 Khi xây dựng một bộ công cụ mạng bằng Rust 2024 thuần `std`, bạn sẽ gặp những lỗi rất đặc thù: về mượn (borrow) quanh socket, về `String` với byte không phải UTF-8, và về clippy lints. Dưới đây là 12 tình huống thực tế và cách xử lý dứt điểm:
 
 | Mã lỗi / Cảnh báo | Hoàn cảnh xuất hiện | Nguyên nhân gốc rễ | Cách khắc phục triệt để |
 |---|---|---|---|
-| `cannot borrow *stream as mutable more than once` | Muốn truyền cùng một `&mut TcpStream` cho cả hai tham số của `bidirectional_relay`. | Rust cho phép **một** tham chiếu mutable tại một thời điểm; hai tham số `&mut` là hai tham chiếu mutable. | Dùng `try_clone()` để tạo bản sao socket độc lập cho từng luồng, hoặc chuyển socket vào closure của `thread::spawn` (ownership di chuyển thay vì borrow). |
+| `error[E0499]`: `cannot borrow *stream as mutable more than once` | Muốn truyền cùng một `&mut TcpStream` cho cả hai tham số của `bidirectional_relay`. | Rust cho phép **một** tham chiếu mutable tại một thời điểm; hai tham số `&mut` là hai tham chiếu mutable. | Dùng `try_clone()` để tạo bản sao socket độc lập cho từng luồng, hoặc chuyển socket vào closure của `thread::spawn` (ownership di chuyển thay vì borrow). |
 | `error[E0599]: no associated function named 'spoof_reply_for'` | Gọi `ArpPacket::spoof_reply_for(...)` nhưng chỉ khai báo hàm free. | Tên API phải thống nhất giữa hàm free và hàm gắn với `impl`. | Cung cấp **cả hai**: hàm gắn `ArpPacket::spoof_reply_for` (đúng tên trong SPEC) và hàm free `spoof_reply_for` gọi lại hàm gắn — hai namespace này không xung đột. |
 | `error[E0689]: can't call method 'min' on ambiguous numeric type` | `let mut c = if flag { 0.60 } else { 0.40 }; ... c.min(1.0)`. | Rust **không** tự suy luận kiểu `f64` từ số thực chưa giao kiểu trong nhánh `if`. | Ghi rõ kiểu: `let mut confidence: f64 = ...`. |
 | `error[E0507]: cannot move out of borrowed content` | `labels.push(String::from_utf8_lossy(&bytes[start..end]).to_string())` trong `decode_name` khi `bytes` bị mượn. | `String::from_utf8_lossy` trả về `Cow<str>`; `.to_string()` tạo `String` **sở hữu** nên mới move được — nhưng nếu bạn giữ `Cow` thì sẽ mượn. | Luôn `.to_string()` (hoặc `.into_owned()`) ngay tại điểm sử dụng để tạo `String` sở hữu. |
@@ -1393,6 +1547,97 @@ Khi xây dựng một bộ công cụ mạng bằng Rust 2024 thuần `std`, b�
 | `Connection reset by peer` khi test SOCKS5 | Client đóng socket trước khi server gửi phản hồi. | Client phải **đọc hết** phản hồi bắt tay rồi mới được đóng; đóng sớm sẽ khiến `write_all` của server nhận `EPIPE`. | Luôn `read_exact` đủ số byte phản hồi (2 byte greeting, 2 byte auth, 10 byte CONNECT) trước khi `shutdown`. |
 | Test treo (deadlock) ở bài kiểm thử relay | Test dùng `try_clone()` để đọc lại dữ liệu trên chính socket mà relay đang dùng. | `shutdown(Write)` của relay áp dụng cho **cùng socket**, nên phía ứng dụng nhận EOF giả và `read_exact` báo `UnexpectedEof`. | Tách bạch socket: một cặp socket cho *ứng dụng*, một cặp khác cho *relay* (dùng `connected_pair()` trong bài test). |
 | `RUSTFLAGS="-F non-ascii-idents"` báo lỗi khi biến có dấu | Đặt tên biến tiếng Việt có dấu: `let số_cổng = 80;`. | Cờ này **cấm** định danh non-ASCII để mã nguồn portable giữa các toolchain. | Đặt **tên biến/ham hiệu tiếng Anh**, còn **giảng nghĩa và comment bằng tiếng Việt** — đây cũng là quy ước xuyên suốt giáo trình `learn-rs`. |
+
+### Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0499`, `E0599`, `E0689`, `E0507`)
+
+Hai đoạn mã mẫu dưới đây cố ý tái hiện bốn lỗi biên dịch tiêu biểu khi mở rộng `ch99` (đặt trong khối `rust,ignore` vì cố ý không biên dịch):
+
+1. **Lỗi mượn độc quyền socket & nhầm hàm liên kết (`E0499` và `E0599`)**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh hoạ E0499 và E0599 trong ch99):
+use std::net::TcpStream;
+
+fn relay_bug(stream: &mut TcpStream) {
+    fn two_streams(_a: &mut TcpStream, _b: &mut TcpStream) {}
+    two_streams(stream, stream); // E0499: hai lần mượn &mut đồng thời
+}
+
+struct ArpStub;
+fn call_missing_assoc() {
+    ArpStub::spoof_reply_for(); // E0599: không có associated function trên struct
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0599]: no associated function or constant named `spoof_reply_for` found for struct `ArpStub` in the current scope
+  --> src/main.rs:10:14
+   |
+ 8 | struct ArpStub;
+   | -------------- associated function or constant `spoof_reply_for` not found for this struct
+ 9 | fn call_missing_assoc() {
+10 |     ArpStub::spoof_reply_for(); // E0599: không có associated function trên struct
+   |              ^^^^^^^^^^^^^^^ associated function or constant not found in `ArpStub`
+
+error[E0499]: cannot borrow `*stream` as mutable more than once at a time
+ --> src/main.rs:5:25
+  |
+5 |     two_streams(stream, stream); // E0499: hai lần mượn &mut đồng thời
+  |     ----------- ------  ^^^^^^ second mutable borrow occurs here
+  |     |           |
+  |     |           first mutable borrow occurs here
+  |     first borrow later used by call
+```
+
+Cách sửa: trong `bidirectional_relay`, `try_clone()` nhân bản descriptor tách biệt cho hai luồng nên mỗi luồng sở hữu giá trị `TcpStream` riêng; còn với `E0599`, giữ nhất quán cả phương thức gắn `ArpPacket::spoof_reply_for` lẫn hàm tự do `spoof_reply_for`.
+
+2. **Lỗi suy luận số thực mơ hồ & di chuyển giá trị từ tham chiếu (`E0689` và `E0507`)**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh hoạ E0689 và E0507 trong ch99):
+fn confidence_bug(port_matched: bool) -> f64 {
+    let c = if port_matched { 0.60 } else { 0.40 };
+    c.min(1.0) // E0689: không gọi được method trên kiểu số thực chưa xác định
+}
+
+struct HostView {
+    hostname: Option<String>,
+}
+
+fn take_hostname_bug(host: &HostView) -> Option<String> {
+    host.hostname // E0507: cố move Option<String> ra khỏi tham chiếu &HostView
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0689]: can't call method `min` on ambiguous numeric type `{float}`
+ --> src/main.rs:3:7
+  |
+3 |     c.min(1.0) // E0689: không gọi được method trên kiểu số thực chưa xác định
+  |       ^^^
+  |
+help: you must specify a type for this binding, like `f32`
+  |
+2 |     let c: f32 = if port_matched { 0.60 } else { 0.40 };
+  |          +++++
+
+error[E0507]: cannot move out of `host.hostname` which is behind a shared reference
+  --> src/main.rs:11:5
+   |
+11 |     host.hostname // E0507: cố move Option<String> ra khỏi tham chiếu &HostView
+   |     ^^^^^^^^^^^^^ move occurs because `host.hostname` has type `Option<String>`, which does not implement the `Copy` trait
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+11 |     host.hostname.clone() // E0507: cố move Option<String> ra khỏi tham chiếu &HostView
+   |                  ++++++++
+```
+
+Lưu ý cho `E0689`: trình biên dịch gợi ý ví dụ `f32`, nhưng do chữ ký hàm và `ServiceMatch::confidence` dùng `f64`, bạn phải chú thích `let mut confidence: f64 = ...;` như trong `match_probe`. Còn với `E0507`, hãy dùng `.clone()` (như `info.hostname.clone()` trong `NetworkMapper::to_report`) hoặc mượn `.as_deref()` khi chỉ cần đọc `&str`.
 
 ---
 
@@ -1424,8 +1669,7 @@ Hiện tại `Socks5Server` chỉ hỗ trợ `ATYP = 0x01` (IPv4) và `0x03` (t�
 1. Hỗ trợ `ATYP = 0x04` (IPv6) với `SocketAddr::new(Ipv6Addr::from(octets).into(), port)`.
 2. Cho phép phương thức `0x00` (không xác thực) **và** `0x02` (user/pass) khi `require_auth = true`, theo nguyên tắc "ưu tiên phương thức mạnh hơn nếu client đề xuất".
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 use std::net::Ipv6Addr;
@@ -1539,8 +1783,7 @@ fn test_socks5_ext_parses_ipv6_target() {
 2. Kết quả phải **tất định**: cùng hạt giống ⇒ cùng thứ tự quét ⇒ cùng báo cáo.
 3. Số luồng quét song song được điều khiển bằng tham số `workers`.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 /// Kết quả quét cổng của một host trong mô phỏng.
@@ -1626,8 +1869,7 @@ fn test_scan_host_ports_is_deterministic() {
 
 Yêu cầu: dùng **duy nhất** `std` (không crate `regex`), và phải cho kết quả giống hệt trên mọi lần chạy.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Tách phiên bản phần mềm đầu tiên trong văn bản theo mẫu `<số>.<số>[phần hậu tố]`.
@@ -1688,8 +1930,7 @@ fn test_parse_software_version_variants() {
 2. Viết hàm `resolve_cname_chain(packet, depth)` đi theo chuỗi CNAME → A và trả về địa chỉ IPv4 cuối cùng.
 3. Bảo đảm `to_bytes`/`parse` vẫn **round-trip** được với bản ghi CNAME.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 /// Dựng phản hồi có cả bản ghi CNAME lẫn bản ghi A.
@@ -1801,8 +2042,7 @@ fn test_cname_chain_resolution() {
 2. Khi gặp một gói ARP **Reply** mà `sender_ip` khớp một IP đã biết nhưng `sender_mac` **khác** với MAC đã học ⇒ đây là dấu hiệu đầu độc.
 3. Trả về danh sách cảnh báo (mỗi cảnh báo gồm IP, MAC cũ, MAC mới).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 /// Một cảnh báo phát hiện đầu độc bộ nhớ đệm ARP.
@@ -1910,8 +2150,7 @@ Vì bản đồ mạng phải **tất định**, ta có thể so sánh hai lần
 2. `pub fn diff_maps(old: &NetworkMapper, new: &NetworkMapper) -> NetworkDiff`.
 3. Một hàm `render()` in báo cáo tiếng Việt.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 use std::fmt;
@@ -2018,3 +2257,11 @@ fn test_diff_maps_detects_changes() {
 ---
 
 **Chúc mừng bạn đã hoàn thành Chương 99!** Giờ đây bạn không chỉ hiểu Rust mà còn hiểu **cách hai máy nói chuyện với nhau ở tầng byte**: cách đàm phán, cách relay không chết, cách đọc "biển số" của một dịch vụ, và cả cách **giả mạo** — hiểu đủ sâu để bảo vệ, chứ không phải để phá hoại.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

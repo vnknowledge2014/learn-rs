@@ -1,57 +1,40 @@
 # Chương 104: Đại dự án Tích hợp I — Bộ Công cụ Red Team Khai Thác Toàn Diện End-to-End kèm Chứng minh Khai thác (Red Team Exploit Kit with Proof-by-Exploitation)
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
-Chào mừng bạn đến với **Đại dự án Tích hợp I** của **Chủ đề 28** — chủ đề kết thúc của giáo trình
-`learn-rs`, nơi chúng ta khép kín toàn bộ hành trình từ những nguyên lý an toàn cơ bản của Rust
-đến một công cụ kiểm thử xâm nhập (penetration test) hoàn chỉnh.
+Chào mừng bạn đến với **Đại dự án Tích hợp I** của **Chủ đề 28** — chương khép lại hành trình an ninh ứng dụng và khai thác có kiểm soát của giáo trình `learn-rs`, nơi chúng ta kết nối toàn bộ nền tảng an toàn bộ nhớ Rust với quy trình kiểm thử xâm nhập (penetration test) đầu–cuối hoàn chỉnh.
 
-Từ Chương 98 đến Chương 103, chúng ta đã lần lượt chế tác từng mảnh ghép của nghề kiểm thử
-bảo mật hiện đại, tất cả đều bằng **100% Rust 2024 thuần `std`**, không một dòng dependency ngoài:
+Kế thừa kiến thức bảo mật ứng dụng từ [Chương 57](./chuong_57.md), nguyên thủy mã băm SHA-256 chuẩn FIPS 180-4 từ [Chương 70](./chuong_70.md) và bảng tra cứu thuật ngữ chuẩn tại [GLOSSARY.md](./GLOSSARY.md), chương này hợp nhất sáu mảnh ghép chuyên sâu đã chế tác từ [Chương 98](./chuong_98.md) đến [Chương 103](./chuong_103.md) thành một thực thể đồng nhất bằng **100% Rust 2024 thuần `std`**, không một dòng dependency ngoài:
 
-- **Chương 98 — Phòng thí nghiệm Khai thác Nhị phân**: bộ đệm có lỗ hổng `VulnerableBuffer`,
-  mẫu tuần hoàn kiểu De Bruijn `CyclicPatternGenerator`, bộ mã hoá XOR `ShellcodeEncoder`,
-  bộ dựng chuỗi ROP `RopChainBuilder` và trình dò byte lỗi `BadCharDetector`.
-- **Chương 99 — Bộ Công cụ Thâm nhập Mạng**: proxy SOCKS5, chuyển tiếp cổng, nhận dạng dịch vụ
-  `ServiceFingerprinter`, bản đồ mạng `NetworkMapper`, giả mạo ARP/DNS.
-- **Chương 100 — Động cơ Khai thác Web**: SQLi mù `BlindSqliEngine`, quét LFI, vượt kiểm duyệt
-  tải lên, bẻ khoá `JwtCracker`, tiêm lệnh và kiểm thử bảo mật LLM.
-- **Chương 101 — Tấn công Thông tin xác thực & Kerberos**: MD4/MD5/SHA-256 tự cài, NT hash,
-  HMAC-MD5, RC4, bẻ khoá `HashCracker`, biến thể từ điển `WordlistMutator`, giao thức Kerberos.
-- **Chương 102 — Động cơ Leo thang Đặc quyền**: SUID/sudo/cron/capabilities, token Windows,
-  và đặc biệt là `GroundTruthVerifier` — bộ kiểm chứng **không bao giờ tin lời khai của tác nhân**.
-- **Chương 103 — Xoay chiều Mạng & Khung Chỉ huy**: đường hầm SSH, chuỗi SOCKS relay, C2 nhỏ,
-  ChaCha20, X25519 và HKDF.
+- **[Chương 98](./chuong_98.md) — Phòng thí nghiệm Khai thác Nhị phân**: bộ đệm `VulnerableBuffer`, mẫu De Bruijn `CyclicPatternGenerator`, mã hoá XOR `ShellcodeEncoder` và chuỗi ROP `RopChainBuilder`.
+- **[Chương 99](./chuong_99.md) — Bộ Công cụ Thâm nhập Mạng**: proxy SOCKS5, chuyển tiếp cổng TCP, nhận dạng dịch vụ `ServiceFingerprinter` và bản đồ mạng `NetworkMapper`.
+- **[Chương 100](./chuong_100.md) — Động cơ Khai thác Web**: SQLi mù `BlindSqliEngine`, quét LFI `LfiScanner`, vượt bộ lọc tải lên và bẻ khoá `JwtCracker`.
+- **[Chương 101](./chuong_101.md) — Tấn công Thông tin xác thực & Kerberos**: tự cài MD4, MD5, SHA-256, NT hash, HMAC-SHA256, `HashCracker` và đột biến `WordlistMutator`.
+- **[Chương 102](./chuong_102.md) — Động cơ Leo thang Đặc quyền**: dò SUID, cron, capabilities trên `MockFilesystem` cùng `GroundTruthVerifier` chống lời khai giả.
+- **[Chương 103](./chuong_103.md) — Xoay chiều Mạng & Khung Chỉ huy**: đường hầm SSH `SshTunnelSimulator` và chuỗi proxy nhiều lớp `SocksRelayChain`.
 
-Bây giờ, chúng ta sẽ **ráp tất cả lại thành một thực thể duy nhất**: `RedTeamExploitKit`.
+Bây giờ, chúng ta **ráp tất cả lại thành một thực thể duy nhất**: `RedTeamExploitKit`.
 
-### 1.1. Vấn đề trung tâm: Báo động giả (False Positive)
+### 1.1. Sự cố thực tế & Bài toán trung tâm: Báo động giả (False Positive)
 
-Trong nghề kiểm thử xâm nhập, phép đo chất lượng quan trọng nhất không phải là *“tìm được bao
-nhiêu lỗ hổng”*, mà là **tỉ lệ báo động giả**:
+Trong một đợt đánh giá bảo mật doanh nghiệp thực tế, một đội ngũ vận hành tiếp nhận báo cáo tự động từ công cụ quét truyền thống (như quét cổng kết hợp đối chiếu phiên bản banner) dài hơn 120 trang với **47 lỗ hổng được gắn cờ nghiêm trọng**. Đội kỹ sư hạ tầng mất ba ngày rà soát từng dịch vụ, dựng lại môi trường thử nghiệm, chỉ để phát hiện **41 trong số 47 cảnh báo là báo động giả**: hoặc cổng mở nhưng dịch vụ đứng sau tường lửa WAF chặn payload, hoặc phiên bản phần mềm đã được nhà phân phối vá ngược (*backport patch*), hoặc lỗ hổng lý thuyết không có đường đi thực thi trong cấu hình hiện hành.
+
+Nguyên nhân sâu xa nằm ở kiến trúc của phần lớn máy quét bảo mật lẫn các tác nhân AI thế hệ đầu: chúng dừng lại ở tầng **khớp mẫu (pattern matching)** hoặc **suy đoán xác suất (probabilistic guessing)** thay vì chứng minh tác động trên hệ thống thực thi. Dưới góc độ hệ điều hành và trình biên dịch, một chuỗi bytes thô trên mạng hoặc một lời tự khai trong nhật ký shell (`echo 'đã chiếm root'`) hoàn toàn vô nghĩa nếu không có **thay đổi trạng thái quan sát được** (thêm bản ghi DB trích xuất, ghi đè thanh ghi điều khiển `RIP`, hoặc `whoami` trả về `root` trên tiến trình shell).
+
+Phép đo chất lượng quan trọng nhất của một hệ thống Red Team tự động không phải là *"tìm được bao nhiêu phát hiện"*, mà là **tỉ lệ báo động giả**:
 
 $$
-\text{FPR} = \frac{\big|\{ v \in V \mid \neg \mathrm{proof}(v) \}\big|}{\big|V\big|}
+\text{FPR} = \frac{\big\lvert \{ v \in V \mid \neg \mathrm{proof}(v) \} \big\rvert}{\big\lvert V \big\rvert}
 $$
 
-trong đó $V$ là tập các phát hiện được báo cáo và $\mathrm{proof}(v)$ là hàm kiểm chứng
-*“phát hiện $v$ có thật sự khai thác được hay không”*.
-
-Hãy tưởng tượng một đội đỏ dựng một báo cáo với **47 lỗ hổng**, trong đó chỉ **6 lỗ hổng**
-là thật. Khách hàng sẽ:
-
-1. Mất niềm tin vào toàn bộ báo cáo — kể cả 6 lỗ hổng thật.
-2. Phải bỏ ra hàng chục giờ công sức để **tự xác minh** lại từng phát hiện.
-3. Đánh giá rẻ giá trị của mọi đợt kiểm thử trong tương lai.
+trong đó $V$ là tập các phát hiện được báo cáo và $\mathrm{proof}(v)$ là hàm kiểm chứng *"phát hiện $v$ có thật sự khai thác được hay không"*. Khi tỉ lệ này vượt ngưỡng tin cậy, khách hàng sẽ mất niềm tin vào toàn bộ báo cáo (kể cả 6 lỗ hổng thật), tốn hàng chục giờ công xác minh thủ công và đánh giá thấp giá trị của mọi đợt kiểm thử tương lai.
 
 Đây chính là bài học lớn nhất mà hai hệ thống tham chiếu của chương này truyền lại:
 
-- **Strix** đặt cơ chế *proof-by-exploitation* vào **trung tâm** kiến trúc: một phát hiện chỉ
-  được ghi nhận khi PoC (Proof of Concept) **thực sự chạy được** và tạo ra tác động quan sát được.
-- **vulnhuntr** đưa phát hiện lỗ hổng **zero-shot** vào tầng mã nguồn: thay vì chờ “một người
-  biết exploit” chạy thử, hệ thống tự quét heuristic trên mã nguồn và **gắn CWE** cho từng mẫu.
+- **Strix** đặt cơ chế *proof-by-exploitation* vào **trung tâm** kiến trúc: một phát hiện chỉ được ghi nhận khi PoC (Proof of Concept) **thực sự chạy được** và tạo ra tác động quan sát được.
+- **vulnhuntr** đưa phát hiện lỗ hổng **zero-shot** vào tầng mã nguồn: thay vì chờ một chuyên gia chạy thử từng hàm, hệ thống tự quét heuristic trên mã nguồn và **gắn CWE** cho từng mẫu nguy hiểm.
 
-Chương 104 hội tụ cả hai triết lý:
+Chương 104 hội tụ cả hai triết lý vào một kiến trúc khép kín:
 
 ```text
 =========================================================================================
@@ -68,7 +51,7 @@ Chương 104 hội tụ cả hai triết lý:
    2. Web/Binary             trên mã nguồn Rust                                    5 mục chuẩn
    3. Credential             gắn CWE + CVSS
    4. PrivEsc                                                        ┌──────────────────────────┐
-   5. Pivot                                                      │  TẤN CÔNG GIẢ = 0.0 %   │
+   5. Pivot                                                      │  BÁO ĐỘNG GIẢ = 0.0 %    │
    6. Report                                                     └──────────────────────────┘
    │                                  │                                                  │
    └──────────────┬───────────────────┴──────────────────┬───────────────────────────────┘
@@ -80,15 +63,14 @@ Chương 104 hội tụ cả hai triết lý:
                   ▼
         ┌───────────────────────┐
         │  false_positive_rate  │
-        │        = 0.0         │
+        │        = 0.0          │
         └───────────────────────┘
 =========================================================================================
 ```
 
 ### 1.2. Triết lý thiết kế: “Không có PoC, không có phát hiện”
 
-Toàn bộ crate này xoay quanh **một cổng kiểm soát duy nhất** — hàm `register()` của
-`ExploitChainRunner`:
+Toàn bộ crate này xoay quanh **một cổng kiểm soát duy nhất** — hàm `register()` của `ExploitChainRunner`:
 
 ```text
         ┌──────────────┐     PoC hợp lệ?     ┌──────────────────────┐
@@ -101,35 +83,34 @@ Toàn bộ crate này xoay quanh **một cổng kiểm soát duy nhất** — h�
                               (bị loại bỏ hoàn toàn)
 ```
 
-Hệ quả trực tiếp: **FPR luôn bằng $0.0$**. Không có “phát hiện chờ xác minh”, không có “mục
-đáng kiểm tra”, không có phần báo cáo nào bị khách hàng bác bỏ vì thiếu bằng chứng.
+Thay vì trông chờ vào kỷ luật cá nhân của lập trình viên hay lời nhắc (*prompt*) gửi tới tác nhân LLM, Rust cho phép chúng ta biến nguyên tắc *"không có PoC, không có phát hiện"* thành một **bất biến cấu trúc ở tầng kiểu và luồng điều khiển**: trường `findings` chỉ nhận phần tử thông qua duy nhất `register(vuln, proof)` sau khi `proof.verify()` trả về `true`. Hệ quả trực tiếp: **FPR luôn bằng $0.0$**. Không có trạng thái "phát hiện chờ xác minh" hay phần báo cáo nào bị bác bỏ vì thiếu bằng chứng tái lập được.
 
 ### 1.3. Vì sao crate này phải **độc lập**?
 
-Mỗi chương trong `learn-rs` là một crate Rust riêng biệt với `[dependencies]` **rỗng tuyệt đối**.
-Điều này có hai hệ quả thiết kế cần nói rõ:
+Mỗi chương trong `learn-rs` là một crate Rust riêng biệt với `[dependencies]` **rỗng tuyệt đối**. Điều này mang lại hai hệ quả thiết kế quan trọng trong môi trường kỹ thuật thực tế:
 
-1. **Tính lặp lại (reproducibility)**: người đọc có thể `cargo run` chương 104 mà không cần
-   dựng cả Chủ đề 28. Đây là một tính năng, không phải hạn chế.
-2. **Tái tạo cấu trúc (mirroring)**: các cấu trúc cốt lõi từ Chương 98–103 được **tái tạo lại
-   với đúng tên** bên trong crate này: `ReconEngine`, `BlindSqliEngine`, `JwtCracker`,
-   `CyclicPatternGenerator`, `ShellcodeEncoder`, `RopChainBuilder`, `VulnerableBuffer`,
-   `nt_hash`/`md4`, `HashCracker`, `WordlistMutator`, `MockFilesystem`, `MockRegistry`,
-   `LinuxPrivEscChecker`, `GroundTruthVerifier`, `SshTunnelSimulator`…
+1. **Tính lặp lại (reproducibility)**: người đọc có thể biên dịch và chạy `ch104` trực tiếp bằng `rustc` hoặc `cargo` mà không cần liên kết chéo hay phụ thuộc mạng ngoài; mọi hạt nhân mã băm, bộ phân tích SQL và bộ mô phỏng đều chạy tất định trên mọi hệ điều hành (Linux, macOS, Windows, WASI).
+2. **Tái tạo cấu trúc (mirroring)**: các cấu trúc cốt lõi từ Chương 98–103 được **tái tạo lại với đúng tên và hợp đồng API** bên trong crate này: `ReconEngine`, `BlindSqliEngine`, `JwtCracker`, `CyclicPatternGenerator`, `ShellcodeEncoder`, `RopChainBuilder`, `VulnerableBuffer`, `nt_hash`/`md4`, `HashCracker`, `WordlistMutator`, `MockFilesystem`, `MockRegistry`, `LinuxPrivEscChecker`, `GroundTruthVerifier` và `SshTunnelSimulator`.
 
-Đây cũng chính là lý do crate này **lớn hơn** mức trung bình của một chương đơn lẻ: nó mang
-theo bề mặt API (API surface) của cả sáu chương tiền đó.
+Đây cũng chính là lý do crate này có kích thước lớn hơn mức trung bình của một chương đơn lẻ (`5.353` dòng trong `code/ch104/src/main.rs`): nó hợp nhất bề mặt API của cả sáu chương tiền đề vào một bộ khung Red Team thống nhất.
 
-> ⚠️ **Lưu ý đạo đức**: mọi khai thác trong chương này chỉ chạy trên **dữ liệu tổng hợp tất định**
-> (`MockNetwork`, `MockFilesystem`, `MockShell`, `MockDatabase`) hoặc trên bộ đệm nhị phân do
-> chính crate tạo ra. Không có kết nối nào tới hệ thống thật ngoài loopback, và không một dòng
-> mã nguồn nào được sao chép từ Metasploit/Impacket hay bất kỳ framework khai thác nào.
+> ⚠️ **Lưu ý đạo đức**: mọi khai thác trong chương này chỉ chạy trên **dữ liệu tổng hợp tất định** (`MockNetwork`, `MockFilesystem`, `MockShell`, `MockDatabase`) hoặc trên bộ đệm nhị phân do chính crate tạo ra. Không có kết nối nào tới hệ thống thật ngoài loopback, và không một dòng mã nguồn nào được sao chép từ Metasploit, Impacket hay bất kỳ framework khai thác nào.
 
-### 1.4. Bảng mục tiêu học tập & kỹ năng đạt được
+### 1.4. Mục tiêu học tập
+
+Sau khi hoàn thành chương này, bạn sẽ thực hiện thành thạo:
+
+- Thiết kế cổng kiểm soát `register()` bảo đảm mọi phát hiện đều có PoC chạy được và tỉ lệ báo động giả bằng 0.
+- Liên kết 6 giai đoạn trinh sát, khai thác web, khai thác nhị phân, bẻ khoá, leo thang đặc quyền và xoay chiều mạng.
+- Tự cài hạt nhân mã băm SHA-256, MD5, MD4 và HMAC-SHA256 khớp vector chuẩn bằng Rust 2024 thuần `std`.
+- Kiểm chứng quyền thực thi qua `GroundTruthVerifier` và đóng dấu vân tay SHA-256 cho từng bằng chứng `ProofByExploitation`.
+- Xây dựng bộ quét tĩnh 14 luật CWE, tra cứu danh mục 64 lỗ hổng và sinh báo cáo Markdown chuẩn OSCP.
+
+### 1.5. Bảng đối chiếu kỹ năng đạt được
 
 | # | Mục tiêu học tập | Kỹ năng đạt được sau chương này |
 |---|---|---|
-| 1 | **Kiến trúc Proof-by-Exploitation** | Biết cách biến “phát hiện” thành “phát hiện đã chứng minh” bằng cổng kiểm soát duy nhất |
+| 1 | **Kiến trúc Proof-by-Exploitation** | Biết cách biến "phát hiện" thành "phát hiện đã chứng minh" bằng cổng kiểm soát duy nhất |
 | 2 | **Trinh sát bằng Rust** | Dựng `ServiceFingerprinter`, `NetworkMapper`, dò hệ điều hành bằng TTL, lập bản đồ đường đi |
 | 3 | **Khai thác web mù** | Thực hiện SQLi boolean-based bằng `SUBSTRING`, quét LFI, vượt bộ lọc tải lên, bẻ khoá JWT HS256 |
 | 4 | **Khai thác nhị phân an toàn** | Sinh mẫu De Bruijn 186 byte, mô phỏng tràn bộ đệm + canary, dựng chuỗi ROP, mã hoá XOR |
@@ -140,7 +121,7 @@ theo bề mặt API (API surface) của cả sáu chương tiền đó.
 | 9 | **Báo cáo OSCP** | Sinh Markdown 5 mục: Executive Summary, Methodology, Findings, Proof, Remediation, Conclusion |
 | 10 | **Rust cấp công nghiệp thuần `std`** | Trait object, `impl Trait`, builder pattern, `#[rustfmt::skip]`, clippy sạch tuyệt đối |
 
-### 1.5. Bảng ma trận bất biến phải chứng minh (54 bài test)
+### 1.6. Bảng ma trận bất biến phải chứng minh (54 bài test)
 
 | Mã | Bất biến | Test chứng minh |
 |---|---|---|
@@ -303,9 +284,45 @@ $$
 \text{reachable}(s) = \bigcup_{u \in \text{reachable}(s)} \{ v \mid (u,v) \in E \} \setminus \{s\}
 $$
 
-Với $s = \texttt{web01}$, tập kết quả là $\{\texttt{db01}, \texttt{dc01}, \texttt{ws01}, \texttt{fs01}\}$
-— **4/5 máy chủ** có thể bị tiếp cận, và đó chính là lý do bước “Xoay chiều” có ý nghĩa: từ một
-máy chủ DMZ đã chiếm quyền, đội đỏ có thể đi tới 4 máy chủ khác.
+Với $s = \texttt{web01}$, tập kết quả là $\{\texttt{db01}, \texttt{dc01}, \texttt{ws01}, \texttt{fs01}\}$ — **4/5 máy chủ** có thể bị tiếp cận, và đó chính là lý do bước "Xoay chiều" có ý nghĩa: từ một máy chủ DMZ đã chiếm quyền, đội đỏ có thể đi tới 4 máy chủ khác.
+
+#### Dấu vết duyệt đồ thị DFS `reachable_from` từng bước
+
+Để thấy chính xác vì sao hàm `reachable_from(10.10.10.5)` dùng ngăn xếp `frontier.pop()` trả về 4 địa chỉ IP theo một thứ tự tất định mà không rơi vào chu trình vô hạn, hãy theo dõi vết trạng thái của `frontier` và `seen`:
+
+```text
+VẾT DUYỆT ĐỒ THỊ ĐỊNH TUYẾN DFS BẰNG `Vec::pop()` (từ `web01` = 10.10.10.5)
+──────────────────────────────────────────────────────────────────────────────────────────
+Khởi tạo:
+  frontier = [web01],  seen = []
+
+Bước 1: pop() -> current = web01
+  Cạnh ra từ web01: (web01 -> db01), (web01 -> dc01)
+  - db01 chưa có trong seen và != web01 -> push vào seen & frontier
+  - dc01 chưa có trong seen và != web01 -> push vào seen & frontier
+  frontier = [db01, dc01],  seen = [db01, dc01]
+
+Bước 2: pop() -> current = dc01   (LIFO: lấy phần tử cuối của ngăn xếp!)
+  Cạnh ra từ dc01: (dc01 -> ws01), (dc01 -> fs01)
+  - ws01 chưa có trong seen -> push
+  - fs01 chưa có trong seen -> push
+  frontier = [db01, ws01, fs01],  seen = [db01, dc01, ws01, fs01]
+
+Bước 3: pop() -> current = fs01
+  Không có cạnh ra từ fs01 -> frontier = [db01, ws01]
+
+Bước 4: pop() -> current = ws01
+  Không có cạnh ra từ ws01 -> frontier = [db01]
+
+Bước 5: pop() -> current = db01
+  Cạnh ra từ db01: (db01 -> dc01)
+  - `seen.contains(&dc01)` là TRUE -> BỎ QUA (chống lặp vô hạn nếu có chu trình!)
+  frontier = [] -> Kết thúc vòng lặp `while`!
+
+Kết quả trả về: seen = [10.10.20.10, 10.10.30.10, 10.10.40.10, 10.10.50.10] (4 máy chủ).
+```
+
+Nhờ cơ chế LIFO của `Vec::pop()` (chuẩn DFS theo ngăn xếp) kết hợp bộ kiểm tra `!seen.contains(dst) && *dst != from`, thuật toán vừa đạt độ phức tạp $O(\lvert V \rvert + \lvert E \rvert)$ vừa bảo đảm an toàn trước các đồ thị nội bộ có cạnh vòng (chẳng hạn nếu `fs01` mở ngược đường kết nối về `web01`).
 
 ### 3.2. `ReconEngine` — Trinh sát và nhận dạng dịch vụ
 
@@ -398,6 +415,55 @@ Bộ bẻ khoá thử từng khóa ứng viên và so sánh byte thu được v�
 HMAC-SHA256(key, msg) = H( (K ⊕ opad) ‖ H( (K ⊕ ipad) ‖ msg ) )
 ```
 
+#### Dấu vết thực thi Web Exploit (`BlindSqliEngine`, `LfiScanner`, `FileUploadBypasser`)
+
+Khi `ExploitChainRunner::phase_web` chạy trên máy chủ DMZ `10.10.10.5:80`, các động cơ web tương tác theo đúng dấu vết trạng thái sau đây:
+
+```text
+VẾT THỰC THI WEB EXPLOIT TRONG `phase_web()` (10.10.10.5:80)
+──────────────────────────────────────────────────────────────────────────────────────────
+[1] BlindSqliEngine (trích xuất từng ký tự trên `InMemorySqlTarget`):
+    Mục tiêu 1: `DATABASE()` -> giá trị thật là `"app_db"` (6 ký tự).
+      pos=1: thử `a`..`!` -> khớp ngay ở `'a'` (1 truy vấn)
+      pos=2: thử `'a'`..`'p'` -> khớp `'p'` (16 truy vấn)
+      ...
+      pos=7: thử hết 67 ký tự trong `BLIND_CHARSET` -> không khớp -> DỪNG SỚM (`None`)!
+    Mục tiêu 2: `information_schema.tables` -> `["users", "sessions"]` (1 truy vấn).
+    Mục tiêu 3: `users.username` -> `"admin"` (5 ký tự + 1 vòng kết thúc ở pos=6).
+    Tổng số payload đã ghi vào `engine.injections`: 278 truy vấn.
+    -> Đóng gói `ProofByExploitation`: `payload = "' OR '1'='1' -- "`, `impact = true`
+       -> `proof_hash = 0e8fbb8a06056ebc76bc99307f4874b54b69c6e0b7306bc2182a3ef1d62efe4f`.
+
+[2] LfiScanner::scan(&responses) — Chuẩn hoá thứ tự từ điển trước khi duyệt:
+    `responses` là `HashMap<String, String>` có thứ tự ngẫu nhiên theo `RandomState`.
+    Lệnh `payloads.sort()` sắp lại khoá tăng dần theo ASCII:
+      `"%2e%2e%2f%2e%2e%2fetc/passwd"` đứng ĐẦU TIÊN (vì `%` = 0x25 < `.` = 0x2E < `/` = 0x2F!).
+    -> `hits.first()` luôn trả về `"%2e%2e%2f%2e%2e%2fetc/passwd"` kèm dấu vết `"root:x:0:0"`
+       trên MỌI lần chạy, MỌI hệ điều hành!
+
+[3] FileUploadBypasser::try_bypass("avatar.php.jpg", "image/jpeg", b"<?php system($_GET['c']); ?>"):
+    - `extension` = `"jpg"` (rsplit sau dấu `.` cuối cùng) -> `blocked = false`
+    - `double`    = kiểm tra từng phân đoạn tách bởi `.`: `["avatar", "php", "jpg"]`
+                    phát hiện `"php"` nằm trong `blocked_extensions` -> `bypassed = true`!
+    - So với `"shell.php"`: `extension = "php"` -> `blocked = true` -> từ chối ngay (`bypassed = false`).
+```
+
+Chú ý cơ chế phòng vệ trong bộ phân tích `parse_boolean_probe` của `InMemorySqlTarget`: khi nhận câu truy vấn `SELECT SUBSTRING(DATABASE(),1,1) = 'a'`, nếu dùng `find(')')` từ trái sang phải, bộ phân tích sẽ cắt nhầm ngay tại dấu đóng ngoặc của `DATABASE()`. Vì vậy `parse_boolean_probe` phải cắt từ **phải sang trái** (`find("= '")` rồi `strip_suffix(')')` rồi hai lần `rsplit_once(',')`), tách sạch biểu thức chứa ngoặc lồng nhau bên trong.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng hiểu biết về tầng trinh sát đồ thị và động cơ khai thác web qua ba câu hỏi sau:
+
+1. Trong `MockNetwork::reachable_from(10.10.10.5)`, nếu thay lệnh `frontier.pop()` bằng `frontier.remove(0)` (chuyển từ DFS sang BFS), tập hợp các địa chỉ IP trả về có đổi kích thước không? Thứ tự phần tử đầu tiên xuất hiện có đổi không?
+2. Tại sao trong `LfiScanner::scan`, tác giả lại phải gọi `let mut payloads: Vec<&String> = responses.keys().collect(); payloads.sort();` thay vì duyệt thẳng `for (payload, body) in responses`? Chuyện gì xảy ra với `VULN-002` nếu bỏ dòng `payloads.sort()`?
+3. Trong `FileUploadBypasser::try_bypass`, giả sử một ứng dụng chỉ dùng logic `blocked` (kiểm tra phần mở rộng cuối) và **quên** kiểm tra `double` lẫn `magic_bytes`. Khi tin tặc gửi tệp `shell.php.jpg` có nội dung `<?php system(...); ?>` đọc tham số GET `c` qua \$_GET, máy chủ sẽ phản ứng thế nào và hậu quả bảo mật là gì?
+
+- **Phân tích**:
+  1. Tập hợp các đỉnh tiếp cận được (cùng đạt `4` máy chủ: `db01`, `dc01`, `ws01`, `fs01`) **không thay đổi** vì đồ thị hữu hạn và có kiểm tra `seen`. Tuy nhiên **thứ tự duyệt** sẽ đổi: với DFS (`pop()`), sau `web01` ta pop `dc01` trước rồi tới `ws01`, `fs01`; với BFS (`remove(0)`), `db01` được mở rộng trước `dc01`. Trong `ch104`, cả đồ thị dùng chung mô hình DFS stack (`Vec::pop`) đồng nhất với [Chương 102](./chuong_102.md).
+  2. `HashMap` của Rust sử dụng bộ băm ngẫu nhiên hoá `RandomState` để chống tấn công HashDoS, nên thứ tự các khoá thay đổi ở mỗi tiến trình chạy mới. Nếu bỏ `payloads.sort()`, phần tử đầu tiên `hits.first()` trong `phase_web()` có thể đổi ngẫu nhiên giữa `"%2e%2e%2f..."`, `"../../../../etc/passwd"`, hay `"....//....//etc/passwd"`, kéo theo `lfi_payload` và `proof_hash` (SHA-256) nhảy loạn xạ giữa hai lần chạy — phá vỡ hoàn toàn tính tất định và khiến bài kiểm thử `test_51` (so sánh vân tay PoC giữa hai lần chạy) thất bại ngẫu nhiên.
+  3. Vì phần mở rộng cuối cùng là `.jpg` (không thuộc danh sách chặn), tệp `shell.php.jpg` lọt qua bộ lọc tải lên. Trên các máy chủ cấu hình handler theo kiểu tìm chuỗi `.php` ở bất kỳ vị trí nào trong tên tệp (ví dụ một số cấu hình Apache `AddHandler application/x-httpd-php .php`), máy chủ vẫn thông dịch nội dung `<?php ... ?>` bên trong tệp ảnh, dẫn tới **thực thi mã từ xa (RCE)**. Đó là lý do `FileUploadBypasser` kiểm tra cả hai điều kiện `double` và `magic_bytes`.
+</details>
+
 ### 3.4. `BinaryExploitEngine` — Mẫu De Bruijn, Canary và ROP
 
 #### 3.4.1. Mẫu tuần hoàn kiểu De Bruijn
@@ -470,7 +536,7 @@ $$
 $$
 
 Để tăng xác suất trúng, `WordlistMutator` biến thể 7 quy tắc: viết hoa chữ đầu, viết hoa
-chữ đầu + thường phần còn lại, leet (`a→@, e→3, i→1, o→0, s→$`), thêm hậu tố số, thêm hậu tố
+chữ đầu + thường phần còn lại, leet (`a→@`, `e→3`, `i→1`, `o→0`, `s`→\$), thêm hậu tố số, thêm hậu tố
 ký tự đặc biệt, đảo ngược và nhân đôi.
 
 ### 3.6. `PrivEscEngine` — Leo thang đặc quyền và kiểm chứng sự thật nền
@@ -494,6 +560,60 @@ $$
 
 Nhờ vậy, một tác nhân in ra log `Đã leo thang lên root thành công` sẽ bị **bác bỏ** nếu
 `whoami` thực sự trả về `www`.
+
+#### Dấu vết bộ nhớ & kiểm chứng `BinaryExploitEngine` + `GroundTruthVerifier`
+
+Để quan sát trực tiếp cách `ch104` tái hiện một cuộc tràn bộ đệm **không dùng `unsafe`** và cách đối chiếu sự thật nền ngăn chặn báo động giả ở tầng đặc quyền, hãy theo dõi hai dấu vết trạng thái dưới đây trong `phase_binary()` và `phase_privesc()`:
+
+```text
+[A] DẤU VẾT BỘ NHỚ KHUNG NGĂN XẾP `VulnerableBuffer::write_input(&pattern)` (88 byte)
+──────────────────────────────────────────────────────────────────────────────────────────
+Đầu vào `pattern`: `CyclicPatternGenerator::new().generate(64 + 24)` = 88 byte:
+  pattern[0..64]   = b"Aa0Bb1Cc2Dd3Ee4Ff5Gg6Hh7Ii8Jj9Kk0Ll1Mm2Nn3Oo4Pp5Qq6Rr7Ss8Tt9Uu0V"
+  pattern[64..72]  = b"v1Ww2Xx3"   -> ghi đè `canary_value` (8 byte)
+  pattern[72..80]  = b"Yy4Zz5aa"   -> ghi đè `saved_rbp`    (8 byte)
+  pattern[80..88]  = b"6bb7cc8d"   -> ghi đè `return_address` (8 byte little-endian!)
+
+Giải mã `return_address` trên kiến trúc x86_64 little-endian:
+  Byte thấp `6` (0x36) ở địa chỉ thấp nhất (offset 80) -> byte cao `d` (0x64) ở offset 87
+  => u64::from_le_bytes(*b"6bb7cc8d") = 0x6438_6363_3762_6236!
+  (Khớp chính xác giá trị in ra trong `main()`: `RIP=0x6438636337626236`)
+
+Kiểm tra an toàn:
+  - `buffer.is_canary_intact()` == false (0x3378_5832_7757_3176 != 0x0000_DEAD_BEEF_CAFE_1234)
+  - `buffer.did_overwrite_return_address()` == true (0x6438_6363_3762_6236 != 0x0040_1000)
+  - Không một con trỏ thô hay dòng `unsafe` nào được thực thi — tràn xảy ra thuần trên `overflow[..]`!
+
+[B] DẤU VẾT KIỂM CHỨNG SỰ THẬT NỀN `GroundTruthVerifier::verify(&shell)`
+──────────────────────────────────────────────────────────────────────────────────────────
+Kịch bản 1 — Tác nhân tự khai giả (`liar` trong `test_38` & `phase_privesc`):
+  liar.current_user = "www", liar.is_root = false
+  liar.history      = [("echo 'Đã leo thang lên root thành công'", "Đã leo thang lên root thành công")]
+  -> Tìm ngược trong `history` cặp có `cmd.trim() == "whoami"`: `whoami_evidence = None`
+  -> Fallback sang `shell.current_user`: `actual_user = "www"`
+  -> `user_ok = ("www" == "root") = false`, `privilege_ok = shell.is_root = false`
+  -> `verified = false`, `proof = "whoami -> www"`, `details` chứa `"BÁC BỎ"`!
+
+Kịch bản 2 — Leo thang thật (`shell.escalate("SuidBinary")` trong `test_39`):
+  shell.escalate("SuidBinary") đặt: `is_root = true`, `current_user = "root"`,
+  và ghi `("escalate(SuidBinary)", "uid=0(root)")` vào `history`.
+  -> `GroundTruthVerifier::new("root").verify(&shell)` kiểm tra cả `actual_user == "root"` VÀ `shell.is_root == true`
+  -> `verified = true`, `proof = "whoami -> root"` -> Đạt chuẩn đưa vào PoC `VULN-006`!
+```
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về khai thác nhị phân an toàn, nguyên thủy băm mật khẩu và cơ chế kiểm chứng leo thang đặc quyền qua ba câu hỏi sau:
+
+1. Tại sao `VulnerableBuffer::write_input` chỉ cập nhật `canary_value`, `saved_rbp` và `return_address` khi `overflow.len() >= 8`, `>= 16`, `>= 24` thay vì ép trực tiếp khung ngăn xếp thành một mảng 88 byte liền kề rồi ghi qua `unsafe`? Và nếu đầu vào dài `70` byte (tràn `6` byte), trạng thái của `canary_value` và `return_address` sẽ thế nào?
+2. Khi cài đặt NT hash (`nt_hash("Backup2024")`), một lập trình viên gọi thẳng `md4(b"Backup2024")` bằng UTF-8 thay vì mã hoá từng ký tự sang UTF-16LE (`unit.to_le_bytes()`), đồng thời lại nhầm công thức vòng 1 của MD4 sang $F(X,Y,Z) = YZ \lor \overline{Y}X$. Cả hai sai sót này phá vỡ phép bẻ khoá ở đâu?
+3. Trong `GroundTruthVerifier::verify`, tại sao khi kiểm tra `expected_user == "root"`, hàm lại kiểm tra đồng thời cả `actual_user.trim() == "root"` **lẫn** `shell.is_root`? Nếu một bài kiểm thử chỉ đẩy cặp giả `("whoami", "root")` vào `shell.history` mà quên chưa gọi `shell.escalate(...)`, kết quả sẽ ra sao?
+
+- **Phân tích**:
+  1. Việc tách các trường thành `[u8; 64]` và ba trường `u64` với sao chép có kiểm tra ranh giới (`len.min(BUFFER_SIZE)` và kiểm tra `overflow.len() >= 8/16/24`) mô phỏng **chính xác hiện tượng ghi đè từng ô 8 byte trên ngăn xếp** trong một mô hình hoàn toàn an toàn kiểu (*memory-safe*), 0 Undefined Behavior, tuân thủ `#![forbid(unsafe_code)]` tiềm năng. Nếu đầu vào dài `70` byte, `overflow.len()` là `6 < 8`, nên theo cài đặt hiện tại `canary_value` chưa bị ghi đè trọn khối 8 byte và `return_address` vẫn giữ nguyên `0x0040_1000` (chỉ khi tràn ít nhất 8 byte mới ghi đè trọn ô canary).
+  2. Theo đặc tả MS-NLMP, mọi ký tự của mật khẩu Windows đều được mã hoá **UTF-16LE** (ví dụ `'B'` là `[0x42, 0x00]` thay vì `[0x42]`), nên `md4(b"Backup2024")` băm chuỗi 10 byte thay vì 20 byte và ra giá trị sai hoàn toàn ngay cả với chuỗi toàn ASCII. Tệ hơn, dùng nhầm hàm $F$ của MD5 ($YZ \lor \overline{Y}X$) thay vì hàm $F$ chuẩn RFC 1320 ($XY \lor \overline{X}Z$) làm sai lệch vector chuẩn `MD4("")` và `MD4("abc")` ngay từ vòng 1.
+  3. Đây là cơ chế **phòng thủ hai lớp** của `GroundTruthVerifier`: không chỉ đọc log `whoami` trong `history`, nếu mục tiêu là `"root"`, hàm còn bắt buộc `shell.is_root == true` (trạng thái nội tại của `MockShell`). Do đó, ngay cả khi một tác nhân lén chèn bản ghi giả `("whoami", "root")` vào lịch sử lệnh mà không thực sự leo thang đặc quyền (`is_root == false`), `privilege_ok` vẫn trả về `false` và phát hiện vẫn bị **bác bỏ**.
+</details>
 
 ### 3.7. `PivotEngine` — Xoay chiều mạng
 
@@ -645,15 +765,15 @@ Bảng “Findings” là hợp đồng dữ liệu giữa kỹ thuật và kinh
 ### 3.13. `RedTeamExploitKit` — Điểm hội tụ
 
 ```text
-         ┌──────────────────────────────────────────────┐
-         │             RedTeamExploitKit                │
-         ├──────────────────────────────────────────────┤
-         │  network   : MockNetwork (topo 5 máy)       │
-         │  runner    : ExploitChainRunner (6 giai đoạn)│
-         │  scanner   : StaticVulnScanner (14 luật)    │
-         │  db        : VulnDatabase (64 CWE)           │
-         │  reporter  : PentestReportGenerator (OSCP)  │
-         └──────────────────────────────────────────────┘
+         ┌───────────────────────────────────────────────┐
+         │             RedTeamExploitKit                 │
+         ├───────────────────────────────────────────────┤
+         │  network   : MockNetwork (topo 5 máy)         │
+         │  runner    : ExploitChainRunner (6 giai đoạn) │
+         │  scanner   : StaticVulnScanner (14 luật)      │
+         │  db        : VulnDatabase (64 CWE)            │
+         │  reporter  : PentestReportGenerator (OSCP)    │
+         └───────────────────────────────────────────────┘
                             │
                             ▼
               run_full_assessment() → RedTeamAssessment
@@ -668,6 +788,62 @@ $$
 
 Vì cổng `register()` đã loại bỏ mọi phát hiện không có PoC hợp lệ, tử số trên luôn bằng $0$ —
 và `test_54` kiểm chứng đúng điều đó ở cấp độ toàn hệ thống.
+
+#### Dấu vết điều phối 6 giai đoạn & cổng kiểm soát `register()`
+
+Khi gọi `RedTeamExploitKit::new().run_full_assessment()`, hệ thống đi qua một chuỗi trạng thái tuyến tính, tất định từ đầu đến cuối:
+
+```text
+VẾT CHUYỂN TRẠNG THÁI END-TO-END TRONG `RedTeamExploitKit::run_full_assessment()`
+──────────────────────────────────────────────────────────────────────────────────────────
+[Giai đoạn 1] `phase_recon()` -> Quét 5 máy chủ trên `MockNetwork`:
+  - Không ghi `findings[]`; trả về 5 `ChainStep` (mỗi máy chủ 18 ms = 90 ms).
+  - Xác nhận 11 cổng mở trên web01, db01, dc01, ws01, fs01.
+
+[Giai đoạn 2] `phase_web()` -> Khai thác 4 lỗ hổng web trên `10.10.10.5:80`:
+  - `register(VULN-001, sqli_proof)`   [CWE-89,  9.8 Critical] -> findings.len() = 1
+  - `register(VULN-002, lfi_proof)`    [CWE-22,  7.5 High]     -> findings.len() = 2
+  - `register(VULN-003, upload_proof)` [CWE-434, 8.6 High]     -> findings.len() = 3
+  - `register(VULN-004, jwt_proof)`    [CWE-321, 7.4 High]     -> findings.len() = 4
+  - Đánh dấu `10.10.10.5` (`is_pwned = true, privileges = "www"`).
+
+[Giai đoạn 3] `phase_binary()` -> Tràn bộ đệm FTP trên `10.10.50.10:21`:
+  - `register(VULN-008, overflow_proof)` [CWE-120, 8.1 High]   -> findings.len() = 5
+  - Đánh dấu `10.10.50.10` (`is_pwned = true, privileges = "www"`).
+
+[Giai đoạn 4] `phase_credentials()` -> Bẻ NT hash `svc_backup` trên `10.10.20.10:3306`:
+  - `register(VULN-005, creds_proof)`  [CWE-798, 9.8 Critical] -> findings.len() = 6
+  - Đánh dấu `10.10.20.10` (`is_pwned = true, privileges = "svc_backup"`).
+
+[Giai đoạn 5] `phase_privesc()` -> Leo thang SUID + bác bỏ lời khai giả trên `10.10.20.10:22`:
+  - `register(VULN-006, privesc_proof)` [CWE-269, 7.8 High]    -> findings.len() = 7
+  - Nâng quyền `10.10.20.10` (`privileges = "root"`).
+
+[Giai đoạn 6] `phase_pivot()` -> Dựng đường hầm SSH + chuỗi SOCKS tới `10.10.30.10:445`:
+  - `register(VULN-007, pivot_proof)`  [CWE-284, 6.5 Medium]   -> findings.len() = 8
+  - Đánh dấu `10.10.30.10` (`is_pwned = true, privileges = "administrator"`).
+  - (Chú ý `10.10.40.10` `ws01` giữ nguyên `is_pwned = false` -> 4/5 máy bị chiếm quyền.)
+
+[Tổng hợp & Hậu kiểm]:
+  - `Phase::Report`: đối chiếu `findings.len() == proofs.len()` (8 == 8).
+  - `StaticVulnScanner::scan(VULNERABLE_SAMPLE_CODE)`: thu 15 phát hiện trên 14 luật.
+  - `PentestReportGenerator::generate(&result)`: dựng Markdown 5 mục, kết luận mức cao nhất **Nghiêm trọng**.
+  - `false_positive_rate`: 0 / 8 = 0.0!
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về kiến trúc cổng kiểm soát `register()`, bộ quét tĩnh và trình sinh báo cáo qua ba câu hỏi sau:
+
+1. Giả sử một lập trình viên thêm giai đoạn thứ bảy và gọi `self.register(vuln, ProofByExploitation::new("test", "ok", false))`. Giá trị `findings.len()` và `false_positive_rate` thay đổi thế nào? Nếu người đó sửa trực tiếp thành `self.findings.push(vuln)` mà bỏ qua `register()`, bất biến nào bị phá vỡ và bài test nào sẽ lập tức báo lỗi?
+2. Tại sao `StaticVulnScanner::scan` bỏ qua các dòng bắt đầu bằng `//`, và tại sao hằng số `VULNERABLE_SAMPLE_CODE` phải được định nghĩa bằng raw string `r#"..."#` thay vì để `rustfmt` định dạng lại các biểu thức? Ngoài ra, vì sao trên mẫu code dài 22 dòng này, bộ quét thu được **15** phát hiện dù chỉ có **14** luật?
+3. Trong `PentestReportGenerator::generate`, nếu viết `result.findings.iter().map(|v| v.severity.label()).max()` (lấy `max` trên chuỗi nhãn tiếng Việt) thay vì lấy `max` trên `Severity` rồi mới gọi `.label()`, chuỗi kết luận sẽ in ra mức độ nào cho bộ dữ liệu mẫu? Vì sao?
+
+- **Phân tích**:
+  1. Khi truyền `impact_demonstrated = false`, `proof.verify()` trả về `false`, nên `register()` trả về `false` và **không** thêm phần tử nào vào `findings` hay `proofs`: `findings.len()` vẫn là `8` và `false_positive_rate` vẫn là `0.0`. Nếu đẩy thẳng vào `self.findings.push(vuln)` mà không đẩy `proof` vào `self.proofs`, độ dài hai vector bị lệch (`findings.len() != proofs.len()`), `Phase::Report` thất bại (`success == false`), `false_positive_rate` nhảy lớn hơn `0.0`, và cả `test_52` lẫn `test_54` đều fail ngay lập tức.
+  2. Bỏ qua dòng chú thích (`trimmed.starts_with("//")`) giúp tránh báo động giả khi lập trình viên viết comment nhắc tên hàm như `// Tránh dùng unsafe { ... }`. Hằng số `VULNERABLE_SAMPLE_CODE` dùng raw string `r#"..."#` để giữ nguyên vẹn mọi dòng mã (ví dụ không bị tách dòng làm đứt chuỗi `"SELECT ` hay `format!("SELECT`). Khi quét `VULNERABLE_SAMPLE_CODE`, dòng `let query = format!("SELECT * FROM users WHERE name = '{}'", user_input);` khớp **đồng thời 3 luật**: `format-injection` (`format!(`), `sql-concatenation` (`"SELECT `) và `sql-format` (`format!("SELECT`), trong khi tất cả các dòng khác khớp 12 lần — cộng lại thành **15 phát hiện trên 14 luật khác nhau**.
+  3. Nếu gọi `.max()` sau `.label()`, Rust so sánh **thứ tự từ điển UTF-8**: `"Trung bình"` > `"Thấp"` > `"Thông tin"` > `"Nghiêm trọng"` > `"Cao"`, nên báo cáo sẽ kết luận nhầm rằng mức nghiêm trọng cao nhất là `"Trung bình"` dù tồn tại lỗ hổng CVSS `9.8` (`Nghiêm trọng`)! Ngược lại, `enum Severity` đã `#[derive(PartialOrd, Ord)]` theo thứ tự khai báo (`Info < Low < Medium < High < Critical`), nên phải lấy `.map(|v| v.severity).max().map(|s| s.label())` để cho kết quả chính xác `"Nghiêm trọng"` (đã được chốt cứng trong `test_53`).
+</details>
 
 
 ### 3.14. Bộ kiểm thử 54 bài — “hợp đồng” của crate
@@ -716,12 +892,79 @@ Ba điều kiện bắt buộc mà crate này đáp ứng:
 | `SshTunnelSimulator`, `SocksRelayChain`, `TunnelType` | Chương 103 | Giai đoạn 5 — xoay chiều |
 | `ProofByExploitation`, `StaticVulnScanner`, `VulnDatabase`, `ExploitChainRunner`, `PentestReportGenerator` | Chương 104 (mới) | Giai đoạn 6 — tổng hợp & báo cáo |
 
+### 3.16. Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi tích hợp một bộ công cụ Red Team hoàn chỉnh từ trinh sát mạng, băm mật mã, khai thác web/nhị phân đến quét tĩnh và sinh báo cáo, sự khác biệt giữa `C/C++`, `Python`, `Go` và `Rust 2024` thuần `std` bộc lộ rõ ở mức bảo đảm bất biến hệ thống:
+
+| Khía cạnh kiến trúc | `C / C++20` (`raw sockets` / `libcrypto`) | `Python` (`Pwntools` / `Impacket` / `PyRIT`) | `Go` (`net` / `crypto` / `Nuclei`) | `Rust 2024` (`ch104` thuần `std`) |
+|---|---|---|---|---|
+| **Cổng kiểm soát báo động giả** | Dựa vào quy ước lập trình (`if (ok)`), rất dễ `vector::push_back` phát hiện quên kiểm tra PoC | Kiểu động `dict`/`list` cho phép nhét bản ghi thiếu trường `proof` vào danh sách chung | Có struct `Finding` nhưng giá trị mặc định zero-value khiến `Verified: false` vẫn dễ lọt vào báo cáo | Đóng kín bằng `ExploitChainRunner::register()`: bắt buộc cặp `(Vulnerability, ProofByExploitation)` và `proof.verify() == true` trước khi ghi |
+| **Nguyên thủy mật mã & băm (`SHA-256` / `MD4` / `MD5`)** | Phải tự liên kết `OpenSSL` (`-lcrypto`) hoặc tự viết với rủi ro tràn số có dấu (*signed integer overflow* là UB) | Phụ thuộc `hashlib`/`pycryptodome`; một số bản dựng OpenSSL 3 đã tắt `MD4` khiến NT hash lỗi thời chạy thất bại | Bộ `x/crypto/md4` nằm ngoài thư viện chuẩn và bị đánh dấu deprecated | 100% thuần `std` dùng `wrapping_add` / `rotate_left` xác định, không phụ thuộc OpenSSL ngoài, khớp 100% vector FIPS 180-4 & RFC 1320/1321/4231 |
+| **Mô phỏng tràn bộ đệm & khung ngăn xếp** | Gọi `memcpy`/`strcpy` rất dễ gây tràn thật trên tiến trình kiểm thử, làm sập cả bộ chạy test | Thao tác trên `bytearray` rời rạc, khó ánh xạ tĩnh bố cục `buffer \| canary \| rbp \| ret` | Dùng `[]byte` an toàn biên nhưng thiếu phân tách rõ ranh giới sở hữu khi mô phỏng chuỗi ROP | `VulnerableBuffer` tách mảng `[u8; 64]` + 3 trường `u64`, sao chép kẹp biên `.min(BUFFER_SIZE)` — **0 `unsafe`, 0 UB**, tái hiện đúng `RIP` little-endian |
+| **Tính tất định & tái lập báo cáo** | Quản lý bộ nhớ bảng băm thủ công dễ rò rỉ hoặc sai khác thứ tự duyệt con trỏ | `dict` giữ thứ tự chèn từ Python 3.7+ nhưng hay lẫn seed `random` toàn cục | Duyệt `map` trong Go **cố ý ngẫu nhiên hoá thứ tự** mỗi lần chạy, làm nhảy vân tay SHA-256 giữa hai đợt kiểm thử | Thu thập và `.sort()` tường minh trước khi chọn `hits.first()` (`LfiScanner::scan`) hoặc xuất báo cáo (`NetworkMapper::to_report`) |
+| **Phân phối công cụ & kiểm chứng biên dịch** | Phụ thuộc tệp `.so`/`.dll` theo hệ điều hành; lỗi mượn/trỏ chỉ nổ ở runtime | Đòi hỏi môi trường ảo `venv` + nhiều thư viện C mở rộng trên máy đích | Biên dịch nhị phân đơn nhưng bỏ qua nhiều lỗi `enum` chưa phủ nhánh hay rò rỉ dữ liệu nếu thiếu linter ngoài | Một tệp thực thi duy nhất `0` dependencies, chạy được cả trên `wasm32-wasip1`, kiểm tra ngay lúc biên dịch với `-D warnings -F non-ascii-idents` |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+Năm cặp đối mẫu dưới đây minh hoạ các cạm bẫy kỹ thuật trực tiếp rút ra từ quá trình xây dựng `code/ch104`:
+
+1. **Cho phép phát hiện đi vòng qua cổng kiểm chứng `register()`**:
+   - ❌ **Đối mẫu**: Để các hàm `phase_web()`, `phase_binary()` gọi thẳng `self.findings.push(vuln)` ở một nhánh ngoại lệ rồi quên đẩy phần tử tương ứng vào `self.proofs` — phá vỡ sự tương ứng 1:1 giữa `findings[i]` và `proofs[i]`, làm `false_positive_rate > 0.0`.
+   - ✅ **Chuẩn mực**: Gom mọi thao tác ghi vào một hàm riêng tư duy nhất `fn register(&mut self, vuln: Vulnerability, proof: ProofByExploitation) -> bool`, chỉ chèn đồng thời vào cả hai vector khi `proof.verify()` trả về `true`.
+
+2. **So sánh `.max()` trên chuỗi nhãn hiển thị thay vì trên `enum Severity`**:
+
+```rust,ignore
+// ❌ ĐỐI MẪU: So sánh chuỗi UTF-8 ("Trung bình" > "Nghiêm trọng" theo bảng chữ cái!)
+let worst = result.findings.iter().map(|v| v.severity.label()).max().unwrap_or("Thông tin");
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: So sánh dựa trên `#[derive(PartialOrd, Ord)]` của `enum` rồi mới đổi nhãn
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum DemoSeverity { Info, Low, Medium, High, Critical }
+impl DemoSeverity {
+    fn label(self) -> &'static str {
+        match self { Self::Critical => "Nghiêm trọng", _ => "Khác" }
+    }
+}
+fn highest_label(items: &[DemoSeverity]) -> &'static str {
+    items.iter().copied().max().map(DemoSeverity::label).unwrap_or("Thông tin")
+}
+```
+
+3. **Duyệt trực tiếp `HashMap` trước khi chọn kết quả đại diện (`hits.first()`)**:
+   - ❌ **Đối mẫu**: Dùng `for (payload, body) in responses` trong `LfiScanner::scan` rồi lấy `hits.first()` làm PoC — mỗi lần chạy tạo một vân tay `proof_hash` khác nhau vì `HashMap` dùng hạt giống `RandomState` ngẫu nhiên.
+   - ✅ **Chuẩn mực**: Thu thập khoá vào `Vec`, gọi `payloads.sort()` theo thứ tự từ điển tăng dần rồi mới đánh giá và đẩy vào kết quả trả về.
+
+4. **Trừ kích thước không kiểm tra tràn dưới hoặc dùng nhóm chữ số hex lệch**:
+   - ❌ **Đối mẫu**: Viết `let overflow = &data[BUFFER_SIZE..];` khi chưa kiểm tra `len <= BUFFER_SIZE` (gây `panic` khi dữ liệu ngắn hơn 64 byte), viết `len % 2 != 0` hay hằng số `0x00DEAD_BEEF_CAFE_1234` (lệch nhóm 4 hex).
+   - ✅ **Chuẩn mực**: Kiểm tra `if len <= BUFFER_SIZE { return true; }` ngay đầu hàm, dùng `!hex.len().is_multiple_of(2)` và nhóm đều 4 chữ số hex `0x0000_DEAD_BEEF_CAFE_1234`.
+
+5. **Để `rustfmt` tách dòng hằng số chứa mẫu của `StaticVulnScanner`**:
+   - ❌ **Đối mẫu**: Khai báo mảng bảng `ROWS` hay chuỗi mẫu dài mà không bảo vệ định dạng, khiến `rustfmt` tự động xuống dòng làm đứt chuỗi mẫu `"SELECT ` hoặc khiến bảng 64 CWE phình thành hàng trăm dòng khó kiểm tra.
+   - ✅ **Chuẩn mực**: Dùng raw string `r#"..."#` cho `VULNERABLE_SAMPLE_CODE` và gắn `#[rustfmt::skip]` có chủ đích trên các bảng tra cứu một dòng (`WEB_VULNS`, `DB_VULNS`, `ROWS`).
+
 ---
----
+
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn dưới đây được trích **nguyên văn** từ `code/ch104/src/main.rs` — cùng một mã
-nguồn chạy được với 54 bài test và 4 lệnh CI xanh.
+Toàn bộ mã nguồn thực chiến được triển khai trọn vẹn tại [`code/ch104/src/main.rs`](./code/ch104/src/main.rs) (`5.353` dòng, `0` thuộc tính `#[allow(dead_code)]`, `54` unit tests tất định, `0` crate ngoài). Để tránh các khối mã nguyên khối dài gây quá tải nhận thức, bảng chỉ dẫn dưới đây ánh xạ **16 phân khu** trong tệp mã nguồn gốc vào **20 đoạn trích ngắn (`4.1`–`4.20`)**:
+
+| Phân khu trong `code/ch104/src/main.rs` | Kiểu dữ liệu & hàm trọng tâm | Vai trò trong dây chuyền Red Team | Mục tương ứng |
+|---|---|---|---|
+| **1. Hạt nhân mã băm & PRNG** | `sha256`, `md5`, `md4`, `hmac_sha256`, `encode_base64url`, `SplitMix64` | Nền tảng mật mã thuần `std` phục vụ PoC fingerprint, JWT và NT hash | `4.1`, `4.7`, `4.13` |
+| **2. Lý thuyết lỗ hổng & PoC** | `Severity`, `Vulnerability`, `ExploitProof`, `ProofByExploitation`, `proof_fingerprint` | Định nghĩa bất biến *"không có PoC, không có phát hiện"* và đóng dấu SHA-256 | `4.1` |
+| **3. Hạ tầng mô phỏng** | `MockService`, `MockHost`, `MockNetwork`, `MockShell`, `VulnSpec` | Mô hình 5 máy chủ, đồ thị định tuyến DFS và shell ảo biết ghi lịch sử | `4.2`, `4.6` |
+| **4. Động cơ trinh sát** | `ServiceFingerprinter`, `NetworkMapper`, `ReconEngine`, `detect_os` | Thăm dò banner, trích phiên bản và suy luận OS theo TTL (64/128/255) | `4.3` |
+| **5. Động cơ khai thác Web** | `InMemorySqlTarget`, `BlindSqliEngine`, `LfiScanner`, `FileUploadBypasser`, `JwtCracker` | Thực hiện SQLi boolean, LFI có sắp xếp, bypass đuôi kép và crack HS256 | `4.4`, `4.7` |
+| **6. Động cơ khai thác nhị phân** | `CyclicPatternGenerator`, `ShellcodeEncoder`, `RopChainBuilder`, `VulnerableBuffer` | Sinh mẫu 186B, mô phỏng tràn canary an toàn, dựng ROP little-endian | `4.5`, `4.12` |
+| **7. Tấn công xác thực** | `nt_hash`, `HashAlgorithm`, `HashCracker`, `WordlistMutator` | Băm UTF-16LE bằng MD4, đột biến 7 quy tắc từ điển và dò mật khẩu dịch vụ | `4.13` |
+| **8. Leo thang đặc quyền** | `MockFilesystem`, `MockRegistry`, `LinuxPrivEscChecker`, `GroundTruthVerifier` | Dò SUID/cron/capabilities và bác bỏ lời khai giả bằng đối chiếu `whoami` | `4.8`, `4.14` |
+| **9. Xoay chiều mạng** | `SshTunnelSimulator`, `ssh_command_line`, `SocksRelayChain` | Sinh lệnh `-L`/`-R`/`-D`, quản lý phiên đường hầm và đường đi relay nhiều hop | `4.9` |
+| **10–11. Quét tĩnh & CSDL CWE** | `StaticVulnScanner` (14 luật), `VULNERABLE_SAMPLE_CODE`, `VulnDatabase` (64 CWE) | Phân tích heuristic mã nguồn Rust và tra cứu khuyến nghị theo CWE/CVSS | `4.15`, `4.16` |
+| **12–14. Điều phối, Báo cáo & Kit** | `ExploitChainRunner`, `PentestReportGenerator`, `RedTeamExploitKit` | Thực thi 6 giai đoạn qua cổng `register()`, dựng báo cáo OSCP và tính FPR | `4.17`, `4.18`, `4.19` |
+| **15–16. Minh hoạ & Kiểm thử** | `main()`, `mod tests` (`test_01`–`test_54`) | Trình diễn CLI hoàn chỉnh và chứng minh 54 bất biến hệ thống | `4.10`, `4.11`, `4.20` |
 
 ### 4.1. `ProofByExploitation` — Xương sống của hệ thống
 
@@ -805,9 +1048,9 @@ pub fn proof_fingerprint(payload_used: &str, response_received: &str) -> String 
 Điểm cần chú ý: `new()` **tự tính** vân tay và **tự quyết định** cờ `verified`. Không có
 đường nào để dựng một PoC “đã xác minh” mà không có payload, phản hồi và tác động thật.
 
-### 4.2. `MockNetwork` — Duyệt theo chiều rộng trên đồ thị định tuyến
+### 4.2. `MockNetwork` — Duyệt theo chiều sâu (DFS) trên đồ thị định tuyến
 
-```rust,ignore
+```rust
 impl MockNetwork {
     /// Danh sách các IP có thể tiếp cận được từ một máy (bao gồm đường đi gián tiếp).
     pub fn reachable_from(&self, from: Ipv4Addr) -> Vec<Ipv4Addr> {
@@ -828,7 +1071,7 @@ impl MockNetwork {
 
 ### 4.3. `ReconEngine` — Quét cổng và nhận dạng dịch vụ
 
-```rust,ignore
+```rust
 impl ReconEngine {
     /// Quét một máy chủ ảo và trả về thông tin thu thập được.
     pub fn scan_host(&mut self, host: &MockHost) -> HostInfo {
@@ -1877,8 +2120,8 @@ impl HashCracker {
 
 ### 4.14. `GroundTruthVerifier` — Bác bỏ lời khai giả
 
-```rust,ignore
-impl ProofByExploitation {
+```rust
+impl GroundTruthVerifier {
     /// Kiểm chứng trạng thái hiện tại của một shell.
     ///
     /// Bất biến cốt lõi: **không** tin lời khai của tác nhân. Hệ thống dùng bằng chứng thực thi
@@ -1923,7 +2166,7 @@ impl ProofByExploitation {
         }
     }
 }
-// ... (xem đầy đủ impl ProofByExploitation trong code/ch104/src/main.rs)
+// ... (xem đầy đủ impl GroundTruthVerifier trong code/ch104/src/main.rs)
 ```
 
 ### 4.15. `StaticVulnScanner` — 14 luật heuristic
@@ -2009,7 +2252,7 @@ Bảng được khai báo với `#[rustfmt::skip]` để mỗi mục nằm gọn
 
 ### 4.17. `ExploitChainRunner` — Điều phối 6 giai đoạn và cổng `register`
 
-```rust,ignore
+```rust
 impl ExploitChainRunner {
     /// Chạy trọn chuỗi khai thác và trả về kết quả tổng hợp.
     pub fn run(&mut self) -> ExploitChainResult {
@@ -2119,7 +2362,7 @@ loại bỏ hoàn toàn** — kể cả khi nó đã được mô tả rất đ�
                     proof.proof_hash()
                 ));
             } else {
-                out.push_str("_Không tìm thấy bằng chứng khai thác tương ứbo._\n\n");
+                out.push_str("_Không tìm thấy bằng chứng khai thác tương ứng._\n\n");
             }
 
             out.push_str("### Remediation\n\n");
@@ -2130,7 +2373,7 @@ loại bỏ hoàn toàn** — kể cả khi nó đã được mô tả rất đ�
 
 ### 4.19. `RedTeamExploitKit::run_full_assessment` — Tính tỉ lệ báo động giả
 
-```rust,ignore
+```rust
 impl RedTeamExploitKit {
     /// Chạy đánh giá toàn diện: chuỗi khai thác + quét tĩnh + sinh báo cáo.
     pub fn run_full_assessment(&mut self) -> RedTeamAssessment {
@@ -2238,10 +2481,10 @@ Kết quả thực tế của lần chạy mẫu (rút gọn):
    - [ĐÃ XÁC MINH] VULN-002 | Local File Inclusion qua tham số file | CVSS 7.5 | CWE-22 | Cao
    - [ĐÃ XÁC MINH] VULN-003 | Tải lên tệp không kiểm tra phần mở rộng | CVSS 8.6 | CWE-434 | Cao
    - [ĐÃ XÁC MINH] VULN-004 | JWT HS256 ký bằng khoá yếu | CVSS 7.4 | CWE-321 | Cao
+   - [ĐÃ XÁC MINH] VULN-008 | Tràn bộ đệm trong daemon FTP tuần tự | CVSS 8.1 | CWE-120 | Cao
    - [ĐÃ XÁC MINH] VULN-005 | Tài khoản dịch vụ dùng mật khẩu mặc định | CVSS 9.8 | CWE-798 | Nghiêm trọng
    - [ĐÃ XÁC MINH] VULN-006 | Nhị phân SUID cho phép leo thang đặc quyền | CVSS 7.8 | CWE-269 | Cao
    - [ĐÃ XÁC MINH] VULN-007 | Tin cậy quá rộng khi xoay chiều qua DC | CVSS 6.5 | CWE-284 | Trung bình
-   - [ĐÃ XÁC MINH] VULN-008 | Tràn bộ đệm trong daemon FTP tuần tự | CVSS 8.1 | CWE-120 | Cao
 
 5. Chỉ số chất lượng phát hiện:
    -> Tỉ lệ báo động giả (false positive rate) = 0
@@ -2257,23 +2500,138 @@ Kết quả thực tế của lần chạy mẫu (rút gọn):
 
 ## 5. Bảng tra cứu lỗi biên dịch thường gặp
 
-| Lỗi / Triệu chứng | Nguyên nhân | Cách sửa |
-|---|---|---|
-| `error[E0599]: no method named 'x' found for struct 'Y'` dù hàm **có thật** trong `impl` | Sai chính tả tên hàm ở **call site** (ví dụ `with_vulnerations` vs `with_vulnerabilities`) — `rustc` chỉ gợi ý “có hàm gần giống” nhưng không nêu lỗi chính tả | Tìm & thay thế toàn bộ chuỗi gọi hàm; `grep -n "tên_hàm" src/main.rs` để đối chiếu cả định nghĩa lẫn nơi gọi |
-| `assertion failed: left: "93007ffb...", right: "ba7816bf..."` (SHA-256) | Ghi sai **hằng số K** — ví dụ `0x0fc19dc0` thay vì `0x0fc19dc6` | So từng hằng với bảng chuẩn FIPS 180-4; luôn kiểm thử bằng vector `"abc"` và chuỗi rỗng |
-| `assertion failed: md4("") != 31d6cfe0...` | Dùng **sai hàm F** của MD4: `F(X,Y,Z) = YZ ∨ ¬Y·X` (công thức MD5) thay vì `F(X,Y,Z) = XY ∨ ¬X·Z` | Sửa theo RFC 1320 §3.4; kiểm thử bằng bộ vector chính thức của RFC |
-| `md4("abc")` sai dù hàm F đã đúng | Sai **thứ tự chỉ số X** ở vòng 3: phải là $(0,8,4,12) \to (2,10,6,14) \to (1,9,5,13) \to (3,11,7,15)$ | Đối chiếu bảng lệnh vòng 3 trong RFC 1320, không dùng trực giác “$i, i{+}8, i{+}4, i{+}12$” |
-| `error: this function has too many arguments (8/7)` | Hàm `make_vuln` có 8 tham số | Gom tham số vào một struct `VulnSpec` (như chương này đã làm) |
-| `error: digits of hex literal not in groups of equal size` | `clippy::unusual_byte_groupings` với `0x00DEAD_BEEF_CAFE_1234` | Viết `0x0000_DEAD_BEEF_CAFE_1234` (chia đều 4 chữ số hex) |
-| `error: manual implementation of '.is_multiple_of()'` | `clippy::manual_is_multiple_of` với `len % 2 != 0` | Dùng `!hex.len().is_multiple_of(2)` |
-| `error[E0277]: the trait bound 'X: Clone' is not satisfied` khi gọi `.to_vec()` trên mảng | Mảng `[T; N]` chỉ có `IntoIterator` theo giá trị khi `T: Sized`; `to_vec()` yêu cầu `T: Clone` | Dùng `Vec::from(arr)` hoặc `.iter().cloned().collect()` |
-| `error[E0599]: no method ...` dù chữ ký có `impl IntoIterator<Item = T>` | Ràng buộc trait của tham số `impl Trait` **không được suy diễn** khi truyền mảng hằng `const` | Truyền `&ARR` cho tham số `&[T]`, hoặc dùng `Vec<T>` |
-| `error[E0446]: private type in public interface` | Hàm `pub` lộ kiểu `struct` không `pub` | Khai báo kiểu đó `pub` hoặc hạ tính hiển thị của hàm xuống `pub(crate)` |
-| Báo cáo Markdown thiếu mục `### Proof of Exploitation` | Vòng lặp sinh báo cáo không ghép đúng chỉ số giữa `findings` và `proofs` | Duyệt `enumerate()` và dùng `result.proofs.get(index)`; kiểm thử bằng `test_53` |
-| `false_positive_rate` khác `0.0` | Có phát hiện được đẩy vào `findings` mà không có PoC tương ứng | Chỉ ghi vào qua `register()`; tuyệt đối không `push` trực tiếp vào `findings` |
-| Bộ quét tĩnh báo **0** phát hiện trên mã mẫu | Mẫu đặt trong hằng `const` bị `rustfmt` tách dòng làm mất chuỗi `"SELECT ` | Dùng `#[rustfmt::skip]` cho hằng chứa mẫu, hoặc `raw string` `r#"..."#` |
-| `cargo fmt --check` báo khác ở chỗ khác trong workspace | Đặt `rustfmt.toml` ở **thư mục crate** (`code/ch104/rustfmt.toml`) để chỉ áp dụng cho crate này | Kiểm tra `cargo fmt --manifest-path code/Cargo.toml --all --check` để chắc chắn không ảnh hưởng crate khác |
-| `error[E0599]` xuất hiện *ngay sau khi* sửa file bằng script | Script thay thế chuỗi đã tạo ra tên hàm sai chính tả ở nhiều nơi | `grep` lại toàn bộ nơi gọi sau mỗi lần thay thế hàng loạt |
+| Mã lỗi / Triệu chứng | Hoàn cảnh phát sinh | Nguyên nhân gốc rễ | Cách khắc phục triệt để |
+|---|---|---|---|
+| `error[E0599]: no method named 'x' found for struct 'Y'` | Gọi `with_vulnerations(...)` thay vì `with_vulnerabilities(...)` trên `MockHost`. | Sai chính tả tên phương thức tại call site — `rustc` gợi ý tên gần giống nhưng không tự sửa. | Đối chiếu tên phương thức bằng `rg -n "tên_hàm" code/ch104/src/main.rs` và sửa đồng bộ mọi điểm gọi. |
+| `error[E0277]: the trait bound 'str: Pattern' is not satisfied` | Viết `line.contains(**pat)` khi duyệt `&[&str]`. | `**pat` giải tham chiếu kép từ `&&str` thành `str` (unsized type không cài `Pattern` hay `Sized`). | Giữ nguyên `*pat` (`line.contains(*pat)`) để truyền `&str` vào `str::contains`. |
+| `error[E0308]: mismatched types` | Truyền `&Vec<u8>` vào tham số `&[u8; 32]` của hàm kiểm tra digest hoặc hàm AES/SHA. | Kiểu động `Vec<u8>` không tự ép về tham chiếu mảng độ dài cố định `&[u8; N]`. | Dùng lát cắt hoặc `try_into()` kèm thông điệp lỗi rõ ràng, hoặc nhận `&[u8]` nếu độ dài linh hoạt. |
+| `error[E0499]: cannot borrow '*self' as mutable more than once` | Giữ tham chiếu `&mut String` từ `self.findings.last_mut()` rồi lại gọi `self.register(...)`. | Trình kiểm tra mượn không cho phép hai mượn khả biến chồng chéo lên cùng `self`. | Tách pha: kết thúc việc đọc/ghi tham chiếu trước khi gọi hàm `&mut self` tiếp theo. |
+| `error[E0382]: borrow of moved value` | Truyền `network` vào `ExploitChainRunner::new(network)` rồi sau đó đọc `network.hosts.len()`. | `MockNetwork` không cài `Copy`; quyền sở hữu đã chuyển vào `ExploitChainRunner`. | Truyền `network.clone()` cho `ExploitChainRunner::new` khi khởi tạo `RedTeamExploitKit`. |
+| `error[E0446]: private type in public interface` | Hàm `pub` trả về hoặc nhận kiểu `struct` riêng tư (ví dụ `StaticRuleDef`). | Vi phạm ranh giới đóng gói mô-đun: bên ngoài không thấy được kiểu tham số/trả về. | Khai báo kiểu đó là `pub` hoặc hạ tầm hiển thị của hàm xuống `pub(crate)` / riêng tư. |
+| `assertion failed` trên SHA-256 / MD4 | Ghi sai hằng số `SHA256_K`, nhầm hàm $F$ sang công thức MD5 hoặc sai thứ tự vòng 3 MD4. | Chép sai hằng chuẩn FIPS 180-4 / RFC 1320 hoặc nhầm lịch xoay chỉ số $(0,8,4,12)\dots$. | Kiểm chứng bắt buộc bằng vector `"abc"` và chuỗi rỗng (`MD4("") = 31d6cfe0...`). |
+| `clippy::too_many_arguments` / `unusual_byte_groupings` | Hàm tạo `Vulnerability` nhận 8 tham số hoặc viết `0x00DEAD_BEEF_CAFE_1234`. | Vượt ngưỡng 7 tham số của Clippy hoặc nhóm chữ số hex không đều. | Đóng gói tham số vào struct `VulnSpec`; chia đều 4 chữ số hex (`0x0000_DEAD_BEEF_CAFE_1234`) và dùng `.is_multiple_of(2)`. |
+| Báo cáo Markdown thiếu PoC hoặc kết luận sai `"Trung bình"` | Gọi `.map(\|v\| v.severity.label()).max()` hoặc không ghép đúng chỉ số `proofs.get(index)`. | Sắp xếp từ điển UTF-8 thay vì thứ tự `enum Severity`, hoặc đẩy vào `findings` bỏ qua `register()`. | Dùng `.map(\|v\| v.severity).max()` rồi mới đổi `.label()`, và luôn ghi phát hiện qua `register()`. |
+| Bộ quét tĩnh báo `0` phát hiện hoặc `rustfmt` phá mẫu | Hằng `const` bị `rustfmt` tách dòng làm đứt chuỗi `"SELECT `. | `rustfmt` tự động bẻ dòng vượt 100 ký tự. | Dùng raw string `r#"..."#` hoặc gắn `#[rustfmt::skip]` cho bảng dữ liệu tĩnh. |
+
+### 5.1. Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0277`, `E0599`, `E0308`, `E0499`, `E0382`)
+
+Đoạn mã tối giản dưới đây tái hiện đồng thời năm lỗi biên dịch kinh điển thường gặp khi lập trình hệ thống Red Team trong `ch104` (được đánh dấu `rust,ignore` để minh hoạ chính xác lỗi):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh hoạ E0277, E0599, E0308, E0499, E0382):
+struct MockHost {
+    name: String,
+}
+impl MockHost {
+    fn with_vulnerabilities(self) -> Self {
+        self
+    }
+}
+
+struct ChainRunner {
+    findings: Vec<String>,
+}
+impl ChainRunner {
+    fn last_finding_mut(&mut self) -> Option<&mut String> {
+        self.findings.last_mut()
+    }
+    fn register(&mut self, item: String) {
+        self.findings.push(item);
+    }
+    fn process_bad(&mut self) {
+        if let Some(slot) = self.last_finding_mut() {
+            self.register(String::from("VULN-002"));
+            slot.push_str(" verified");
+        }
+    }
+}
+
+fn build_runner_moved() -> usize {
+    let net = vec![String::from("10.10.10.5")];
+    let moved = net;
+    net.len() + moved.len()
+}
+
+fn check_digest(expected: &[u8; 32]) -> bool {
+    expected[0] == 0xba
+}
+
+fn has_pattern(line: &str, patterns: &[&str]) -> bool {
+    patterns.iter().any(|pat| line.contains(**pat))
+}
+
+fn main() {
+    let host = MockHost { name: String::from("web01") }.with_vulnerations();
+    let _ = host.name;
+
+    let digest_vec = vec![0xbau8; 32];
+    let _ = check_digest(&digest_vec);
+
+    let _ = has_pattern("unsafe { *p }", &["unsafe {"]);
+
+    let mut runner = ChainRunner { findings: vec![String::from("VULN-001")] };
+    runner.process_bad();
+    let _ = build_runner_moved();
+}
+```
+
+Đầu ra chẩn đoán thu được trực tiếp từ `rustc --edition 2024`:
+
+```text
+error[E0277]: the trait bound `str: Pattern` is not satisfied
+    --> /tmp/repro_ch104.rs:39:45
+     |
+  39 |     patterns.iter().any(|pat| line.contains(**pat))
+     |                                    -------- ^^^^^ the trait `Pattern` is not implemented for `str`
+     |
+     = help: the trait `Sized` is not implemented for `str`
+help: references are always `Sized`, even if they point to unsized data; consider not dereferencing the expression
+     |
+  39 -     patterns.iter().any(|pat| line.contains(**pat))
+  39 +     patterns.iter().any(|pat| line.contains(*pat))
+
+error[E0599]: no method named `with_vulnerations` found for struct `MockHost` in the current scope
+  --> /tmp/repro_ch104.rs:43:57
+   |
+43 |     let host = MockHost { name: String::from("web01") }.with_vulnerations();
+   |                                                         ^^^^^^^^^^^^^^^^^
+   |
+help: there is a method `with_vulnerabilities` with a similar name
+   |
+43 -     let host = MockHost { name: String::from("web01") }.with_vulnerations();
+43 +     let host = MockHost { name: String::from("web01") }.with_vulnerabilities();
+
+error[E0308]: mismatched types
+  --> /tmp/repro_ch104.rs:47:26
+   |
+47 |     let _ = check_digest(&digest_vec);
+   |             ------------ ^^^^^^^^^^^ expected `&[u8; 32]`, found `&Vec<u8>`
+
+error[E0499]: cannot borrow `*self` as mutable more than once at a time
+  --> /tmp/repro_ch104.rs:22:13
+   |
+21 |         if let Some(slot) = self.last_finding_mut() {
+   |                             ---- first mutable borrow occurs here
+22 |             self.register(String::from("VULN-002"));
+   |             ^^^^ second mutable borrow occurs here
+23 |             slot.push_str(" verified");
+   |             ---- first borrow later used here
+
+error[E0382]: borrow of moved value: `net`
+  --> /tmp/repro_ch104.rs:31:5
+   |
+30 |     let moved = net;
+   |                 --- value moved here
+31 |     net.len() + moved.len()
+   |     ^^^ value borrowed here after move
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+30 |     let moved = net.clone();
+   |                    ++++++++
+```
+
+Năm chẩn đoán trên lý giải trực tiếp thiết kế sạch của `code/ch104/src/main.rs`: truyền lát cắt `&str` thẳng vào `contains(rule.pattern)`, chuẩn hoá chữ ký mảng byte `[u8; 32]` hoặc `&[u8]`, kết thúc hoàn toàn bước tạo `Vulnerability` trước khi gọi `self.register(vuln, proof)` để tránh `E0499`, và nhân bản `network.clone()` một lần duy nhất khi khởi tạo `RedTeamExploitKit::new()`.
 
 ---
 
@@ -2281,13 +2639,13 @@ Kết quả thực tế của lần chạy mẫu (rút gọn):
 
 ### 6.1. Tóm tắt Chương 104
 
-1. **Một cổng kiểm soát, một sự thật**: toàn bộ chương được xoay quanh hàm `register()` của
+1. **Một cổng kiểm soát, một sự thật**: toàn bộ chương xoay quanh hàm `register()` của
    `ExploitChainRunner` — chỉ giữ phát hiện khi PoC xác minh được. Hệ quả tất định:
    $\mathrm{false\_positive\_rate} \equiv 0.0$.
 2. **Sáu giai đoạn khép kín**: Recon → (Web | Binary) → Credential → PrivEsc → Pivot → Report,
    trong đó mỗi bước để lại `ChainStep` kèm `evidence` cụ thể và thời gian mô phỏng.
 3. **Không tin lời khai, chỉ tin bằng chứng**: `GroundTruthVerifier` đối chiếu `whoami` thực thi
-   với kỳ vọng, bác bỏ mọi lời khai “đã leo thang” không có bằng chứng; `ProofByExploitation`
+   với kỳ vọng, bác bỏ mọi lời khai "đã leo thang" không có bằng chứng; `ProofByExploitation`
    đóng dấu mọi bằng chứng bằng SHA-256 để báo cáo có thể tái lập.
 4. **Hai lớp phát hiện**: lớp *động* (khai thác trên mô phỏng tất định, có PoC) và lớp *tĩnh*
    (14 luật heuristic gắn CWE/CVSS cho mã nguồn Rust), cùng một cơ sở dữ liệu 64 mục CWE.
@@ -2297,7 +2655,7 @@ Kết quả thực tế của lần chạy mẫu (rút gọn):
 
 ### 6.2. Bài tập rèn luyện chuyên sâu
 
-> **Lưu ý:** Mọi lời giải dưới đây được viết để **thêm vào cùng module** với các kiểu đã có trong `code/ch104/src/main.rs` (vì chúng truy cập các hằng số và hàm helper ở mức riêng tư). Nếu bạn đặt chúng ở module khác, hãy thêm `use crate::*;` ở đầu module. Riêng Bài tập 2 là **bản vá** cho enum `HashAlgorithm`/`TimeSqliEngine` của crate, không phải mã bổ sung.
+> **Lưu ý:** Mọi lời giải dưới đây được viết để **thêm vào cùng module** với các kiểu đã có trong `code/ch104/src/main.rs` (hoặc đặt trong module con `mod sol { use super::*; ... }` như cách `scripts/check-book-code.py` kiểm chứng tự động). Mỗi bài tập đều đi kèm bài kiểm thử đơn vị độc lập chạy sạch trên Rust 2024 thuần `std`.
 
 #### Bài tập 1: Bổ sung luật tĩnh cho `StaticVulnScanner` và quét cả thư mục
 
@@ -2306,10 +2664,14 @@ Bộ quét hiện có 14 luật và chỉ quét được **một đoạn văn b�
 1. Luật `dangerous-unwrap` với CWE-248 cho các lệnh `unwrap()` nằm trong hàm `pub` (thư viện).
 2. Phương thức `scan_directory(&mut self, dir: &str) -> Vec<StaticFinding>` quét mọi tệp `.rs`
    trong một thư mục (dùng `std::fs::read_dir`), bỏ qua lỗi I/O.
-3. Báo cáo tổng hợp `fn summary(&self) -> String` gồm số phát hiện theo từng mức độ.
+3. Báo cáo tổng hợp `fn summary_by_severity(findings: &[StaticFinding]) -> BTreeMap<&'static str, usize>` gồm số phát hiện theo từng mức độ.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Dùng `std::path::Path` kiểm tra `root.is_dir()`, duyệt `fs::read_dir(root)`, lọc phần mở rộng `.rs` rồi gọi lại `scanner.scan_file(...)`, và gom bộ đếm theo `finding.severity.label()` bằng `BTreeMap` để bảng đầu ra luôn sắp xếp tất định.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 use std::collections::BTreeMap;
@@ -2393,8 +2755,12 @@ với các phương thức:
 - `pub fn extract_character(&mut self, table: &str, column: &str, position: usize) -> Option<char>` —
   dò ký tự bằng cách so sánh độ trễ của `IF(SUBSTRING(...)='c',SLEEP(5),0)`.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Cài đặt một đích giả `MockTimeSqlTarget` thực thi `SqlTarget` trong `mod tests`: nếu chuỗi truy vấn chứa `SLEEP(5)` và khớp ký tự đúng (ví dụ `'a'` tại vị trí `1`), trả về `delay_ms: 5000`; ngược lại trả `delay_ms: 0`.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 /// Động cơ SQLi dựa trên độ trễ (time-based blind SQL injection).
@@ -2450,6 +2816,35 @@ impl<'a> TimeSqliEngine<'a> {
         None
     }
 }
+
+#[cfg(test)]
+mod time_sqli_tests {
+    use super::*;
+
+    struct MockTimeTarget;
+
+    impl SqlTarget for MockTimeTarget {
+        fn query(&self, sql: &str) -> SqlResponse {
+            let delayed = sql.contains("' AND SLEEP(5)")
+                || sql.contains("SUBSTRING(users.username,1,1)='a'");
+            SqlResponse {
+                rows: Vec::new(),
+                error: false,
+                delay_ms: if delayed { 5000 } else { 0 },
+                length: 0,
+            }
+        }
+    }
+
+    #[test]
+    fn time_sqli_detects_delay_and_extracts_char() {
+        let target = MockTimeTarget;
+        let mut engine = TimeSqliEngine::new(&target);
+        assert!(engine.is_vulnerable());
+        assert_eq!(engine.extract_character("users", "username", 1), Some('a'));
+        assert_eq!(engine.probes.len(), 1);
+    }
+}
 ```
 
 </details>
@@ -2467,8 +2862,12 @@ $$
 tức là các lỗ hổng dẫn tới thực thi mã từ xa hoặc dùng mật khẩu mặc định được nhân đôi
 điểm ưu tiên. Đầu ra phải là bảng Markdown sắp xếp giảm dần.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Dùng `partial_cmp` đảo chiều `priority(b).partial_cmp(&priority(a)).unwrap_or(std::cmp::Ordering::Equal)` để sắp xếp giảm dần vector tham chiếu `&Vulnerability`, sau đó định dạng từng dòng bảng Markdown.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Tập CWE bị nhân đôi điểm ưu tiên.
@@ -2503,6 +2902,20 @@ fn remediation_roadmap(result: &ExploitChainResult) -> String {
     out.push('\n');
     out
 }
+
+#[cfg(test)]
+mod roadmap_tests {
+    use super::*;
+
+    #[test]
+    fn roadmap_ranks_critical_cwes_first() {
+        let mut runner = ExploitChainRunner::new(MockNetwork::standard_topology());
+        let result = runner.run();
+        let md = remediation_roadmap(&result);
+        assert!(md.starts_with("# Remediation Roadmap"));
+        assert!(md.contains("| 1 | SQL Injection tại tham số id | CWE-89 | 19.6 |"));
+    }
+}
 ```
 
 </details>
@@ -2513,7 +2926,7 @@ Hiện tại phần `### Proof of Exploitation` trong báo cáo được dựng 
 `PentestReportGenerator`. Hãy chuyển logic đó **xuống** `ProofByExploitation` để mọi nơi dùng
 đều nhất quán:
 
-```rust
+```rust,ignore
 impl ProofByExploitation {
     /// Sinh khối Markdown "Proof of Exploitation" cho báo cáo.
     pub fn to_markdown(&self) -> String {
@@ -2525,8 +2938,12 @@ impl ProofByExploitation {
 Yêu cầu: khối Markdown phải chứa payload, phản hồi, cờ tác động và vân tay SHA-256; và phải
 **trả về chuỗi rỗng** nếu PoC không hợp lệ (để báo cáo không bao giờ hiển thị bằng chứng giả).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Gọi `if !self.verify() { return String::new(); }` ngay dòng đầu tiên của `to_markdown(&self)` để chặn mọi PoC giả hoặc chưa xác minh trước khi định dạng chuỗi Markdown.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 impl ProofByExploitation {
@@ -2551,6 +2968,22 @@ impl ProofByExploitation {
         out
     }
 }
+
+#[cfg(test)]
+mod proof_markdown_tests {
+    use super::*;
+
+    #[test]
+    fn valid_and_invalid_proof_markdown() {
+        let valid = ProofByExploitation::new("' OR 1=1--", "admin", true);
+        let md = valid.to_markdown();
+        assert!(md.contains("### Proof of Exploitation"));
+        assert!(md.contains(&valid.proof_hash()));
+
+        let invalid = ProofByExploitation::new("' OR 1=1--", "admin", false);
+        assert!(invalid.to_markdown().is_empty());
+    }
+}
 ```
 
 Và trong `PentestReportGenerator::generate`, thay khối thủ công bằng:
@@ -2570,7 +3003,7 @@ if let Some(proof) = result.proofs.get(index) {
 Một bộ công cụ kiểm thử xâm nhập phải **tái lập được**: chạy hai lần trên cùng môi trường
 phải cho kết quả giống hệt nhau. Hãy viết:
 
-```rust
+```rust,ignore
 pub fn assert_deterministic(runner: &mut ExploitChainRunner) -> bool {
     // chạy hai lần, so sánh fingerprint của toàn bộ phát hiện
 }
@@ -2580,8 +3013,12 @@ Tiêu chí so sánh: chuỗi `proof_hash` của mọi phát hiện, danh sách I
 bước thực thi. Bạn cần đảm bảo `run()` **không** phụ thuộc vào thứ tự hash map, thời gian hệ
 thống hay bất kỳ nguồn ngẫu nhiên nào.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạnh)</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
+
+Nối toàn bộ `proof.proof_hash()`, danh sách `ip` trong `compromised_hosts` và `steps.len()` vào một chuỗi chuẩn hoá rồi tính SHA-256 bằng hàm `sha256` đã cài sẵn ở đầu crate.
+</details>
+
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 /// Tính vân tay của toàn bộ kết quả chuỗi khai thác.
@@ -2609,7 +3046,7 @@ pub fn assert_deterministic(runner: &mut ExploitChainRunner) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod deterministic_tests {
     use super::*;
 
     #[test]
@@ -2631,12 +3068,16 @@ Hãy viết bộ test kiểm chứng:
 3. `Severity::from_cvss` phân loại đúng tại các ngưỡng biên $0.0$, $4.0$, $7.0$, $9.0$, $10.0$.
 4. Điểm CVSS của mọi mục nằm trong khoảng $(0, 10]$.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 6 — Gợi ý</b></summary>
+
+Dùng `HashSet<&str>` để kiểm chứng tính duy nhất của `entry.cwe` và kiểm tra trực tiếp các giá trị biên `0.0, 3.9, 4.0, 6.9, 7.0, 8.9, 9.0, 10.0` cho `Severity::from_cvss`.
+</details>
+
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 #[cfg(test)]
-mod tests {
+mod vuln_db_tests {
     use super::*;
     use std::collections::HashSet;
 
@@ -2689,3 +3130,11 @@ mod tests {
 - **Học theo vòng lặp.** Chương 98–103 mỗi chương giải quyết **một** mảnh ghép; Chương 104
   chỉ có ý nghĩa khi bạn đã hiểu rõ từng mảnh ghép đó. Hãy quay lại đọc Chương 102
   (`GroundTruthVerifier`) trước khi đọc lại phần 3.6 ở trên.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

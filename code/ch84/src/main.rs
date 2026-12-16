@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![forbid(unsafe_code)]
 //! Chương 84 — Giao dịch định lượng & Arbitrage thống kê bằng Rust: hồi quy
 //! tuyến tính, tương quan, kiểm định đồng liên kết, lọc Kalman cho tỉ lệ phòng
 //! hộ động, danh mục trung bình–phương sai, và các thước đo rủi ro đuôi.
@@ -454,8 +454,8 @@ fn main() {
     let (a, b) = gen_cointegrated_pair(1_000, 2024, 1.5);
     let reg = regression(&a, &b).unwrap();
     println!(
-        "   beta {:.4} (đúng phải là 1.5) · alpha {:.4} · R² {:.4}",
-        reg.beta, reg.alpha, reg.r_squared
+        "   beta {:.4} (đúng phải là 1.5) · alpha {:.4} · R² {:.4} · σ_e {:.4} (n={})",
+        reg.beta, reg.alpha, reg.r_squared, reg.residual_std, reg.num_obs
     );
     println!("   Tương quan: {:.4}", correlation(&a, &b).unwrap());
     println!("   → beta chính là số lượng mã B cần bán khi mua 1 mã A để trung hoà.");
@@ -463,8 +463,8 @@ fn main() {
     println!("\n2. TƯƠNG QUAN CAO KHÔNG BẰNG ĐỒNG LIÊN KẾT");
     let (c, d) = gen_correlated_only_pair(1_000, 7);
     println!(
-        "   {:<24} {:>12} {:>16} {:>14}",
-        "cặp", "tương quan", "hệ số kéo về", "nửa chu kỳ"
+        "   {:<24} {:>12} {:>16} {:>14} {:>12}",
+        "cặp", "tương quan", "hệ số kéo về", "nửa chu kỳ", "đồng liên kết"
     );
     for (name, x, y) in [
         ("đồng liên kết thật", &a, &b),
@@ -474,11 +474,16 @@ fn main() {
         let e = residuals(x, y, &h);
         let coint = cointegration_test(&e, -0.05).unwrap();
         println!(
-            "   {:<24} {:>12.4} {:>16.4} {:>14.1}",
+            "   {:<24} {:>12.4} {:>16.4} {:>14.1} {:>12}",
             name,
             correlation(x, y).unwrap(),
             coint.reversion_coef,
-            coint.half_life
+            coint.half_life,
+            if coint.has_cointegration {
+                "có"
+            } else {
+                "không"
+            }
         );
     }
     println!("   → CẢ HAI đều tương quan rất cao. Nhưng chỉ cặp đầu có chênh lệch");
@@ -486,16 +491,26 @@ fn main() {
 
     println!("\n3. LỌC KALMAN — ước lượng beta trực tuyến, từng quan sát một");
     let mut kf = KalmanFilter::new(1.0, 1e-5, 1.0);
-    println!("   {:>10} {:>16}", "bước", "beta ước lượng");
+    println!(
+        "   (khởi tạo Q={:.0e}, R={:.1})",
+        kf.process_noise, kf.observation_noise
+    );
+    println!(
+        "   {:>10} {:>16} {:>16}",
+        "bước", "beta ước lượng", "phương sai P"
+    );
     for (i, (&x, &y)) in a.iter().zip(b.iter()).enumerate() {
         kf.update(x, y);
         if [0usize, 10, 50, 200, 999].contains(&i) {
-            println!("   {:>10} {:>16.4}", i, kf.beta);
+            println!(
+                "   {:>10} {:>16.4} {:>16.6}",
+                i, kf.beta, kf.estimated_variance
+            );
         }
     }
     println!(
-        "   → Xuất phát từ 1.0 và tự tìm về {:.3} mà không cần biết trước.",
-        kf.beta
+        "   → Sau {} bước, xuất phát từ 1.0 và tự tìm về {:.3} mà không cần biết trước.",
+        kf.num_steps, kf.beta
     );
 
     println!("\n4. ĐA DẠNG HOÁ — bữa trưa miễn phí duy nhất");

@@ -1,8 +1,10 @@
 # Chương 97: Đại dự án Tích hợp II — Đường ống Micro-LLM Suy luận End-to-End Từ Byte-BPE Tới GRPO & Tác tử Gọi Công cụ Nội sinh (End-to-End Reasoning Micro-LLM & Native Tool Agent)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch97` nối liền toàn bộ chuỗi Byte-BPE → Transformer GQA/SwiGLU → RLVR → Tác tử gọi công cụ **100% thuần `std`** ở kích thước vi mô tất định; các đường ống sản xuất thực tế chạy trên GPU/TPU với trọng số tiền huấn luyện `safetensors`/GGUF và runtime bất đồng bộ phân tán.
+
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với chương học tổng kết và cũng là đỉnh cao công nghệ cao nhất của toàn bộ giáo trình `learn-rs`: **Đại dự án Tích hợp II — Khép kín toàn diện Chủ đề 27 (Kiến trúc & Động cơ Huấn luyện LLM/RLVR Từ số không) và hợp lưu với Chủ đề 26 (Kỹ nghệ Bộ khung Tác tử Cấp Sản xuất)**.
 
@@ -12,19 +14,19 @@ Tuy nhiên, trong kỹ nghệ phần mềm và hệ thống trí tuệ nhân t�
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│               ĐƯỜNG ỐNG MICRO-REASONING LLM PIPELINE (6 CHẶNG TỰ CHỨA)                │
+│               ĐƯỜNG ỐNG MICRO-REASONING LLM PIPELINE (6 CHẶNG TỰ CHỨA)                 │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                        │
 │  [CHẶNG 1] Byte-Level BPE Tokenizer                                                    │
-│  ├─ 256 byte UTF-8 cơ sở (không bao giờ gặp lỗi <unk>)                                  │
-│  ├─ Hàng đợi ưu tiên BinaryHeap phá hòa tất định theo cặp (left, right)                 │
+│  ├─ 256 byte UTF-8 cơ sở (không bao giờ gặp lỗi <unk>)                                 │
+│  ├─ Hàng đợi ưu tiên BinaryHeap phá hòa tất định theo cặp (left, right)                │
 │  └─ Tích hợp token đặc biệt nội sinh: <think>, <call:calc>, <result>, <answer>         │
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 2] Tiền huấn luyện Nhân quả (Causal Pretraining)                               │
 │  ├─ Kiến trúc Transformer vi mô: d_model = 24, 4 Query Heads, 2 KV Heads, 2 Layers     │
 │  ├─ RmsNorm giải tích, RoPE bảo toàn chuẩn Euclid, GQA chú ý nhóm, SwiGLU MLP          │
-│  └─ Bộ tối ưu hỗn hợp: Muon (Newton-Schulz 5 bước cho 2D) + AdamW (1D) + Lịch WSD     │
+│  └─ Bộ tối ưu hỗn hợp: Muon (Newton-Schulz 5 bước cho 2D) + AdamW (1D) + Lịch WSD      │
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 3] Tinh chỉnh có Giám sát Mặt nạ (Masked SFT)                                  │
@@ -33,7 +35,7 @@ Tuy nhiên, trong kỹ nghệ phần mềm và hệ thống trí tuệ nhân t�
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 4] Căn chỉnh Sở thích (Preference Alignment)                                   │
-│  ├─ DPO với làm mịn nhãn (Label Smoothing epsilon) kiểm soát gradient cực đoan        │
+│  ├─ DPO với làm mịn nhãn (Label Smoothing epsilon) kiểm soát gradient cực đoan         │
 │  └─ ORPO với hàm log1mexp ổn định số học hai nhánh tại -ln(2)                          │
 │         │                                                                              │
 │         ▼                                                                              │
@@ -41,7 +43,7 @@ Tuy nhiên, trong kỹ nghệ phần mềm và hệ thống trí tuệ nhân t�
 │  ├─ Phạt phân kỳ KL không âm k3_kl(p, r) >= 0 của John Schulman                        │
 │  ├─ Bộ chấm toán học tất định MathAnswerVerifier đánh giá khuôn thẻ và kết quả         │
 │  ├─ DrGRPO khử thiên kiến độ dài (mẫu số max_gen_len) & DAPO kẹp bất đối xứng          │
-│  └─ Tín dụng hiệu suất gọt ngữ cảnh an toàn (khóa điều kiện >= 2 quỹ đạo thắng)       │
+│  └─ Tín dụng hiệu suất gọt ngữ cảnh an toàn (khóa điều kiện >= 2 quỹ đạo thắng)        │
 │         │                                                                              │
 │         ▼                                                                              │
 │  [CHẶNG 6] Phục vụ Suy luận & Vòng lặp Tác tử Tự hành (Serving & Native Agent)         │
@@ -62,7 +64,7 @@ Toàn bộ đường ống chạy trên cấu hình quy mô vi mô nhưng chân 
 | Mục tiêu học tập | Vì sao bắt buộc phải tự cài đặt từ đầu? | Chuẩn đầu ra thực chứng |
 |---|---|---|
 | **Bộ tách từ Byte-BPE có Token Đặc biệt Nội sinh** | Hiểu cách mô hình ngôn ngữ nhìn nhận thế giới nhị phân và cách các token điều khiển suy luận (`<think>`, `<call:calc>`) được nhúng trực tiếp vào từ vựng mà không phá vỡ tính hợp lệ của chuỗi byte UTF-8. | Khứ hồi UTF-8 không mất mát 100%; token đặc biệt giữ nguyên ID và không bị chia cắt. |
-| **Tiền huấn luyện với Muon & Lịch học WSD** | Nắm vững thuật toán trực giao hóa Newton–Schulz 5 bước thay thế cho SVD đắt đỏ; hiểu sự kết hợp giữa Muon cho ma trận trọng số 2D và AdamW cho vector 1D dưới lịch học Warmup-Stable-Decay. | Sai khác ma trận trực giao $\|X^T X - I\|_F < \epsilon$; tính liên tục tuyệt đối tại các biên chuyển pha WSD. |
+| **Tiền huấn luyện với Muon & Lịch học WSD** | Nắm vững thuật toán trực giao hóa Newton–Schulz 5 bước thay thế cho SVD đắt đỏ; hiểu sự kết hợp giữa Muon cho ma trận trọng số 2D và AdamW cho vector 1D dưới lịch học Warmup-Stable-Decay. | Sai khác ma trận trực giao $\lVert X^T X - I \rVert_F < \epsilon$; tính liên tục tuyệt đối tại các biên chuyển pha WSD. |
 | **Masked SFT & Tầng Thích ứng LoRA** | Nắm vững toán học của phân rã hạng thấp $W + \frac{\alpha}{r} B A$; giải thích tại sao khởi tạo $B = 0$ đảm bảo Zero-Cost ban đầu và cách hợp nhất trọng số `merge_lora()` triệt tiêu hoàn toàn độ trễ suy luận. | Trọng số bước 0 trùng hệt base; sai khác giữa suy luận LoRA động và suy luận trọng số hợp nhất $< 10^{-12}$. |
 | **Căn chỉnh Sở thích DPO & ORPO** | Nắm bắt cơ chế căn chỉnh không cần Reward Model riêng biệt; làm chủ hàm `log1mexp` ổn định số học trên hai nhánh để triệt tiêu lỗi tràn số dấu phẩy động trong tỷ số Odds Ratio. | Biên độ ưu tiên $\log \pi(y_w) - \log \pi(y_l)$ mở rộng đơn điệu; đạo hàm giải tích khớp sai phân hữu hạn $< 10^{-8}$. |
 | **Học Tăng cường RLVR & Phạt KL Schulman** | Nắm vững bản chất của RLVR (Reinforcement Learning with Verifiable Rewards): ước lượng $k3\_kl$ luôn không âm, bộ chấm toán học định dạng thẻ, và thuật toán DrGRPO/DAPO chống thiên kiến độ dài. | Giá trị $k3\_kl \ge 0$ trên toàn miền thực; tín dụng gọt ngữ cảnh bằng $0.0$ khi số người thắng $< 2$, loại trừ gian lận. |
@@ -74,12 +76,23 @@ Mọi hệ thống lớn trong `learn-rs` đều được định nghĩa thông 
 
 | STT | Bất biến toán học / hệ thống | Định nghĩa toán học | Cơ chế kiểm chứng trong mã nguồn |
 |---|---|---|---|
-| **1** | **Gradient Orthogonality** | Thuật toán Newton–Schulz 5 bước đưa ma trận gradient ngẫu nhiên về xấp xỉ ma trận trực giao: $\|X^T X - I\|_F < \epsilon$. | `test_14_muon_newton_schulz_orthogonality`: Kiểm tra chuẩn Frobenius của sai khác so với ma trận đơn vị. |
-| **2** | **Analytical vs Finite-Diff Convergence** | Đạo hàm ngược giải tích của mọi tầng (`RMSNorm`, `SwiGLU`, `Masked SFT`, `DPO`, `k3_kl`) khớp hoàn hảo với sai phân hữu hạn trung tâm: $\|\nabla_{\text{ana}} - \nabla_{\text{fd}}\|_\infty < 10^{-8}$. | Các bài test `07`, `12`, `25`, `28`, `32`: So sánh trực tiếp đạo hàm giải tích và sai phân với $\epsilon = 10^{-6}$. |
-| **3** | **Zero-Cost LoRA Equivalence** | Tại bước khởi tạo $0$, $B = 0 \implies \Delta W = 0$. Sau khi cập nhật, kết quả lan truyền xuôi trước và sau `merge_lora()` là tương đương tuyệt đối: $\|y_{\text{lora}} - y_{\text{merged}}\|_\infty < 10^{-12}$. | Các bài test `20`, `21`: Đối chiếu giá trị đầu ra trước và sau khi gộp ma trận thích ứng vào mô hình nền. |
+| **1** | **Gradient Orthogonality** | Thuật toán Newton–Schulz 5 bước đưa ma trận gradient ngẫu nhiên về xấp xỉ ma trận trực giao: $\lVert X^T X - I \rVert_F < \epsilon$. | `test_14_muon_newton_schulz_orthogonality`: Kiểm tra chuẩn Frobenius của sai khác so với ma trận đơn vị. |
+| **2** | **Analytical vs Finite-Diff Convergence** | Đạo hàm ngược giải tích của mọi tầng (`RMSNorm`, `SwiGLU`, `Masked SFT`, `DPO`, `k3_kl`) khớp hoàn hảo với sai phân hữu hạn trung tâm: $\lVert \nabla_{\text{ana}} - \nabla_{\text{fd}} \rVert_\infty < 10^{-8}$. | Các bài test `07`, `12`, `25`, `28`, `32`: So sánh trực tiếp đạo hàm giải tích và sai phân với $\epsilon = 10^{-6}$. |
+| **3** | **Zero-Cost LoRA Equivalence** | Tại bước khởi tạo $0$, $B = 0 \implies \Delta W = 0$. Sau khi cập nhật, kết quả lan truyền xuôi trước và sau `merge_lora()` là tương đương tuyệt đối: $\lVert y_{\text{lora}} - y_{\text{merged}} \rVert_\infty < 10^{-12}$. | Các bài test `20`, `21`: Đối chiếu giá trị đầu ra trước và sau khi gộp ma trận thích ứng vào mô hình nền. |
 | **4** | **KL Non-Negativity** | Ước lượng phạt phân kỳ KL $k3\_kl(p, r) = e^{r-p} - (r-p) - 1$ của John Schulman luôn không âm với mọi cặp log-xác suất: $\forall p, r \in \mathbb{R}, k3\_kl(p, r) \ge 0$. | `test_31_k3_kl_non_negativity`: Quét qua các điểm kiểm tra biên, bao gồm giá trị âm sâu và giá trị dương. |
-| **5** | **Radix Cache Hit Invariance** | Trạng thái chú ý và phân phối logit được khôi phục từ nút lưu đệm tiền tố trong `RadixPrefixTree` hoàn toàn đồng nhất với việc tính toán lại từ đầu: $\|S_{\text{cached}} - S_{\text{fresh}}\|_\infty < 10^{-12}$. | `test_37_radix_prefix_tree_cache_hit_invariance`: Kiểm tra khớp tiền tố và tính tương đương của KV-Cache. |
+| **5** | **Radix Cache Hit Invariance** | Trạng thái chú ý và phân phối logit được khôi phục từ nút lưu đệm tiền tố trong `RadixPrefixTree` hoàn toàn đồng nhất với việc tính toán lại từ đầu: $\lVert S_{\text{cached}} - S_{\text{fresh}} \rVert_\infty < 10^{-12}$. | `test_37_radix_prefix_tree_cache_hit_invariance`: Kiểm tra khớp tiền tố và tính tương đương của KV-Cache. |
 | **6** | **End-to-End Tool Call Convergence** | Mô hình tự hành phát ra chuỗi suy luận hợp lệ, trích xuất chính xác thẻ gọi công cụ `<call:calc>`, tiếp nhận phản hồi `<result>`, và kết luận đáp án chính xác trong thẻ `<answer>`. | `test_43_end_to_end_native_tool_agent_loop` & `test_44`: Vòng lặp tác tử hoàn thành dưới 5 lượt tương tác. |
+
+### Mục tiêu học tập
+
+Sau khi hoàn tất chương này, bạn sẽ thực hiện thành thạo:
+
+- Cài đặt `BpeTokenizer` 256 byte UTF-8 với `BinaryHeap` phá hòa tất định và bảo toàn 9 thẻ điều khiển nội sinh.
+- Dựng khối `RMSNorm`, `RoPE`, `GQA` và `SwiGLU` kèm đạo hàm giải tích khớp sai phân hữu hạn dưới $10^{-8}$.
+- Huấn luyện ma trận 2D bằng `Muon` Newton–Schulz 5 bước kết hợp `AdamW` cho vector 1D theo lịch học `WSD`.
+- Triển khai `LoraLinear` khởi tạo $B = 0$, mất mát `Masked SFT`, `DPO` làm mịn nhãn và `ORPO` ổn định `log1mexp`.
+- Áp dụng `k3_kl` không âm, bộ chấm `MathAnswerVerifier`, `DrGRPO` và `DAPO` có chốt an toàn tối thiểu 2 quỹ đạo thắng.
+- Phục vụ suy luận với `merge_lora()`, `RadixPrefixTree` LRU, giải mã suy đoán và tác tử `NativeToolAgent`.
 
 ---
 
@@ -283,6 +296,20 @@ Lịch học WSD chia chu kỳ huấn luyện thành ba giai đoạn rõ rệt:
 
 Tại các điểm nối $t = S_w$ và $t = S_w + S_s$, hàm $\text{lr}(t)$ liên tục tuyệt đối, triệt tiêu mọi xung động gradient gây sốc mô hình.
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba cơ chế cốt lõi của Chặng 1 (Byte-BPE) và Chặng 2 (Transformer vi mô & tối ưu hóa Muon):
+
+1. Trong `BpeTokenizer::train`, tại sao khóa trong `BinaryHeap` phải đặt là `(count, Reverse(pair))` thay vì chọn trực tiếp cặp cực đại khi duyệt `HashMap`? Và tại sao `BpeTokenizer::encode` phải tách các thẻ như `<think>` hay `<call:calc>` **trước** khi gọi `encode_plain_text`?
+2. Trong `rmsnorm_forward_and_backward`, tại sao đạo hàm `grad_x` chỉ cần một tích vô hướng `dot_gw_x` theo độ phức tạp $O(d)$ thay vì tạo ma trận Jacobian $d \times d$? Ngoài ra, vì sao `muon_orthogonalize_5steps` chuyển vị ma trận khi `rows > cols` và tại sao ta tách riêng tham số 1D qua `AdamWState`?
+3. Tại sao `KvCache::step_decode` trên từng token (GQA $N_q = 4, N_{kv} = 2$) khớp tuyệt đối với `gqa_causal_full` tới $< 10^{-12}$, và điều gì bảo đảm lịch học `WsdSchedule` không tạo cú nhảy tốc độ học tại hai biên chuyển pha?
+
+- **Phân tích**:
+  1. `HashMap` trong Rust sử dụng bộ băm ngẫu nhiên (`RandomState`) nên thứ tự duyệt thay đổi giữa mỗi lần chạy; bọc cặp `(u16, u16)` trong `Reverse` ép `BinaryHeap` ưu tiên tần suất lớn nhất rồi phá hòa tất định theo cặp có ID nhỏ hơn. Quét token đặc biệt trước khi gộp BPE bảo đảm chuỗi `<call:calc>` luôn ánh xạ thành đúng 1 token ID cố định (`259`), không bị quy tắc gộp văn bản thường xé lẻ thành từng byte ký tự.
+  2. Vì chuẩn `RMS(x)` chỉ phụ thuộc tổng bình phương $\sum_j x_j^2$, đạo hàm chéo của mẫu số sinh ra phép chiếu hạng 1 tỉ lệ với $x_i \cdot \text{dot\_gw\_x}$, rút gọn chi phí tính `grad_x` xuống $O(d)$. Với `Muon`, nếu `rows > cols` (ma trận cao), $X X^T$ có cỡ `rows x rows` đắt hơn $X^T X$ cỡ `cols x cols`, nên chuyển vị trước khi lặp 5 bước giúp giảm mạnh số phép nhân ma trận; các vector 1D (như trọng số `RMSNorm` hay embedding 1D) không có cấu trúc phổ ma trận 2D để trực giao hóa nên cần cập nhật chuẩn hóa theo tọa độ bằng `AdamWState`.
+  3. Mỗi bước `step_decode` sử dụng đúng chỉ số vị trí `pos = self.seq_len` để xoay RoPE cho cặp $(Q, K)$ rồi mới nối $K, V$ vào bộ đệm tích lũy, khiến ma trận chú ý nhân quả ở bước $t$ trùng khớp từng phép tính với `gqa_causal_full`. Tại biên $t = S_w$, pha Warmup tiến tới $\text{base\_lr}$, trùng với pha Stable; tại biên $t = S_w + S_s$, công thức Cosine có $\cos(0) = 1.0 \implies 0.5 \cdot (1 + 1) = 1.0$, nên $\text{lr}(S_w + S_s) = \text{base\_lr}$ liên tục tuyệt đối.
+</details>
+
 ---
 
 ### 3.3 Chặng 3: Tinh chỉnh có Giám sát Mặt nạ (Masked SFT) & Tầng LoRA
@@ -376,6 +403,20 @@ Khi tính toán $\ln \text{odds}(y) = \ln P(y) - \ln(1 - P(y))$, đại lượng
 Ta thiết kế hàm hai nhánh ổn định số học `log1mexp(x)` cho $x < 0$ tại ngưỡng phân nhánh $-\ln 2 \approx -0.693147$:
 $$\text{log1mexp}(x) = \begin{cases} \ln(-\text{expm1}(x)) & \text{khi } x > -\ln 2 \text{ (sử dụng } e^x - 1 \text{ chính xác cao)} \\ \ln(1 - e^x) & \text{khi } x \le -\ln 2 \text{ (tính trực tiếp an toàn)} \end{cases}$$
 Hàm này đạt độ chính xác số học $< 10^{-12}$ trên toàn bộ miền giá trị từ $-10^{-14}$ tới $-50.0$.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba cơ chế cốt lõi của Chặng 3 (LoRA + Masked SFT) và Chặng 4 (DPO + ORPO):
+
+1. Trong `LoraLinear::new`, tại sao ta khởi tạo $A \sim \mathcal{N}(0, 1/d_{\text{in}})$ và $B = 0$ thay vì đặt cả $A = 0, B = 0$ hoặc cả hai đều ngẫu nhiên? Khi gọi `merge_lora()` xong rồi gọi `unmerge_lora()`, trạng thái trọng số được bảo toàn như thế nào?
+2. Trong `masked_sft_loss_and_grads`, điều gì xảy ra nếu toàn bộ vector `loss_masks` bằng `0.0` (ví dụ mẫu bị cắt cụt chỉ còn prompt)? Tại sao gradient tại mọi vị trí `mask == 0.0` phải bằng chính xác `0.0`?
+3. Trong `log1mexp(x)`, tại sao ta phải chia hai nhánh ngay tại $-\ln 2 \approx -0.693147$ thay vì dùng mãi `(1.0 - x.exp()).ln()`? Và tham số `label_smoothing` trong `compute_dpo_loss` ảnh hưởng ra sao tới độ lớn gradient khi biên độ $u$ rất lớn?
+
+- **Phân tích**:
+  1. Nếu cả $A = 0$ và $B = 0$, đạo hàm theo cả $A$ lẫn $B$ tại bước 0 đều triệt tiêu thành $0$ (điểm yên ngựa chết), khiến nhánh LoRA không bao giờ học được; còn nếu cả hai đều khác 0 thì đầu ra bước 0 lệch khỏi mô hình nền. Khởi tạo $A \neq 0, B = 0$ vừa bảo đảm $\Delta W = 0$ tại bước 0, vừa giúp gradient theo $B$ khác 0 ngay từ bước 1. `merge_lora()` lưu bản sao gốc vào `original_base_weight: Some(...)` trước khi cộng $\frac{\alpha}{r} B A$ để `unmerge_lora()` khôi phục nguyên trạng 100%.
+  2. Nếu không bảo vệ `active_mask_sum > 0.0`, phép chia `total_loss / active_mask_sum` sẽ tạo ra `0.0 / 0.0 = NaN` và làm sập toàn bộ batch huấn luyện. Khi `mask == 0.0` (các token thuộc câu hỏi/prompt), ta gán `g = vec![0.0; probs.len()]` để tránh mô hình lãng phí dung lượng học thuộc lại prompt người dùng thay vì tập trung vào phần suy luận trả lời.
+  3. Khi $x \to 0^-$ (tức $P(y) \to 1$), giá trị $e^x \to 1$ làm phép trừ `1.0 - x.exp()` triệt tiêu các chữ số có nghĩa (catastrophic cancellation); dùng `(-x.exp_m1()).ln()` cho $x > -\ln 2$ bảo toàn tối đa độ chính xác của `f64`. Trong `compute_dpo_loss`, số hạng làm mịn nhãn $\epsilon_s \ln \sigma(-u)$ kéo `d_loss_du` từ $-\sigma(-u)$ về $-(1-\epsilon_s)\sigma(-u) + \epsilon_s \sigma(u)$, ngăn gradient đẩy biên độ $u$ ra vô cực khi mô hình quá tự tin vào một cặp sở thích nhiễu.
+</details>
 
 ---
 
@@ -507,15 +548,77 @@ Vòng lặp tác tử tự hành vận hành như một máy trạng thái hữu
 3. Bộ phân giải số học `NativeCalcTool` đánh giá biểu thức với độ ưu tiên toán tử chuẩn (`*`, `/` trước, `+`, `-` sau).
 4. Kết quả tính toán được đóng gói thành `<result>VAL</result>`, gắn vào ngữ cảnh và đưa trạng thái trở lại `Thinking` để mô hình tiếp tục suy luận.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba cơ chế cốt lõi của Chặng 5 (RLVR) và Chặng 6 (Serving & Native Tool Agent):
+
+1. Tại sao ước lượng phạt phân kỳ KL $k3\_kl(\log \pi, \log \pi_{\text{ref}}) = e^{r-p} - (r-p) - 1$ luôn không âm trên toàn miền $\mathbb{R}$ trong khi hiệu thẳng $r - p$ lại thất bại? Và tại sao `compute_dapo_advantages` trả về `Option<Vec<Vec<f64>>>` thay vì `Vec<Vec<f64>>`?
+2. Trong `compute_dr_grpo_advantages`, cơ chế nào khử thiên kiến độ dài của GRPO truyền thống, và vì sao tín dụng gọt ngữ cảnh (`efficiency_bonus`) bị khóa cứng bằng `0.0` nếu nhóm chỉ có $1$ quỹ đạo thắng?
+3. Trong `speculative_decode_step`, nếu mô hình nháp gợi ý sai tại vị trí $i$, tại sao ta lấy mẫu token thay thế từ phân phối phần dư chuẩn hóa $\max(0, P_p - P_q)$ thay vì lấy trực tiếp từ $P_p$? Đồng thời, vì sao `NativeToolAgent` phải kiểm tra thẻ `<call:calc>` trên `model_output` mới sinh thay vì quét lại `conversation`?
+
+- **Phân tích**:
+  1. Theo bất đẳng thức tiếp tuyến của hàm lồi $e^z \ge 1 + z$ với mọi $z \in \mathbb{R}$, nên $k3\_kl = e^z - z - 1 \ge 0$ luôn không âm và triệt tiêu mọi phần thưởng "âm" giả tạo khi mô hình chính sách lệch khỏi mô hình tham chiếu. Khi toàn bộ nhóm rollout cùng đúng hoặc cùng sai, phương sai thưởng `var_r < 1e-12`, chuẩn hóa `(R - mean) / std` sẽ tạo `0/0 = NaN`; trả về `None` cho phép vòng huấn luyện bỏ qua nhóm vô thông tin một cách an toàn kiểu Rust.
+  2. `DrGrpo` bỏ chia cho $\text{std}(R)$ và thay mẫu số độ dài thực $|o_i|$ bằng hằng số cố định `max_gen_len`, loại bỏ động cơ kéo dài câu trả lời lê thê. Nếu chỉ có 1 quỹ đạo thắng mà vẫn thưởng điểm ngắn, mô hình có thể ăn gian bằng cách sinh chuỗi cực ngắn (hoặc gần rỗng) nhưng vô tình khớp đáp án; yêu cầu `winner_count >= 2` buộc phải có sự so sánh tương đối giữa các quỹ đạo hợp lệ.
+  3. Lấy mẫu từ phần dư $\max(0, P_p - P_q)$ chuẩn hóa vừa bù đúng phần xác suất bị mô hình nháp đánh giá thấp hơn phân phối đích, vừa triệt tiêu đúng phần dư thừa của các token nháp có $P_q > P_p$ đã bị từ chối với xác suất $1 - P_p/P_q$, khiến phân phối biên sau cùng trùng khớp 100% với $P_p$. Với `NativeToolAgent`, chuỗi `conversation` vẫn lưu thẻ `<call:calc>` của lượt trước; nếu quét lại `conversation`, tác tử sẽ nhảy vòng lặp vô hạn vào `WaitingToolResult` cho cùng một biểu thức cũ.
+</details>
+
+---
+
+### 3.7 Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi hiện thực hóa trọn vẹn một đường ống Micro-LLM suy luận 6 chặng từ tiền tách từ tới tác tử gọi công cụ, lựa chọn ngôn ngữ hệ thống quyết định trực tiếp tính tất định, an toàn bộ nhớ đệm và ổn định số học:
+
+| Chiều kỹ thuật | `Python / PyTorch` (`HF + vLLM/SGLang`) | `C++20 / CUDA` (`llama.cpp / TensorRT-LLM`) | `Rust 2024` (`ch97` thuần `std`) |
+|---|---|---|---|
+| **Bộ tách từ `Byte-BPE` & Thẻ nội sinh** | Cài thuần Python chậm; phải bọc binding Rust (`tokenizers`) hoặc C++ (`tiktoken`), dễ lệch thứ tự nếu phá hòa qua `dict`. | Tự quản lý `std::unordered_map` và buffer byte thô; dễ hỏng biên ký tự UTF-8 nếu cắt sai lát cắt chuỗi. | `BpeTokenizer` dùng `BinaryHeap` kèm `Reverse((u16, u16))` phá hòa tất định, tách tiền tố thẻ trước và kiểm chứng 100% UTF-8 `String::from_utf8`. |
+| **Tự vi phân & Tối ưu `Muon + AdamW`** | Đồ thị tính toán động tiện viết nhưng chi phí Python/GC lớn, khó tách lát cắt in-place an toàn. | Kernel tốc độ cao nhưng dễ lỗi aliasing con trỏ `float*` hoặc truyền nhầm kích thước `(rows, cols)` khi chuyển vị. | `rmsnorm_forward_and_backward` và `muon_orthogonalize_5steps` nhận lát cắt `&[f64]`, kiểm tra `assert_eq!` kích thước và khớp sai phân dưới `1e-8`. |
+| **Quản trị trạng thái `LoRA` & `RadixPrefixTree`** | Thao tác `merge`/`unmerge` thường sửa trọng số trực tiếp bằng flag boolean, dễ quên hoàn nguyên. | Cây Radix dùng con trỏ thô (`Node*`) dễ rò rỉ bộ nhớ hoặc treo con trỏ (*dangling pointer*) khi tách cạnh và thu dọn LRU. | `LoraLinear` lưu `original_base_weight: Option<Vec<f64>>` tường minh; `RadixPrefixTree` dùng chỉ số `Vec<RadixNode>` tránh lỗi `E0502` và bảo vệ gốc bằng cờ `pinned`. |
+| **Ổn định số học Hậu huấn luyện (`ORPO`, `RLVR`)** | Giá trị `NaN` từ `log(1 - exp(x))` hoặc nhóm RL phương sai `0` có thể lặng lẽ lan truyền qua nhiều bước gradient. | So sánh `NaN` trong thuật toán sắp xếp/kẹp giá trị dễ gây Undefined Behavior; thiếu lớp kiểu ép xử lý trường hợp rỗng. | `log1mexp` phân nhánh tại `-LN_2`, `k3_kl` chứng minh không âm toàn miền, và `compute_dapo_advantages` trả về `Option` buộc lọc `var_r < 1e-12`. |
+| **Vòng lặp Tác tử & Tính di động** | Cần runtime Python và thư viện hàng gigabyte; phụ thuộc trạng thái `random` toàn cục. | Biên dịch gắn chặt chuỗi công cụ CUDA/C++ theo từng hệ điều hành đích. | 0 phụ thuộc ngoài, dùng `SplitMix64` tái lập từng bit, máy trạng thái `AgentStatus` kiểm tra vét cạn lúc biên dịch, 44 test chạy dưới `150 ms`. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Phá hòa tần suất BPE trên thứ tự duyệt băm ngẫu nhiên**:
+   - ❌ **Đối mẫu**: Duyệt trực tiếp `HashMap<(u16, u16), usize>` để lấy cặp gộp đầu tiên đạt cực đại — `RandomState` của Rust làm thứ tự từ vựng biến đổi giữa các lần chạy.
+   - ✅ **Chuẩn mực**: Đẩy mọi cặp hợp lệ vào `BinaryHeap<(usize, Reverse<(u16, u16)>)>` trong `BpeTokenizer::train` để bảo đảm tính tất định tuyệt đối trên mọi CPU.
+2. **Mượn chồng chéo khi tách cạnh trong `RadixPrefixTree`**:
+   - ❌ **Đối mẫu**: Giữ tham chiếu `&self.nodes[child_id].tokens` trong lúc đột biến `self.nodes[child_id].parent_id` hoặc đẩy `split_node` vào `self.nodes` — kích hoạt ngay lỗi borrow checker `E0502`.
+   - ✅ **Chuẩn mực**: Sao chép lát cắt nhỏ `let edge_tokens = self.nodes[child_id].tokens.clone();` để chấm dứt mượn bất biến trước khi sửa đổi mảng nút theo chỉ số `usize`.
+3. **Tính `ln(1 - e^x)` một nhánh và chia không kiểm tra mẫu số bằng 0**:
+   - ❌ **Đối mẫu**: Viết `(1.0 - x.exp()).ln()` khi $x \to 0^-$ (triệt tiêu chữ số có nghĩa) hoặc chia cho `active_mask_sum` / `var_r.sqrt()` mà không kiểm tra 0 (`0/0 = NaN`).
+   - ✅ **Chuẩn mực**: Dùng hàm hai nhánh `log1mexp(x)` tại ngưỡng `-LN_2`, đặt `norm_factor = 1.0` khi mặt nạ rỗng trong `masked_sft_loss_and_grads`, và trả về `None` trong `compute_dapo_advantages` khi `var_r < 1e-12`.
+4. **So sánh số thực bằng `assert_eq!` và bỏ chốt an toàn đa người thắng trong RLVR**:
+   - ❌ **Đối mẫu**: Dùng `assert_eq!(lr_s_end, lr_d_start)` cho `f64` tại biên `WsdSchedule`, hoặc cấp thưởng gọt ngữ cảnh khi nhóm chỉ có `1` quỹ đạo thắng (tạo kẽ hở gian lận câu trả lời siêu ngắn).
+   - ✅ **Chuẩn mực**: So sánh số thực theo dung sai `(a - b).abs() < 1e-12`, và khóa chặt điều kiện `if winner_count >= 2` trong `compute_dr_grpo_advantages`.
+5. **Quét lại thẻ gọi công cụ cũ trên toàn lịch sử hội thoại**:
+   - ❌ **Đối mẫu**: Kiểm tra `conversation.contains("<call:calc>")` khiến vòng lặp `NativeToolAgent` lặp vô tận trên thẻ gọi công cụ của lượt trước.
+   - ✅ **Chuẩn mực**: Ưu tiên khớp `<answer>...</answer>` để chốt hoàn thành, và chỉ chuyển sang `AgentStatus::WaitingToolResult` khi `model_output` mới sinh chứa cặp thẻ `<call:calc>...</call:calc>`.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn thực chiến đã được cài đặt, định dạng và vượt qua 100% các cổng kiểm thử tại `code/ch97/src/main.rs`. Dưới đây là phân tích chi tiết từng khối mã nguồn đại diện cấu thành nên đường ống 6 chặng hoàn chỉnh.
+Toàn bộ mã nguồn thực chiến đã được cài đặt, định dạng và vượt qua 100% các cổng kiểm thử tại [`code/ch97/src/main.rs`](./code/ch97/src/main.rs). Để tránh khối mã nguyên khối dài quá 300 dòng gây khó theo dõi, toàn bộ `2.621` dòng của crate `ch97` được tách thành 9 phân đoạn theo đúng 6 chặng của đường ống.
+
+### 4.0 Lộ trình Đọc nhanh & Dẫn hướng 9 Phân hệ (`Section Walkthrough Signposts`)
+
+| Mục | Thành phần chính trong [`code/ch97/src/main.rs`](./code/ch97/src/main.rs) | Vai trò trong đường ống 6 chặng & Bất biến kiểm chứng |
+|---|---|---|
+| **4.1** | `SplitMix64`, `matmul`, `transpose`, `frobenius_norm`, `silu`, `softmax_1d`, `log1mexp` | Nền đại số tuyến tính tất định và hàm hai nhánh `log1mexp` ổn định dưới `1e-12`. |
+| **4.2** | `BpeTokenizer`, `MergeRule`, hằng số `PAD_TOKEN_ID`..`ANSWER_END_ID` | **Chặng 1**: Byte-BPE 256 byte UTF-8 phá hòa `BinaryHeap` và bảo toàn 9 token điều khiển. |
+| **4.3** | `rmsnorm_forward_and_backward`, `rope_rotate_inplace`, `GqaConfig`, `KvCache`, `SwiGluMlp` | **Chặng 2 (Kiến trúc)**: Chuẩn hóa RMSNorm giải tích `< 1e-8`, RoPE bảo toàn chuẩn, GQA KV-Cache. |
+| **4.4** | `muon_orthogonalize_5steps`, `AdamWState`, `MuonOptimizer`, `WsdSchedule` | **Chặng 2 (Tối ưu)**: Newton–Schulz 5 bước cho ma trận 2D, AdamW cho vector 1D, lịch WSD liên tục. |
+| **4.5** | `LoraLinear`, `masked_sft_loss_and_grads`, `DpoResult`, `compute_dpo_loss`, `compute_orpo_odds_ratio_loss` | **Chặng 3 & 4**: LoRA khởi tạo `B = 0`, `merge_lora()` `< 1e-12`, DPO làm mịn nhãn & ORPO. |
+| **4.6** | `k3_kl`, `k3_kl_derivative`, `MathAnswerVerifier`, `RolloutTrajectory`, `compute_dr_grpo_advantages`, `compute_dapo_advantages` | **Chặng 5**: Phạt `k3_kl >= 0`, chấm toán học tất định, DrGRPO chốt $\ge 2$ người thắng & DAPO. |
+| **4.7** | `RadixNode`, `RadixPrefixTree` | **Chặng 6a**: Cây tiền tố nén KV-Cache với tách cạnh an toàn và thu dọn lá LRU không ghim. |
+| **4.8** | `SpeculativeStepResult`, `speculative_decode_step`, `NativeCalcTool`, `AgentStatus`, `NativeToolAgent` | **Chặng 6b**: Giải mã suy đoán bảo toàn phân phối đích và máy trạng thái tác tử gọi `<call:calc>`. |
+| **4.9** | `PipelineExecutionReceipt`, `MicroReasoningLlmPipeline`, `main` | Điều phối thực thi khép kín 6 chặng từ BPE tới tác tử số học trong `< 150 ms`. |
 
 ---
 
 ### 4.1 Tiện ích Đại số & Bộ Sinh Số Tất Định SplitMix64
+
+**Điểm định hướng**: Phân đoạn này dựng `SplitMix64` (tái lập từng bit trên mọi CPU), phép nhân/chuyển vị ma trận phẳng, `softmax_1d` dịch cực đại chống tràn và `log1mexp` hai nhánh tại `-LN_2`.
 
 ```rust
 use std::cmp::Reverse;
@@ -631,6 +734,8 @@ pub fn log1mexp(x: f64) -> f64 {
 ---
 
 ### 4.2 Chặng 1: Bộ Tách Từ Byte-BPE có Token Đặc biệt
+
+**Điểm định hướng**: `BpeTokenizer` khởi tạo sẵn 256 byte cơ sở + 9 thẻ điều khiển (`256..=264`), huấn luyện bằng `BinaryHeap` với `Reverse(pair)` để phá hòa tất định, và luôn tách thẻ đặc biệt trước khi chạy gộp BPE.
 
 ```rust
 pub const PAD_TOKEN_ID: u16 = 256;
@@ -850,6 +955,8 @@ impl Default for BpeTokenizer {
 
 ### 4.3 Chặng 2: Khối Transformer Vi mô, RMSNorm Giải tích, RoPE & SwiGLU
 
+**Điểm định hướng**: `rmsnorm_forward_and_backward` trả về đồng thời đầu ra và gradient giải tích `grad_x`/`grad_w`; `KvCache::step_decode` xoay RoPE tại chỗ rồi nhân nhóm GQA (`4` query heads / `2` KV heads) khớp hoàn toàn với `gqa_causal_full`.
+
 ```rust
 #[derive(Debug, Clone)]
 pub struct RmsNormGrads {
@@ -1062,7 +1169,9 @@ impl SwiGluMlp {
 
 ---
 
-### 4.4 Chặng 3: Tiền huấn luyện Muon, AdamW & Lịch học WSD
+### 4.4 Chặng 2 (tiếp): Tiền huấn luyện Muon, AdamW & Lịch học WSD
+
+**Điểm định hướng**: `muon_orthogonalize_5steps` chuyển vị khi `rows > cols` để lặp Newton–Schulz 5 bước trên chiều nhỏ hơn, kết hợp `AdamWState` cho vector 1D và lịch `WsdSchedule` ba pha Warmup-Stable-Decay liên tục ở mọi điểm nối.
 
 ```rust
 pub fn muon_orthogonalize_5steps(matrix: &[f64], rows: usize, cols: usize) -> Vec<f64> {
@@ -1254,7 +1363,9 @@ impl WsdSchedule {
 
 ---
 
-### 4.5 Chặng 4 & 5: LoraLinear SFT, DPO, ORPO & Học Tăng Cường RLVR
+### 4.5 Chặng 3 & 4: LoraLinear SFT, DPO & ORPO
+
+**Điểm định hướng**: `LoraLinear` tách biệt `base_weight` khỏi cặp ma trận hạng thấp `(lora_a, lora_b)` với `B = 0` tại bước 0 và hỗ trợ `merge_lora()`/`unmerge_lora()`; `masked_sft_loss_and_grads` khóa gradient prompt về `0.0`, tiếp nối bằng `compute_dpo_loss` làm mịn nhãn và `compute_orpo_odds_ratio_loss` dùng `log1mexp`.
 
 ```rust
 #[derive(Debug, Clone)]
@@ -1439,7 +1550,15 @@ pub fn compute_orpo_odds_ratio_loss(
 
     (lambda_orpo * orpo_penalty, log_odds_ratio)
 }
+```
 
+---
+
+### 4.6 Chặng 5: Học Tăng cường RLVR — `k3_kl`, `MathAnswerVerifier`, `DrGrpo` & `DAPO`
+
+**Điểm định hướng**: Phân đoạn này cài đặt ước lượng KL không âm `k3_kl` và đạo hàm `k3_kl_derivative`, bộ chấm khuôn thẻ toán học `MathAnswerVerifier`, thuật toán `compute_dr_grpo_advantages` (mẫu số cố định `max_gen_len`, chốt an toàn `winner_count >= 2`) và `compute_dapo_advantages` lọc nhóm phương sai `0`.
+
+```rust
 pub fn k3_kl(log_pi: f64, log_ref: f64) -> f64 {
     let diff = log_ref - log_pi;
     diff.exp() - diff - 1.0
@@ -1598,7 +1717,9 @@ pub fn compute_dapo_advantages(
 
 ---
 
-### 4.6 Chặng 6: Phục vụ Suy luận, RadixPrefixTree & Tác tử Tự hành
+### 4.7 Chặng 6a: Cây Tiền tố KV-Cache RadixPrefixTree
+
+**Điểm định hướng**: `RadixPrefixTree` tổ chức tiền tố token trong mảng `Vec<RadixNode>` đánh chỉ số, dùng `match_longest_prefix` để tìm KV-Cache tái sử dụng, tự động tách cạnh trong `insert_prefix` và thu dọn lá không ghim qua `evict_lru`.
 
 ```rust
 #[derive(Debug, Clone)]
@@ -1779,7 +1900,15 @@ impl RadixPrefixTree {
         }
     }
 }
+```
 
+---
+
+### 4.8 Chặng 6b: Giải mã Suy đoán, `NativeCalcTool` & Vòng lặp Tác tử `NativeToolAgent`
+
+**Điểm định hướng**: `speculative_decode_step` thẩm định $K$ token nháp và lấy mẫu phần dư $\max(0, P_p - P_q)$ khi từ chối; `NativeCalcTool` đánh giá biểu thức số học theo độ ưu tiên toán tử chuẩn để `NativeToolAgent` điều phối máy trạng thái `AgentStatus`.
+
+```rust
 #[derive(Debug, Clone)]
 pub struct SpeculativeStepResult {
     pub accepted_tokens: Vec<usize>,
@@ -2046,7 +2175,9 @@ impl NativeToolAgent {
 
 ---
 
-### 4.7 Điều phối Đường ống MicroReasoningLlmPipeline và Hàm main
+### 4.9 Điều phối Đường ống MicroReasoningLlmPipeline và Hàm main
+
+**Điểm định hướng**: `MicroReasoningLlmPipeline` kết nối khép kín cả 6 chặng từ `BpeTokenizer`, `MuonOptimizer` + `WsdSchedule`, `LoraLinear`, `compute_dpo_loss`, `compute_dr_grpo_advantages`, `merge_lora()` tới `NativeToolAgent`, xuất `PipelineExecutionReceipt` kiểm chứng toàn hệ thống.
 
 ```rust
 #[derive(Debug, Clone)]
@@ -2212,7 +2343,7 @@ fn main() {
         receipt.rlvr_accuracy * 100.0
     );
     println!(
-        "5. Sai sai số hợp nhất LoRA (Merge Invariance Diff): {:e}",
+        "5. Sai số hợp nhất LoRA (Merge Invariance Diff): {:e}",
         receipt.lora_merge_diff
     );
     println!(
@@ -2226,20 +2357,165 @@ fn main() {
 
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+### 4.10 Thực hành Chạy & Đầu ra Kiểm chứng Thực tế
 
-Khi xây dựng một hệ thống LLM vi mô phức tạp từ đầu bằng Rust 2024 thuần `std`, bạn sẽ gặp những lỗi biên dịch đặc thù liên quan đến tính toán số học, borrow checker trong cấu trúc cây, và clippy lints. Dưới đây là 8 tình huống thực tế và cách xử lý dứt điểm:
+Biên dịch và chạy trọn bộ kiểm thử đơn vị (44 test) lẫn chương trình chính của [`code/ch97/src/main.rs`](./code/ch97/src/main.rs) trực tiếp bằng `rustc --edition 2024`:
+
+```bash
+rustc --edition 2024 --test -D warnings -o /tmp/wf_ch97 code/ch97/src/main.rs && /tmp/wf_ch97 && rm -f /tmp/wf_ch97
+rustc --edition 2024 -D warnings -o /tmp/wf_ch97_bin code/ch97/src/main.rs && /tmp/wf_ch97_bin && rm -f /tmp/wf_ch97_bin
+```
+
+Đầu ra thực tế của chương trình chính (toàn bộ 44/44 test đi qua trong `0.04s`):
+
+```text
+=== CHƯƠNG 97: ĐẠI DỰ ÁN TÍCH HỢP II (MICRO-REASONING LLM PIPELINE) ===
+1. Giảm tổn thất tiền huấn luyện (Pretraining Loss Drop): 1.4140
+2. Tỷ lệ tuân thủ khuôn mẫu SFT (SFT Compliance Rate): 100.00%
+3. Biên độ ưu tiên căn chỉnh DPO (Preference Margin): 1.2000
+4. Độ chính xác suy luận kiểm chứng RLVR: 100.00%
+5. Sai số hợp nhất LoRA (Merge Invariance Diff): 0e0
+6. Hoàn thành tác tử tự hành gọi công cụ nội sinh: true
+
+Toàn bộ 6 chặng và 6 bất biến toán học/hệ thống đã được xác minh thành công!
+```
+
+---
+
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
+
+Khi xây dựng một hệ thống LLM vi mô phức tạp từ đầu bằng Rust 2024 thuần `std`, bạn sẽ gặp những lỗi biên dịch đặc thù liên quan đến trait bound trên số thực, di chuyển quyền sở hữu vector, mượn chồng chéo trong cấu trúc cây, và clippy lints. Dưới đây là 12 tình huống thực tế và cách xử lý dứt điểm:
 
 | Mã lỗi / Cảnh báo | Hoàn cảnh xuất hiện | Nguyên nhân gốc rễ | Cách khắc phục triệt để |
 |---|---|---|---|
-| `clippy::approx_constant` | Viết `if x > -0.69314718...` trong hàm `log1mexp`. | Clippy phát hiện giá trị xấp xỉ hằng số toán học có sẵn trong thư viện chuẩn (`std::f64::consts::LN_2`). | `use std::f64::consts::LN_2;` và viết `if x > -LN_2`. |
+| `error[E0277]` (`f64: Eq`) | Gắn `#[derive(PartialEq, Eq)]` lên `MathRubricScore` hoặc `DpoResult` chứa trường `f64`. | Chuẩn IEEE 754 quy định `NaN != NaN`, nên `f64` chỉ cài `PartialEq` chứ không thỏa mãn tính phản xạ toàn phần của `Eq`. | Bỏ `Eq`, chỉ giữ `#[derive(Debug, Clone, PartialEq)]` (hoặc `Copy` nếu mọi trường đều `Copy`). |
+| `error[E0382]` (`moved value`) | Truyền `x: Vec<f64>` theo giá trị vào `LoraLinear::forward(x)` rồi dùng lại `x` để so sánh với `base_out`. | `Vec<f64>` không cài `Copy`; hàm nhận sở hữu tiêu thụ `x`, mọi lần đọc `x` phía sau bị từ chối. | Nhận lát cắt mượn `x: &[f64]` ở `forward` và gọi `lora.forward(&x)`. |
+| `error[E0308]` (`mismatched types`) | Dùng trực tiếp `token_id: u16` làm chỉ số truy cập `self.vocab[token_id]` hoặc gán vào biến `usize`. | Rust không tự động ép kiểu rộng từ `u16` lên `usize` khi lập chỉ mục lát cắt. | Chuyển tường minh bằng `usize::from(token_id)` (an toàn không mất bit trên mọi nền tảng 16/32/64-bit). |
+| `error[E0597]` (`does not live long enough`) | Cố lưu lát cắt `&[u16]` mượn từ bộ đệm cục bộ vào trường `RadixNode::tokens`. | Bộ đệm cục bộ bị hủy khi kết thúc hàm, khiến tham chiếu mượn trở thành con trỏ treo. | Lưu dữ liệu sở hữu `Vec<u16>` trong `RadixNode` hoặc truyền lát cắt đủ vòng đời. |
+| `error[E0502]` / `error[E0499]` (`cannot borrow ...`) | Tách nút (edge splitting) trong `RadixPrefixTree` khi đồng thời mượn `edge_tokens = &self.nodes[child_id].tokens` và sửa `self.nodes`. | Cả hai nút cùng nằm trong `Vec<RadixNode>`, Rust ngăn chặn việc mượn bất biến và đột biến cùng lúc trên `self.nodes`. | Tách pha: sao chép lát cắt `edge_tokens` ra `Vec<u16>` trước, sau đó truy cập theo chỉ số từng nút một. |
+| `clippy::approx_constant` | Viết `if x > -0.69314718` trong hàm `log1mexp`. | Clippy phát hiện giá trị xấp xỉ hằng số toán học có sẵn trong thư viện chuẩn (`std::f64::consts::LN_2`). | `use std::f64::consts::LN_2;` và viết `if x > -LN_2`. |
 | `clippy::needless_range_loop` | Viết `for t in 0..self.seq_len { scores[t] = ...; }` trong tính chú ý KV. | Truy cập chỉ số mảng bằng `0..len` khiến trình biên dịch phải kiểm tra biên mảng (bounds check) ở mỗi vòng lặp. | Sử dụng iterator trực tiếp: `for (t, score) in scores.iter_mut().enumerate() { *score = ...; }`. |
 | `clippy::collapsible_if` | Viết `if has_answer { if let Some(...) = ... { ... } }`. | Các khối `if` lồng nhau có thể gộp chung thành một biểu thức logic duy nhất trong Rust 2024. | Gộp bằng toán tử `&& let Some(...)`: `if has_answer && let Some(...) = ...`. |
 | `clippy::never_loop` | Vòng lặp `while self.nodes.len() > max` chứa lệnh `break` vô điều kiện ở cuối thân lặp. | Trình biên dịch phát hiện vòng lặp chỉ chạy tối đa 1 lần rồi thoát, vi phạm bản chất của `while`. | Bỏ lệnh `break;` thừa ở cuối; thiết lập điều kiện dừng tự nhiên khi không tìm thấy nút lá hợp lệ nào. |
-| `cannot borrow *self as mutable more than once` | Tách nút (edge splitting) trong `RadixPrefixTree` khi đồng thời mượn cha và con. | Cả hai nút cùng nằm trong `Vec<RadixNode>`, Rust ngăn chặn việc mượn hai phần tử mutable cùng lúc từ cùng một `Vec`. | Tách pha: sao chép dữ liệu token cần thiết trước, sau đó truy cập theo chỉ số (index-based) từng nút một. |
 | `0/0 = NaN` trong tính Advantage | Tính lợi thế GRPO hoặc DAPO khi toàn bộ các quỹ đạo trong nhóm có phần thưởng bằng nhau. | Phương sai nhóm bằng $0$, dẫn đến mẫu số $\text{std}(R) = 0.0$. | Kiểm tra `if var_r < 1e-12 { return None; }` để bỏ qua nhóm phương sai 0 mà không cập nhật gradient. |
 | `assert_eq! on f64` thất bại | So sánh hai số thực: `assert_eq!(lr_s_end, lr_d_start)` tại biên lịch WSD. | Sai số làm tròn dấu phẩy động dạng $0.010000000000000002$ vs $0.01$. | Không dùng `assert_eq!` cho `f64`. Luôn dùng sai số dung sai: `assert!((a - b).abs() < 1e-12);`. |
 | `Agent Loop Deadlock` | Vòng lặp tác tử lặp vô tận ở trạng thái `WaitingToolResult`. | Kiểm tra chuỗi hội thoại tích lũy toàn cục chứa `<call:calc>` cũ của lượt trước thay vì kiểm tra đầu ra mới của lượt hiện tại. | Ưu tiên kiểm tra `<answer>` hoàn thành trước, và chỉ chuyển `WaitingToolResult` nếu `model_output` của lượt này chứa thẻ gọi mới. |
+
+### Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0277`, `E0308`, `E0502`, `E0382`)
+
+Hai đoạn mã mẫu dưới đây cố ý tái hiện bốn lỗi biên dịch phổ biến nhất khi tự phát triển đường ống `ch97` (đánh dấu `rust,ignore` vì cố ý không biên dịch):
+
+1. **Lỗi pha Kiểm tra Kiểu & Trait (`E0277` và `E0308`)**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh họa E0277 và E0308 trong ch97):
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RubricScoreStub {
+    pub total_reward: f64, // E0277: f64 không cài Eq
+    pub is_correct: bool,
+}
+
+fn vocab_lookup_bug(vocab: &[Vec<u8>], token_id: u16) -> &[u8] {
+    let idx: usize = token_id; // E0308: kỳ vọng usize, nhận u16
+    &vocab[idx]
+}
+
+fn main() {
+    let _s = RubricScoreStub { total_reward: 2.5, is_correct: true };
+    let _ = vocab_lookup_bug;
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0277]: the trait bound `f64: Eq` is not satisfied
+  --> src/main.rs:4:5
+   |
+ 2 | #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+   |                                         -- in this derive macro expansion
+ 3 | pub struct RubricScoreStub {
+ 4 |     pub total_reward: f64, // E0277: f64 không cài Eq
+   |     ^^^^^^^^^^^^^^^^^^^^^ the trait `Eq` is not implemented for `f64`
+
+error[E0308]: mismatched types
+ --> src/main.rs:9:22
+  |
+9 |     let idx: usize = token_id; // E0308: kỳ vọng usize, nhận u16
+  |              -----   ^^^^^^^^ expected `usize`, found `u16`
+  |              |
+  |              expected due to this
+  |
+help: you can convert a `u16` to a `usize`
+  |
+9 |     let idx: usize = token_id.into(); // E0308: kỳ vọng usize, nhận u16
+  |                              +++++++
+```
+
+2. **Lỗi pha Borrow Checker (`E0502` và `E0382`)**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BORROW CHECKER (minh họa E0502 và E0382 trong ch97):
+struct RadixNodeStub {
+    tokens: Vec<u16>,
+    parent_id: Option<usize>,
+}
+
+struct RadixTreeStub {
+    nodes: Vec<RadixNodeStub>,
+}
+
+impl RadixTreeStub {
+    fn split_edge_bug(&mut self, child_id: usize, split_id: usize) -> usize {
+        let edge_tokens = &self.nodes[child_id].tokens; // mượn bất biến self.nodes
+        self.nodes[child_id].parent_id = Some(split_id); // E0502: vừa mượn bất biến vừa đột biến
+        edge_tokens.len()
+    }
+}
+
+struct LoraStub;
+
+impl LoraStub {
+    fn forward_owned(&self, x: Vec<f64>) -> Vec<f64> {
+        x
+    }
+}
+
+fn check_step0_bug(lora: &LoraStub, x: Vec<f64>) -> f64 {
+    let y = lora.forward_owned(x); // x bị move tại đây
+    x.iter().zip(&y).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) // E0382
+}
+
+fn main() {
+    let _ = (RadixTreeStub::split_edge_bug, check_step0_bug);
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0502]: cannot borrow `self.nodes` as mutable because it is also borrowed as immutable
+  --> src/main.rs:14:9
+   |
+13 |         let edge_tokens = &self.nodes[child_id].tokens; // mượn bất biến self.nodes
+   |                            ---------- immutable borrow occurs here
+14 |         self.nodes[child_id].parent_id = Some(split_id); // E0502: vừa mượn bất biến vừa đột biến
+   |         ^^^^^^^^^^ mutable borrow occurs here
+15 |         edge_tokens.len()
+   |         ----------- immutable borrow later used here
+
+error[E0382]: borrow of moved value: `x`
+  --> src/main.rs:29:5
+   |
+27 | fn check_step0_bug(lora: &LoraStub, x: Vec<f64>) -> f64 {
+   |                                     - move occurs because `x` has type `Vec<f64>`, which does not implement the `Copy` trait
+28 |     let y = lora.forward_owned(x); // x bị move tại đây
+   |                                - value moved here
+29 |     x.iter().zip(&y).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max) // E0382
+   |     ^ value borrowed here after move
+   |
+note: consider changing this parameter type in method `forward_owned` to borrow instead if owning the value isn't necessary
+```
 
 ---
 
@@ -2265,8 +2541,12 @@ Khi xây dựng một hệ thống LLM vi mô phức tạp từ đầu bằng Ru
 Trong `NativeCalcTool`, hiện tại bộ phân giải chỉ hỗ trợ 4 phép toán cơ bản phẳng. Hãy mở rộng thuật toán Shunting-yard của Edsger Dijkstra hoặc bộ phân giải đệ quy giảm dần (Recursive Descent Parser) để đánh giá các biểu thức có dấu ngoặc lồng nhau và toán tử lũy thừa kết hợp phải:
 $$2 \times (3 + 4) \times 2^3 = 2 \times 7 \times 8 = 112$$
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Tách chuỗi thành token số và toán tử (`+`, `-`, `*`, `/`, `^`, `(`, `)`), sau đó xây dựng 4 hàm đệ quy theo thứ bậc ưu tiên tăng dần: `parse_expression` (`+`, `-`) -> `parse_term` (`*`, `/`) -> `parse_factor` (`^` gọi đệ quy chính nó ở nhánh phải để đạt kết hợp phải) -> `parse_primary` (số nguyên hoặc biểu thức trong ngoặc `(...)`).
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2396,8 +2676,12 @@ Trong GSPO, thay vì tính tỷ số xác suất (Importance Ratio) độc lập
 $$\rho_{\text{seq}} = \exp \left( \frac{1}{|y|} \sum_{t=1}^{|y|} (\ln \pi_\theta(y_t) - \ln \pi_{\text{old}}(y_t)) \right)$$
 Hãy cài đặt hàm tính tổn thất GSPO kẹp bất đối xứng và chứng minh gradient của nó không bị phân tán tại các token đệm.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Lọc các vị trí có `loss_mask[i] == true` vào danh sách chỉ số `active_tokens`; nếu rỗng trả ngay loss `0.0` và `seq_ratio = 1.0`. Tính trung bình hiệu log-xác suất trên các token hợp lệ rồi lấy `.exp()` thành `seq_ratio`, kẹp đối xứng trong `[1.0 - clip_eps, 1.0 + clip_eps]`, và chỉ rải gradient `-advantage * seq_ratio / (seq_len as f64)` vào các vị trí nằm trong `active_tokens`.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone)]
@@ -2469,6 +2753,8 @@ fn test_gspo_invariance_on_masked_tokens() {
     let mask = vec![ false, true, false ]; // Chỉ token 1 được tính
     let res = compute_gspo_loss_and_grads(&lp, &old_lp, 2.0, &mask, 0.2);
 
+    assert!((res.seq_ratio - 0.1_f64.exp()).abs() < 1e-12);
+    assert!(res.loss < 0.0);
     assert_eq!(res.token_grads[0], 0.0);
     assert_ne!(res.token_grads[1], 0.0);
     assert_eq!(res.token_grads[2], 0.0);
@@ -2483,8 +2769,12 @@ Sau khi gọi `merge_lora()`, trọng số mô hình vẫn ở định dạng `f
 $$W_{\text{int8}} = \text{round}\left( \frac{W}{\text{scale}} \right), \quad \text{scale} = \frac{\max(|W|)}{127}$$
 Chứng minh độ tương đồng Cosine giữa đầu ra lượng tử hóa $y_{\text{int8}}$ và đầu ra gốc $y_{\text{f64}}$ đạt $> 0.999$.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Với mỗi hàng `i` trong `0..out_features`, tìm `max_val = row.iter().map(|v| v.abs()).fold(0.0f64, f64::max).max(1e-12)` để tránh chia 0 rồi tính `scales[i] = max_val / 127.0`. Khi `forward`, tính tích vô hướng theo từng hàng rồi mới nhân một lần với `self.scales[i]`.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone)]
@@ -2565,8 +2855,12 @@ fn test_int8_linear_cosine_similarity() {
 #### Bài tập 4: Tích hợp Cơ chế Ngắt Duyệt Con Người (HITL - Human In The Loop) vào Tác tử
 Trong môi trường tài chính hoặc y tế, các lệnh gọi công cụ nhạy cảm không được tự động thực thi mà phải dừng lại để xin phê duyệt từ con người (`HitlInterrupt`). Hãy thiết kế kiểu liệt kê `HitlDecision { Approve, Reject, Edit(String) }` và tích hợp vào `NativeToolAgent`, lưu trữ quy tắc ghi đè vào bộ nhớ thủ tục khi con người sửa đổi tham số công cụ.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Định nghĩa `enum HitlDecision { Approve, Reject(&'static str), Edit(String) }` và đặt hàm cổng `execute_with_hitl` nhận closure `FHitl: FnMut(&str) -> HitlDecision`: chỉ khi `Approve` mới đánh giá nguyên văn `expr`, khi `Reject(reason)` trả `Err(reason)`, và khi `Edit(modified_expr)` đánh giá biểu thức đã sửa qua `NativeCalcTool::evaluate`.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2592,6 +2886,9 @@ where
 
 #[test]
 fn test_hitl_override_flow() {
+    // Trường hợp con người phê duyệt trực tiếp biểu thức an toàn
+    assert_eq!(execute_with_hitl("14 * 3 + 12", |_| HitlDecision::Approve), Ok(54));
+
     // Trường hợp con người sửa biểu thức từ "10 / 0" thành "10 / 2"
     let res = execute_with_hitl("10 / 0", |_| HitlDecision::Edit("10 / 2".to_string()));
     assert_eq!(res, Ok(5));
@@ -2606,3 +2903,11 @@ fn test_hitl_override_flow() {
 ---
 
 **Chúc mừng bạn đã hoàn thành trọn vẹn Chương 97 và hoàn tất toàn bộ Đại dự án Tích hợp II của giáo trình `learn-rs`!** Giờ đây, bạn không chỉ làm chủ một ngôn ngữ lập trình hệ thống an toàn bậc nhất thế giới, mà còn sở hữu năng lực tự tay kiến thiết, tối ưu và phục vụ những hệ thống mô hình ngôn ngữ suy luận tự hành tiên tiến nhất từ những nguyên lý toán học đầu tiên.
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

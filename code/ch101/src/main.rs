@@ -5,14 +5,14 @@
 //!
 //! Toàn bộ crate viết bằng **Rust 2024 thuần `std`**, `[dependencies]` rỗng tuyệt đối:
 //! không crate băm, không crate mã hoá, không thư viện ASN.1 — tất cả tự cài từ RFC/FIPS công khai
-//! (RFC 1321 MD5, RFC 1320 MD4, RFC 2202 HMAC-MD5, RFC 4231 HMAC-SHA-256, RFC 4758 RC4,
+//! (RFC 1321 MD5, RFC 1320 MD4, RFC 2202 HMAC-MD5, RFC 4231 HMAC-SHA-256, RFC 4757 RC4,
 //! FIPS 197 AES, RFC 3962 CTS, RFC 4120 Kerberos 5, MS-NLMP NTLM).
 //!
 //! Nội dung chính:
 //! - **MD5** (RFC 1321) và **MD4** (RFC 1320) — nền tảng của NT Hash & LM Hash.
 //! - **HMAC-MD5**, **HMAC-SHA-256**, **PBKDF2** — các lớp băm xác thực.
 //! - **SHA-256** (FIPS 180-4) — tái sử dụng ý tưởng từ Chương 70.
-//! - **RC4** (RFC 4758) — mã hoá dòng cho Kerberos etype 23.
+//! - **RC4** (RFC 4757) — mã hoá dòng đồng bộ cho Kerberos etype 23.
 //! - **AES-256 + CBC/CTS** (FIPS-197, RFC 3962) — etype 18 của Kerberos.
 //! - **ASN.1 DER rút gọn** — mã hoá/giải mã AS-REQ, AS-REP, TGS-REQ, TGS-REP.
 //! - **Kerberoast & AS-REP Roasting** — bẻ khoá dịch vụ và bẻ khoá người dùng.
@@ -20,7 +20,6 @@
 //!
 //! **Lưu ý đạo đức**: toàn bộ dữ liệu đầu vào là dữ liệu **tổng hợp, tất định**, do chính crate
 //! này sinh ra; không có kết nối mạng thật, không tấn công hệ thống ngoài localhost.
-#![allow(dead_code)]
 
 use std::collections::HashSet;
 use std::fmt;
@@ -700,10 +699,11 @@ impl LmHashCracker {
 
 /// Tính **LM Hash rút gọn** — KHÔNG phải LMHASH chuẩn của Windows.
 ///
-/// LMHASH chuẩn dùng DES: `LMHASH = DES(pwd[0..8]) || DES(pwd[8..16])` với mật khẩu viết HOA,
-/// cắt còn 14 ký tự rồi đệm NUL. Ở đây ta giữ nguyên *cấu trúc* chia hai nửa 8 byte nhưng
-/// thay lõi DES bằng MD5 cắt 8 byte, nhằm tránh kéo thêm DES vào chương này.
-/// Hàm này **chỉ dùng để minh hoạ luồng "bẻ khoá băm cũ"**, tuyệt đối không tương đương LMHASH thật.
+/// LMHASH chuẩn dùng DES: `LMHASH = DES_{H1}("KGS!@#$%") || DES_{H2}("KGS!@#$%")` với mật khẩu
+/// viết HOA, cắt/đệm NUL về 14 byte rồi tách thành hai nửa 7 byte làm khoá DES. Ở đây ta giữ
+/// cấu trúc chia hai nửa 8 byte nhưng thay lõi DES bằng MD5 cắt 8 byte, nhằm tránh kéo thêm DES
+/// vào chương này. Hàm này **chỉ dùng để minh hoạ luồng "bẻ khoá băm cũ"**, tuyệt đối không
+/// tương đương LMHASH thật.
 pub fn lm_hash(password: &str) -> [u8; 16] {
     let upper: String = password.to_uppercase().chars().take(14).collect();
     let mut key = [0u8; 16];
@@ -809,7 +809,7 @@ impl NetNtlmV2Responder {
 }
 
 // ============================================================================
-// 6. RC4 — MÃ HOÁ DÒNG (RFC 4758)
+// 6. RC4 — MÃ HOÁ DÒNG ĐỒNG BỘ (RFC 4757)
 // ============================================================================
 
 /// Bộ sinh dòng khoá RC4 (ARC4).
@@ -842,7 +842,7 @@ impl Rc4 {
         Self { s, i: 0, j: 0 }
     }
 
-    /// Mã hoá (hoặc giải mã — RC4 là mã hoá dòng tự đồng bộ) một mảng byte.
+    /// Mã hoá (hoặc giải mã — RC4 là mã hoá dòng đồng bộ) một mảng byte.
     pub fn apply(&mut self, data: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(data.len());
         for &byte in data {

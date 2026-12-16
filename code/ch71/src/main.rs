@@ -4,6 +4,8 @@
 //! Đây là lõi khái niệm của `rust-libp2p` — thư viện mạng của IPFS, Polkadot,
 //! Ethereum (phần discovery) và Filecoin.
 
+#![forbid(unsafe_code)]
+
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 // ============================================================================
@@ -135,7 +137,14 @@ impl SimNetwork {
     /// Tra cứu lặp: hỏi α nút gần nhất đã biết, chúng trả về nút chúng biết,
     /// lặp lại cho tới khi không tiến gần hơn được nữa.
     pub fn lookup(&self, from: NodeId, target: NodeId, alpha: usize) -> LookupResult {
-        let mut candidates: Vec<NodeId> = self.nodes[&from].nearest(target, K);
+        let Some(start) = self.nodes.get(&from) else {
+            return LookupResult {
+                nearest: Vec::new(),
+                num_rounds: 0,
+                nodes_queried: 0,
+            };
+        };
+        let mut candidates: Vec<NodeId> = start.nearest(target, K);
         let mut queried: HashSet<NodeId> = HashSet::new();
         let mut num_rounds = 0;
 
@@ -249,7 +258,7 @@ pub enum Behavior {
 /// Muốn phe thật áp đảo phe gian: n−2f > f  ⟺  n > 3f.
 /// Vậy n = 3f+1 là con số NHỎ NHẤT dùng được — không phải quy ước tuỳ tiện.
 pub fn fault_tolerance(n: usize) -> usize {
-    (n - 1) / 3
+    n.saturating_sub(1) / 3
 }
 
 /// ⚠️ CẨN THẬN VỚI CÔNG THỨC "2f+1" ĐƯỢC TRÍCH DẪN KHẮP NƠI.
@@ -339,13 +348,14 @@ impl DistributedHashTable {
         let result = self.network.lookup(from, NodeId(key), 3);
         let mut target: Vec<NodeId> = result.nearest;
         target.truncate(self.replication);
+        let mut stored = 0;
         for n in &target {
-            self.store
-                .get_mut(n)
-                .unwrap()
-                .insert(key, value.to_string());
+            if let Some(bucket) = self.store.get_mut(n) {
+                bucket.insert(key, value.to_string());
+                stored += 1;
+            }
         }
-        target.len()
+        stored
     }
 
     pub fn get(&self, from: NodeId, key: u64) -> Option<String> {
@@ -363,7 +373,7 @@ impl DistributedHashTable {
         self.store.remove(&nodes);
         self.network.nodes.remove(&nodes);
         for b in self.network.nodes.values_mut() {
-            for x in b.buckets.iter_mut() {
+            for x in &mut b.buckets {
                 x.retain(|&n| n != nodes);
             }
         }

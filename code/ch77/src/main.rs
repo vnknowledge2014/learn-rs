@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 //! Chương 77 — Chiến lược & Quản trị rủi ro thời gian thực: cổng rủi ro trước
 //! giao dịch, tín hiệu từ sổ lệnh, arbitrage thống kê theo cặp, định cỡ vị thế,
 //! và các thước đo rủi ro.

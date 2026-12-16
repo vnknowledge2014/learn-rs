@@ -24,7 +24,10 @@ Branch hiện hành: `main`. Tạo branch mới cho mọi PR, đặt tên theo p
 |---|---|
 | `scripts/check-docs.py` | Kiểm tra cấu trúc tài liệu |
 | `scripts/check-book-code.py` | Kiểm tra khối mã trong sách biên dịch được |
+| `scripts/check-ascii.py` | Kiểm tra căn lề sơ đồ ASCII & không dùng emoji trong khung |
 | `scripts/check-katex.py` | Dò ký tự `$` làm vỡ KaTeX render |
+| `scripts/check-ste100.py` | Kiểm định ASD-STE100 cho tóm tắt tiếng Anh sinh tự động |
+| `scripts/audit-svg.py` | Kiểm định hình học `viewBox`/`<rect>`/`<text>` trong sơ đồ SVG |
 | `scripts/build-book.sh` | Build mdBook (dùng trong CI) |
 
 ---
@@ -120,6 +123,8 @@ Phần II (Chủ đề 29, đã hoàn thành) đi sau ch105, không chèn hay đ
 Chủ đề 30 (ch113–120, đã hoàn thành) đi sau ch112, xây dựng lại bảy công cụ AI hiện đại từ đầu bằng Rust 2024 thuần `std` theo kiến trúc Lõi Thuần Hàm / Vỏ Mệnh Lệnh trên dữ liệu mô phỏng tất định. Đặc tả chi tiết nằm ở [docs/CHU_DE_30_OUTLINE.md](docs/CHU_DE_30_OUTLINE.md): ch113 OpenCode → ch114 Oh-My-OpenCode → ch115 OpenCode Rune → ch116 Pi → ch117 Oh-My-Pi → ch118 OpenSEO → ch119 OpenDesign → ch120 Capstone III Functional Agentic Studio.
 
 Chủ đề 31 (ch121–124, đã hoàn thành) đi sau ch120, chuyển thể toàn bộ 15 mô-đun của khóa học [Agent Harness Course (`jiminelee/agent-harness-course`, MIT)](https://jiminelee.github.io/agent-harness-course/) sang Rust 2024 thuần `std` (0 crate ngoài), chạy tất định ngoại tuyến và sẵn sàng cho `wasm32-wasip1` (tùy chọn `--ollama` dùng `TcpStream` chỉ kích hoạt trên native). Đặc tả chi tiết nằm ở [docs/CHU_DE_31_OUTLINE.md](docs/CHU_DE_31_OUTLINE.md): ch121 Loop & Typed Tools → ch122 Context, Memory, Typestate Planner & Reflection → ch123 Parallelism, Guardrails/HITL, JSONL Tracer & SubAgents → ch124 Capstone IV Production Harness & Pure-std MCP.
+
+Chủ đề 33 (ch130–133, đã hoàn thành) đi sau ch129, chuyển thể clean-room kiến trúc GraphProtocol (`GAP v1.4.0` / Milestone M17, Apache-2.0) sang Rust 2024 thuần `std` (`#![forbid(unsafe_code)]`, 0 crate ngoài). Đặc tả chi tiết nằm ở [docs/CHU_DE_33_OUTLINE.md](docs/CHU_DE_33_OUTLINE.md): ch130 Unified GAP Gateway & Progressive Discovery/System-1 → ch131 Zero-Trust Governance (Cedar RBAC, `<gap:untrusted>`, SSRF IPv4/IPv6 CIDR, PQC LAN TOFU, `ReceiptLedger`) → ch132 Safe-Rust LMAX Disruptor & MicroBatchCoalescer → ch133 Capstone V GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports.
 
 Mỗi chương mới phải được đăng ký **trong cùng một PR hoàn chỉnh**: file chương, crate, `code/Cargo.toml`, `code/Cargo.lock`, entry `SUMMARY.md` và số liệu README/ROADMAP. Không thêm link tới chương chưa tồn tại hoặc workspace member thiếu thư mục.
 

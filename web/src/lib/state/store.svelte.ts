@@ -84,7 +84,7 @@ class AppStore {
   activeChapterId = $state<string>('ch01');
   activeQuizId = $state<string | null>(null);
   activeSectionIndex = $state<number>(0);
-  chapterViewMode = $state<ChapterViewMode>('step');
+  chapterViewMode = $state<ChapterViewMode>('full');
   executionEngine = $state<ExecutionEngine>(
     typeof window !== 'undefined' ? getSavedExecutionEngine() : 'wasm',
   );

@@ -72,6 +72,13 @@
       // ignore
     }
   }
+
+  function jumpToSection(idx: number) {
+    onSelectSection(idx);
+    if (appStore.chapterViewMode === 'full' && typeof document !== 'undefined') {
+      document.getElementById(`sec-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 </script>
 
 <div class="chapter-stage">
@@ -242,37 +249,43 @@
     </div>
   {/if}
 
-  {#if appStore.chapterViewMode === 'step'}
-    <section class="stepper card" aria-label={appStore.locale === 'vi' ? 'Các phần trong chương' : 'In this chapter'}>
-      <div class="stepper-head">
-        <span class="stepper-kicker">
-          {appStore.locale === 'vi' ? 'CẤU TRÚC CHƯƠNG NÀY' : 'IN THIS CHAPTER'}
-        </span>
-        <span class="stepper-meta">
+  <section class="stepper card" aria-label={appStore.locale === 'vi' ? 'Các phần trong chương' : 'In this chapter'}>
+    <div class="stepper-head">
+      <span class="stepper-kicker">
+        {appStore.chapterViewMode === 'step'
+          ? appStore.locale === 'vi' ? 'CẤU TRÚC CHƯƠNG NÀY' : 'IN THIS CHAPTER'
+          : appStore.locale === 'vi' ? 'CẤU TRÚC CHƯƠNG · NHẢY NHANH' : 'CHAPTER OUTLINE · QUICK JUMP'}
+      </span>
+      <span class="stepper-meta">
+        {#if appStore.chapterViewMode === 'step'}
           <span class="kbd-hint-inline mono">← →</span>
           <span class="mono tabular">{sectionIndex + 1} / {chapter.sections.length}</span>
-        </span>
-      </div>
+        {:else}
+          <span class="mono tabular">
+            {chapter.sections.length} {appStore.locale === 'vi' ? 'phần' : 'sections'}
+          </span>
+        {/if}
+      </span>
+    </div>
 
-      <div class="stepper-track">
-        {#each chapter.sections as sec, idx (sec.id)}
-          {@const active = idx === sectionIndex}
-          {@const done = completedSet.has(idx)}
-          <button
-            type="button"
-            class="stepper-node"
-            class:active
-            class:done
-            aria-current={active ? 'step' : undefined}
-            onclick={() => onSelectSection(idx)}
-          >
-            <span class="node-circle mono">{done ? '✓' : idx + 1}</span>
-            <span class="node-title">{sec.title}</span>
-          </button>
-        {/each}
-      </div>
-    </section>
-  {/if}
+    <div class="stepper-track">
+      {#each chapter.sections as sec, idx (sec.id)}
+        {@const active = idx === sectionIndex}
+        {@const done = completedSet.has(idx)}
+        <button
+          type="button"
+          class="stepper-node"
+          class:active
+          class:done
+          aria-current={appStore.chapterViewMode === 'step' && active ? 'step' : undefined}
+          onclick={() => jumpToSection(idx)}
+        >
+          <span class="node-circle mono">{done ? '✓' : idx + 1}</span>
+          <span class="node-title">{sec.title}</span>
+        </button>
+      {/each}
+    </div>
+  </section>
 </div>
 
 <style>

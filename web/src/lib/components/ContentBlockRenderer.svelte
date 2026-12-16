@@ -5,6 +5,7 @@
   import type { WasmRustcProgress } from '../rust/wasmRustcHelpers';
   import { appStore } from '../state/store.svelte';
   import ContentBlockRenderer from './ContentBlockRenderer.svelte';
+  import AsciiDynamicDiagram from './diagrams/AsciiDynamicDiagram.svelte';
   import InlineNodesRenderer from './InlineNodesRenderer.svelte';
 
   interface Props {
@@ -76,9 +77,7 @@
       </div>
     {:else if block.kind === 'code'}
       {#if block.isAsciiDiagram}
-        <figure class="ast-ascii-box">
-          <pre class="ast-ascii-pre mono">{block.code}</pre>
-        </figure>
+        <AsciiDynamicDiagram code={block.code} />
       {:else}
         <div class="ast-code-wrap terminal-surface" class:compile-fail={block.isCompileFail}>
           <div class="ast-code-bar">
@@ -285,7 +284,7 @@
   .ast-ascii-pre {
     margin: 0;
     font-size: 0.78rem;
-    line-height: 1.42;
+    line-height: 1.24;
     color: var(--ink);
     white-space: pre;
   }

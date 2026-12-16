@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![forbid(unsafe_code)]
 //! Chương 83 — Quyền chọn & Phái sinh bằng Rust: công thức Black–Scholes,
 //! các tham số nhạy (Greeks), ngang giá quyền chọn mua–bán, chiến lược quyền chọn, và
 //! biến động ngụ ý.
@@ -332,17 +332,25 @@ impl OptionStrategy {
         self.legs.iter().map(|c| c.quantity * c.premium).sum()
     }
 
-    /// Các điểm hoà vốn, tìm bằng cách quét dải giá và bắt chỗ đổi dấu.
+    /// Các điểm hoà vốn, tìm bằng cách quét dải giá và bắt chỗ đổi dấu (hoặc chạm 0).
     pub fn breakeven(&self, from: f64, to: f64, step: f64) -> Vec<f64> {
         let mut out = Vec::new();
-        let mut s = from;
-        let mut prev = self.pnl(s);
-        while s < to {
-            s += step;
+        if step <= 0.0 || from >= to {
+            return out;
+        }
+        let steps = ((to - from) / step).ceil() as usize;
+        let mut prev_s = from;
+        let mut prev = self.pnl(prev_s);
+        for i in 1..=steps {
+            let s = (from + i as f64 * step).min(to);
             let curr = self.pnl(s);
-            if prev.signum() != curr.signum() && prev.abs() > 1e-9 {
-                out.push(s - step * 0.5);
+            if curr.abs() <= 1e-9 && prev.abs() > 1e-9 {
+                out.push(s);
+            } else if prev.abs() > 1e-9 && curr.abs() > 1e-9 && prev * curr < 0.0 {
+                let weight = prev.abs() / (prev.abs() + curr.abs());
+                out.push(prev_s + (s - prev_s) * weight);
             }
+            prev_s = s;
             prev = curr;
         }
         out
@@ -520,6 +528,7 @@ fn main() {
         rate: 0.05,
         vol: 0.20,
     };
+    assert!(t.is_valid(), "tham số mặc định phải hợp lệ");
 
     println!("\n1. HÀM PHÂN PHỐI CHUẨN — đối chiếu giá trị đã biết");
     for (x, expected) in [(0.0, 0.5000), (1.0, 0.8413), (1.96, 0.9750), (-1.0, 0.1587)] {
@@ -1238,6 +1247,18 @@ mod tests {
         // Hoà vốn ở 100 ± 7
         assert!((be[0] - 93.0).abs() < 0.1, "điểm dưới {:.2}", be[0]);
         assert!((be[1] - 107.0).abs() < 0.1, "điểm trên {:.2}", be[1]);
+    }
+
+    #[test]
+    fn straddle_breakeven_works_even_when_step_hits_exact_root() {
+        let s = straddle(100.0, 4.0, 3.0);
+        let be_tenth = s.breakeven(50.0, 150.0, 0.1);
+        assert_eq!(be_tenth.len(), 2);
+        assert!((be_tenth[0] - 93.0).abs() < 1e-9);
+        assert!((be_tenth[1] - 107.0).abs() < 1e-9);
+
+        let be_unit = s.breakeven(50.0, 150.0, 1.0);
+        assert_eq!(be_unit, vec![93.0, 107.0]);
     }
 
     #[test]

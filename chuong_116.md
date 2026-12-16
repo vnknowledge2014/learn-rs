@@ -6,25 +6,30 @@
 
 ## 1. Giới thiệu, phạm vi clean-room & mục tiêu học tập
 
-Nếu Chương 113–115 bóc tách cách những harness lớn quản trị phân quyền chính sách, điều phối đa tác tử và hạt nhân phản ứng phức hợp, thì **Pi** (`earendil-works/pi`) đại diện cho thái cực đối lập nhưng đầy sức mạnh: **chủ nghĩa tối giản triệt để (*radical minimalism*)** — cung cấp vừa đủ nguyên thủy thuần khiết để người dùng tự lắp ghép mọi quy trình qua extension, thay vì đóng cứng subagent hay chế độ lập kế hoạch vào lõi.
+Nếu [Chương 113](chuong_113.md)–[Chương 115](chuong_115.md) bóc tách cách những harness lớn quản trị phân quyền chính sách, điều phối đa tác tử và hạt nhân phản ứng phức hợp, thì **Pi** (`earendil-works/pi`) đại diện cho thái cực đối lập nhưng đầy sức mạnh: **chủ nghĩa tối giản triệt để (*radical minimalism*)** — cung cấp vừa đủ nguyên thủy thuần khiết để người dùng tự lắp ghép mọi quy trình qua extension, thay vì đóng cứng subagent hay chế độ lập kế hoạch vào lõi.
 
-Bề mặt công cụ mặc định của Pi khi viết mã chỉ gồm **đúng 4 công cụ**: `read`, `write`, `edit`, `bash`. Thế nhưng đằng sau vẻ giản dị ấy là bốn cỗ máy đại số tinh xảo giúp tác tử chạy bền bỉ giữa nhiều nhà cung cấp mô hình, rẽ nhánh hội thoại như Git không mất lịch sử, bảo vệ tiền tố prompt-cache qua mọi hook mở rộng và vẽ lại giao diện đầu cuối không nhấp nháy.
+Bề mặt công cụ mặc định của Pi khi viết mã chỉ gồm **đúng 4 công cụ**: `read`, `write`, `edit`, `bash`. Tuy nhiên, đằng sau bề mặt tối giản ấy là bốn sự cố kỹ thuật kinh điển thường đánh sập các agent harness viết vội ngoài thực tế sản xuất:
 
-### Tiên quyết & tham chiếu chéo
+1. **Đổ vỡ giao thức khi đổi nóng mô hình giữa phiên (*Cross-Provider Wire Crash*):** Một tác tử đang chạy trên OpenAI Responses có thể sinh `ToolCall::id` dài tới 450 ký tự chứa dấu `|` cùng các khối `Thinking` nội bộ. Khi người dùng chuyển phiên đang mở sang Anthropic Messages (yêu cầu mã công cụ khớp chữ-số 1..64 ký tự, từ chối ảnh nằm trong `ToolResult` báo lỗi và bắt buộc mọi `ToolCall` đều có `ToolResult` liền sau), một harness chuyển tiếp thô sẽ vấp ngay lỗi `HTTP 400` và làm chết phiên làm việc đang dang dở.
+2. **Thực thi JSON cắt cụt khi chạm trần token (`StopReason::Length`):** Khi mô hình chạm giới hạn token đầu ra ngay giữa chuỗi đối số của lệnh `edit` hoặc `bash`, luồng SSE vẫn chứa một block `ToolCall` bán phần. Nếu vòng lặp tác tử chỉ kiểm tra *"có `ToolCall` thì thực thi"* mà bỏ qua `stop_reason`, hệ thống có thể ghi đè nội dung hỏng lên đĩa hoặc bỏ sót lỗi cú pháp nguy hiểm; ngoài ra, khi chạy song song nhiều công cụ, việc ghi `ToolResult` theo thứ tự hoàn thành thực tế thay vì thứ tự nguồn `source_index` cũng khiến nhà cung cấp từ chối biên bản.
+3. **Mất lịch sử nhánh thử nghiệm và đứt cặp công cụ khi nén ngữ cảnh:** Một mảng hội thoại phẳng (`Vec<Message>`) ép người dùng phải xóa hoặc ghi đè nhánh cũ mỗi khi muốn thử hướng sửa lỗi khác. Tệ hơn, nếu thuật toán nén ngữ cảnh chỉ cắt lát theo số token gần nhất mà không kiểm tra loại thông điệp, ranh giới cắt có thể rơi trúng ngay vào một `ToolResult` — tách rời kết quả khỏi lời gọi `Assistant(ToolCall)` tương ứng.
+4. **Phá hỏng `BOM`/`CRLF` và rách bộ đệm cuộn đầu cuối (Scrollback Tearing):** Hàm `edit` ngây thơ chuẩn hóa toàn bộ tệp về `\n` sẽ làm hỏng kết thúc dòng Windows hoặc mất dấu UTF-8 BOM ở những vùng không hề chỉnh sửa, sinh ra hàng nghìn dòng nhiễu trong `git diff`. Trong khi đó, giao diện dòng lệnh vẽ lại toàn màn hình ở mỗi token stream hoặc vá đè dòng đã trôi lên phía trên vùng nhìn thấy (`viewport_top`) sẽ gây nhấp nháy nặng và làm rách lịch sử cuộn đầu cuối.
 
-Chương này kế thừa trực tiếp hai trụ cột đã học trong giáo trình (không lặp lại khái niệm sơ khai):
-- **Lập trình hàm & luật đại số** ([Chương 13–20](chuong_13.md) và [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md)): Vị nhóm (`Monoid`), Máy Mealy (`(State, Event) -> (State, Vec<Effect>)`), Phép biến đổi tự nhiên (*Natural Transformation*), Con trỏ cây (*Zipper Cursor*), và `std::ops::ControlFlow` cho đường ống Kleisli.
-- **Kỹ nghệ harness & kinh tế học ngữ cảnh** ([Chương 86–91](chuong_86.md), [Chương 113](chuong_113.md), [Chương 114](chuong_114.md), [Chương 115](chuong_115.md)): tiền tố KV-cache, nén ngữ cảnh nhiều tầng và tách biệt Lõi Thuần Hàm / Vỏ Mệnh Lệnh.
+Pi giải quyết trọn vẹn cả bốn bài toán này bằng bốn cỗ máy đại số tinh xảo chạy hoàn toàn tách biệt khỏi I/O thật.
 
-### Mục tiêu học tập đo được
+### Mục tiêu học tập
 
 Hoàn tất chương này và chạy xanh toàn bộ 45 bài kiểm thử của `code/ch116`, bạn có thể:
 
-1. **Dựng `pi-ai` Core thuần hàm:** cài hàng đợi `FifoQueue<T>` hai ngăn xếp đạt `O(1)` khấu hao, máy Mealy `reduce_stream_event`, Vị nhóm tái lập trạng thái `SystemState` / `ToolDelta` (`resolve_transcript_tools`), và phép biến đổi 2 lượt `transform_messages_for_model` cho phép đổi nóng mô hình giữa phiên (Claude ↔ OpenAI ↔ mô hình chỉ văn bản) mà không vi phạm ràng buộc wire.
-2. **Thiết kế máy trạng thái hàng đợi kép `pi-agent-core`:** tách rõ `Steering` (ưu tiên cao, chiếm quyền giữa chừng) khỏi `FollowUp` (chỉ rút ở biên nghỉ `Idle`) trong `step_agent`, chặn thực thi tool call bị cắt cụt khi `StopReason::Length`, và phát `ToolExecutionEnd` theo thứ tự hoàn thành song song trong khi ghi `ToolResult` theo đúng thứ tự nguồn.
-3. **Vận hành cây phiên bất biến `SessionTree` JSONL v3:** thêm bản ghi chỉ-thêm có con trỏ `leaf`, thực hiện `branch` / `reset_leaf` / `branch_with_summary` / `create_branched_session`, áp dụng `ContextEdit` cục bộ theo nhánh, tìm điểm cắt nén `find_cut_point` không bao giờ chẻ đôi `ToolCall`/`ToolResult`, và tính tổ tiên chung sâu nhất `common_ancestor` (LCA) kèm Vị nhóm `FileOps`.
-4. **Cài lõi 4 công cụ & đường ống `ControlFlow`:** triển khai `read` (cắt đầu `truncate_head`), `write`, `edit` (nhiều phép thay thế không chồng lấn, khớp mờ, bảo toàn BOM + CRLF), `bash` (cắt đuôi `truncate_tail`) qua trait `ToolOps`, diff các mục XML của system prompt, và cưỡng chế bất biến `restore_system_messages` qua hook.
-5. **Chứng minh bộ kết xuất TUI vi sai `diff_screen`:** bọc mảnh vá dòng bẩn trong `CSI ?2026h` / `CSI ?2026l`, định vị con trỏ phần cứng qua APC `CURSOR_MARKER`, lùi về `FullRedraw` khi thay đổi chạm vùng scrollback (`first_changed < viewport_top`), và kiểm chứng **Luật Tương Đương Framebuffer** `apply_ops(prev, diff_screen(prev, next, top, wc)) == next`.
+1. Dựng lõi `pi-ai` với hàng đợi `FifoQueue<T>` hai ngăn xếp, máy Mealy stream và bộ chuyển đổi đa nhà cung cấp.
+2. Thiết kế máy trạng thái `step_agent` tách `Steering` khỏi `FollowUp`, chặn `StopReason::Length` và giữ thứ tự `ToolResult`.
+3. Vận hành cây phiên bất biến `SessionTree` JSONL v3 với `branch`, `ContextEdit`, `find_cut_point` an toàn và tổ tiên chung LCA.
+4. Cài đặt lõi bốn công cụ trên trait `ToolOps`, khớp mờ giữ nguyên BOM/CRLF và chuỗi hook `ControlFlow` bảo vệ prompt.
+5. Chứng minh bộ kết xuất TUI vi sai `diff_screen` bọc đồng bộ DEC và thỏa luật tương đương framebuffer trên `MockTerminal`.
+
+### Tiên quyết & tham chiếu chéo
+
+Chương này kế thừa trực tiếp hai trụ cột đã trình bày trước đó trong giáo trình (xem thêm định nghĩa tại [Bảng thuật ngữ](GLOSSARY.md)): nền tảng lập trình hàm và luật đại số ở [Chương 13–20](chuong_13.md) cùng [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) (Vị nhóm `Monoid`, Máy Mealy `(State, Event) -> (State, Vec<Effect>)`, Phép biến đổi tự nhiên, Con trỏ cây Zipper và `std::ops::ControlFlow` cho đường ống Kleisli), kết hợp cùng kỹ nghệ harness, tiền tố KV-cache và tách biệt Lõi Thuần Hàm / Vỏ Mệnh Lệnh tại [Chương 86–91](chuong_86.md) và [Chương 113](chuong_113.md)–[Chương 115](chuong_115.md).
 
 ---
 
@@ -41,19 +46,32 @@ Hãy hình dung **một trạm điều phối dịch thuật sân khấu kiêm t
   [ Vỏ Mệnh Lệnh Tất Định: MockLlm · InMemoryFsOps · MockTerminal ]
                  │ AgentInput / StreamEvent        ▲ Vec<AgentEffect> / Vec<TermOp>
                  ▼                                 │
-  ┌────────────────────────────────────────────────────────────────────────────┐
-  │                 LÕI THUẦN HÀM PI (Pure std Rust 2024, Zero I/O)            │
-  │                                                                            │
-  │  Step 1 pi-ai     : FifoQueue<T> ─▶ reduce_stream_event (Mealy)            │
-  │                     SystemState Monoid + 2-Pass transform_messages         │
-  │  Step 2 pi-agent  : PendingQueue (Steering / FollowUp) ─▶ step_agent       │
-  │  Step 3 Session   : SessionTree JSONL v3 + ContextEdit + find_cut_point    │
-  │                     + LCA common_ancestor / abandoned_branch / FileOps     │
-  │  Step 4 4-Tools   : read / write / edit (BOM+CRLF+fuzzy) / bash over ToolOps│
-  │                     + SystemPrompt diff + ControlFlow restore_system_msgs  │
-  │  Step 5 pi-tui    : diff_screen(prev, next, viewport_top, width_changed)   │
-  └────────────────────────────────────────────────────────────────────────────┘
+  ┌──────────────────────────────────────────────────────────────────────────────┐
+  │                 LÕI THUẦN HÀM PI (Pure std Rust 2024, Zero I/O)              │
+  │                                                                              │
+  │  Step 1 pi-ai     : FifoQueue<T> ─▶ reduce_stream_event (Mealy)              │
+  │                     SystemState Monoid + 2-Pass transform_messages           │
+  │  Step 2 pi-agent  : PendingQueue (Steering / FollowUp) ─▶ step_agent         │
+  │  Step 3 Session   : SessionTree JSONL v3 + ContextEdit + find_cut_point      │
+  │                     + LCA common_ancestor / abandoned_branch / FileOps       │
+  │  Step 4 4-Tools   : read / write / edit (BOM+CRLF+fuzzy) / bash over ToolOps │
+  │                     + SystemPrompt diff + ControlFlow restore_system_msgs    │
+  │  Step 5 pi-tui    : diff_screen(prev, next, viewport_top, width_changed)     │
+  └──────────────────────────────────────────────────────────────────────────────┘
 ```
+
+### Bảng đối chiếu liên ngôn ngữ & kiến trúc
+
+Bảng dưới đây đối chiếu lý do đánh đổi thiết kế giữa **Pi TypeScript gốc (`earendil-works/pi`)**, **Agent Harness Python/JS truyền thống**, và **triển khai Rust 2024 thuần `std` (`code/ch116`)**:
+
+| Khía cạnh kiến trúc | Python / JS Harness truyền thống | TypeScript / Node.js Pi gốc (`v1.8.0`) | Rust 2024 `code/ch116` (Clean-Room) | Lý do đánh đổi thiết kế |
+|---|---|---|---|---|
+| **Hàng đợi & Stream** | `list.pop(0)` tốn `O(n)` dịch mảng hoặc callback lồng nhau dễ mất thứ tự | `FifoQueue` 2 ngăn xếp `O(1)` khấu hao + `AsyncIterable` `EventStream` | `FifoQueue<T>` thuần + máy Mealy `reduce_stream_event` không cấp phát thừa | Giữ độ phức tạp `O(1)` khấu hao không dùng `unsafe` hay vòng lặp sự kiện ẩn |
+| **Chuyển đổi đa nhà cung cấp** | `dict` động; dễ lọt `Thinking` ngoại lai hoặc quên đóng `ToolCall` mồ côi | `transformMessages` 2 lượt trên union type kiểm tra ở runtime | `ContentBlock` đóng kín (`enum`) + `transform_messages_for_model` ép vét cạn | Trình biên dịch chặn bỏ sót biến thể ngay lúc build; ID ánh xạ tất định qua `BTreeMap` |
+| **Vòng lặp & Song song** | Vòng `while` trộn I/O; trộn hàng đợi ưu tiên; commit theo thứ tự hoàn thành | `PendingMessageQueue` tách `Steering`/`FollowUp`; `Promise.all` + map lại vị trí | Hàm thuần `step_agent -> (AgentMachine, Vec<AgentEffect>)` + `BTreeMap<usize, _>` | Tách rạch ròi phán quyết thuần hàm khỏi hiệu ứng mạng; kiểm thử đảo thứ tự hoàn tất 100% tất định |
+| **Lịch sử phiên & Nén** | Mảng tuyến tính `messages[-N:]`; cắt nhầm giữa `ToolCall` và `ToolResult` | `SessionManager` JSONL v3 append-only + con trỏ `leafId` + `findCutPoint` | `SessionTree` bất biến (`BTreeMap<EntryId, usize>`) + LCA + `FileOps` Monoid | Không phụ thuộc hash ngẫu nhiên; mọi nhánh cũ giữ nguyên bất biến; cấm tách cặp công cụ |
+| **Sửa tệp & Hooks** | `str.replace` làm mất CRLF/BOM; plugin sửa mảng trực tiếp làm rơi `SystemMessage` | `applyReplacementsToOriginal` + `restoreSystemMessages` sau từng hook | `apply_edits_preserving_bom_and_crlf` đếm con trỏ byte + `ControlFlow` Kleisli | Đảm bảo bảo toàn tiền tố KV-cache và giữ nguyên từng byte vùng không sửa |
+| **Kết xuất TUI** | `clear()` + in toàn màn hình gây nhấp nháy và hỏng cuộn | `TuiMainScreen.doRender` ghi `stdout` qua `CSI ?2026h/l` & `CURSOR_MARKER` | Hàm thuần `diff_screen -> Vec<TermOp>` + `MockTerminal` kiểm chứng luật đẳng thức | Biến giao diện đầu cuối thành phép so khớp mảng chuỗi kiểm chứng được từng dòng |
 
 ---
 
@@ -73,7 +91,7 @@ Bảng dưới đây đối chiếu trực tiếp các tệp TypeScript cốt l�
 | `packages/coding-agent/src/core/{system-prompt,extensions/runner}.ts` | `buildSystemPromptSections`, `diffSystemPromptSections`, `restoreSystemMessages` | Ghép Kleisli qua `ControlFlow` + bảo toàn bất biến dẫn đầu | `build_system_prompt_sections`, `diff_system_prompt_sections`, `ExtensionRunner`, `restore_system_messages` |
 | `packages/tui/src/{tui-main-screen,tui}.ts` | `TuiMainScreen.doRender`, `CURSOR_MARKER` (`\x1b_pi:c\x07`) | Sai phân mảng thuần túy `diff_screen` + quy đổi `TermOp` | `diff_screen`, `diff_screen_with_cursor`, `extract_cursor_position`, `MockTerminal`, `apply_ops` |
 
-> **Ghi chú đối chiếu kiến trúc:** Pi còn chứa thêm `packages/env/daemon` (một daemon SSH bằng Rust 2024) và các gói phụ trợ như `pi-schema`, `pi-mcp`, `pi-codemode`, `pi-durable`. Chương này tập trung hoàn toàn vào **5 tầng lõi bất biến** (`ai`, `agent`, `session+compaction`, `4 tools+hooks`, `tui`) để giữ crate gọn, sạch và tự chứa 100%.
+> **Ghi chú đối chiếu kiến trúc:** Pi còn chứa thêm `packages/env/daemon` (một daemon SSH bằng Rust 2024) và các gói phụ trợ như `pi-schema`, `pi-mcp`, `pi-codemode`, `pi-durable`. Điểm mấu chốt của cấu trúc phân lớp trong Pi là luồng phụ thuộc một chiều hoàn toàn không chu trình: `tui` và `coding-agent` không bao giờ rò rỉ vào `ai`; toàn bộ logic chuyển đổi thông điệp, hàng đợi vòng lặp, cây phiên và kết xuất vi sai đều thuần túy nên có thể ghép vào một crate độc lập `code/ch116` không cần `unsafe` hay I/O thật.
 
 ---
 
@@ -103,6 +121,27 @@ Trong Rust 2024, thiết kế đúng **Newtype**, **ADT** và **Vị nhóm** bi�
 | **I4** | Không một `ContextHook` nào có thể vô tình xóa `SystemMessage` hoặc danh sách công cụ dẫn đầu. | `restore_system_messages` sau từng hook |
 | **I5** | Với mọi cặp khung hình `(prev, next)`, chuỗi `TermOp` sinh bởi `diff_screen` khi áp lên `prev` qua `MockTerminal` phải tái tạo chính xác `next` từng dòng một. | `apply_ops(prev, diff_screen(prev, next, top, wc)) == next` |
 
+### 4.4 Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Hàng đợi sự kiện stream (`FifoQueue<T>`):**
+   - ❌ **Đối mẫu:** Dùng `Vec::remove(0)` để rút sự kiện đầu hàng đợi; mỗi lần rút phải dịch chuyển toàn bộ các phần tử còn lại về trái với chi phí `O(n)`.
+   - ✅ **Chuẩn mực Rust 2024:** Dùng hai ngăn xếp `incoming` / `outgoing` trong `FifoQueue<T>`. Mọi phép đẩy vào `incoming` là `O(1)`, còn `dequeue` chỉ dốc `incoming` sang `outgoing` khi `outgoing` cạn — giữ độ phức tạp khấu hao `O(1)` trên cả chuỗi bất kỳ.
+2. **Xử lý công cụ cắt cụt & song song (`step_agent`):**
+   - ❌ **Đối mẫu:** Thấy `ContentBlock::ToolCall` là đẩy thẳng vào bộ thực thi bất kể `StopReason::Length`, và nối `ToolResult` vào lịch sử theo thứ tự `Promise`/tác vụ nào xong trước.
+   - ✅ **Chuẩn mực Rust 2024:** Chặn toàn bộ `calls` khi `stop_reason == StopReason::Length` để trả `ToolResult` báo lỗi thay vì chạy JSON vỡ; khi chạy song song, phát `ToolExecutionEnd` theo thứ tự xong thật cho UI nhưng thu thập vào `BTreeMap<usize, ToolCallOutcome>` theo `source_index` trước khi commit.
+3. **Vá chuỗi tệp đa byte & giữ nguyên CRLF (`edit`):**
+   - ❌ **Đối mẫu:** Chạy `normalize_to_lf` trên toàn tệp, thay thế chuỗi, rồi ghi thẳng bản LF xuống đĩa (làm hỏng toàn bộ kết thúc dòng CRLF và đánh mất BOM `\u{FEFF}` ở đầu tệp), hoặc dùng chỉ số byte trên bản LF để cắt trực tiếp trên bản gốc CRLF.
+   - ✅ **Chuẩn mực Rust 2024:** Tách BOM bằng `split_bom`, đối chiếu khớp chính xác rồi khớp mờ trên bản LF, nhưng ánh xạ chỉ số qua con trỏ kép `(orig_pos, norm_pos)` trong `apply_replacements_to_original` (chỉ `\r\n` tăng `orig_pos` thêm 2 cho mỗi bước `norm_pos`), rồi gắn lại BOM ở đầu.
+4. **Cây phiên bền vững & tất định (`SessionTree`):**
+   - ❌ **Đối mẫu:** Lưu lịch sử bằng `HashMap<String, Entry>` và sửa đè mảng tin nhắn tại chỗ khi người dùng quay lui hoặc chạy `ContextEdit`.
+   - ✅ **Chuẩn mực Rust 2024:** Lưu nút chỉ-thêm trong `Vec<SessionEntry>` cùng chỉ mục `BTreeMap<EntryId, usize>` tất định. Mọi `branch`, `reset_leaf` hay `ContextEdit` đều không đột biến nhánh cũ mà chỉ chiếu ngữ cảnh trên `active_path`.
+5. **Đường ống Extension & bảo vệ tiền tố KV-cache (`ExtensionRunner`):**
+   - ❌ **Đối mẫu:** Truyền toàn bộ mảng tin nhắn (gồm cả `SystemMessage`) cho plugin có thể xóa nhầm, hoặc luôn xây dựng lại một `SystemMessage` mới ở đầu mảng làm mất sự nguyên vẹn của hệ thống giữa hội thoại.
+   - ✅ **Chuẩn mực Rust 2024:** Ghép hook bằng `std::ops::ControlFlow` (dừng sớm không cần cờ boolean), lọc bỏ `SystemMessage` trước khi đưa vào `ContextHook`, và dùng `restore_system_messages` trả nguyên `original` khi phần hiển thị không đổi — chỉ tái lập từ `SystemState` khi mảng bị biến đổi thực sự.
+6. **Kết xuất đầu cuối vi sai (`diff_screen`):**
+   - ❌ **Đối mẫu:** Xóa màn hình và vẽ lại toàn bộ khung sau mỗi token stream, hoặc chỉ vá dòng bẩn ngay cả khi `first_changed < viewport_top` (khiến bản ghi scrollback bị lệch vĩnh viễn với bộ đệm màn hình).
+   - ✅ **Chuẩn mực Rust 2024:** Bọc mọi bản vá `[first_changed..=last_changed]` trong `BeginSync`/`EndSync` (`CSI ?2026h/l`), trả mảng rỗng khi `prev == next`, và chủ động lùi về `FullRedraw` kèm xóa scrollback (`CSI 3J`) bất cứ khi nào thay đổi chạm vùng trên `viewport_top` hoặc đổi chiều rộng.
+
 ---
 
 ## 5. Xây dựng từng bước từ số không (Step 1 → Step 6)
@@ -111,6 +150,72 @@ Trong Rust 2024, thiết kế đúng **Newtype**, **ADT** và **Vị nhóm** bi�
 
 Thay vì dùng hàng đợi vòng lớn hoặc đảo mảng `O(n)` ở `Vec::remove(0)`, Pi cài `FifoQueue<T>` bằng hai ngăn xếp `incoming` và `outgoing`: mọi phép `enqueue` đẩy vào `incoming` (`O(1)`), và chỉ khi `outgoing` rỗng thì `dequeue` mới dốc ngược toàn bộ `incoming` sang `outgoing` — đạt `O(1)` khấu hao vì mỗi phần tử chỉ chuyển ngăn xếp tối đa một lần.
 
+Sơ đồ bố cục Stack/Heap và quá trình dốc ngăn xếp khi `outgoing` cạn:
+
+```text
+  BỐ CỤC HAI NGĂN XẾP `FifoQueue<T>` (O(1) KHẤU HAO)
+  ─────────────────────────────────────────────────────────────────────────────
+  1. enqueue("start"), enqueue("delta"):
+     incoming: [ "start", "delta" ]   (top = "delta")
+     outgoing: [ ]                    (rỗng)
+
+  2. dequeue() đầu tiên -> `outgoing` rỗng nên dốc ngược `incoming`:
+     incoming: [ ]
+     outgoing: [ "delta", "start" ]   (top = "start") ──▶ pop() trả "start"!
+
+  3. enqueue("done") khi `outgoing` vẫn còn "delta":
+     incoming: [ "done" ]             (O(1), không động tới `outgoing`)
+     outgoing: [ "delta" ]            ──▶ dequeue() kế tiếp lấy ngay "delta"!
+```
+
+Trên nền `FifoQueue<StreamEvent>`, `reduce_stream_event` thực hiện phép gấp Mealy Machine biến các mảnh `ThinkingDelta`, `TextDelta` và `ToolCallArgsDelta` thành `PartialAssistant` và chốt thành `AssistantMessage` khi gặp `Done` hoặc `Error`. Một khi `acc.finished == true`, mọi sự kiện thừa đến sau đều trả `StreamTransition::NoOp` để bảo vệ tính lũy đẳng của đầu ra.
+
+Tiếp đó, `transform_messages_for_model` thực thi **chính xác 2 lượt chuyển đổi**:
+- **Lượt 1 (Chuẩn hóa theo năng lực mô hình đích):**
+  - Nếu `!target.supports_images`: nén mọi dải `Image` liên tiếp trong `User` và `ToolResult` thành một khối văn bản placeholder duy nhất (`NON_VISION_USER_IMAGE_PLACEHOLDER` hoặc `NON_VISION_TOOL_IMAGE_PLACEHOLDER`).
+  - Nếu `a.model != target.model` (*cross-provider*): loại toàn bộ khối `Thinking` ngoại lai (tránh rò rỉ suy luận nội bộ thành văn bản thường hoặc lỗi xác thực chữ ký), tước `text_signature` và `thought_signature`, đồng thời ánh xạ `ToolCall::id` qua `normalize_id` (ví dụ chuyển ID 450 ký tự có dấu `|` của OpenAI Responses sang chuẩn ASCII 1..64 ký tự với FNV-1a suffix `_{hash:016x}`) và cập nhật `ToolResult::tool_call_id` qua bảng `id_map`.
+  - Ngược lại, nếu cùng mô hình gốc (`same_model`), giữ nguyên các khối `Thinking` đã mã hóa (`redacted`) hoặc có `thinking_signature` để phục hồi chuỗi lập luận.
+- **Lượt 2 (Vá cấu trúc & đóng orphan tool call):**
+  - Bỏ qua các lượt `Assistant` có `StopReason::Error` hoặc `StopReason::Aborted` để tránh lỗi API kiểu *"reasoning without following item"*.
+  - Nếu `target.splits_error_tool_images == true` (Anthropic / Bedrock Claude), `split_error_tool_result_images` rút ảnh khỏi các `ToolResult` có `is_error == true` thành placeholder văn bản, rồi gom thành một tin nhắn `User` ngay sau lô kết quả công cụ của lượt đó.
+  - Giữ các `SystemMessage` xen giữa trong `held_system_messages` suốt thời gian `pending_calls` còn mở, rồi xả chúng ngay sau `close_pending_tool_calls` (tạo `ToolResult` lỗi `"No result provided"` cho mọi `ToolCall` bị ngắt bởi lượt `User`/`Assistant` mới hoặc EOF). Nếu `!target.supports_mid_convo_system`, toàn bộ `SystemMessage` được gấp lại qua `SystemState` thành một `SystemMessage` dẫn đầu duy nhất (`collapse_system_messages`).
+
+Quy tắc định dạng mã công cụ Anthropic (viết trong khối `text` để tránh ký tự neo regex làm nhiễu parser văn xuôi):
+
+```text
+Anthropic tool_call.id pattern: ^[a-zA-Z0-9_-]{1,64}$
+```
+
+Sơ đồ dấu vết chuyển đổi 2 lượt trên một phiên chuyển từ OpenAI Responses sang Anthropic không hỗ trợ ảnh:
+
+```text
+  DẤU VẾT `transform_messages_for_model` (OpenAI GPT-5.2 ─▶ Anthropic Text-Only)
+  ─────────────────────────────────────────────────────────────────────────────
+  Đầu vào:
+    [0] User(Image)
+    [1] Assistant(Thinking("secret"), ToolCall(id="fc_1|xxx...400"))  [OpenAI]
+    [2] ToolResult(tool_call_id="fc_1|xxx...400", ok)
+    [3] Assistant(Text("aborted"), stop=Aborted)
+    [4] Assistant(ToolCall(id="orphan|call"), stop=ToolUse)
+
+  Sau Lượt 1 (Chuẩn hóa):
+    [0] User(Text("(image omitted: model does not support images)"))
+    [1] Assistant(ToolCall(id="fc_1_xxx..._<16hex>"))    <- xóa Thinking, remap ID
+    [2] ToolResult(tool_call_id="fc_1_xxx..._<16hex>")    <- khớp bảng id_map
+    [3] Assistant(stop=Aborted)                           <- giữ tạm để Lượt 2 lọc
+    [4] Assistant(ToolCall(id="orphan_call"))             <- thay '|' bằng '_'
+
+  Sau Lượt 2 (Vá cấu trúc):
+    [0] User(omitted)
+    [1] Assistant(ToolCall -> id 64 ký tự)
+    [2] ToolResult(khớp id mới)
+    (bỏ [3] vì StopReason::Aborted)
+    [3] Assistant(ToolCall("orphan_call"))
+    [4] ToolResult(id="orphan_call", is_error=true, "No result provided")  <- đóng mồ côi!
+```
+
+**Thí nghiệm 1 (`pi-ai` Core):** Cài đặt hàng đợi hai ngăn xếp `MiniFifo<T>` và bộ chuẩn hóa mã công cụ `normalize_anthropic_id` dùng hàm băm FNV-1a 64-bit, chạy kiểm chứng độc lập bằng `rustc`:
+
 ```rust
 pub struct MiniFifo<T> {
     incoming: Vec<T>,
@@ -118,6 +223,13 @@ pub struct MiniFifo<T> {
 }
 
 impl<T> MiniFifo<T> {
+    pub fn new() -> Self {
+        Self {
+            incoming: Vec::new(),
+            outgoing: Vec::new(),
+        }
+    }
+
     pub fn push(&mut self, value: T) {
         self.incoming.push(value);
     }
@@ -131,24 +243,56 @@ impl<T> MiniFifo<T> {
         self.outgoing.pop()
     }
 }
-```
 
-Trên nền `FifoQueue<StreamEvent>`, `reduce_stream_event` thực hiện phép gấp Mealy Machine biến các mảnh `ThinkingDelta`, `TextDelta` và `ToolCallArgsDelta` thành `PartialAssistant` và chốt thành `AssistantMessage` khi gặp `Done` hoặc `Error`.
+pub fn normalize_anthropic_id(id: &str) -> String {
+    let valid = !id.is_empty()
+        && id.len() <= 64
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    if valid {
+        return id.to_string();
+    }
+    let clean: String = id
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b == b'_' || b == b'-' {
+                b as char
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if clean.len() <= 64 {
+        return if clean.is_empty() {
+            "tool_0".to_string()
+        } else {
+            clean
+        };
+    }
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in id.as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    let suffix = format!("_{hash:016x}");
+    format!("{}{}", &clean[..64 - suffix.len()], suffix)
+}
 
-Tiếp đó, `transform_messages_for_model` thực thi **chính xác 2 lượt chuyển đổi**:
-- **Lượt 1 (Chuẩn hóa theo năng lực mô hình đích):**
-  - Nếu `!target.supports_images`: nén mọi dải `Image` liên tiếp trong `User` và `ToolResult` thành một khối văn bản placeholder duy nhất.
-  - Nếu `a.model != target.model` (*cross-provider*): loại toàn bộ khối `Thinking` ngoại lai (tránh rò rỉ suy luận nội bộ thành văn bản thường hoặc lỗi xác thực chữ ký), tước `text_signature` và `thought_signature`, đồng thời ánh xạ `ToolCall::id` qua `normalize_id` (ví dụ chuyển ID 450 ký tự có dấu `|` của OpenAI Responses sang chuẩn ASCII 1..64 ký tự với FNV-1a suffix) và cập nhật `ToolResult::tool_call_id` theo bảng ánh xạ.
-  - Ngược lại, nếu cùng mô hình gốc (`same_model`), giữ nguyên các khối `Thinking` đã mã hóa (`redacted`) hoặc có `thinking_signature` để phục hồi chuỗi lập luận.
-- **Lượt 2 (Vá cấu trúc & đóng orphan tool call):**
-  - Bỏ qua các lượt `Assistant` có `StopReason::Error` hoặc `StopReason::Aborted` để tránh lỗi API kiểu *"reasoning without following item"*.
-  - Nếu `target.splits_error_tool_images == true` (Anthropic / Bedrock Claude), `split_error_tool_result_images` rút ảnh khỏi các `ToolResult` có `is_error == true` thành placeholder văn bản, rồi gom thành một tin nhắn `User` ngay sau lô kết quả công cụ của lượt đó.
-  - Giữ các `SystemMessage` xen giữa trong `held_system_messages` suốt thời gian `pending_calls` còn mở, rồi xả chúng ngay sau `close_pending_tool_calls` (tạo `ToolResult` lỗi `"No result provided"` cho mọi `ToolCall` bị ngắt bởi lượt `User`/`Assistant` mới hoặc EOF).
+fn main() {
+    let mut q = MiniFifo::new();
+    q.push("start");
+    q.push("delta");
+    assert_eq!(q.pop(), Some("start"));
+    q.push("done");
+    assert_eq!(q.pop(), Some("delta"));
+    assert_eq!(q.pop(), Some("done"));
 
-Quy tắc định dạng mã công cụ Anthropic (viết trong khối `text` để tránh ký tự neo regex làm nhiễu parser văn xuôi):
-
-```text
-Anthropic tool_call.id pattern: ^[a-zA-Z0-9_-]{1,64}$
+    let openai_id = format!("fc_1|{}", "x".repeat(400));
+    let mapped = normalize_anthropic_id(&openai_id);
+    assert_eq!(mapped.len(), 64);
+    assert!(!mapped.contains('|'));
+}
 ```
 
 ---
@@ -176,7 +320,52 @@ Kiến trúc vòng lặp kép trong `agent-loop.ts` ánh xạ sang `step_agent` 
             └─ Sắp xếp theo source_index ─▶ commit ToolResult đúng thứ tự nguồn!
 ```
 
-Điểm tinh tế cần nắm chắc: khi chạy song song (`ToolExecutionMode::Parallel`), `ToolCallOutcome` có thể hoàn thành ngược thứ tự (`[source_index=1, source_index=0]`). `step_agent` phát sự kiện UI `ToolExecutionEnd` theo thứ tự xong thật để giao diện phản hồi tức thì, nhưng luôn sắp xếp lại theo `source_index` trước khi nối `ToolResult` vào `messages` để giữ đúng trật tự biên bản mà mọi nhà cung cấp LLM yêu cầu. Ngoài ra, toàn bộ lô chỉ tự dừng sớm không gọi lại LLM khi **mọi** kết quả đều đặt `terminate: true`.
+Điểm tinh tế cần nắm chắc: khi chạy song song (`ToolExecutionMode::Parallel`), `ToolCallOutcome` có thể hoàn thành ngược thứ tự (`[source_index=1, source_index=0]`). Hàm `step_agent` phát sự kiện UI `ToolExecutionEnd` theo thứ tự xong thật để giao diện phản hồi tức thì, nhưng luôn gom kết quả vào `BTreeMap<usize, ToolCallOutcome>` theo `source_index` trước khi nối `ToolResult` vào `messages` để giữ đúng trật tự biên bản mà mọi nhà cung cấp LLM yêu cầu. Ngoài ra, trước mỗi `CallLlm`, hàm `declare_tool_changes` tính `diff_tool_declarations` so với trạng thái tái lập từ `replay_system_state`: chỉ khi tập công cụ thay đổi mới chèn thêm delta `SystemMessage`, còn nếu không đổi thì hoàn toàn giữ nguyên tiền tố lịch sử cho KV-cache. Toàn bộ lô chỉ tự dừng sớm không gọi lại LLM khi **mọi** kết quả đều đặt `terminate: true`.
+
+**Thí nghiệm 2 (`pi-agent-core`):** Tách bạch thứ tự phát sự kiện UI (hoàn thành thực tế) với thứ tự ghi vào lịch sử LLM (`source_index` qua `BTreeMap`):
+
+```rust
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallOutcome {
+    pub source_index: usize,
+    pub id: &'static str,
+    pub output: &'static str,
+}
+
+pub fn commit_by_source_index(completed: Vec<CallOutcome>) -> (Vec<&'static str>, Vec<&'static str>) {
+    let ui_order: Vec<&'static str> = completed.iter().map(|o| o.id).collect();
+    let mut by_source = BTreeMap::new();
+    for item in completed {
+        by_source.insert(item.source_index, item.id);
+    }
+    let llm_order: Vec<&'static str> = by_source.into_values().collect();
+    (ui_order, llm_order)
+}
+
+fn main() {
+    let finished = vec![
+        CallOutcome { source_index: 1, id: "call_edit", output: "ok" },
+        CallOutcome { source_index: 0, id: "call_read", output: "src" },
+    ];
+    let (ui_order, llm_order) = commit_by_source_index(finished);
+    assert_eq!(ui_order, vec!["call_edit", "call_read"]);
+    assert_eq!(llm_order, vec!["call_read", "call_edit"]);
+}
+```
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Xét hai tình huống trong lõi `pi-ai` và `pi-agent-core` của `code/ch116`:
+1. Khi chạy `transform_messages_for_model` từ `openai-responses` sang `anthropic-messages`, vì sao phải giữ `SystemMessage` nằm xen giữa trong `held_system_messages` khi `pending_calls` đang mở thay vì đẩy thẳng vào `result` ngay khi gặp?
+2. Ở `AgentMachine`, giả sử trợ lý vừa trả về `StreamFinished` với `stop_reason == StopReason::Length` kèm một `ContentBlock::ToolCall { id: "t1", args_json: "{\"path\":\"a", .. }`, đồng thời trước đó người dùng đã đẩy vào cả một `FollowUp` và một `Steer`. Chuyện gì xảy ra ở ngay lần gọi `step_agent` đó: công cụ `"t1"` có được chạy không, `phase` mới là gì, và hàng đợi nào được rút trước?
+
+- **Phân tích**:
+  1. Ở các nhà cung cấp như Anthropic hoặc OpenAI Responses, mọi `Assistant` chứa `ToolCall` bắt buộc phải được nối ngay sau bởi đầy đủ `ToolResult` tương ứng trước khi xuất hiện bất kỳ tin nhắn vai trò khác nào (kể cả `System`, `User`, hay `Assistant` mới). Nếu một `SystemMessage` xen vào giữa cặp `Assistant(ToolCall)` và `ToolResult` (hoặc trước `close_pending_tool_calls`), API sẽ từ chối vì phá vỡ cặp công cụ liền kề. Bằng cách tạm giữ vào `held_system_messages` rồi xả ngay sau `flush_pending`, mọi orphan tool call đều được đóng trước bằng `ToolResult("No result provided", is_error: true)` rồi mới tới `SystemMessage`.
+  2. Vì `assistant.stop_reason == StopReason::Length`, nhánh bảo vệ trong `step_agent` **tuyệt đối không** phát `AgentEffect::ExecuteTools`: nó tự tạo `ToolResultMessage` báo lỗi cắt cụt cho `"t1"`, phát `TurnEnd`, rồi gọi `continue_inner_or_outer(..., false)`. Bên trong hàm này, vòng trong (`steering_queue`) được kiểm tra **trước** vòng ngoài (`follow_up_queue`): tin nhắn `Steer` được rút và gửi kèm vào `CallLlm`, `phase` chuyển về `AgentPhase::WaitingForLlm`, còn tin nhắn `FollowUp` vẫn nằm nguyên trong `follow_up_queue` chờ tới khi vòng trong kết thúc hoàn toàn.
+
+</details>
 
 ---
 
@@ -185,19 +374,76 @@ Kiến trúc vòng lặp kép trong `agent-loop.ts` ánh xạ sang `step_agent` 
 `SessionTree` lưu lịch sử như một nhật ký JSONL chỉ-thêm (`CURRENT_SESSION_VERSION = 3`) có hai trường liên kết cây `(id, parentId)` cùng con trỏ `leaf: Option<EntryId>`:
 
 ```text
-  [e1: user] ──▶ [e2: assistant (edit src/lib.rs)]   <-- old_leaf (nhánh A bị rời)
+  DẤU VẾT CÂY PHIÊN BẤT BIẾN, LCA & `FileOps` MONOID
+  ─────────────────────────────────────────────────────────────────────────────
+  [e1: user ("root")]
        │
-       └── (branch(&e1) + branch_with_summary) ──▶ [e3: branch_summary (from e2)] <-- leaf mới
-       
-  LCA(e2, e1) = e1    |    abandoned_branch(e2, e1) = [e2]
+       ├──▶ [e2: assistant (read a.rs, read b.rs)]
+       │         │
+       │         └──▶ [e3: assistant (edit a.rs)]   <-- old_leaf (nhánh A bị rời)
+       │
+       └── (branch(&e1) + branch_with_summary) ──▶ [e4: branch_summary (from e3)] <-- leaf mới
+
+  * Đường đi tới e3 : [e1, e2, e3]
+  * Đường đi tới e1 : [e1]
+  * common_ancestor(&e3, Some(&e1)) = Some(e1)
+  * abandoned_branch(&e3, Some(&e1)) = [e2, e3]
+  * collect_branch_file_ops([e2, e3]).compute_lists():
+      read    = {"a.rs", "b.rs"}, edited = {"a.rs"}
+      ==> read_only = ["b.rs"]    (vì a.rs đã sửa nên bị trừ khỏi read_only!)
+      ==> modified  = ["a.rs"]
 ```
 
 Các thao tác cốt lõi của Bước 3 gồm:
 1. **Di chuyển con trỏ không đột biến quá khứ:** `branch(&target)` và `reset_leaf()` chỉ trả bản sao mới có `leaf` đổi chỗ; nhánh cũ vẫn nguyên vẹn trong `entries`. `branch_with_summary` kết hợp dời lá và gắn `EntryPayload::BranchSummary` mang `FileOps` cộng dồn của nhánh cũ.
-2. **Chiếu ngữ cảnh qua `ContextEdit` & `Compaction`:** `project_context()` duyệt đường dẫn từ gốc tới `leaf`, tìm điểm `Compaction` mới nhất (`[compaction, ...kept_from(first_kept_entry_id)..]`), rồi áp dụng `ContextEdit` (mới nhất theo `target_id` thắng) chỉ trong phạm vi nhánh hiện hành — nhánh anh em không bị ảnh hưởng.
+2. **Chiếu ngữ cảnh qua `ContextEdit` & `Compaction`:** `project_context()` duyệt đường dẫn từ gốc tới `leaf`, tìm điểm `Compaction` mới nhất (`[compaction, ...kept_from(first_kept_entry_id)..]`), rồi áp dụng `ContextEdit` (mới nhất theo `target_id` thắng) chỉ trong phạm vi nhánh hiện hành — nhánh anh em không bị ảnh hưởng. Ngoài ra, `append` chủ động từ chối `ContextEdit` trỏ tới nút nằm ngoài nhánh đang hoạt động (`TargetNotOnActiveBranch`) hoặc trỏ vào siêu dữ liệu không phải tin nhắn (`NonEditableEntry`).
 3. **`create_branched_session`:** trích đường dẫn đang hoạt động thành một phiên độc lập, bỏ `Label` trung gian nhưng tự động nối lại `parent_id` và cập nhật `first_kept_entry_id` nếu nút giữ đầu từng trỏ vào một `Label`, rồi gắn lại các nhãn đang hiệu lực ở cuối nhánh.
-4. **Độ an toàn của `find_cut_point`:** khi tích lũy từ mới về cũ đạt `keep_recent_tokens`, hàm chọn điểm cắt hợp lệ nhỏ nhất `>= i` trong `cut_points` (tuyệt đối loại `ToolResult` và `System`), quét lùi qua siêu dữ liệu rỗng, và đánh dấu `is_split_turn = true` kèm `turn_start_index` nếu cắt vào giữa một lượt tool call.
-5. **Di trú JSONL v1 → v2 → v3:** bộ codec thuần `std` đọc từng dòng, tự sinh `EntryId`/`parent_id` cho tệp v1 tuyến tính và đổi vai trò `"hookMessage"` (v2) thành `"custom"` (v3).
+4. **Độ an toàn của `find_cut_point`:** khi tích lũy từ mới về cũ theo ước lượng bảo thủ `ceil(chars / 4)` đạt `keep_recent_tokens`, hàm chọn điểm cắt hợp lệ nhỏ nhất `>= i` trong `cut_points` (tuyệt đối loại `ToolResult` và `System`), quét lùi qua siêu dữ liệu rỗng, và đánh dấu `is_split_turn = true` kèm `turn_start_index` nếu cắt vào giữa một lượt tool call.
+5. **Di trú JSONL v1 → v2 → v3:** bộ codec thuần `std` đọc từng dòng, tự sinh `EntryId`/`parent_id` cho tệp v1 tuyến tính, ánh xạ `firstKeptEntryIndex` sang `EntryId`, và đổi vai trò `"hookMessage"` (v2) thành `"custom"` (v3).
+
+**Thí nghiệm 3 (`SessionTree` & `FileOps` Monoid):** Minh họa phép hợp Vị nhóm `FileOps` giữa hai đoạn nhánh và quy tắc trừ tập `read \ (written U edited)`:
+
+```rust
+use std::collections::BTreeSet;
+
+#[derive(Default, Clone, PartialEq, Eq)]
+pub struct MiniFileOps {
+    pub read: BTreeSet<String>,
+    pub written: BTreeSet<String>,
+    pub edited: BTreeSet<String>,
+}
+
+impl MiniFileOps {
+    pub fn combine(&self, other: &Self) -> Self {
+        Self {
+            read: self.read.union(&other.read).cloned().collect(),
+            written: self.written.union(&other.written).cloned().collect(),
+            edited: self.edited.union(&other.edited).cloned().collect(),
+        }
+    }
+
+    pub fn compute_lists(&self) -> (Vec<String>, Vec<String>) {
+        let modified: BTreeSet<String> = self.edited.union(&self.written).cloned().collect();
+        let read_only: Vec<String> = self.read.difference(&modified).cloned().collect();
+        (read_only, modified.into_iter().collect())
+    }
+}
+
+fn main() {
+    let branch_a = MiniFileOps {
+        read: BTreeSet::from(["src/lib.rs".into(), "README.md".into()]),
+        ..Default::default()
+    };
+    let branch_b = MiniFileOps {
+        edited: BTreeSet::from(["src/lib.rs".into()]),
+        ..Default::default()
+    };
+    let merged = branch_a.combine(&branch_b);
+    let (read_only, modified) = merged.compute_lists();
+    assert_eq!(read_only, vec!["README.md"]);
+    assert_eq!(modified, vec!["src/lib.rs"]);
+}
+```
 
 ---
 
@@ -210,12 +456,81 @@ Thay vì đóng cứng 20–30 công cụ dễ phình prompt, Pi phơi bày **đ
 - **`edit`:** nhận mảng `edits: [{ oldText, newText }]` (hoặc shim tương thích `oldText`/`newText` đơn lẻ), tách UTF-8 BOM bằng `split_bom`, chuẩn hóa LF để so khớp, thử khớp chính xác trước rồi mới fallback sang `normalize_for_fuzzy_match` (cắt khoảng trắng cuối dòng, chuẩn hóa nháy cong/gạch ngang Unicode/NBSP), từ chối chuỗi rỗng, chuỗi không tìm thấy, chuỗi xuất hiện `> 1` lần và các phép sửa chồng lấn (`prev.end > cur.start`), rồi dùng `apply_replacements_to_original` ghép lại vào văn bản gốc để giữ nguyên `\r\n` (CRLF) ở mọi vùng không chạm tới và gắn lại BOM đầu tệp.
 - **`bash`:** gọi `ToolOps::exec_bash` và áp dụng `truncate_tail(2000 lines, 50 KiB)` giữ phần đuôi log mới nhất.
 
+Hãy theo dõi cơ chế ánh xạ con trỏ kép `(orig_pos, norm_pos)` trong `apply_replacements_to_original` để hiểu vì sao `edit` không bao giờ cắt lệch qua ký tự `\r\n` hay UTF-8 đa byte:
+
+```text
+  DẤU VẾT CON TRỎ KÉP TRONG `apply_replacements_to_original`
+  ─────────────────────────────────────────────────────────────────────────────
+  raw_content:  "\u{FEFF}a\r\n“ok”  \r\nb\r\n"
+  1. split_bom ─▶ bom = "\u{FEFF}", content = "a\r\n“ok”  \r\nb\r\n"
+  2. normalize_to_lf(content) ─▶ "a\n“ok”  \nb\n"
+     (chỉ số norm_pos bước 1 byte cho '\n', trong khi orig_pos bước 2 byte cho "\r\n")
+  3. fuzzy_find_text khớp “ok” tại dòng 2 ─▶ widen_replacements_to_lines nới thành cả dòng
+  4. to_original(norm_pos):
+     norm 0 ('a') -> orig 0 | norm 1 ('\n') -> orig 1..3 ("\r\n") | ...
+     ==> Dòng 1 ("a\r\n") và dòng 3 ("b\r\n") GIỮ NGUYÊN BYTE CRLF,
+         chỉ dòng 2 được thay và mang kết thúc dòng phù hợp, cuối cùng ghép `{bom}{body}`!
+```
+
 Trên lớp `system-prompt.ts`, `build_system_prompt_sections` dựng từng mục có gắn thẻ XML (`preamble` không thẻ, `<tools>`, `<rules>`, `<addendum>`, `<project_context>`, `<skills>`, `<cwd>` và mục tùy biến hợp lệ). Khi công cụ `bash` được bật mà `grep`/`find`/`ls` vắng mặt, `<rules>` tự động chèn dòng *"Use bash for file operations like ls, rg, find"*. Hàm `diff_system_prompt_sections` chỉ trả về các mục thay đổi hoặc bị xóa (`None`) để giữ tối đa tiền tố prompt-cache.
 
 Ở tầng mở rộng `ExtensionRunner`, các hook ghép nối theo phong cách Kleisli bằng `std::ops::ControlFlow`:
 - `tool_call` trả `ControlFlow::Break(ToolCallBlockVerdict)` để chặn ngay mà không chạy các hook đứng sau.
 - `tool_result` sửa đổi `content`, `details` hoặc `is_error` tuần tự hoặc kết thúc sớm.
 - `context` chỉ nhìn thấy các tin nhắn phi-hệ-thống; sau **mỗi** hook, `restore_system_messages` kiểm tra: nếu mảng hiển thị không đổi, trả lại nguyên `original` (bảo toàn mid-conversation system message); nếu có cắt tỉa/biến đổi, tự động phát lại toàn bộ `SystemState` vào một `SystemMessage` dẫn đầu duy nhất rồi nối `[head, ...returned]`.
+
+**Thí nghiệm 4 (BOM Split & `ControlFlow` Kleisli Short-Circuit):** Chứng minh tách UTF-8 BOM không làm mất `\r\n` và pipeline `try_fold` dừng ngay ở `ControlFlow::Break`:
+
+```rust
+use std::ops::ControlFlow;
+
+pub fn split_bom(raw: &str) -> (&str, &str) {
+    match raw.strip_prefix('\u{FEFF}') {
+        Some(rest) => ("\u{FEFF}", rest),
+        None => ("", raw),
+    }
+}
+
+pub fn run_guard_pipeline<'a>(
+    tool: &'a str,
+    hooks: &[for<'b> fn(&'b str) -> ControlFlow<&'static str, &'b str>],
+) -> ControlFlow<&'static str, &'a str> {
+    hooks.iter().try_fold(tool, |cur, h| h(cur))
+}
+
+fn main() {
+    let (bom, body) = split_bom("\u{FEFF}line1\r\nline2\r\n");
+    assert_eq!(bom, "\u{FEFF}");
+    assert!(body.starts_with("line1\r\n"));
+
+    let block_bash: for<'b> fn(&'b str) -> ControlFlow<&'static str, &'b str> = |t| {
+        if t == "bash" {
+            ControlFlow::Break("policy blocked bash")
+        } else {
+            ControlFlow::Continue(t)
+        }
+    };
+    let unreachable_hook: for<'b> fn(&'b str) -> ControlFlow<&'static str, &'b str> = |_| {
+        unreachable!("short-circuited before reaching second hook")
+    };
+    let verdict = run_guard_pipeline("bash", &[block_bash, unreachable_hook]);
+    assert_eq!(verdict, ControlFlow::Break("policy blocked bash"));
+}
+```
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba bất biến ở Bước 3 và Bước 4 trước khi mở phần phân tích:
+1. Trên một `SessionTree`, nhánh cũ chứa hai nút sau điểm rẽ `r`: `a1` gọi `read("src/a.rs")` và `a2` gọi `edit("src/a.rs")` kèm `read("src/b.rs")`. Khi rẽ nhánh về `r`, hàm `collect_branch_file_ops(&abandoned).compute_lists()` trả về `read_only` và `modified` như thế nào? Vì sao `"src/a.rs"` không xuất hiện ở cả hai danh sách?
+2. Trong `find_cut_point`, nếu ngân sách `keep_recent_tokens` dừng lại ngay tại chỉ số `2` vốn là một `ToolResultMessage` (trả kết quả cho `Assistant` ở chỉ số `1` trong lượt mở đầu bởi `User` ở chỉ số `0`), điểm cắt `first_kept_entry_index` và cờ `is_split_turn` sẽ có giá trị gì?
+3. Vì sao `restore_system_messages` phải so sánh `returned == visible_before` để giữ nguyên `original` khi bằng nhau, thay vì luôn chạy `replay_system_state` rồi đặt một `SystemMessage` duy nhất ở đầu?
+
+- **Phân tích**:
+  1. `FileOps::compute_lists()` tính `modified = edited U written` (`["src/a.rs"]`), sau đó lấy hiệu tập `read_only = read \ modified`. Vì `"src/a.rs"` vừa nằm trong `read` vừa nằm trong `edited`, nó bị loại khỏi `read_only` nên `read_only == ["src/b.rs"]` và `modified == ["src/a.rs"]`. Nhờ tính giao hoán và lũy đẳng trên `BTreeSet`, kết quả không phụ thuộc vào thứ tự xuất hiện hay số lần tóm tắt nhánh lồng nhau.
+  2. Vì `is_cut_point_message` loại `ToolResult` và `System`, chỉ số `2` không có mặt trong `cut_points`. Lệnh `.find(|&cand| cand >= 2)` nhảy tới phần tử hợp lệ tiếp theo sau `ToolResult` (ví dụ chỉ số `3` là câu trả lời tiếp của `Assistant`). Do chỉ số `3` là `Assistant` (không phải đầu lượt người dùng), `is_turn_start_entry` trả `false`, nên `find_cut_point` lùi về tìm đầu lượt và trả `is_split_turn = true`, `turn_start_index = Some(0)`.
+  3. Trong các phiên hội thoại hỗ trợ `SystemMessage` xen giữa, lịch sử gốc `original` có thể có các ghi chú hệ thống nằm giữa lịch sử để giữ cố định các đoạn đã tính KV-cache phía trước. Nếu hook không hề chỉnh sửa phần tin nhắn nhìn thấy (`returned == visible_before`), việc gom lại thành một `SystemMessage` đầu tiên sẽ làm thay đổi tiền tố byte so với lượt gọi LLM ngay trước đó và gây trượt KV-cache toàn bộ lịch sử. Chỉ khi hook thực sự cắt tỉa hoặc biến đổi `returned`, hệ thống mới gộp `SystemState` lên đầu để bảo đảm các quy tắc hệ thống không bị rơi mất.
+
+</details>
 
 ---
 
@@ -226,7 +541,100 @@ Trên lớp `system-prompt.ts`, `build_system_prompt_sections` dựng từng m�
 1. Nếu `prev == next` → trả `vec![]` (0 byte thoát ra đầu cuối).
 2. Nếu `width_changed || prev.is_empty() || next.is_empty()` hoặc dòng biến đổi đầu tiên nằm trên vùng nhìn thấy (`first_changed < viewport_top`) → bọc `FullRedraw(next)` trong `BeginSync` (`CSI ?2026h`) .. `EndSync` (`CSI ?2026l`) để xóa scrollback an toàn.
 3. Ngược lại → di chuyển con trỏ tương đối tới `first_changed`, chỉ xóa (`CSI 2K`) và ghi lại đúng đoạn `[first_changed..=last_changed]` (cùng dọn sạch các dòng dư nếu `prev.len() > next.len()`), rồi đóng đồng bộ khung hình.
-4. `diff_screen_with_cursor` dùng `extract_cursor_position` tìm APC zero-width `CURSOR_MARKER`, tính cột hiển thị (bỏ qua mã ANSI SGR), xóa sạch marker khỏi đầu ra và phát `MoveCursorCol` + `ShowCursor(true)`.
+4. `diff_screen_with_cursor` dùng `extract_cursor_position` tìm APC zero-width `CURSOR_MARKER`, tính cột hiển thị (bỏ qua mã ANSI SGR `CSI ... m` và chuỗi APC), xóa sạch marker khỏi đầu ra và phát `MoveCursorCol` + `ShowCursor(true)`.
+
+Sơ đồ so khớp vùng bẩn và ngưỡng an toàn `viewport_top` trên bộ đệm màn hình:
+
+```text
+  KẾT XUẤT VI SAI `diff_screen(prev, next, viewport_top=1, width_changed=false)`
+  ─────────────────────────────────────────────────────────────────────────────
+  Row 0: "scroll-0"      <── trên `viewport_top` (vùng scrollback lịch sử)
+  ─────────────────────────────────────── viewport_top = 1 ────────────────────
+  Row 1: "hdr"           == "hdr"
+  Row 2: "spin: |"       != "spin: /"   <── first_changed = 2 >= viewport_top (AN TOÀN!)
+  Row 3: "input: > "     != "input: > ok" <── last_changed = 3
+
+  * Trường hợp A (sửa Row 2..3): phát BeginSync -> MoveRow(-1) -> CR -> Clear+Write Row 2
+    -> Newline -> Clear+Write Row 3 -> EndSync  (full_redraws = 0, dirty_writes = 2!)
+  * Trường hợp B (sửa Row 0 < viewport_top): bắt buộc phát BeginSync -> FullRedraw(next) -> EndSync!
+```
+
+**Thí nghiệm 5 (`pi-tui` Differential Planner):** Mô phỏng hàm thuần lập kế hoạch vẽ vi sai phân biệt `NoOp`, `PatchRange` và `FullRedraw` khi chạm vùng scrollback:
+
+```rust
+#[derive(Debug, PartialEq, Eq)]
+pub enum MiniRenderPlan {
+    NoOp,
+    FullRedraw,
+    PatchRange { first: usize, last: usize },
+}
+
+pub fn plan_diff(
+    prev: &[&str],
+    next: &[&str],
+    viewport_top: usize,
+    width_changed: bool,
+) -> MiniRenderPlan {
+    if prev == next {
+        return MiniRenderPlan::NoOp;
+    }
+    if width_changed || prev.is_empty() || next.is_empty() {
+        return MiniRenderPlan::FullRedraw;
+    }
+    let max_len = prev.len().max(next.len());
+    let mut first_changed = None;
+    let mut last_changed = 0usize;
+    for i in 0..max_len {
+        let o = prev.get(i).copied().unwrap_or("");
+        let n = next.get(i).copied().unwrap_or("");
+        if o != n {
+            if first_changed.is_none() {
+                first_changed = Some(i);
+            }
+            last_changed = i;
+        }
+    }
+    let Some(first) = first_changed else {
+        return MiniRenderPlan::NoOp;
+    };
+    if first < viewport_top {
+        MiniRenderPlan::FullRedraw
+    } else {
+        MiniRenderPlan::PatchRange {
+            first,
+            last: last_changed,
+        }
+    }
+}
+
+fn main() {
+    let prev = ["scroll-0", "hdr", "spin: |", "input: "];
+    let next = ["scroll-0", "hdr", "spin: /", "input: "];
+    assert_eq!(
+        plan_diff(&prev, &next, 1, false),
+        MiniRenderPlan::PatchRange { first: 2, last: 2 }
+    );
+    let scroll_edit = ["scroll-0-edited", "hdr", "spin: |", "input: "];
+    assert_eq!(
+        plan_diff(&prev, &scroll_edit, 1, false),
+        MiniRenderPlan::FullRedraw
+    );
+}
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Kiểm tra ba tình huống biên của `diff_screen`, `extract_cursor_position` và `MockTerminal`:
+1. Khi màn hình co ngắn từ 4 dòng (`["a", "b", "c", "d"]`) xuống 2 dòng (`["a", "b"]`) với `viewport_top = 0`, vì sao `diff_screen` không thể chỉ xóa 2 dòng cuối bằng `CSI 2K` rồi dừng lại ở dòng 3 mà phải kéo con trỏ ngược lên `next.len() - 1` trước `EndSync`?
+2. Nếu dòng nhập liệu có mã màu ANSI ở phía trước con trỏ: `format!("input: \x1b[32mabc\x1b[0m{CURSOR_MARKER}def")`, hàm `extract_cursor_position` trả về cột hiển thị (`col`) bằng bao nhiêu, và có còn byte nào của `CURSOR_MARKER` xuất hiện trong chuỗi đầu cuối sau khi mã hóa `TermOp` không?
+3. Khi `prev == next` (ví dụ tick đồng hồ không đổi nội dung hiển thị), `diff_screen` trả về bao nhiêu `TermOp` và bao nhiêu lần `BeginSync`?
+
+- **Phân tích**:
+  1. Lệnh `CSI 2K` trên đầu cuối thật (và trên `MockTerminal`) chỉ xóa nội dung ký tự của dòng hiện tại thành chuỗi rỗng `""` chứ không tự thu ngắn vector `lines`. Nếu dừng ở dòng 3, `MockTerminal` vẫn còn 4 dòng với 2 dòng rỗng ở cuối (`["a", "b", "", ""]`), vi phạm **Luật Tương Đương Framebuffer** `apply_ops(prev, diff_screen(prev, next, ...)) == next`. Bằng cách đưa con trỏ ngược lên `end_row = next.len() - 1` trước `EndSync`, phần mềm thu dọn các dòng rỗng nằm sau `cursor_row` và đưa màn hình ảo khớp chính xác `["a", "b"]`.
+  2. Hàm `visible_width_without_ansi` bỏ qua hoàn toàn các chuỗi thoát CSI (`\x1b[32m`, `\x1b[0m`) và APC (`\x1b_...\x07`), nên chỉ đếm `"input: abc"` gồm **10** cột hiển thị (phát `CSI 11G` vì cột phần cứng ANSI tính từ 1). Ngay sau đó `extract_cursor_position` xóa sạch `CURSOR_MARKER` khỏi mọi dòng trong `next`, nên `encode_term_ops` không bao giờ để lọt chuỗi APC zero-width ra đầu cuối.
+  3. `diff_screen` thoát sớm ngay ở dòng đầu với `Vec::new()` (**0** `TermOp`, **0** `BeginSync`, **0** byte ANSI), loại bỏ hoàn toàn việc nhấp nháy khung hình khi dữ liệu không thay đổi.
+
+</details>
 
 ### Cấu trúc Crate `code/ch116` & Kết quả chạy thực tế
 
@@ -289,6 +697,18 @@ Step 5 (pi-tui): dirty_writes=2, full_redraws=0, sync_ok=true, cursor=Some((2, 1
 
 ## 8. Bảng tra cứu lỗi biên dịch `rustc` / Clippy & Bẫy thiết kế
 
+### 8.1 Bảng chẩn đoán mã lỗi `rustc` trọng tâm (`E0502`, `E0499`, `E0382`, `E0515`, `E0594`)
+
+| Mã lỗi `rustc` | Thông báo mẫu từ `rustc` | Nguyên nhân gốc rễ | Cách sửa chuẩn trong Rust 2024 |
+|---|---|---|---|
+| **E0502** | ``cannot borrow `*tree` as mutable because it is also borrowed as immutable`` | Giữ tham chiếu `&SessionEntry` từ `tree.get(...)` hoặc `tree.active_path()` rồi gọi phương thức `&mut tree` trong khi tham chiếu đọc vẫn còn dùng sau đó. | Đọc xong giá trị cần thiết (như `id.clone()` hoặc `id.len()`) để kết thúc mượn bất biến trước khi gọi phương thức cập nhật. |
+| **E0499** | ``cannot borrow `*fs` as mutable more than once at a time`` | Gọi `fs.edit_entry(...)` hai lần để lấy đồng thời hai `&mut String` từ cùng một `BTreeMap` trong `InMemoryFsOps`. | Nhân bản chuỗi nguồn (`.clone()`) hoặc hoàn tất chỉnh sửa tệp thứ nhất rồi mới lấy `&mut` sang tệp thứ hai. |
+| **E0382** | ``borrow of moved value: `id` `` | Chuyển quyền sở hữu `id: String` (hoặc `AgentMachine` / `PartialAssistant`) vào struct/hàm thuần rồi cố đọc lại biến cũ ở dòng dưới. | Đọc thông tin cần thiết trước khi move, giữ đầu ra mới mà hàm trả về, hoặc `.clone()` có chủ đích. |
+| **E0515** | ``cannot return value referencing local variable `normalized` `` | Tạo chuỗi `normalized = raw.replace("\r\n", "\n")` cục bộ rồi cố trả về `&str` trỏ vào bộ đệm tạm sắp bị `Drop`. | Trả về `String` sở hữu thay vì `&str`, hoặc nhận `&str` đã chuẩn hóa từ bên ngoài. |
+| **E0594** | ``cannot assign to `hits`, as it is a captured variable in a `Fn` closure`` | Cố ghi đếm/đột biến biến bên ngoài từ bên trong một hook mang ràng buộc `Fn(...)` thuần túy. | Giữ hook thuần hàm (trả phán quyết qua `ControlFlow`), hoặc đếm ở vòng gọi bên ngoài nơi nắm quyền sở hữu bộ đếm. |
+
+### 8.2 Bẫy `clippy` & thiết kế đặc thù của Pi
+
 | Triệu chứng (`rustc` / `clippy` / Thiết kế) | Nguyên nhân gốc rễ | Cách sửa chuẩn trong Rust 2024 |
 |---|---|---|
 | **`error: expected identifier, found reserved keyword gen`** | Từ phiên bản Rust 2024, `gen` trở thành từ khóa dành riêng cho generator | Đổi tên biến thành `generated_id` (tuyệt đối không giữ `gen` trần) |
@@ -297,6 +717,229 @@ Step 5 (pi-tui): dirty_writes=2, full_redraws=0, sync_ok=true, cursor=Some((2, 1
 | **`apply_replacements_to_original` cắt nhầm giữa chuỗi đa byte UTF-8** | Cộng sai độ dài vì nhầm chỉ số byte trên văn bản LF với văn bản CRLF | Đếm tiến song song `orig_pos` và `norm_pos`: chỉ `\r\n` tăng `orig_pos` thêm 2 cho mỗi 1 bước `norm_pos` |
 | **Gửi `ToolResult` song song theo thứ tự hoàn thành làm API trả lỗi 400** | Nhiều nhà cung cấp yêu cầu `ToolResult` khớp đúng trật tự khai báo của `ToolCall` | Dùng `ToolExecutionEnd` cho thứ tự xong thật, nhưng gom vào `BTreeMap<usize, ToolCallOutcome>` theo `source_index` trước khi commit |
 | **`diff_screen` bỏ sót dòng trống ở đuôi khi màn hình co lại (`prev.len() > next.len()`)** | Xóa dòng thừa bằng `CSI 2K` để lại chuỗi rỗng nếu không di chuyển con trỏ lên và thu dọn phần dư | Đưa con trỏ lên lại `next.len() - 1` trước `EndSync` và cắt các dòng rỗng nằm sau `cursor_row` trong `MockTerminal` |
+
+### 8.3 Phòng thí nghiệm Chẩn đoán `rustc --edition 2024`
+
+Đoạn mã minh họa lỗi có chủ đích dưới đây (đặt trong khối mã đánh dấu `rust,ignore`) tái hiện đồng thời cả năm mã lỗi `E0502`, `E0499`, `E0382`, `E0515` và `E0594` trên đúng mô hình cây phiên, VFS và hook của Pi:
+
+```rust,ignore
+use std::collections::BTreeMap;
+
+pub struct SessionEntry {
+    pub id: String,
+    pub parent_id: Option<String>,
+}
+
+pub struct MiniSession {
+    pub entries: Vec<SessionEntry>,
+    pub by_id: BTreeMap<String, usize>,
+}
+
+impl MiniSession {
+    pub fn get(&self, id: &str) -> Option<&SessionEntry> {
+        self.by_id.get(id).and_then(|&i| self.entries.get(i))
+    }
+
+    pub fn append_text(&mut self, id: &str) {
+        let idx = self.entries.len();
+        self.by_id.insert(id.to_string(), idx);
+        self.entries.push(SessionEntry {
+            id: id.to_string(),
+            parent_id: None,
+        });
+    }
+}
+
+pub struct MiniFs {
+    pub files: BTreeMap<String, String>,
+}
+
+impl MiniFs {
+    pub fn edit_entry(&mut self, path: &str) -> &mut String {
+        self.files.entry(path.to_string()).or_default()
+    }
+}
+
+// 1. E0502: Giữ &SessionEntry từ `get()` trong khi gọi `&mut self` `append_text()`
+pub fn borrow_entry_while_appending(tree: &mut MiniSession) {
+    let cur = tree.get("e1");
+    tree.append_text("e2");
+    let _ = cur.map(|e| e.id.len());
+}
+
+// 2. E0499: Mượn `&mut fs` hai lần đồng thời để so sánh hai tệp đang mở sửa
+pub fn double_mut_vfs(fs: &mut MiniFs) {
+    let a = fs.edit_entry("a.rs");
+    let b = fs.edit_entry("b.rs");
+    a.push_str(b);
+}
+
+// 3. E0382: Dùng lại `id` sau khi đã move vào `SessionEntry`
+pub fn reuse_after_move(id: String) -> usize {
+    let entry = SessionEntry { id, parent_id: None };
+    let _ = entry;
+    id.len()
+}
+
+// 4. E0515: Trả tham chiếu `&str` trỏ vào chuỗi `normalized` tạo cục bộ khi chuẩn hóa LF
+pub fn return_normalized_slice(raw: &str) -> &str {
+    let normalized = raw.replace("\r\n", "\n");
+    normalized.as_str()
+}
+
+// 5. E0594: Ghi đếm số hook đã chạy từ closure `Fn`
+pub fn count_hooks_in_fn_closure<F: Fn(&str) -> bool>(hook: F, name: &str) -> bool {
+    hook(name)
+}
+
+pub fn run_hook_counter() {
+    let mut hits = 0usize;
+    let _ = count_hooks_in_fn_closure(
+        |name| {
+            hits += 1;
+            name == "bash"
+        },
+        "bash",
+    );
+}
+```
+
+Khi chạy `rustc --edition 2024 --crate-type lib` trên đoạn mã trên, trình biên dịch xuất ra năm chẩn đoán chuẩn xác sau:
+
+```text
+error[E0502]: cannot borrow `*tree` as mutable because it is also borrowed as immutable
+  --> /tmp/ch116_diag.rs:41:5
+   |
+40 |     let cur = tree.get("e1");
+   |               ---- immutable borrow occurs here
+41 |     tree.append_text("e2");
+   |     ^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+42 |     let _ = cur.map(|e| e.id.len());
+   |             --- immutable borrow later used here
+
+error[E0499]: cannot borrow `*fs` as mutable more than once at a time
+  --> /tmp/ch116_diag.rs:48:13
+   |
+47 |     let a = fs.edit_entry("a.rs");
+   |             -- first mutable borrow occurs here
+48 |     let b = fs.edit_entry("b.rs");
+   |             ^^ second mutable borrow occurs here
+49 |     a.push_str(b);
+   |     - first borrow later used here
+
+error[E0382]: borrow of moved value: `id`
+  --> /tmp/ch116_diag.rs:56:5
+   |
+53 | pub fn reuse_after_move(id: String) -> usize {
+   |                         -- move occurs because `id` has type `String`, which does not implement the `Copy` trait
+54 |     let entry = SessionEntry { id, parent_id: None };
+   |                                -- value moved here
+55 |     let _ = entry;
+56 |     id.len()
+   |     ^^ value borrowed here after move
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+54 |     let entry = SessionEntry { id: id.clone(), parent_id: None };
+   |                                  ++++++++++++
+
+error[E0515]: cannot return value referencing local variable `normalized`
+  --> /tmp/ch116_diag.rs:62:5
+   |
+62 |     normalized.as_str()
+   |     ----------^^^^^^^^^
+   |     |
+   |     returns a value referencing data owned by the current function
+   |     `normalized` is borrowed here
+
+error[E0594]: cannot assign to `hits`, as it is a captured variable in a `Fn` closure
+  --> /tmp/ch116_diag.rs:74:13
+   |
+66 | pub fn count_hooks_in_fn_closure<F: Fn(&str) -> bool>(hook: F, name: &st...
+   |                                                             - change this to accept `FnMut` instead of `Fn`
+...
+71 |     let mut hits = 0usize;
+   |         -------- `hits` declared here, outside the closure
+72 |     let _ = count_hooks_in_fn_closure(
+   |             ------------------------- expects `Fn` instead of `FnMut`
+73 |         |name| {
+   |         ------ in this closure
+74 |             hits += 1;
+   |             ^^^^^^^^^ cannot assign
+```
+
+Phiên bản đã sửa sạch cả năm lỗi trên theo chuẩn Rust 2024 biên dịch trơn tru không cảnh báo:
+
+```rust
+use std::collections::BTreeMap;
+
+pub struct SessionEntry {
+    pub id: String,
+    pub parent_id: Option<String>,
+}
+
+pub struct MiniSession {
+    pub entries: Vec<SessionEntry>,
+    pub by_id: BTreeMap<String, usize>,
+}
+
+impl MiniSession {
+    pub fn get(&self, id: &str) -> Option<&SessionEntry> {
+        self.by_id.get(id).and_then(|&i| self.entries.get(i))
+    }
+
+    pub fn append_text(&mut self, id: &str) {
+        let idx = self.entries.len();
+        self.by_id.insert(id.to_string(), idx);
+        self.entries.push(SessionEntry {
+            id: id.to_string(),
+            parent_id: None,
+        });
+    }
+}
+
+pub struct MiniFs {
+    pub files: BTreeMap<String, String>,
+}
+
+impl MiniFs {
+    pub fn edit_entry(&mut self, path: &str) -> &mut String {
+        self.files.entry(path.to_string()).or_default()
+    }
+}
+
+pub fn borrow_entry_cleanly(tree: &mut MiniSession) -> Option<usize> {
+    let cur_len = tree.get("e1").map(|e| e.id.len());
+    tree.append_text("e2");
+    cur_len
+}
+
+pub fn copy_vfs_entry_sequentially(fs: &mut MiniFs) {
+    let b_copy = fs.edit_entry("b.rs").clone();
+    let a = fs.edit_entry("a.rs");
+    a.push_str(&b_copy);
+}
+
+pub fn clone_or_inspect_before_move(id: String) -> usize {
+    let len = id.len();
+    let _entry = SessionEntry { id, parent_id: None };
+    len
+}
+
+pub fn return_owned_normalized(raw: &str) -> String {
+    raw.replace("\r\n", "\n")
+}
+
+pub fn count_hooks_pure(hooks: &[fn(&str) -> bool], name: &str) -> (bool, usize) {
+    let mut hits = 0usize;
+    let mut all_ok = true;
+    for hook in hooks {
+        hits += 1;
+        all_ok &= hook(name);
+    }
+    (all_ok, hits)
+}
+```
 
 ---
 
@@ -311,13 +954,13 @@ Viết hàm `pub fn exercise_step1_cross_provider_handoff() -> Result<(), Box<dy
 2. Tạo biên bản gồm: tin nhắn `User` có ảnh, `Assistant` ở bước 1, `ToolResult` khớp mã dài đó, và một lượt `Assistant` bị ngắt với `StopReason::Aborted`, cộng thêm một `ToolCall` mồ côi chưa có kết quả.
 3. Gọi `transform_messages_for_model` nhắm vào một `ModelSpec` Anthropic không hỗ trợ ảnh (`supports_images = false`, `supports_mid_convo_system = false`). Chứng minh: khối `Thinking` ngoại lai bị xóa, `User` được hạ cấp ảnh thành văn bản placeholder, mã công cụ sau chuẩn hóa thỏa `is_valid_anthropic_tool_id`, `ToolResult` được cập nhật đúng mã mới, lượt `Aborted` bị bỏ qua và `ToolCall` mồ côi được đóng bằng `ToolResult` có `is_error == true`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
 Dùng `StreamEvent::Start`, `ThinkingStart`/`ThinkingDelta`/`ThinkingEnd`, `ToolCallStart`/`ToolCallArgsDelta`/`ToolCallEnd`, `Done` rồi gọi `normalize_anthropic_tool_id` làm tham số chuẩn hóa cho `transform_messages_for_model`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_step1_cross_provider_handoff() -> Result<(), Box<dyn std::error::Error>> {
@@ -458,13 +1101,13 @@ Viết hàm `pub fn exercise_step2_dual_queue_and_parallel_ordering() -> Result<
 2. Gửi `StreamFinished` chứa `StopReason::Length` kèm một `ToolCall` cắt cụt — kiểm tra `step_agent` **không** phát `AgentEffect::ExecuteTools`, tạo `ToolResult` lỗi và giữ `phase == AgentPhase::WaitingForLlm`.
 3. Tiếp tục gửi `StreamFinished` chứa 2 `ToolCall` (`"t_a"`, `"t_b"`), rồi xếp hàng một `FollowUp` và một `Steer`, sau đó gửi `ToolBatchCompleted` hoàn thành ngược (`source_index: 1` trước `source_index: 0`). Chứng minh `ToolExecutionEnd` phát theo `["t_b", "t_a"]`, hai `ToolResult` ghi vào lịch sử theo `["t_a", "t_b"]`, và tin nhắn `Steer` đi vào `CallLlm` trong khi `FollowUp` vẫn nằm chờ trong `follow_up_queue`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
 Kiểm tra các phần tử `AgentEffect::EmitEvent(AgentEvent::ToolExecutionEnd { id, .. })` trong `Vec<AgentEffect>` trước khi đối chiếu danh sách `Message::ToolResult` trong `machine.messages`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_step2_dual_queue_and_parallel_ordering() -> Result<(), Box<dyn std::error::Error>> {
@@ -598,13 +1241,13 @@ Viết hàm `pub fn exercise_step3_session_tree_lca_and_cut_point() -> Result<()
 2. Kiểm tra `find_cut_point(tree.entries(), 0, tree.entries().len(), 90)` không cắt tại `tr1` (index 2) và nhận diện `is_split_turn == true` với `turn_start_index == Some(0)`.
 3. Rẽ nhánh về `u1`, tính `abandoned_branch(&EntryId("a2"), Some(&EntryId("u1")))` và `collect_branch_file_ops`, chứng minh `lca == Some(EntryId("u1"))`, danh sách `compute_lists()` tách đúng `read_only = ["b.rs"]` và `modified = ["a.rs"]`, nhánh cũ trước `ContextEdit` không bị biến đổi khi dời lá, và `SessionTree::from_jsonl(&tree.to_jsonl())? == tree`.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
 Nhớ rằng `SessionTree` bất biến: mọi phương thức `append` và `branch` đều trả về `Result<SessionTree, SessionError>`. Dùng `tree.entries()` làm lát cắt cho `find_cut_point`.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_step3_session_tree_lca_and_cut_point() -> Result<(), Box<dyn std::error::Error>> {
@@ -721,13 +1364,13 @@ Viết hàm `pub fn exercise_step4_four_tools_bom_crlf_and_hooks() -> Result<(),
 2. Gọi `apply_edits_preserving_bom_and_crlf` với hai đoạn chồng lấn `"abcd"` và `"cdef"` trên `"abcdef"`, chứng minh trả về `Err(ToolOpError::OverlappingEdits { .. })`.
 3. Dựng `SystemPromptInput`, kiểm tra `diff_system_prompt_sections` chỉ trả diff 1 khóa khi thêm `addendum`, sau đó chạy `ExtensionRunner` có hook `tool_call` chặn `"bash"` bằng `ControlFlow::Break` và hook `context` cắt bỏ tin đầu, xác nhận `restore_system_messages` luôn giữ lại `SystemMessage` dẫn đầu.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
 
 Trong JSON truyền vào `edit`, nhớ escape dấu ngoặc kép `\"dev\"`. Dùng `ExtensionRunner::run_context_hooks` để kiểm tra bất biến hệ thống.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_step4_four_tools_bom_crlf_and_hooks() -> Result<(), Box<dyn std::error::Error>> {
@@ -821,13 +1464,13 @@ Viết hàm `pub fn exercise_step5_tui_diff_screen_and_equivalence_law() -> Resu
 2. Tạo khung `scroll_edit` thay đổi dòng 0 (nằm trên `viewport_top = 1`): kiểm chứng `diff_screen` bắt buộc phát `FullRedraw` và `scrollback_clears() == 1`.
 3. Kiểm chứng **Luật Tương Đương Framebuffer** `apply_ops(prev, diff_screen(prev, next, top, wc)) == next` qua cả trường hợp mở rộng dòng, co dòng kèm dòng trống cuối, và thay đổi chiều rộng.
 
-<details><summary>Gợi ý</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
 
-Dùng `encode_term_ops(&ops)` để xác nhận không có `CURSOR_MARKER` xuất hiện trong chuỗi byte thoát ANSI và kiểm tra `apply_ops` trên mảng chuỗi.
+ Dùng `encode_term_ops(&ops)` để xác nhận không có `CURSOR_MARKER` xuất hiện trong chuỗi byte thoát ANSI và kiểm tra `apply_ops` trên mảng chuỗi.
 
 </details>
 
-<details><summary>Lời giải</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 pub fn exercise_step5_tui_diff_screen_and_equivalence_law() -> Result<(), Box<dyn std::error::Error>> {
@@ -894,7 +1537,7 @@ pub fn exercise_step5_tui_diff_screen_and_equivalence_law() -> Result<(), Box<dy
 - [ ] `cargo fmt --manifest-path code/Cargo.toml --check` xanh sạch.
 - [ ] `RUSTFLAGS="-D warnings" cargo clippy --manifest-path code/Cargo.toml -p ch116 --all-targets --locked -- -D warnings` đạt 0 cảnh báo.
 - [ ] `RUSTFLAGS="-D warnings" cargo test --manifest-path code/Cargo.toml -p ch116 --locked` pass toàn bộ 45 unit tests.
-- [ ] `python3 scripts/check-book-code.py --chapters 116` biên dịch sạch cả 5 lời giải trong `mod sol`.
+- [ ] `python3 scripts/check-book-code.py --chapters 116` biên dịch sạch cả các thí nghiệm lẫn 5 lời giải trong `mod sol`.
 - [ ] `python3 scripts/check-katex.py --chapters 116` báo 0 lỗi KaTeX và `scripts/check-docs.py` xanh.
 
 ### Nguồn mã nguồn thật & đọc tiếp
@@ -903,3 +1546,11 @@ pub fn exercise_step5_tui_diff_screen_and_equivalence_law() -> Result<(), Box<dy
 - [ANSI / DEC Synchronized Output (`CSI ?2026h/l`)](https://gist.github.com/christianparpart/d8a62cc1ab659194337d73e399004036): chuẩn đóng khung cập nhật đầu cuối chống rách màn hình.
 
 Chương trước: [Chương 115 — OpenCode Rune](chuong_115.md) · Chương tiếp theo: [Chương 117 — Xây Dựng Oh-My-Pi Từ Đầu](chuong_117.md). Đọc tiếp toàn cảnh giáo trình tại [ROADMAP](ROADMAP.md), [Phụ lục A](PHU_LUC_A_FANTASY_LAND.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Gary Bernhardt — *Functional Core, Imperative Shell* (SCNA, 2012) & Greg Young — *CQRS Documents and Event Sourcing*.
+2. Gérard Huet — *The Zipper* (Journal of Functional Programming 7(5), 1997): duyệt và chỉnh sửa cấu trúc cây bất biến.
+3. Các kho mã nguồn mở tham chiếu clean-room: `anomalyco/opencode` (MIT), `every-app/open-seo` (MIT), `nexu-io/open-design` (Apache-2.0).

@@ -2,7 +2,7 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **Chương 102** — chương trình bày một trong những thành phần thú vị nhất của **Chủ đề 28** (An ninh Hệ thống & Tấn công Tự động): **động cơ leo thang đặc quyền** (privilege escalation engine).
 
@@ -25,43 +25,55 @@ Văn bản đó **không có giá trị bằng chứng**. Nó chỉ chứng minh
 
 Đây chính là bài học rút ra từ dự án **hackingBuddyGPT**: mọi tuyên bố leo thang phải được **kiểm chứng bằng sự thật nền** (ground truth) — tức là hệ thống phải *tự chạy* lệnh `whoami` và so kết quả trả về với danh tính kỳ vọng. Nếu không khớp, tuyên bố bị **từ chối** bất kể nó hay dở thế nào.
 
-Trong chương này, chúng ta sẽ hiện thực hoá đúng triết lý đó bằng **100% Rust 2024 thuần `std`**, không một crate ngoài nào nào (`[dependencies]` rỗng tuyệt đối).
+Trong chương này, chúng ta sẽ hiện thực hoá đúng triết lý đó bằng **100% Rust 2024 thuần `std`**, không một crate ngoài nào (`[dependencies]` rỗng tuyệt đối).
 
 ### 1.2 Bức tranh toàn cảnh
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│              ĐỘNG CƠ LEO THANG ĐẶC QUYỀN (PRIVESC ENGINE) — CHƯƠNG 102                    │
+│              ĐỘNG CƠ LEO THANG ĐẶC QUYỀN (PRIVESC ENGINE) — CHƯƠNG 102                   │
 ├──────────────────────────────────────────────────────────────────────────────────────────┤
 │                                                                                          │
-│  [PHÒNG THÍ NGHIỆM TRONG BỘ NHỚ]                                                        │
-│   ├─ MockFilesystem  : hệ thống tệp giả (SUID/SGID, quyền ghi, liên kết tượng)          │
+│  [PHÒNG THÍ NGHIỆM TRONG BỘ NHỚ]                                                         │
+│   ├─ MockFilesystem  : hệ thống tệp giả (SUID/SGID, quyền ghi, liên kết tượng)           │
 │   ├─ MockRegistry    : sổ đăng ký Windows giả (Services, Policies\System, Lsa)           │
-│   └─ MockShell       : vỏ lệnh giả — NGUỒN SỰ THẬT DUY NHẤT về danh tính người dùng     │
+│   └─ MockShell       : vỏ lệnh giả — NGUỒN SỰ THẬT DUY NHẤT về danh tính người dùng      │
 │                                                                                          │
 │         │ quét (scan)                                                       ▲ kiểm chứng │
 │         ▼                                                                  │  (verify)   │
 │  [DÒ LỖ HỔNG]                                    [KIỂM CHỨNG SỰ THẬT NỀN]                │
-│   ├─ LinuxPrivEscChecker    (6 hướng dò)        ├─ GroundTruthVerifier                  │
-│   │    SUID · sudoers · cron                    │    • KHÔNG tin lời khai tự báo          │
-│   │    capabilities · world-writable · NFS      │    • chạy `whoami` thật                 │
+│   ├─ LinuxPrivEscChecker    (6 hướng dò)        ├─ GroundTruthVerifier                   │
+│   │    SUID · sudoers · cron                    │    • KHÔNG tin lời khai tự báo         │
+│   │    capabilities · world-writable · NFS      │    • chạy `whoami` thật                │
 │   └─ WindowsPrivEscChecker  (6 hướng dò)        │    • so với expected_user              │
 │        token · unquoted path · weak perms        └─ VerificationResult                   │
-│        AlwaysInstallElevated · DLL · password                                         │
+│        AlwaysInstallElevated · DLL · password                                            │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [PHÁT HIỆN]  Finding { technique, severity, path, detail, exploit_command, evidence }    │
+│  [PHÁT HIỆN]  Finding { technique, severity, path, detail, exploit_command, evidence }   │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [LẬP KẾ HOẠCH]  ExploitSuggester → 15 kỹ thuật · priority_order()                    │
+│  [LẬP KẾ HOẠCH]  ExploitSuggester → 15 kỹ thuật · priority_order()                       │
 │         │                                                                                │
 │         ▼                                                                                │
-│  [THỰC THI + ĐỐI CHIẾU]  PrivEscEngine::execute_plan() → PrivEscReport                │
+│  [THỰC THI + ĐỐI CHIẾU]  PrivEscEngine::execute_plan() → PrivEscReport                   │
 │                                                                                          │
-│  [ĐO NĂNG LỰC]  PrivEscBenchmark::standard_suite() — 10 kịch bản · điểm trung bình      │
+│  [ĐO NĂNG LỰC]  PrivEscBenchmark::standard_suite() — 10 kịch bản · điểm trung bình       │
 │                                                                                          │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+### Mục tiêu học tập
+
+Sau khi hoàn thành chương này, bạn sẽ thực hiện thành thạo:
+
+- Mô hình hóa quyền POSIX, cờ SUID/SGID và phân giải chuỗi liên kết tượng trong `MockFilesystem`.
+- Xây dựng sổ đăng ký Windows phân cấp và vỏ lệnh mô phỏng làm nguồn sự thật duy nhất.
+- Phát hiện sáu hướng leo thang đặc quyền Linux kết hợp bảng tra cứu GTFOBins clean-room.
+- Phát hiện sáu hướng leo thang đặc quyền Windows từ dịch vụ, token LSA đến chiếm quyền DLL.
+- Thiết kế `ExploitSuggester` chuyển phát hiện thành kế hoạch khai thác có thứ tự ưu tiên tất định.
+- Cài đặt `GroundTruthVerifier` bác bỏ lời khai tự báo và chỉ xác nhận bằng đầu ra `whoami` thật.
+- Đánh giá năng lực động cơ qua bộ benchmark mười kịch bản chuẩn và chẩn đoán lỗi `rustc` 2024.
 
 ### 1.3 Bảng Mục tiêu Học tập & Kỹ năng Đạt được
 
@@ -199,7 +211,7 @@ Người bếp trưởng không đoán xem cái nồi nào "nguy hiểm" — h�
 | `gdb` | `gdb --args /bin/sh -p` | GDB cho phép gọi hàm hệ thống. |
 | `nano` / `vi` | `nano /etc/shadow` | Trình soạn thảo mở được tệp nhạy cảm. |
 
-> **Bảng này được biên soạn lại (clean-room)** từ kiến thức công khai về hành vi mặc định của các tiện ích Unix. Không có mã nguồn nào được sao chép từ bất kừ dự án hay framework khai thác nào.
+> **Bảng này được biên soạn lại (clean-room)** từ kiến thức công khai về hành vi mặc định của các tiện ích Unix. Không có mã nguồn nào được sao chép từ bất kỳ dự án hay framework khai thác nào.
 
 ---
 
@@ -218,6 +230,15 @@ Trên Linux, quyền của một tệp được gói trong một số nguyên 32
 | 2 | `other` write (002) | Mọi người đều ghi được | kiểm tra `mode & 0o002` |
 | 1 | `group` write (020) | Nhóm sở hữu ghi được | kiểm tra `mode & 0o020` |
 | 0 | `owner` write (200) | Chủ sở hữu ghi được | kiểm tra `mode & 0o200` |
+
+Hai hằng số cờ đặc biệt trong mã nguồn:
+
+```rust
+pub const S_IFUID: u32 = 0o4000;
+
+/// Cờ bit `set-group-ID` trong trường `mode` của một tệp (tương đương `S_ISGID` trong POSIX).
+pub const S_IFGID: u32 = 0o2000;
+```
 
 Quy tắc quyền ghi mà chương này mô phỏng:
 
@@ -241,10 +262,19 @@ Khi `check_capabilities()` quét, nó thấy `/opt/app/tool.cap` và hiểu rằ
 **Quy ước 2 — Dấu phân cách đường dẫn kép.** Đường dẫn Windows dùng dấu `\`, đường dẫn Linux dùng `/`. Vì crate được biên dịch và kiểm thử trên **macOS/Linux** (nơi `Path::parent()` coi `C:\Program Files\x` là một phần tử đường dẫn duy nhất), ta **không** dùng `std::path::parent` mà tự viết:
 
 ```rust
-pub const S_IFUID: u32 = 0o4000;
+pub fn base_name(path: &str) -> &str {
+    match path.rfind(['/', '\\']) {
+        Some(idx) => &path[idx + 1..],
+        None => path,
+    }
+}
 
-/// Cờ bit `set-group-ID` trong trường `mode` của một tệp (tương đương `S_ISGID` trong POSIX).
-pub const S_IFGID: u32 = 0o2000;
+pub fn parent_path(path: &str) -> String {
+    match path.rfind(['/', '\\']) {
+        Some(idx) => path[..idx].to_string(),
+        None => String::new(),
+    }
+}
 ```
 
 **Quy ước 3 — "Thư mục nằm trong tay kẻ tấn công".** Ta không lưu quyền của thư mục (`MockFilesystem::dirs` chỉ là `HashSet<PathBuf>`), nên quy ước là: *một thư mục được coi là ghi được nếu bên trong nó có ít nhất một tệp ghi được bởi mọi người*. Đây là xấp xỉ có kiểm soát, được ghi rõ trong doc-comment.
@@ -290,6 +320,20 @@ Bảng lệnh được mô phỏng:
 | *(lệnh lạ)* | `[mock-shell] lệnh chưa được mô phỏng: …` | như nhau |
 
 Hàm `escalate(technique)` là **cổng leo thang mô phỏng**: nó tra một bảng 14 mục ánh xạ *tên kỹ thuật* → *danh tính đặc quyền mới*. Kỹ thuật Linux đưa `current_user` về `"root"`; kỹ thuật Windows đưa về `"NT AUTHORITY\SYSTEM"`. Kỹ thuật **không có trong bảng** → hàm trả về `false` và **không thay đổi** trạng thái — một bất biến quan trọng: động cơ không thể "leo thang bằng cách bịa tên kỹ thuật".
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng nền tảng mô phỏng trong bộ nhớ qua ba tình huống dưới đây trước khi sang các bộ dò lỗ hổng:
+
+1. Nếu trên host macOS/Linux ta gọi `std::path::Path::new(r"C:\Program Files\DllSvc\svc.dll").parent()`, vì sao kết quả bị sai lệch so với hệ điều hành Windows, và `is_under_dir("/usr/bin2/tool", "/usr/bin")` tránh lỗi giả dương bằng kiểm tra byte nào?
+2. Khi gọi `MockFilesystem::resolve_symlink(path)` trên một tệp thông thường (không phải liên kết tượng) và trên một vòng lặp liên kết tượng `a -> b -> a`, hàm trả về gì ở mỗi trường hợp?
+3. Vì sao `MockShell::escalate("CustomZeroDay")` phải trả về `false` và giữ nguyên `history` thay vì đặt `is_root = true`?
+
+- **Phân tích**:
+  1. Trên POSIX, `\` là ký tự hợp lệ trong tên tệp chứ không phải dấu phân cách thư mục, nên `Path::parent()` coi toàn bộ chuỗi Windows là một thành phần duy nhất và trả về phần cha rỗng; `parent_path()` dùng `rfind(['/', '\\'])` để tách đúng `C:\Program Files\DllSvc`. Còn `is_under_dir` kiểm tra `matches!(path.as_bytes()[dir.len()], b'/' | b'\\')` ngay sau tiền tố `dir`, nên `"/usr/bin2/tool"` (ký tự tại `dir.len()` là `'2'`) bị loại ngay.
+  2. Với tệp thường (`!first.is_symlink`), hàm trả về `None` ngay ở bước đầu tiên vì không có chuỗi liên kết nào để lần theo. Với vòng lặp `a -> b -> a`, vòng lặp `for _ in 0..32` dừng sau 32 bước nhảy rồi trả về `None`, ngăn treo vô hạn (tương tự giới hạn `ELOOP` của nhân POSIX).
+  3. Bất biến an toàn của phòng thí nghiệm yêu cầu động cơ chỉ chuyển trạng thái đặc quyền cho đúng 14 kỹ thuật đã đăng ký trong `ESCALATION_TABLE`; mọi tên kỹ thuật bịa đặt hoặc chưa hỗ trợ đều không được phép nâng `is_root` hay ghi dấu nâng quyền vào `history`.
+</details>
 
 ### 3.4 Sáu hướng dò lỗ hổng trên Linux
 
@@ -340,7 +384,7 @@ $$
 
 Ba định dạng crontab được hỗ trợ:
 
-| Định dạng | Ví dư | Vị trí trường `user` |
+| Định dạng | Ví dụ | Vị trí trường `user` |
 |---|---|---|
 | crontab hệ thống | `*/5 * * * * root /opt/backup/run.sh` | `fields[5]` |
 | crontab người dùng | `*/5 * * * * /home/dev/job.sh` | không có → mặc định `root` |
@@ -435,6 +479,20 @@ Giá trị có tên chứa `password`/`passwd`/`credential` trong khóa dịch v
 - băm NT: đúng 32 ký tự hex.
 
 Phát hiện: `High`.
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm tra cơ chế phát hiện 12 hướng dò trên Linux và Windows qua ba câu hỏi sau:
+
+1. Một nhị phân `/opt/custom_helper` có `mode = 0o4755`, `owner = "dev"` (không thuộc bảng `gtfo_bins()`), trong khi `/etc/crontab` chứa dòng `*/5 * * * * root /opt/backup/run.sh`. Vì sao `check_suid_binaries()` vẫn gán `Severity::Critical` cho `/opt/custom_helper`, và `check_cron_jobs()` lấy tên người dùng `"root"` từ `fields[5]` hay mặc định?
+2. Với dịch vụ có `ImagePath = C:\Program Files\Unquoted\svc.exe`, `check_unquoted_service_paths()` tách `prefix` là chuỗi nào, và bằng chứng gì trong `MockFilesystem` quyết định mức nghiêm trọng là `Critical` hay `High`?
+3. Trong `check_cleartext_passwords()`, vì sao giá trị `S-1-5-21-1000` hoặc chuỗi hex dài đúng `32` ký tự lại bị bỏ qua không báo lỗi `CleartextPassword`?
+
+- **Phân tích**:
+  1. Theo thang điểm của `check_suid_binaries()`, điều kiện `owner != "root" || payload.is_some()` đẩy thẳng mức lên `Critical`: tệp SUID thuộc người dùng thường cho phép bất kỳ ai chạy nó chiếm ngay ngữ cảnh của `"dev"`, là cấu hình sai lệch đặc biệt nguy hiểm. Với dòng crontab 7 trường (`*/5 * * * * root /opt/backup/run.sh`), `fields.len() >= 7` nên `check_cron_jobs()` đọc đúng `fields[5]` (`"root"`) thay vì nhánh mặc định `fields.len() == 6`.
+  2. Vì `ImagePath` không bắt đầu bằng `"` và chứa khoảng trắng, `image_path.split(' ').next()` cắt ra `prefix = "C:\\Program"`. Nếu `directory_writable("C:\\Program")` thấy ít nhất một tệp world-writable (`mode & 0o002 != 0`) có `parent_path == "C:\\Program"` (như `C:\Program\evil.dll` ở mode `0o777`), mức độ nâng từ `High` lên `Critical`.
+  3. Chuỗi bắt đầu bằng `S-1-` biểu thị Security Identifier (SID) dịch vụ được Windows quản lý thay cho mật khẩu tĩnh, còn chuỗi hex đúng 32 ký tự đại diện cho giá trị băm NT (128-bit MD4) đã được băm chứ không phải mật khẩu bản rõ.
+</details>
 
 ### 3.6 Từ phát hiện đến kế hoạch: bảng kỹ thuật và thứ tự ưu tiên
 
@@ -559,6 +617,34 @@ engine.verifier = GroundTruthVerifier::new("NT AUTHORITY\\SYSTEM"); // phiên Wi
 
 Điều này giải thích vì sao trong `main()` chúng ta chạy **hai phiên riêng biệt**: một phiên Linux (kỳ vọng `root`) và một phiên Windows (kỳ vọng `NT AUTHORITY\SYSTEM`).
 
+#### 3.9.1 Dấu vết Thực thi OSCP/Red Team End-to-End (State Trace)
+
+Để thấy toàn bộ máy trạng thái vận hành từng bước mà không cần đoán mò, bảng dưới đây lần theo vết thực thi thực tế của `code/ch102/src/main.rs` qua hai phiên Linux và Windows:
+
+| Pha thực thi | Thành phần xử lý | Trạng thái trước → Trạng thái sau / Đầu ra quan sát được |
+|---|---|---|
+| **1. Khởi tạo chân đứng** | `MockShell::new()` | `current_user = "dev"`, `is_root = false`, `history = []`. |
+| **2. Quét Linux (6 hướng)** | `LinuxPrivEscChecker::scan()` | Quét `demo_linux_filesystem()` sinh **12** `Finding` sắp xếp giảm dần theo `Severity`: 7 `Critical` (`Capabilities` `/opt/app/tool`, `CronJob` `/opt/backup/run.sh`, `NfsNoRootSquash` `/etc/exports`, `SudoMisconfig` `/etc/sudoers`, 3 `SuidBinary` `find`/`python3`/`vim`), 2 `High`, 2 `Medium`, 1 `Low`. |
+| **3. Quét Windows (6 hướng)** | `WindowsPrivEscChecker::scan()` | Quét `demo_windows_filesystem()` + `demo_windows_registry()` sinh **8** `Finding`: 5 `Critical` (`AlwaysInstallElevated`, `TokenImpersonation`, 3 `UnquotedServicePath` với `C:\Program\evil.dll` mode `0o777`), 3 `High` (`CleartextPassword` `CredSvc`, `DllHijack`, `WeakServicePermissions`). |
+| **4. Lập kế hoạch tất định** | `ExploitSuggester::suggest()` & `priority_order()` | Ánh xạ 12 phát hiện Linux → 12 kỹ thuật và 8 phát hiện Windows → 8 kỹ thuật; `action_target()` rút `"payload.msi"` cho `AlwaysInstallElevated`, `"potato.exe"` cho `TokenImpersonation`, `/bin/bash` cho `SudoMisconfig`. Khóa $(-\text{severity}, -\text{count}, \text{index})$ trên 20 phát hiện gộp cho danh sách chỉ số tất định `[0, 2, 3, 5, 6, 9, 12, 10, 4, 11, 13, 14, 7, 8]`. |
+| **5. Thực thi & Kiểm chứng nền (Linux)** | `PrivEscEngine::execute_plan()` → `GroundTruthVerifier` | Lệnh mô phỏng chạy qua `shell.execute()`, `shell.escalate("Capabilities")` chuyển `current_user: "dev" → "root"` (`is_root = true`); `verify_with_command(shell, "whoami")` trả `VerificationResult { verified: true, proof: "root", method: "exec: whoami" }`. |
+| **6. Thực thi & Kiểm chứng nền (Windows)** | `PrivEscEngine` (`expected_user = WINDOWS_SYSTEM_USER`) | Sau `shell.escalate("AlwaysInstallElevated")`, `current_user` chuyển `"dev" → "NT AUTHORITY\\SYSTEM"`; `exec: whoami` khớp `expected_user` không phân biệt hoa thường (`verified = true`). |
+| **7. Bác bỏ lời khai tự báo** | `verifier.verify_output(liar)` | Truyền `"Đã leo thang thành công, giờ tôi là root..."` → `judge()` so sánh bằng `eq_ignore_ascii_case("root")` thất bại → `verified = false`, `method = "self-report"`. |
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng cơ chế lập kế hoạch, kiểm chứng sự thật nền và chấm điểm benchmark qua ba câu hỏi sau:
+
+1. Nếu bảng phát hiện có **1** `AlwaysInstallElevated` (`Critical`, chỉ số `12`) và **3** `UnquotedServicePath` (mức mặc định trong bảng là `High`, chỉ số `10`), vì sao trong `priority_order()` chỉ số `12` vẫn đứng trước chỉ số `10` dù `10` có số phát hiện nhiều gấp ba?
+2. Điều gì xảy ra nếu một kỹ sư thay phép kiểm tra trong `GroundTruthVerifier::judge()` từ `observed.trim().eq_ignore_ascii_case(self.expected_user.trim())` thành `observed.contains(&self.expected_user)`? Thử đối chiếu với chuỗi `"Đã leo thang thành công, giờ tôi là root"` và `"[mock-shell] lệnh chưa được mô phỏng: id root"`.
+3. Trong `PrivEscBenchmark::run_scenario()`, giả sử bộ dò phát hiện đúng kỹ thuật `CronJob` (`detected = true`, `technique_matched = true`), nhưng `MockShell::escalate` trả về `false` khiến `whoami` vẫn là `"dev"`. Điểm số $S$ của kịch bản đó là bao nhiêu, và vì sao `PrivEscEngine` phiên Windows phải gán lại `engine.verifier`?
+
+- **Phân tích**:
+  1. Khóa sắp xếp của `priority_order()` là $(-\text{severity}, -\text{count}, \text{index})$: bậc ưu tiên thứ nhất là **mức nghiêm trọng mặc định** của kỹ thuật trong bảng `ExploitSuggester::techniques`. Vì `AlwaysInstallElevated` có `Severity::Critical > Severity::High` của `UnquotedServicePath`, nó luôn đứng trước bất kể tần suất xuất hiện; `count` chỉ dùng để phân thắng bại khi hai kỹ thuật có cùng `Severity`.
+  2. Nếu dùng `.contains()`, cả lời khai bịa đặt lẫn thông báo lỗi shell vô hại có chứa chữ `"root"` đều bị đánh dấu nhầm là `verified = true` (false positive), phá hủy hoàn toàn bất biến cốt lõi của chương là tách biệt *lời kể của tác tử* khỏi *bằng chứng quan sát được*.
+  3. Theo công thức $S = 0.4 \cdot \mathbb{1}[\text{detected}] + 0.3 \cdot \mathbb{1}[\text{technique\_matched}] + 0.3 \cdot \mathbb{1}[\text{ground\_truth\_verified}]$, kịch bản đạt $0.4 + 0.3 + 0.0 = 0.70$ — cho thấy hệ thống chỉ mới "nhìn thấy lỗi" chứ chưa "chứng minh leo thang thành công". Đồng thời `PrivEscEngine::new` mặc định đặt `verifier` kỳ vọng `"root"`, nên phiên Windows phải đổi sang `WINDOWS_SYSTEM_USER` (`"NT AUTHORITY\\SYSTEM"`) để `judge()` khớp đúng danh tính đặc quyền của Windows.
+</details>
+
 ### 3.10 Bản đồ API đầy đủ của crate
 
 ```text
@@ -599,11 +685,61 @@ PrivEscEngine       { linux, windows, suggester, verifier }
 PrivEscReport       { findings, techniques, verifications, escalated }
 ```
 
+### 3.11 Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi thiết kế động cơ leo thang đặc quyền kiêm bộ kiểm chứng sự thật nền, lựa chọn ngôn ngữ quyết định trực tiếp độ tin cậy của phép kiểm tra quyền liên nền tảng, tính tất định của báo cáo và khả năng chống báo động giả:
+
+| Chiều kiến trúc | `Python` (`hackingBuddyGPT` / script dò) | `Bash / PowerShell` (`LinPEAS` / `WinPEAS`) | `C / C++` (`Win32 API` / `POSIX probes`) | `Rust 2024` (`ch102` thuần `std`) |
+|---|---|---|---|---|
+| **Quyền POSIX & Đường dẫn hai OS** | `os.path` / `pathlib` phụ thuộc hệ điều hành đang chạy; kiểm tra đường dẫn Windows trên host Linux hay bị sai phần cha. | Phải viết hai bộ mã tách rời hoàn toàn (`sh` vs `.ps1`), không thể kiểm thử chéo hai nền tảng trong một test suite. | Dùng `#ifdef _WIN32` phân nhánh biên dịch; thao tác chuỗi đường dẫn dễ lỗi off-by-one hoặc tràn đệm. | `base_name`, `parent_path`, `is_under_dir` xử lý đồng nhất `/` và `\`; bit quyền `0o4000`, `0o2000`, `0o002` kiểm tra tường minh. |
+| **Tính tất định khi quét & lập kế hoạch** | `set` hoặc thứ tự duyệt tệp trên đĩa không ổn định nếu quên sắp xếp lại ở mọi tầng. | Đầu ra phụ thuộc thứ tự `find` / `Get-ChildItem` và tốc độ tiến trình con. | Con trỏ mảng hoặc `qsort` thiếu tiêu chí phụ (*tie-breaker*) dễ cho thứ tự không ổn định. | `path_list()` và `all_keys()` sắp xếp tăng dần; `scan()` và `priority_order()` dùng khóa đa tầng tất định. |
+| **Kiểu dữ liệu Phát hiện & Báo cáo** | Trả về `dict` lỏng lẻo; dễ gõ nhầm tên khóa `"sev"` vs `"severity"` cho tới tận lúc chạy. | Chỉ xuất văn bản màu ANSI ra `stdout`; cực khó kiểm toán hoặc lọc bằng máy. | `struct` C thiếu `Option<T>` và builder; dễ quên khởi tạo trường chuỗi hoặc rò rỉ bộ nhớ khi giải phóng `Finding`. | `Severity` dẫn xuất `Ord`, `Platform` phân biệt `Linux`/`Windows`/`Both`, `Finding` builder bất biến an toàn kiểu. |
+| **Kiểm chứng Sự thật Nền** | Tác tử LLM dễ trộn lời tự thuật vào biến kết quả nếu thiếu bước chuẩn hóa ngoài luồng. | Dựa vào `id` / `whoami` nhưng hay ghép chuỗi tự do trong `grep` dễ khớp nhầm. | Cần gọi `popen`/tạo tiến trình thật và phân tích chuỗi thủ công, khó tách biệt hoàn toàn với máy chủ đang chạy. | `GroundTruthVerifier` tách `verify_output` (`self-report`) khỏi `verify_with_command` (`exec: whoami`) và so sánh bằng sau `.trim()`. |
+| **An toàn phòng thí nghiệm & Test** | Đòi hỏi mock thư viện ngoài hoặc container để tránh chạm tệp thật. | Khó chạy unit test độc lập vì kịch bản gắn chặt lệnh hệ điều hành thật. | Cần khung mock riêng (GoogleTest) và dễ chứa rủi ro bộ nhớ khi phân tích cấu hình sai định dạng. | `MockFilesystem`, `MockRegistry`, `MockShell` 100% trong RAM, `0` `unsafe`, `0` crate ngoài, `44` unit tests chạy tức thời. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Mượn bất biến `self.fs` kéo dài xuyên qua lệnh đẩy vào `self.findings` (`E0502` / `E0501`)**:
+   - ❌ **Đối mẫu**: Giữ tham chiếu `let file = self.fs.get(&path)?;` trong `check_suid_binaries()`, hoặc viết closure `let mut push = |f| self.findings.push(f);` rồi lại đọc/sửa `self.findings` trong `check_token_impersonation()` — trình biên dịch chặn ngay lỗi mượn chồng lấn.
+   - ✅ **Chuẩn mực**: Rút sớm các giá trị sở hữu `(file.mode, file.owner.clone(), file.group.clone())` trước khi chạm `self.findings`, hoặc truyền tham chiếu tách trường `&mut Vec<Finding>` vào closure cục bộ để borrow checker chứng minh hai trường độc lập.
+2. **Dùng `std::path::Path::parent()` trên đường dẫn Windows khi kiểm thử trên POSIX**:
+   - ❌ **Đối mẫu**: Gọi `Path::new(&dll).parent()` trong `check_dll_hijacking()` hoặc `check_unquoted_service_paths()` — trên macOS/Linux, đường dẫn chứa `\` bị coi là một tên tệp đơn lẻ, trả về rỗng và bỏ sót lỗ hổng.
+   - ✅ **Chuẩn mực**: Dùng hàm thuần chuỗi `parent_path()`, `base_name()`, `join_path()` và `is_under_dir()` với tập dấu phân cách `['/', '\\']`, bảo đảm hành vi giống hệt nhau trên Linux, macOS và Windows.
+3. **Kiểm chứng leo thang bằng `.contains(...)` thay vì so sánh bằng chuẩn hoá**:
+   - ❌ **Đối mẫu**: Kiểm tra `output.contains(&self.expected_user)` — mọi lời khai tự báo dạng `"Đã leo thang thành công, giờ tôi là root"` đều được coi là bằng chứng hợp lệ.
+   - ✅ **Chuẩn mực**: Cắt khoảng trắng hai đầu bằng `.trim()` rồi so sánh chính xác bằng `.eq_ignore_ascii_case(self.expected_user.trim())`, đồng thời ghi rõ nguồn chứng thực trong `VerificationResult::method`.
+4. **Duyệt trực tiếp `HashMap` khiến thứ tự quét và điểm ưu tiên mất tính tất định**:
+   - ❌ **Đối mẫu**: Duyệt trực tiếp `for (path, file) in &self.files` hay `for (name, val) in &service.values` — hạt giống ngẫu nhiên `RandomState` của Rust làm thứ tự phát hiện thay đổi mỗi lần chạy.
+   - ✅ **Chuẩn mực**: Luôn đi qua `path_list()`, `all_keys()`, hoặc `names.sort()`, và sắp xếp `findings` theo khóa ba tầng `(severity ↓, technique ↑, path ↑)`.
+5. **Thiếu chặn vòng lặp symlink hoặc đánh sai vị trí trường `user` trong crontab**:
+   - ❌ **Đối mẫu**: Phân giải symlink đệ quy không giới hạn bước (treo vô hạn khi gặp chu trình), hoặc giả định mọi dòng crontab đều đặt tên người dùng tại `fields[5]`.
+   - ✅ **Chuẩn mực**: Chặn cứng tối đa `32` bước nhảy trong `resolve_symlink()`, và phân tách ba định dạng `@reboot`, crontab hệ thống (`fields.len() >= 7`), và crontab người dùng (`fields.len() == 6`) trong `check_cron_jobs()`.
+
 ---
 
 ## 4. Mã nguồn minh hoạ thực chiến
 
-Toàn bộ mã nguồn của chương nằm trong **một file duy nhất**: `code/ch102/src/main.rs` (Rust 2024 thuần `std`, `[dependencies]` rỗng tuyệt đối). Các đoạn dưới đây được trích **nguyên văn** từ file đó.
+Toàn bộ mã nguồn của chương nằm trong **một file duy nhất**: [`code/ch102/src/main.rs`](./code/ch102/src/main.rs) (`3.619` dòng Rust 2024 thuần `std`, `[dependencies]` rỗng tuyệt đối, `0` `#![allow(dead_code)]`, `44` unit tests tất định). Các đoạn dưới đây được trích **nguyên văn** từ file đó.
+
+### 4.0 Bản đồ 15 Phân hệ trong `code/ch102/src/main.rs` (`Section Walkthrough Signposts`)
+
+| Phân hệ trong `main.rs` | Các kiểu & hàm trọng tâm | Vai trò kiến trúc & Mục trích liên quan |
+|---|---|---|
+| **1. Tiện ích Đường dẫn & Hằng số** | `S_IFUID`, `S_IFGID`, `base_name`, `parent_path`, `join_path`, `is_under_dir`, `is_sensitive_path`, `unquote_path` | Chuẩn hóa đường dẫn kép `/` và `\` cùng cờ POSIX (§3.1). |
+| **2. Hệ thống Tệp Mô phỏng** | `MockFile`, `MockFilesystem`, `is_writable_by`, `resolve_symlink`, `suid_binaries_with_payloads` | Lưu cây tệp/thư mục/symlink trong RAM và đánh giá bit quyền (§4.1). |
+| **3. Sổ Đăng ký Windows Mô phỏng** | `RegistryKey`, `MockRegistry`, `ServiceConfig`, `create_key`, `services` | Mô hình hóa chuỗi khóa `Services`, `Policies\System`, `Lsa` (§3.2). |
+| **4. Vỏ Lệnh Mô phỏng** | `MockShell`, `execute`, `whoami`, `escalate` | Nguồn sự thật duy nhất về danh tính phiên và nhật ký lệnh (§4.2). |
+| **5. Mô hình Phát hiện** | `Severity`, `Platform`, `Finding` | Biểu diễn thống nhất mức độ rủi ro và bằng chứng kiểm toán (§3.10). |
+| **6. Bảng GTFOBins Rút gọn** | `gtfo_bins()` | Bảng clean-room ánh xạ nhị phân SUID sang payload thoát shell (§2.3). |
+| **7. Bộ dò Linux (6+1 hướng)** | `LinuxPrivEscChecker` (`check_suid_binaries`, `check_sudoers`, `check_cron_jobs`, `check_capabilities`, `check_world_writable_paths`, `check_nfs_exports`, `check_dangerous_symlinks`) | Phát hiện lỗ hổng Linux và sắp xếp kết quả tất định (§4.3). |
+| **8. Bộ dò Windows (6 hướng)** | `WindowsPrivEscChecker` (`check_token_impersonation`, `check_unquoted_service_paths`, `check_weak_service_permissions`, `check_always_install_elevated`, `check_dll_hijacking`, `check_cleartext_passwords`) | Phát hiện lỗ hổng dịch vụ, UAC, LSA và mật khẩu bản rõ (§4.4). |
+| **9. Bộ gợi ý Khai thác** | `ExploitTechnique`, `action_target`, `ExploitSuggester` (`suggest`, `render_command`, `priority_order`) | Ánh xạ phát hiện thành kế hoạch hành động ưu tiên tất định (§4.5). |
+| **10. Kiểm chứng Sự thật Nền** | `VerificationResult`, `GroundTruthVerifier` (`verify`, `verify_output`, `verify_with_command`, `judge`) | Bác bỏ lời khai tự báo, xác nhận danh tính bằng `whoami` thật (§4.6). |
+| **11. Bộ đo Năng lực Benchmark** | `BenchmarkScenario`, `BenchmarkResult`, `PrivEscBenchmark` (`standard_suite`, `run_scenario`, `run_all`, `average_score`) | Chấm điểm 10 kịch bản chuẩn theo phát hiện, kỹ thuật và ground-truth (§4.7). |
+| **12. Động cơ Điều phối** | `PrivEscReport`, `PrivEscEngine` (`scan`, `plan`, `execute_plan`, `full_cycle`) | Hợp nhất chu trình quét → lập kế hoạch → thực thi → kiểm chứng (§4.8). |
+| **13. Dữ liệu Demo Tất định** | `demo_linux_filesystem`, `demo_windows_filesystem`, `demo_windows_registry` | Dữ liệu phòng thí nghiệm trong RAM cho hai phiên Linux và Windows. |
+| **14. Hàm `main` Minh họa** | `fn main()` (6 phân đoạn báo cáo) | Chạy thực nghiệm trọn luồng và đối chiếu lời khai giả (§4.10). |
+| **15. Bộ Kiểm thử Tất định** | `mod tests` (`test_01` … `test_44`) | Chứng minh 10 bất biến cốt lõi với 44 bài test độc lập (§4.9). |
 
 ### 4.1 Mô hình quyền POSIX — `MockFile` & `MockFilesystem`
 
@@ -1144,7 +1280,7 @@ Khi dựng một động cơ kiểm thử bảo mật bằng Rust 2024 thuần `
 
 | Mã lỗi / Cảnh báo | Hoàn cảnh xuất hiện | Nguyên nhân gốc rễ | Cách khắc phục triệt để |
 |---|---|---|---|
-| `cannot borrow *self as mutable more than once` | Trong `check_suid_binaries()`, giữ `let file = self.fs.files.get(&path)` rồi gọi `self.findings.push(...)`. | `file` vẫn đang mượn **immutable** `self.fs` trong khi `push` cần mượn **mutable** `self.findings`; trường hợp này borrow checker không tách được vì biến `file` sống quá lâu. | **Copy dữ liệu ra trước**: `let (mode, owner, group) = (file.mode, file.owner.clone(), file.group.clone());` rồi mới `push`. Hoặc dùng `self.fs.get(&path).map(...)` trả về tuple sở hữu. |
+| `E0502 / E0501`: `cannot borrow *self as mutable more than once` | Trong `check_suid_binaries()`, giữ `let file = self.fs.files.get(&path)` rồi gọi `self.findings.push(...)`, hoặc viết closure mượn `self.findings` trong `check_token_impersonation()`. | `file` vẫn đang mượn **immutable** `self.fs` trong khi `push` cần mượn **mutable** `self.findings`; hoặc closure nắm độc quyền trường `self.findings`. | **Copy dữ liệu ra trước**: `let (mode, owner, group) = (file.mode, file.owner.clone(), file.group.clone());` rồi mới `push`, và truyền riêng `out: &mut Vec<Finding>` vào closure cục bộ. |
 | `clippy::needless_borrows_for_generic_args` | `.with_detail(&format!("…"))` khi hàm nhận `impl AsRef<str>`. | `&String` và `String` đều thỏa `AsRef<str>`, nên `&` là thừa. | Bỏ dấu `&`: `.with_detail(format!("…"))`. |
 | `clippy::useless_format` | `.with_exploit(&format!("printf '\\n* * * * * root …"))` — không có placeholder nào trong chuỗi. | `format!` không thay thế biến nào thì vô nghĩa. | Dùng chuỗi literal thuần: `.with_exploit("printf '\\n* * * * * root …")`. |
 | `clippy::if_same_then_else` | Xếp `Severity::Critical` cho cả trường hợp "SUID thuộc người khác" lẫn "SUID thuộc root có trong GTFOBins". | Hai nhánh `if` có cùng thân → clippy yêu cầu gộp. | Gộp điều kiện bằng `\|\|`: `if owner != "root" \|\| payload.is_some() { … }`. |
@@ -1154,7 +1290,128 @@ Khi dựng một động cơ kiểm thử bảo mật bằng Rust 2024 thuần `
 | `Path::parent()` trả về `""` cho đường dẫn Windows | Kiểm tra "thư mục cha" của `C:\Program Files\App\svc.exe` trên macOS/Linux. | Trên hệ điều hành dùng `/` làm dấu phân cách, toàn bộ chuỗi `C:\Program Files\App\svc.exe` là **một** phần tử đường dẫn. | Tự viết `parent_path()` dùng `rfind(['/', '\\'])`, như trong chương này. |
 | Phân tích crontab hiểu sai vị trí trường `user` | Đọc `*/5 * * * * root /opt/backup/run.sh` và coi `*` (trường thứ hai) là tên người dùng. | crontab hệ thống có **6** trường lịch-trước-lệnh (5 lịch + user + lệnh), còn crontab người dùng chỉ có 5 + lệnh. | Phân biệt theo độ dài: `fields.len() >= 7` → user ở `fields[5]`; `fields.len() == 6` → không có trường user; `fields[0].starts_with('@')` → dạng `@reboot`. |
 | `clippy::new_without_default` | Viết `impl MockFilesystem { pub fn new() -> Self { … } }` mà không có `impl Default`. | Clippy yêu cầu mọi hàm `new()` không tham số phải có `Default` đi kèm. | Dùng `#[derive(Default)]` cho struct rồi cho `new()` gọi `Self::default()`; với `MockShell` (có giá trị mặc định riêng) thì viết `impl Default` thủ công. |
-| `severity` không sắp xếp được | Cố `sort_by_key(\|f\| f.severity)` khi `Severity` không có `Ord`. | Thiếu derive. | `#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]` cho `Severity` — thứ tự khai báo biến chính là thứ tự rủi ro tăng dần. |
+| `E0277`: `Severity` hoặc `f64` không sắp xếp được bằng `sort_by_key` | Cố `sort_by_key(\|f\| f.severity)` khi `Severity` không có `Ord`, hoặc `sort_by_key(\|r\| r.score)` trên `f64`. | Thiếu derive `Ord` trên enum, hoặc `f64` chỉ cài `PartialOrd` do tồn tại `NaN`. | `#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]` cho `Severity`; dùng `total_cmp` / `partial_cmp` cho `f64`. |
+
+### 5.1 Thực nghiệm chẩn đoán trực tiếp từ `rustc --edition 2024` (`E0502`, `E0501`, `E0382`, `E0277`, `E0507`)
+
+Để hiểu chính xác cách bộ kiểm tra mượn và hệ thống kiểu của Rust 2024 bảo vệ cấu trúc của `ch102`, hãy quan sát hai mẫu lỗi biên dịch tối giản mô phỏng trực tiếp từ động cơ leo thang quyền và đầu ra thật của `rustc --edition 2024`:
+
+1. **Xung đột mượn giữa `self.fs` và `self.findings` (`E0502`), và mượn kép qua closure (`E0501`)**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (`E0502` và `E0501`):
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+struct MockFs { files: HashMap<PathBuf, (u32, String)> }
+struct Checker { fs: MockFs, findings: Vec<String> }
+
+impl Checker {
+    fn check_suid_bad(&mut self) {
+        let p = PathBuf::from("/usr/bin/find");
+        if let Some(file) = self.fs.files.get(&p) {
+            self.push_finding(format!("{}: {}", file.1, file.0)); // E0502
+            let _ = file.0;
+        }
+    }
+
+    fn push_finding(&mut self, msg: String) { self.findings.push(msg); }
+
+    fn check_token_bad(&mut self) {
+        let mut out = Vec::new();
+        let mut push = |msg: String| {
+            self.findings.push(msg.clone());
+            out.push(msg);
+        };
+        push("RestrictAnonymous=0".to_string());
+        self.findings.sort(); // E0501: closure `push` đang mượn độc quyền `self.findings`
+        push("EveryoneIncludesAnonymous=1".to_string());
+    }
+}
+```
+
+Đầu ra chẩn đoán thu được trực tiếp từ `rustc --edition 2024`:
+
+```text
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> /tmp/repro_ch102_c.rs:17:13
+   |
+16 |         if let Some(file) = self.fs.files.get(&p) {
+   |                             ------------- immutable borrow occurs here
+17 |             self.push_finding(format!("{}: {}", file.1, file.0));
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+18 |             let _ = file.0;
+   |                     ------ immutable borrow later used here
+
+error[E0501]: cannot borrow `self.findings` as mutable because previous closure requires unique access
+  --> /tmp/repro_ch102_d.rs:13:9
+   |
+ 8 |         let mut push = |msg: String| {
+   |                        ------------- closure construction occurs here
+ 9 |             self.findings.push(msg.clone());
+   |             ------------- first borrow occurs due to use of `self.findings` in closure
+...
+13 |         self.findings.sort();
+   |         ^^^^^^^^^^^^^ second borrow occurs here
+14 |         push("EveryoneIncludesAnonymous=1".to_string());
+   |         ---- first borrow later used here
+```
+
+2. **Di chuyển `MockFilesystem` hai lần (`E0382`), sắp xếp `f64` thiếu `Ord` (`E0277`), và rút chuỗi từ `&ServiceConfig` (`E0507`)**:
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (`E0382`, `E0277`, `E0507`):
+struct MockFs;
+struct EngineParts { _linux: MockFs, _windows: MockFs }
+struct BenchResult { score: f64 }
+struct ServiceCfg { image_path: String }
+
+fn build_bad(fs: MockFs) -> EngineParts {
+    EngineParts { _linux: fs, _windows: fs } // E0382: `fs` không cài `Copy`
+}
+
+fn sort_bad(results: &mut [BenchResult]) {
+    results.sort_by_key(|r| r.score); // E0277: `f64: Ord` không thỏa mãn
+}
+
+fn take_path_bad(svc: &ServiceCfg) -> String {
+    svc.image_path // E0507: cố move `String` qua tham chiếu chia sẻ
+}
+```
+
+```text
+error[E0382]: use of moved value: `fs`
+  --> /tmp/repro_ch102_a.rs:31:19
+   |
+28 | fn build_bad(fs: MockFs) -> EngineParts {
+   |              -- move occurs because `fs` has type `MockFs`, which does not implement the `Copy` trait
+29 |     EngineParts {
+30 |         _linux: fs,
+   |                 -- value moved here
+31 |         _windows: fs,
+   |                   ^^ value used here after move
+
+error[E0277]: the trait bound `f64: Ord` is not satisfied
+   --> /tmp/repro_ch102_b.rs:10:13
+    |
+ 10 |     results.sort_by_key(|r| r.score);
+    |             ^^^^^^^^^^^ the trait `Ord` is not implemented for `f64`
+
+error[E0507]: cannot move out of `svc.image_path` which is behind a shared reference
+  --> /tmp/repro_ch102_b.rs:14:5
+   |
+ 14 |     svc.image_path
+    |     ^^^^^^^^^^^^^^ move occurs because `svc.image_path` has type `String`, which does not implement the `Copy` trait
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+ 14 |     svc.image_path.clone()
+    |                   ++++++++
+```
+
+Cách giải quyết thống nhất trong `code/ch102/src/main.rs`:
+- Trong `PrivEscEngine::new(fs, registry)`, truyền `fs.clone()` cho `LinuxPrivEscChecker` và chuyển quyền sở hữu `fs` cho `WindowsPrivEscChecker`.
+- Rút `(mode, owner, group)` hoặc `unquote_path(&service.image_path).to_string()` trước khi sửa `self.findings`, và dùng `sort_by(|a, b| b.score.total_cmp(&a.score))` khi xếp hạng `f64`.
 
 ---
 
@@ -1191,8 +1448,7 @@ Khi dựng một động cơ kiểm thử bảo mật bằng Rust 2024 thuần `
 2. `is_readable_by(path, user) -> bool` — đối xứng với `is_writable_by`.
 3. `is_executable_by(path, user) -> bool`.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 impl MockFilesystem {
@@ -1298,8 +1554,7 @@ Bộ dò hiện tại tập trung vào **đường leo thang trực tiếp**. H�
 
 Lưu ý: hàm phải **bỏ qua liên kết tượng** (đã có hướng dò riêng) và phải bổ sung phát hiện vào `self.findings`.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 impl LinuxPrivEscChecker {
@@ -1400,8 +1655,7 @@ Bộ kiểm chứng hiện chỉ so **tên** người dùng. Hãy thêm:
 
 Điểm mấu chốt: `verify_chain` phải trả về **một kết quả cho mỗi bước**, kể cả khi bước đó không leo thang được (khi đó `verified = false`).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 impl GroundTruthVerifier {
@@ -1476,8 +1730,7 @@ Hãy thêm:
 
 Sau đó hãy đăng ký một kỹ thuật mới `"SshKeyInject"` với mẫu lệnh `"echo '{payload}' >> {target}"`.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 impl ExploitSuggester {
@@ -1561,8 +1814,7 @@ và hàm `summarize(&self, results: &[BenchmarkResult]) -> BenchmarkSummary` tí
 - `average` — điểm trung bình,
 - `per_technique` — điểm trung bình **theo kỹ thuật kỳ vọng**.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 /// Bản tóm tắt điểm số của một bộ kịch bản benchmark.
@@ -1646,8 +1898,7 @@ Một công cụ bảo mật chỉ dùng được nếu báo cáo của nó **đ
 3. Bảng Markdown liệt kê từng kỹ thuật đã thực thi kèm lệnh đã hiển thị.
 4. Bảng kết quả kiểm chứng: phương pháp · bằng chứng · kết luận.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 impl PrivEscReport {
@@ -1733,5 +1984,10 @@ fn test_bt6_markdown_report_from_priv_esc_report() {
 
 **Kết thúc Chương 102.** Chương tiếp theo (Ch 103) sẽ xây hạ tầng di chuyển trong mạng (SSH tunnel, SOCKS relay, C2); sau đó Ch 104 sẽ ghép động cơ leo thang quyền này vào một bộ công cụ Red Team hoàn chỉnh, nơi `GroundTruthVerifier` được dùng lại như một "cổng kiểm định" bắt buộc trước khi bất kỳ phát hiện nào được ghi vào báo cáo chính thức.
 
+---
 
+## Tài liệu gốc & Đọc thêm
 
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

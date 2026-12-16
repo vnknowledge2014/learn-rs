@@ -1,6 +1,8 @@
 //! Chương 70 — Blockchain từ đầu: SHA-256 tự cài, cây Merkle có bằng chứng,
 //! chuỗi khối, bằng chứng công việc, mô hình UTXO, và tái tổ chức chuỗi.
 
+#![forbid(unsafe_code)]
+
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 

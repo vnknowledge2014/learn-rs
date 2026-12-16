@@ -30,8 +30,6 @@
 //! phát hiện canary, định vị offset, phát hiện byte xấu, tính nghịch đảo của mã hoá XOR, tính hợp
 //! lệ của NOP sled, tính đúng đắn của lắp ráp payload và mô phỏng chuỗi ROP `ret2libc`.
 
-#![allow(dead_code)]
-
 use std::collections::HashMap;
 use std::ptr;
 

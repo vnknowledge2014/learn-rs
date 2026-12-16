@@ -64,13 +64,15 @@ impl SseFrameParser {
 
         while cursor < len {
             let slice = &self.buffer[cursor..];
-            let boundary = if let Some(pos) = slice.windows(2).position(|w| w == b"\n\n") {
-                Some((pos, 2))
-            } else {
-                slice
-                    .windows(4)
-                    .position(|w| w == b"\r\n\r\n")
-                    .map(|pos| (pos, 4))
+            let lf_pos = slice.windows(2).position(|w| w == b"\n\n").map(|p| (p, 2));
+            let crlf_pos = slice
+                .windows(4)
+                .position(|w| w == b"\r\n\r\n")
+                .map(|p| (p, 4));
+            let boundary = match (lf_pos, crlf_pos) {
+                (Some(a), Some(b)) => Some(if a.0 <= b.0 { a } else { b }),
+                (Some(a), None) | (None, Some(a)) => Some(a),
+                (None, None) => None,
             };
 
             if let Some((frame_len, sep_len)) = boundary {
@@ -2311,5 +2313,17 @@ mod tests {
 
         let mut even = vec![1.0, 2.0, 3.0, 4.0];
         assert_eq!(compute_median(&mut even), 2.5);
+    }
+
+    #[test]
+    fn test_35_sse_parser_earliest_mixed_crlf_and_lf_boundary() {
+        let mut parser = SseFrameParser::new();
+        let payload = b"event: first\r\ndata: mot\r\n\r\nevent: second\ndata: hai\n\n";
+        let frames = parser.push_chunk(payload);
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0].event.as_deref(), Some("first"));
+        assert_eq!(frames[0].data, "mot");
+        assert_eq!(frames[1].event.as_deref(), Some("second"));
+        assert_eq!(frames[1].data, "hai");
     }
 }

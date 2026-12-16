@@ -18,7 +18,6 @@
 //!
 //! Mọi thao tác đều diễn ra trên dữ liệu tổng hợp tất định (bộ sinh `SplitMix64`, vỏ lệnh
 //! `MockShell`), tuyệt đối không kết nối tới hệ thống thật ngoài loopback.
-#![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::fmt::Write as FmtWrite;
@@ -79,7 +78,7 @@ impl SplitMix64 {
 // 2. HÀM BĂM SHA-256 & HMAC-SHA256 TỰ CÀI (FIPS 180-4 / RFC 2104)
 // ============================================================================
 
-/// Bảng hằng số tròn của SHA-256 (64 giá trị đầu tiên của phân rã nguyên phân của căn bậc ba)
+/// Bảng hằng số tròn của SHA-256 (32 bit đầu phần thập phân của căn bậc ba của 64 số nguyên tố đầu tiên)
 const SHA256_K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -255,7 +254,7 @@ pub fn quarter_round(state: &mut [u32; 16], a: usize, b: usize, c: usize, d: usi
 /// Sinh một khối keystream 64 byte của ChaCha20 (RFC 8439 §2.3).
 ///
 /// Trạng thái đầu vào gồm 4 hằng số, 8 từ khóa, 1 từ bộ đếm và 3 từ nonce; sau 20 vòng
-/// (10 lần đôi vòng) cộng lại trạng thái ban đầu rồi xuất ra big-endian theo từng từ.
+/// (10 lần đôi vòng) cộng lại trạng thái ban đầu rồi xuất ra little-endian theo từng từ.
 pub fn chacha20_block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u8; 64] {
     let mut state = [0u32; 16];
     state[0..4].copy_from_slice(&CHACHA_CONSTANTS);
@@ -345,7 +344,7 @@ impl ChaCha20 {
 /// Hàm băm HChaCha20 — phần lõi của XChaCha20 (draft-irtf-cfrg-xchacha).
 ///
 /// HChaCha20 chạy 20 vòng ChaCha20 với trạng thái gồm hằng số, khóa và 16 byte nonce
-/// (không có bộ đếm), rồi trả về 16 từ đầu và 4 từ cuối làm khóa phụ.
+/// (không có bộ đếm), rồi trả về 4 từ đầu (`state[0..4]`) và 4 từ cuối (`state[12..16]`) làm khóa phụ 32 byte.
 pub fn hchacha20(key: &[u8; 32], nonce: &[u8]) -> [u8; 32] {
     assert_eq!(nonce.len(), 16, "HChaCha20 yêu cầu nonce đúng 16 byte");
     let mut state = [0u32; 16];
@@ -2140,6 +2139,8 @@ mod tests {
             SplitMix64::new(7).fill_bytes(24),
             SplitMix64::new(7).fill_bytes(24)
         );
+        let signed = rng1.next_signed(5.0);
+        assert!((-5.0..=5.0).contains(&signed));
     }
 
     #[test]
@@ -2598,7 +2599,8 @@ mod tests {
 
     #[test]
     fn test_32_obfuscator_http_request_roundtrip_and_fingerprint() {
-        let obfuscator = TrafficObfuscator::new(ObfuscationMode::HttpRequest);
+        let obfuscator = TrafficObfuscator::new(ObfuscationMode::HttpRequest).with_jitter(250);
+        assert_eq!(obfuscator.jitter_ms, 250);
         let payload = b"\x00\x01\x02binary c2 payload";
         let wrapped = obfuscator.wrap(payload);
         let text = String::from_utf8_lossy(&wrapped);
@@ -2694,6 +2696,10 @@ mod tests {
         assert_eq!(at, 2);
         assert_eq!(server.sessions()[0].last_seen, 2);
         assert!(server.beacon("agent-khong-ton-tai").is_none());
+
+        let mut agent_session = C2Session::new("agent-a", [0x11u8; 32], at);
+        assert_eq!(agent_session.record_beacon(), 1);
+        assert_eq!(agent_session.record_beacon(), 2);
     }
 
     #[test]
@@ -2770,6 +2776,10 @@ mod tests {
         assert_eq!(refused, kill_signal());
         assert_eq!(refused, "KILL");
         assert_eq!(agent.trace().len(), 3);
+
+        let mut root_shell = MockShell::new().as_root();
+        assert_eq!(root_shell.exec("pwd"), "/root");
+        assert_eq!(root_shell.exec("reboot"), "OK");
     }
 
     #[test]

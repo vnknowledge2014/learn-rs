@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-#![allow(dead_code)]
 
 //! Active Directory fundamentals trên một snapshot hoàn toàn tổng hợp.
 //! Không có LDAP, RPC, SMB, Kerberos network call hoặc lệnh hệ điều hành.

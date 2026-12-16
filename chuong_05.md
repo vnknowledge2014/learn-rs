@@ -2,297 +2,399 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Khi chương trình phần mềm của bạn bắt đầu lớn dần lên, việc viết hàng nghìn dòng lệnh dồn cục trong một hàm `main` duy nhất sẽ trở thành một cơn ác mộng: khó đọc, khó sửa và không thể tái sử dụng. Để giải quyết vấn đề này, các kỹ sư phần mềm chia nhỏ chương trình thành các khối chức năng độc lập mang tên **Hàm (Function)**.
+Trong sản xuất phần mềm thực tế, ba căn bệnh thầm lặng làm sập dịch vụ hoặc tụt thông lượng CPU thường xuyên nhất đều nằm ngay tại ranh giới giữa hàm gọi, bộ nhớ và đầu vào/đầu ra: một hàm đệ quy quên điều kiện dừng gây nổ **Stack Overflow** chấm dứt toàn tiến trình; một vòng lặp ghép chuỗi không gọi `String::with_capacity` kích hoạt hàng loạt lần **tái cấp phát Heap** tốn kém gấp hàng chục lần tính toán thật; và thói quen gọi thẳng `std::io::stdin()` bên trong hàm xử lý nghiệp vụ biến toàn bộ logic CLI thành **mã chết không thể viết unit test tự động**.
 
-Đặc biệt hơn, chương này sẽ trang bị cho bạn một "vũ khí bí mật" mang tính chất nền tảng sống còn của toàn bộ ngôn ngữ Rust: **Phân biệt rạch ròi giữa Bộ nhớ Ngăn xếp (Stack) và Vùng nhớ Tự do (Heap)**. Hiểu được cơ chế này chính là chiếc chìa khóa vạn năng giúp bạn chinh phục trọn vẹn khái niệm Quyền sở hữu (Ownership) ở Chủ đề 2 mà không hề bị bỡ ngỡ.
+Chương 05 kết nối trực tiếp phần cứng từ [Chương 01](./chuong_01.md) và tư duy biểu thức ở [Chương 04](./chuong_04.md) để chuẩn bị bước đệm trực diện cho **Quyền sở hữu (Ownership)** ở [Chương 06](./chuong_06.md). Bạn sẽ nhìn rõ từng byte của một `Stack Frame`, giải phẫu bộ ba từ khóa `ptr | len | capacity` bên trong `String` so với con trỏ béo `ptr | len` của `&str`, làm chủ `.flush()` cho luồng đệm chuẩn, và biết cách tiêm trừu tượng `BufRead` + `Write` để không bao giờ phải gắn `#[allow(dead_code)]` cho code I/O.
 
 Mục tiêu học tập của chương này:
-- Nắm vững cú pháp khai báo và triệu gọi hàm trong Rust với từ khóa `fn`.
-- Hiểu sự khác biệt tinh tế giữa việc trả về giá trị ngầm định (**Implicit Return**) bằng biểu thức không có dấu chấm phẩy `;` và câu lệnh `return` rõ ràng.
-- Hiểu sâu sắc bản chất phần cứng của **Bộ nhớ Ngăn xếp (Stack)** và **Vùng nhớ Tự do (Heap)**.
-- Mổ xẻ cấu trúc ô nhớ của kiểu chuỗi co giãn `String` (gồm con trỏ, độ dài, và sức chứa).
-- Tương tác trực tiếp với người dùng qua bàn phím máy tính bằng thư viện Nhập/Xuất chuẩn `std::io`.
+- Thiết kế hàm chuẩn mực với chú thích kiểu tường minh và biểu thức trả về đuôi.
+- Phân tích vòng đời khung Ngăn xếp (*Stack Frame*), thanh ghi `SP` và ngưỡng tràn Stack.
+- Giải phẫu bố cục bộ nhớ `String` (`ptr | len | capacity`) và `&str` (*Fat Pointer*).
+- Đo lường và loại bỏ tái cấp phát Heap dư thừa bằng `String::with_capacity` và `.clear()`.
+- Viết hàm nhập xuất `std::io` kiểm thử tự động hoàn toàn qua `BufRead`, `Write` và `Cursor`.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-Chúng ta hãy hữu hình hóa các khái niệm kỹ thuật trừu tượng này thông qua 3 hình ảnh đời thường:
+Hãy hình dung một **bệnh viện dã chiến có dây chuyền khám sức khỏe chuẩn hóa**, tương ứng chặt chẽ với Hàm, Stack, Heap và I/O đệm:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                   HÌNH TƯỢNG ĐỜI SỐNG VỀ HÀM VÀ BỘ NHỚ RAM                       │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│   MÁY ÉP HOA QUẢ TỰ ĐỘNG│      ỐNG ĐỰNG BÓNG TENNIS     │     BÃI ĐỖ XE SIÊU THỊ │
-│         (Hàm - Function)│     (Ngăn xếp - Stack Memory) │  (Vùng nhớ tự do - Heap)│
-│                         │                               │                        │
-│ - Cho hoa quả vào phễu  │ - Các quả bóng kích cỡ y hệt  │ - Xe máy, ô tô, xe tải │
-│   (Tham số đầu vào)     │ - Xếp chồng lên nhau          │   kích thước to nhỏ    │
-│ - Máy xay ép bên trong  │ - Bỏ vào sau -> Lấy ra trước  │ - Bác bảo vệ tìm ô đỗ  │
-│   (Thân hàm thực thi)   │ - Rút ra siêu nhanh trong nháy│   và phát vé xe        │
-│ - Rót ly nước mát lành  │   mắt, không cần tìm kiếm     │ - Vé xe giữ ở túi áo   │
-│   (Giá trị trả về)      │                               │   (vé trên Stack, xe   │
-│                         │                               │    nằm trên Heap)      │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────────┐
+│               MÔ HÌNH HÀM, STACK, HEAP VÀ I/O CHUẨN TRONG RUST                             │
+├────────────────────────────────────────────────────────────────────────────────────────────┤
+│  TRẠM ĐO CHỈ SỐ (`fn`)    │   CHỒNG KHAY THÉP (`Stack`)     │  BÃI KHO MỞ RỘNG (`Heap`)    │
+│                           │                                 │                              │
+│ - Nhận đúng phiếu ghi     │ - Mỗi lần gọi hàm -> đặt 1 khay │ - Chứa văn bản dài chưa      │
+│   kiểu (`weight: f64`)    │   mới lên đỉnh chồng (O(1))     │   biết trước dung lượng      │
+│ - Xử lý sạch bên trong    │ - Hàm xong -> nhấc khay trên    │ - Tủ nhỏ (Stack) giữ         │
+│ - Trả đúng kết quả rõ     │   đỉnh ra ngay lập tức (POP)    │   thẻ định vị + độ dài       │
+│   (`Result<f64, String>`) │ - Kích thước mỗi biến CỐ ĐỊNH   │   + sức chứa (`ptr|len|cap`) │
+└───────────────────────────┴─────────────────────────────────┴──────────────────────────────┘
 ```
 
-### 1. Chiếc máy ép nước trái cây tự động (Hàm - Function)
-Một hàm giống như một chiếc máy gia dụng đa năng:
-- **Miệng phễu tiếp nguyên liệu**: Nơi bạn thả cam, táo, cà rốt vào (chính là các **Tham số - Parameters** truyền vào hàm).
-- **Quy trình ép bên trong buồng máy**: Lưỡi dao quay, nghiền nát và lọc bã (chính là **Thân hàm - Function Body** chứa các dòng code xử lý).
-- **Vòi rót thành phẩm**: Chảy ra một cốc nước ép mát lạnh (chính là **Giá trị trả về - Return Value** của hàm).
-Bạn chỉ cần chế tạo chiếc máy ép một lần, và sau đó có thể mang ra ép hoa quả hàng trăm lần mỗi ngày mà không cần lắp ráp lại từ đầu.
-
-### 2. Ống đựng bóng tennis (Bộ nhớ Ngăn xếp - Stack)
-Hãy tưởng tượng một chiếc ống nhựa dài vừa khít để đựng bóng tennis:
-- Tất cả các quả bóng đều có kích thước cố định y hệt nhau.
-- Bạn thả quả bóng số 1 vào đáy ống, rồi thả quả bóng số 2 đè lên trên, cuối cùng là quả bóng số 3 nằm ở miệng ống.
-- Khi muốn lấy bóng ra chơi, bạn bắt buộc phải lấy quả bóng số 3 (bỏ vào sau cùng) ra trước tiên. Cơ chế này gọi là **Vào sau - Ra trước (Last In, First Out - LIFO)**.
-- **Ưu điểm vượt trội**: Cực kỳ nhanh! CPU không cần đi tìm kiếm ô nhớ ở đâu xa, nó chỉ việc đặt thêm một quả bóng lên đỉnh hoặc nhấc quả bóng trên đỉnh ra với chi phí thời gian gần như bằng 0.
-
-### 3. Bãi đỗ xe trung tâm thương mại (Vùng nhớ Tự do - Heap)
-Bộ nhớ Heap giống như một bãi đỗ xe rộng mênh mông ngoài trời:
-- Các phương tiện đến đỗ có kích thước hoàn toàn khác nhau: có người đi xe đạp nhỏ gọn, có người lái ô tô 4 chỗ, có người lái xe tải chở hàng cồng kềnh.
-- Khi một chiếc xe tải đến cổng, bác bảo vệ bãi xe phải đi tìm một khoảng đất trống đủ lớn để chứa vừa chiếc xe đó (quá trình **Cấp phát bộ nhớ - Memory Allocation**).
-- Sau khi xếp xe vào vị trí, bác bảo vệ ghi tọa độ ô đỗ vào một mảnh giấy nhỏ rồi đưa cho bạn làm **Vé giữ xe (Con trỏ địa chỉ - Pointer)**.
-- Bạn cất chiếc vé giữ xe nhỏ xíu vào ví tiền trong túi áo (túi áo chính là **Stack**), trong khi chiếc xe tải to đùng thì đang nằm phơi mình ở góc bãi đỗ (bãi đỗ chính là **Heap**)!
+- **Hàm (`fn`) là một trạm kiểm tra khép kín có hợp đồng đầu vào/đầu ra nghiêm ngặt**: Bác sĩ trực trạm đo BMI không tự đi đoán xem phiếu khám là kg hay gram — bản thân chữ ký `compute_bmi(weight_kg: f64, height_m: f64) -> Result<f64, String>` buộc bên ngoài phải nộp đúng hai số `f64` và sẵn sàng xử lý cả trường hợp lỗi.
+- **Ngăn xếp (`Stack`) giống chồng khay tại quầy thu ngân**: Khay bỏ vào sau phải nhấc ra trước (*LIFO*). Vì mọi biến trên khay (`f64`, `bool`, con trỏ 3 từ của `String`) đều có kích thước đóng khuôn cố định từ lúc biên dịch, thao tác tạo mới hoặc dọn sạch toàn bộ biến cục bộ khi thoát hàm chỉ tốn **một phép cộng/trừ con trỏ thanh ghi CPU**.
+- **Vùng nhớ tự do (`Heap`) giống kho gửi đồ thuê ngoài khi hành lý co giãn**: Khi đọc tên bệnh nhân hay chuỗi log dài bất kỳ qua bàn phím, bạn chưa biết chuỗi dài `10` byte hay `100.000` byte. Hệ điều hành cấp một lô trống trong kho `Heap`, trao lại cho Stack chiếc **thẻ kho (`ptr`)**, **số ngăn đã dùng (`len`)** và **tổng số ngăn đã thuê (`capacity`)**. Khi thuê dư chỗ ngay từ đầu (`with_capacity`), bạn không phải chuyển toàn bộ đồ sang phòng mới mỗi lần viết thêm vài chữ!
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-### 1. Cú pháp định nghĩa hàm và Quy tắc trả về ngầm định
+### 1. Chữ ký Hàm, Suy luận Cục bộ & Hàm Phân kỳ (`-> !`)
 
-Trong Rust, hàm được khai báo bằng từ khóa `fn`:
+Trong Rust, tên hàm dùng chuẩn `snake_case`. Điểm thiết kế đặc biệt so với các ngôn ngữ ML/Haskell là Rust **chỉ suy luận kiểu cục bộ bên trong thân hàm và bắt buộc ghi rõ kiểu tại biên chữ ký hàm (`fn`)**:
+
 ```rust
-fn sum_all(a: i32, b: i32) -> i32 {
-    a + b // Không có dấu chấm phẩy: Đây là biểu thức trả về giá trị!
+pub fn compute_bmi(weight_kg: f64, height_m: f64) -> Result<f64, String> {
+    if !weight_kg.is_finite() || weight_kg <= 0.0 {
+        return Err(format!("cân nặng không hợp lệ: {weight_kg}")); // thoát sớm tường minh
+    }
+    let bmi = weight_kg / (height_m * height_m);
+    Ok(bmi) // biểu thức đuôi (không có `;`) là giá trị trả về chuẩn mực
 }
 ```
-- **Bắt buộc chú thích kiểu tham số**: Rust yêu cầu bạn phải ghi rõ kiểu dữ liệu của từng tham số (`a: i32`). Điều này giúp trình biên dịch kiểm tra tính đúng đắn trên toàn bộ dự án mà không cần phải chạy thử.
-- **Mũi tên kiểu trả về `-> Kiểu`**: Nếu hàm có sinh ra kết quả, bạn dùng dấu mũi tên `->` theo sau là kiểu dữ liệu.
-- **Biểu thức trả về (Implicit Return)**: Dòng cuối cùng của thân hàm nếu **không có dấu chấm phẩy `;`** sẽ được Rust coi là giá trị trả về của hàm. Bạn vẫn có thể dùng từ khóa `return` rõ ràng khi muốn thoát hàm sớm giữa chừng, nhưng phong cách viết không dùng `return` ở cuối hàm là chuẩn mực thanh lịch (idiomatic) của cộng đồng Rust.
 
-### 2. Khung Ngăn xếp (Stack Frame) và Vòng đời gọi hàm
+Tại sao `rustc` buộc bạn ghi rõ tham số và kiểu trả về ở `fn`?
+1. **Lỗi kiểu không bao giờ lan truyền mù mờ xuyên tệp**: Khi bạn viết sai bên trong một hàm, lỗi dừng gọn đúng ở chữ ký hàm đó thay vì đổ hàng trăm dòng lỗi sang file gọi hàm ở cách xa `10` module (như template C++).
+2. **Đọc chữ ký là đọc hợp đồng API**: Bất kỳ kỹ sư nào chỉ cần nhìn dòng `fn ... -> ...` là biết hàm đọc gì, có thể trả lỗi hay không, và nhận quyền sở hữu hay chỉ mượn dữ liệu.
+3. **Biểu thức đuôi vs `return` vs Hàm phân kỳ `-> !`**:
+   - Nếu hàm trả về `()`, bạn có thể bỏ hẳn mũi tên `->`.
+   - Chỉ dùng `return` cho **thoát sớm (*early return*)** ở các điều kiện bảo vệ đầu hàm; dòng cuối hàm dùng biểu thức **không dấu `;`**.
+   - Một hàm không bao giờ trả về cho nơi gọi (như vòng lặp máy chủ vĩnh cửu hay hàm gọi `panic!`) mang kiểu trả về **`-> !` (*Diverging Function*)**, có thể gán vào mọi nhánh `if/else` tương tự `break` ở [Chương 04](./chuong_04.md).
 
-Mỗi khi một hàm được gọi, hệ thống sẽ cấp phát một vùng nhỏ trên đỉnh Stack gọi là **Khung ngăn xếp (Stack Frame)**:
-- Khung này chứa tất cả các tham số truyền vào và các biến cục bộ khai báo bên trong hàm đó.
-- Khi hàm thực thi xong và thoát ra, toàn bộ Stack Frame đó sẽ bị "thu hồi" ngay lập tức bằng cách di chuyển con trỏ đỉnh ngăn xếp (Stack Pointer). Bộ nhớ được dọn sạch tinh tươm trong 1 chu kỳ xung nhịp CPU!
+<details>
+<summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
 
+Hãy nhìn hàm sau và xác định lỗi `rustc` sẽ báo:
+
+```rust,ignore
+fn triple(x: i32) -> i32 {
+    x * 3;
+}
 ```
-  ĐỈNH STACK ▲
-             │  ┌────────────────────────────────────────┐
-             │  │ Stack Frame của hàm con: compute_bmi() │ <── Đang thực thi
-             │  ├────────────────────────────────────────┤
-             │  │ Stack Frame của hàm cha: main()        │ <── Tạm dừng chờ
-             │  └────────────────────────────────────────┘
-  ĐÁY STACK  ┴────────────────────────────────────────────
+
+- **Phân tích**: Báo lỗi **`E0308: mismatched types — expected i32, found ()`**! Dấu `;` sau `x * 3;` biến biểu thức thành câu lệnh và làm thân hàm trả về kiểu Đơn vị `()`. Bỏ dấu `;` ở dòng cuối (hoặc dùng `return x * 3;`), hàm biên dịch sạch.
+</details>
+
+### 2. Dấu vết Khung Ngăn xếp (*Stack Frame Trace*) & *Guard Page*
+
+Hãy theo dõi biến động thực tế của thanh ghi `SP` (*Stack Pointer*) khi `main()` gọi `run_bmi_session()` → `compute_bmi(68.5, 1.72)`:
+
+```text
+ĐỈNH STACK (Địa chỉ thấp — Stack mọc hướng đi xuống trên x86-64 / ARM64)
+  ▲
+  │  ┌────────────────────────────────────────────────────────────────┐
+  │  │ [Stack Frame: compute_bmi]                                     │
+  │  │   weight_kg: f64 (8B) | height_m: f64 (8B) | bmi: f64 (8B)     │ <- SP trỏ tại đây khi tính
+  │  ├────────────────────────────────────────────────────────────────┤
+  │  │ [Stack Frame: run_bmi_session]                                 │
+  │  │   line_buf: String (ptr|len|cap = 3 từ)                        │ <- SP nhảy về đây ngay khi
+  │  ├────────────────────────────────────────────────────────────────┤    `compute_bmi` thoát!
+  │  │ [Stack Frame: main]                                            │
+  │  │   sample: String (3 từ) | anatomy: StringMemoryAnatomy         │
+  │  └────────────────────────────────────────────────────────────────┘
+ĐÁY STACK (Địa chỉ cao)
+........................................................................
+[OS GUARD PAGE]: Vùng đệm cấm đọc/ghi do OS bảo vệ. Đệ quy vô hạn đụng trang này -> Stack Overflow!
 ```
 
-### 3. So sánh chuyên sâu: Stack vs Heap
+Hai đặc điểm phần cứng bạn phải nhớ suốt đời khi viết Rust:
+1. **Cấp phát & Giải phóng trên Stack là $O(1)$ tức thì**: Không cần tìm ô trống, không phân mảnh bộ nhớ. Thoát hàm chỉ việc cộng lại kích thước khung vào thanh ghi `SP` — toàn bộ biến cục bộ tự động hết hiệu lực.
+2. **Dung lượng Stack hữu hạn (~`2`–`8` MB/luồng)**: Đừng cấp phát mảng khổng lồ `[0_u8; 10_000_000]` trực tiếp trên Stack hoặc đệ quy không giới hạn độ sâu; dữ liệu lớn hay kích thước động thuộc về vùng nhớ **Heap** (`Vec`, `String`, `Box`).
 
-| Tiêu chí | Bộ nhớ Ngăn xếp (Stack) | Vùng nhớ Tự do (Heap) |
-|---|---|---|
-| **Kích thước dữ liệu** | Phải biết chính xác kích thước cố định tại thời điểm biên dịch. | Kích thước linh hoạt, có thể co giãn hoặc phình to tùy ý lúc đang chạy. |
-| **Tốc độ truy xuất** | Cực kỳ nhanh (dữ liệu nằm sát cạnh nhau trong bộ nhớ đệm (buffer / CPU cache)). | Chậm hơn (CPU phải đọc địa chỉ con trỏ trước rồi mới nhảy sang ô nhớ Heap). |
-| **Cơ chế quản lý** | Tự động hoàn toàn theo cấu trúc LIFO (đẩy vào / rút ra ở đỉnh). | Phải tìm khoảng trống đủ lớn trên RAM (dễ bị phân mảnh bộ nhớ). |
-| **Dữ liệu đại diện** | Các kiểu nguyên bản: `i32`, `f64`, `bool`, `char`, mảng cố định `[T; N]`. | Dữ liệu động: Chuỗi co giãn `String`, danh sách động `Vec<T>`, đối tượng `Box<T>`. |
+### 3. Giải phẫu Bộ nhớ `String` vs `&str` trên Stack và Heap (*Aquascope Layout*)
 
-### 4. Mổ xẻ chuỗi `String` trên Stack và Heap
+Rất nhiều người mới thắc mắc: *"Tại sao `size_of_val(&String::from("Xin chào dài 100 ký tự"))` vẫn chỉ ra đúng `24` byte trên máy 64-bit (`3 * size_of::<usize>()`)?"* Hãy soi sơ đồ bộ nhớ thật:
 
-Một trong những ví dụ điển hình nhất minh họa mối quan hệ giữa Stack và Heap là kiểu chuỗi `String`:
+```text
+TRÊN STACK                                          TRÊN HEAP (hoặc RODATA)
+┌────────────────────────────────────┐              ┌───────────────────────────────────────┐
+│ String ("Rust 2024", cap=16)       │              │ [ R u s t   2 0 2 4 | _ _ _ _ _ _ ]   │
+│  ptr: 0x6000_01a0_0000  (8B) ──────┼─────────────►│   ↑ 9 byte dùng     ↑ 7 byte dự phòng │
+│  len: 9                 (8B)       │              └───────────────────────────────────────┘
+│  cap: 16                (8B)       │
+└────────────────────────────────────┘              ┌────────────────────────────┐
+                                                    │ RODATA (Tĩnh trong binary) │
+┌────────────────────────────────────┐              │ [ R O D A T A ]            │
+│ &str ("RODATA") — Fat Pointer      │              │   ↑ chỉ đọc suốt đời app   │
+│  ptr: 0x0001_0420_0810  (8B) ──────┼─────────────►└────────────────────────────┘
+│  len: 6                 (8B)       │
+└────────────────────────────────────┘
+```
+
+- **`String` sở hữu bộ đệm trên Heap** (`3 * usize` byte trên Stack: `ptr`, `len`, `capacity`): Có thể mở rộng (`push_str`), co lại, chỉnh sửa và **tự động gọi bộ giải phóng Heap khi biến ra khỏi tầm vực (nguyên lý *RAII / Drop*)** — chính là gốc rễ của **Quyền sở hữu (Ownership)** mà bạn sẽ khám phá chi tiết ở [Chương 06](./chuong_06.md).
+- **`&str` chỉ là "Con trỏ Béo" (*Fat Pointer*) đi mượn** (`2 * usize` byte trên Stack: `ptr` + `len`): Không sở hữu bộ đệm, không có trường `capacity`, không giải phóng gì khi biến mất. Một `&str` có thể trỏ tới vùng nhớ tĩnh RODATA (`"RODATA"`) hoặc mượn trực tiếp một đoạn bên trong một `String` trên Heap!
+- **Tại sao không thể viết `size_of::<str>()`?** Kiểu gốc `str` (không có dấu `&`) là kiểu **Không xác định kích thước lúc biên dịch (*Unsized / DST*)** vì chuỗi dài ngắn khác nhau. Bạn luôn giữ nó gián tiếp qua `&str` hoặc `Box<str>` (`E0277` nếu cố đo trực tiếp `str`).
+
+<details>
+<summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Quan sát hai lệnh sau trên máy 64-bit (`usize = 8` byte):
 ```rust
-let greeting = String::from("Xin chào");
+let s1 = String::new();
+let s2 = String::with_capacity(64);
 ```
-Dưới góc nhìn phần cứng, dữ liệu của biến `greeting` được tổ chức như sau:
+`s1` và `s2` chiếm bao nhiêu byte trên **Stack** và bao nhiêu byte trên **Heap** ngay tại thời điểm khởi tạo?
 
-```
-    BỘ NHỚ STACK (Chiếm 24 bytes)                  BỘ NHỚ HEAP (Cấp phát động)
-   ┌───────────┬─────────────┐                   ┌──────────────┬──────────────────┐
-   │ Tên trường│   Giá trị   │                   │ Chỉ số byte  │   Byte UTF-8     │
-   ├───────────┼─────────────┤                   ├──────────────┼──────────────────┤
-   │  con trỏ  │  0xAB12CD   │ ──Trỏ sang Heap─> │   0xAB12CD   │  'X'   (1 byte)  │
-   │  (ptr)    │  (Địa chỉ)  │                   │   0xAB12CE   │  'i'   (1 byte)  │
-   ├───────────┼─────────────┤                   │   0xAB12CF   │  'n'   (1 byte)  │
-   │  độ dài   │   9 bytes   │                   │   0xAB12D0   │  ' '   (1 byte)  │
-   │  (len)    │             │                   │   0xAB12D1   │  'c'   (1 byte)  │
-   ├───────────┼─────────────┤                   │   0xAB12D2   │  'h'   (1 byte)  │
-   │ sức chứa  │   9 bytes   │                   │   0xAB12D3   │  'à' (byte 1/2)  │
-   │(capacity) │             │                   │   0xAB12D4   │  'à' (byte 2/2)  │
-   └───────────┴─────────────┘                   │   0xAB12D5   │  'o'   (1 byte)  │
-                                                 └──────────────┴──────────────────┘
-```
-- **Phần nằm trên Stack**: Gồm 3 con số nguyên cố định (mỗi số 8 bytes trên máy 64-bit):
-  1. `ptr`: Địa chỉ dẫn tới ô nhớ trên bãi đỗ xe Heap.
-  2. `len`: Số byte thực tế chuỗi đang sử dụng.
-  3. `capacity`: Tổng số byte bãi đỗ xe Heap đã chuẩn bị sẵn cho chuỗi này.
-- **Phần nằm trên Heap**: Dãy byte thực tế chứa toàn bộ ký tự của dòng chữ.
+- **Phân tích**: Cả `s1` lẫn `s2` đều nằm đúng **`24` byte (`3 * 8`) trên Stack** cho 3 trường `ptr`, `len`, `capacity`.
+- Tuy nhiên trên **Heap**: `String::new()` cực kỳ thông minh — nó đặt `capacity = 0` và **`0` byte được cấp phát trên Heap** cho tới khi bạn đẩy ký tự không rỗng đầu tiên vào (`trace_string_growth(&[""], 0)` giữ nguyên `capacity == 0`)! Ngược lại, `String::with_capacity(64)` yêu cầu OS/allocator cấp ngay **ít nhất `64` byte trên Heap** để mọi lần `push_str` trong ngân sách `64` byte không phải sao chép chuyển nhà giữa chừng.
+</details>
 
-> **Điểm cực kỳ quan trọng cho người Việt — `len` đếm BYTE, không đếm CHỮ CÁI:**
-> Chuỗi `"Xin chào"` chỉ có **8 chữ cái**, nhưng `greeting.len()` trả về **9**!
-> Lý do: Rust lưu chuỗi theo chuẩn **UTF-8**. Các chữ cái ASCII (`X`, `i`, `n`, dấu cách, `c`, `h`, `o`) mỗi chữ chiếm đúng 1 byte,
-> nhưng chữ `'à'` là ký tự Unicode nên chiếm tới **2 byte**. Tổng cộng: $7 \times 1 + 1 \times 2 = 9$ byte.
-> - Muốn đếm **số byte**: dùng `s.len()`.
-> - Muốn đếm **số chữ cái thật sự**: dùng `s.chars().count()`.
->
-> ```rust
-> let greeting = String::from("Xin chào");
-> assert_eq!(greeting.len(), 9);              // 9 byte trên Heap
-> assert_eq!(greeting.chars().count(), 8);    // 8 chữ cái
-> ```
-> Hãy khắc ghi điều này ngay từ bây giờ — nó là nguyên nhân số 1 khiến chương trình xử lý tiếng Việt bị lỗi ở các chương sau!
+### 4. Tái cấp phát Bộ đệm `String` & Kỹ thuật Tối ưu `with_capacity` / `.clear()`
+
+Khi một `String` hết `capacity` (`len + new_bytes > capacity`), hàm cấp phát Heap không thể lúc nào cũng nới thêm ngay sát vách cũ vì ô nhớ hàng xóm có thể đang bị biến khác chiếm giữ. Nó phải thực hiện 3 công đoạn đắt đỏ:
+1. Yêu cầu Heap allocator một vùng nhớ mới **lớn hơn** (thường **nhân đôi sức chứa**: $16 \to 32 \to 64 \to 128 \dots$).
+2. **Sao chép toàn bộ `len` byte dữ liệu cũ** sang vùng nhớ mới (`memcpy`).
+3. Giải phóng khối Heap cũ.
+
+Hãy đối chiếu từ hàm `trace_string_growth` trong `code/ch05/src/main.rs`:
+- Khi tạo `String::new()` rồi gọi `push_str` nhiều lần -> xảy ra hàng loạt lần **tái cấp phát Heap** (`reallocated == true`).
+- Khi ước lượng trước kích thước bằng **`String::with_capacity(64)`** -> **số lần tái cấp phát = `0`**, tiết kiệm cả CPU copy lẫn áp lực lên Heap allocator!
+- Tương tự trong vòng lặp đọc từng dòng `reader.read_line(&mut line_buf)`: gọi **`line_buf.clear()`** đặt `len = 0` nhưng **giữ nguyên `capacity` trên Heap** (`test_14` trong `ch05`) — đọc 1 triệu dòng tệp log cũng chỉ cấp phát Heap **đúng 1 lần duy nhất**!
+
+### 5. `std::io` Chuẩn Sản xuất: Buffering, `.flush()`, và Kiểm thử Qua `BufRead` + `Write`
+
+Một sai lầm phổ biến khiến chương trình đọc bàn phím bị "đơ dòng nhắc":
+- Khi gọi `print!("Nhập cân nặng (kg): ");` (không có `\n`), hệ điều hành dùng **Bộ đệm theo dòng (*Line Buffering*)** cho `stdout`: chữ vẫn nằm chờ trong bộ nhớ đệm, chưa hiện lên màn hình trong khi `stdin().read_line(...)` đã dừng lại chờ người dùng gõ! Giải pháp bắt buộc: luôn gọi **`io::stdout().flush()`** trước khi đọc!
+- **Bí quyết tách rời I/O để 100% mã nguồn kiểm thử tự động được** (và chạy mượt trên cả native CLI lẫn `wasm32-wasip1`): Đừng viết cứng `io::stdin().read_line(...)` vào hàm nghiệp vụ rồi gắn `#[allow(dead_code)]` để lách CI! Thay vào đó, như hàm `read_positive_f64<R: BufRead, W: Write>` trong `code/ch05/src/main.rs`, hãy truyền trait **`R: BufRead`** và **`W: Write`**:
+  - Trong app CLI thực tế: truyền `io::stdin().lock()` và `io::stdout().lock()`.
+  - Trong unit tests (`test_09`..`test_13`, `test_24`): truyền **`std::io::Cursor::new("abc\n68.5\n")`** và **`Vec<u8>`** để kiểm thử cả nhập sai, retry, ký tự `\r\n` Windows, EOF và lỗi pipe mà không cần người ngồi gõ bàn phím!
+
+<details>
+<summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Tại sao hàm `read_positive_f64` tạo `let mut line_buf = String::with_capacity(32);` ở **bên ngoài** vòng lặp `loop` và gọi `line_buf.clear();` ở đầu mỗi vòng lặp, thay vì tạo `let mut line_buf = String::new();` ở bên trong vòng lặp?
+
+- **Phân tích**:
+  1. Nếu tạo `String::new()` bên trong vòng lặp, mỗi lần người dùng nhập sai và thử lại, `read_line` phải gọi allocator xin bộ nhớ Heap mới, dùng xong cuối vòng lại giải phóng (`Drop`).
+  2. Khai báo `line_buf` ngoài vòng lặp và gọi **`line_buf.clear()`** ở đầu mỗi nhịp chỉ gán `len = 0` trên Stack, **giữ nguyên toàn bộ `capacity` trên Heap đã xin ở lần đầu** — vừa tái sử dụng bộ nhớ ngay lập tức, vừa tránh rò rỉ dữ liệu dòng cũ ghép nối vào dòng mới!
+</details>
+
+### 6. Cơ chế Cấp phát Heap, Quy ước Gọi Hàm (ABI), Monomorphization & Thứ tự `Drop` RAII
+
+Để thực sự làm chủ hiệu năng và vòng đời bộ nhớ khi bước sang Hệ thống Sở hữu ở [Chương 06](./chuong_06.md), hãy nhìn sâu xuống bốn cơ chế vận hành bên dưới lớp API hàm và `std::io`:
+
+1. **Quy ước Gọi Hàm (*Calling Convention / System V ABI*) giữa Stack và Thanh ghi**:
+   - Không phải lúc nào gọi hàm cũng phải "đẩy cả tham số xuống RAM Stack". Trên kiến trúc x86-64 và Apple Silicon ARM64, các tham số nguyên/số thực nhỏ (như `weight_kg: f64`, `height_m: f64`, hoặc thậm chí cặp con trỏ 2 từ của `&str`) được `rustc` truyền **trực tiếp qua thanh ghi CPU** (`XMM0`, `XMM1`, `RDI`, `RSI`), và giá trị trả về nhỏ (`f64`, `&'static str`, struct nhỏ) cũng quay lại qua thanh ghi!
+   - Chỉ khi struct quá lớn hoặc khi bạn lấy địa chỉ ô nhớ của biến, hoặc thanh ghi không đủ chứa toàn bộ biến cục bộ còn sống cùng lúc, phần dữ liệu đó mới thực sự rơi xuống vùng khung Stack vật lý (*register spill*). Tuy vậy, về mặt mô hình tư duy trong Rust, mọi biến có kích thước tĩnh không đi qua Heap đều tuân theo **vòng đời khung ngăn xếp (*Stack discipline*)**: vào khi hàm khởi chạy, ra và mất hiệu lực ngay khi khung hàm đóng lại.
+2. **Tại sao `std::string::String` Không Dùng *SSO (Small String Optimization)* và Sức mạnh của `with_capacity`**:
+   - Trong C++ (`std::string`), chuỗi ngắn dưới ~`15`–`22` byte thường được giấu trực tiếp ngay bên trong `struct` trên Stack (kỹ thuật *SSO*) để đỡ gọi `malloc`. Ngược lại, `String` của Rust **luôn giữ nguyên bố cục thuần nhất `ptr | len | capacity`** để giữ thao tác di chuyển (`move`) thành sao chép cố định `24` byte (trên 64-bit) mà không phải kiểm tra nhánh rẽ *"đang nằm trên Stack hay Heap?"*, đồng thời bảo đảm con trỏ tới dữ liệu Heap của `String` **không bị đổi địa chỉ** khi chuyển quyền sở hữu biến sang hàm khác!
+   - Hệ quả thực hành rõ ràng: nếu bạn tạo hàng loạt `String` từ đầu bằng `push_str`, hãy dùng **`String::with_capacity`** (giảm số lần gọi allocator hệ điều hành từ $O(\log N)$ xuống $O(1)$), hoặc nếu chỉ cần giữ chuỗi hằng không thay đổi nội dung hãy giữ kiểu `&'static str` nằm ngay trong phân vùng RODATA với **0 cấp phát Heap**. Khi phải thu hẹp vĩnh viễn một bộ đệm khổng lồ đã đọc xong (ví dụ từ `512` byte xuống `"hi"` `2` byte như `test_15`), `.shrink_to_fit()` gợi ý allocator trả lại phần đuôi thừa.
+3. **Thứ tự Giải phóng Tài nguyên RAII (`Drop`) Ngược Chiều Khai báo (Bước đệm Chương 06)**:
+   - Ngay trước khi khung Ngăn xếp của một hàm bị thu hồi lúc kết thúc khối `{ ... }` hoặc lúc gặp `return`, `rustc` tự động chèn lời gọi `Drop::drop` cho mọi biến sở hữu tài nguyên Heap (như `String`, `Vec<u8>`, tệp mở `File`) theo **thứ tự ngược hoàn toàn với thứ tự khai báo (*LIFO Drop Order*)**: biến nào khai báo sau cùng sẽ được giải phóng trước tiên.
+   - Quy tắc tất định này bảo đảm mọi tài nguyên mở sau phụ thuộc vào tài nguyên mở trước (chẳng hạn `BufReader` mượn/bọc bên ngoài một `Cursor` hay `File`) luôn được dọn dẹp an toàn trước khi tài nguyên gốc đóng lại — hoàn toàn không cần `try / finally` thủ công và không phụ thuộc vào nhịp quét ngẫu nhiên của Garbage Collector.
+4. **Đánh đổi *Monomorphization* với `<R: BufRead, W: Write>` vs I/O Trực tiếp & `BufWriter`**:
+   - Khi bạn định nghĩa hàm generic `read_positive_f64<R: BufRead, W: Write>`, mỗi kiểu cụ thể truyền vào (`BufReader<Cursor<&str>>` trong test vs `StdinLock` ngoài thực tế) sẽ được `rustc` sinh ra một bản mã máy riêng tối ưu chuyên biệt (*monomorphization*). Nhờ vậy bạn đạt được cả hai lợi ích tưởng chừng đối lập: **tính trừu tượng kiểm thử tự động 100%** trong bộ test mà **không mất bất kỳ chi phí nhảy hàm ảo (*dynamic dispatch*) nào** lúc chạy thật!
+   - Cũng cần lưu ý chi phí lời gọi hệ thống (*syscall overhead*): mỗi lần gọi `write!` thẳng lên `stdout` không đệm khi đang chuyển hướng ra tệp hoặc ghi hàng nghìn dòng nhỏ sẽ phát sinh một syscall `write` chuyển ngữ cảnh vào nhân hệ điều hành. Nếu cần xuất hàng loạt dòng báo cáo tốc độ cao, bọc bộ ghi trong `std::io::BufWriter::new(io::stdout().lock())` rồi chỉ `.flush()` đúng một lần cuối phiên giúp gom hàng nghìn dòng vào một bộ đệm `8 KB` — nhanh hơn hàng chục lần trong thực tế kỹ nghệ hệ thống.
+
+### 7. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+| Khía cạnh kỹ thuật | `C / C++` | `Python` | `Go` | `Rust 2024` |
+|---|---|---|---|---|
+| **Hàm trả về mặc định** | Bắt buộc từ khóa `return` | `return` (thiếu -> `None`) | Bắt buộc `return` | **Biểu thức đuôi không `;`** hoặc `return` khi thoát sớm |
+| **Stack vs Heap** | Dev tự quyết (`malloc`/`free`) — dễ *Use-After-Free* | Mọi giá trị nằm trên Heap + GC | Trình biên dịch đoán qua *Escape Analysis* + GC | Rạch ròi: kích thước cố định trên Stack; `String`/`Vec` sở hữu Heap, giải phóng qua RAII (**0 GC**) |
+| **Truyền chuỗi an toàn** | Con trỏ thô `char*` (cần `strlen` $O(N)$) | `str` bất biến trên Heap | `string` (header `ptr|len` trên Stack) | **`&str`** (Fat pointer `ptr|len` bất biến, $O(1)$ lấy độ dài) vs **`String`** (`ptr|len|cap`) |
+| **Kiểm thử I/O chuẩn** | Hardcode `scanf`/`fgets` dễ tràn buffer | Patch `builtins.input` bằng mock | Tiêm `io.Reader` / `io.Writer` | Tiêm generic **`R: BufRead` + `W: Write`** (Zero-cost monomorphization!) |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Gọi `String::new()` liên tục trong vòng lặp tạo báo cáo lớn**:
+   - ❌ **Đối mẫu**: Dùng `let mut log = String::new();` rồi push hàng trăm phần tử mà đã biết trước xấp xỉ độ dài.
+   - ✅ **Chuẩn mực**: Dùng `String::with_capacity(estimated_bytes)` (giảm tái cấp phát Heap xuống `0`) và tái sử dụng buffer bằng `.clear()` khi lặp.
+2. **Nhận tham số `&String` thay vì `&str` trong hàm chỉ đọc**:
+   - ❌ **Đối mẫu**: `fn count_words(text: &String)` — ép mọi nơi gọi đang có chuỗi tĩnh `"hello"` phải gọi `.to_string()` cấp phát Heap vô ích!
+   - ✅ **Chuẩn mực**: Luôn viết `fn count_words(text: &str)` khi chỉ đọc — nhận được **cả** `"hello"` tĩnh lẫn `&my_string` nhờ *Deref coercion* (từ `ch06–07`).
+3. **Hardcode `io::stdin()` khiến hàm không viết nổi test**:
+   - ❌ **Đối mẫu**: Nhúng thẳng `io::stdin()` vào hàm tính toán rồi gắn `#[allow(dead_code)]` né kiểm tra CI.
+   - ✅ **Chuẩn mực**: Tách hàm nhận `<R: BufRead, W: Write>`, tiêm `Cursor` trong unit tests và `stdin.lock()` / `stdout.lock()` ngoài `main()`.
 
 ---
 
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
 
-Chương trình hoàn chỉnh dưới đây minh họa việc tách mã thành các hàm con, tính toán chỉ số sức khỏe cơ thể (BMI), kết hợp giữa việc cấp phát chuỗi trên Heap và đọc dữ liệu nhập vào từ bàn phím người dùng:
+Hãy chạy 5 thí nghiệm độc lập dưới đây để tự kiểm chứng trực tiếp Stack, Heap, `String` và `std::io`:
+
+### Thí nghiệm 1: Biểu thức Đuôi Hàm & Thoát sớm với `Result`
 
 ```rust
-// File: src/main.rs
-// Chương trình tính toán sức khỏe BMI và minh họa Stack vs Heap
-
-use std::io; // Nhập khẩu module Nhập/Xuất chuẩn của Rust
-
-// 1. Hàm thuần túy: Toàn bộ tham số và kết quả đều nằm gọn trên STACK (kích thước f32 cố định)
-fn compute_bmi(weight_kg: f32, height_m: f32) -> f32 {
-    // Biểu thức tính toán trả về kết quả ngầm định (không cần từ khóa return hay dấu chấm phẩy)
-    weight_kg / (height_m * height_m)
-}
-
-// 2. Hàm phân tích trạng thái thể lực: Trả về một chuỗi ký tự cố định (&'static str)
-fn body_status(bmi: f32) -> &'static str {
-    // Ngưỡng theo WHO: < 18.5 | 18.5–< 25 | 25–< 30 | ≥ 30
-    if bmi < 18.5 {
-        "Thiếu cân (cần bồi dưỡng thêm dinh dưỡng)"
-    } else if bmi < 25.0 {
-        "Thể trạng lý tưởng (rất cân đối, chúc mừng bạn!)"
-    } else if bmi < 30.0 {
-        "Thừa cân nhẹ (nên tăng cường vận động thể thao)"
-    } else {
-        "Béo phì (cần điều chỉnh chế độ ăn uống và tập luyện)"
+fn calc_bmi(weight_kg: f64, height_m: f64) -> Result<f64, &'static str> {
+    if weight_kg <= 0.0 || height_m <= 0.0 {
+        return Err("cân nặng và chiều cao phải dương");
     }
-}
-
-// 3. Hàm hỗ trợ đọc một dòng văn bản từ bàn phím và chuyển thành số thực
-// Dùng #[allow(dead_code)] để hàm main có thể chạy mượt mà với dữ liệu mẫu tĩnh trong các môi trường kiểm thử tự động,
-// đồng thời người học vẫn có thể gọi hàm này khi thực hành tương tác trên máy tính cá nhân.
-#[allow(dead_code)]
-fn read_f32(prompt: &str) -> f32 {
-    println!("{}", prompt);
-
-    // Chuỗi co giãn được cấp phát trên bãi đỗ HEAP để hứng các ký tự người dùng gõ
-    let mut input_buffer = String::new();
-
-    // io::stdin() kết nối với bàn phím
-    // read_line ghi dữ liệu vào input_buffer qua tham chiếu mượn sửa (mutable borrow / &mut)
-    // expect sẽ dừng chương trình và báo lỗi nếu thiết bị nhập liệu bị ngắt kết nối
-    io::stdin()
-        .read_line(&mut input_buffer)
-        .expect("Lỗi: Không thể đọc dữ liệu từ bàn phím!");
-
-    // .trim() loại bỏ ký tự xuống dòng Enter (\n hoặc \r\n)
-    // .parse() chuyển đổi chuỗi thành số f32
-    // unwrap_or(0.0) sẽ lấy số 0.0 làm giá trị mặc định nếu người dùng gõ chữ linh tinh
-    input_buffer.trim().parse::<f32>().unwrap_or(0.0)
+    Ok(weight_kg / (height_m * height_m)) // Không có `;` -> trả về trực tiếp
 }
 
 fn main() {
-    println!("============================================================");
-    println!("     ỨNG DỤNG ĐO CHỈ SỐ SỨC KHỎE THỂ HÌNH CHUẨN QUỐC TẾ     ");
-    println!("============================================================");
-
-    // Dùng dữ liệu mẫu cố định để chương trình chạy được cả khi không có người gõ
-    // (ví dụ trong CI). Muốn nhập thật từ bàn phím, thay bằng:
-    //     let weight_kg = read_f32("Nhập cân nặng (kg):");
-    let weight_kg = 68.5; // Đơn vị: kg
-    let height_m = 1.72; // Đơn vị: mét
-
-    println!("Thông số kiểm tra thể lực mẫu:");
-    println!("- Cân nặng : {} kg (lưu trữ trên Stack)", weight_kg);
-    println!("- Chiều cao: {} m  (lưu trữ trên Stack)", height_m);
-
-    // Gọi hàm tính toán BMI
-    let bmi = compute_bmi(weight_kg, height_m);
-    let advice = body_status(bmi);
-
-    println!("------------------------------------------------------------");
-    println!("Chỉ số BMI của bạn : {:.2}", bmi);
-    println!("Kết luận thể trạng : {}", advice);
-    println!("------------------------------------------------------------");
-
-    // Khám phá kích thước của đối tượng String (Stack 24 bytes vs Heap)
-    let description = String::from("Báo cáo sức khỏe cá nhân năm 2026");
-    println!("Kiểm tra ô nhớ của chuỗi mô tả:");
-    println!(
-        "- Kích thước thẻ quản lý trên STACK: {} bytes",
-        std::mem::size_of_val(&description)
-    );
-    println!(
-        "- Độ dài chuỗi nội dung trên HEAP  : {} bytes",
-        description.len()
-    );
-    println!(
-        "- Sức chứa bãi đỗ xe đã cấp phát   : {} bytes",
-        description.capacity()
-    );
+    assert!(calc_bmi(0.0, 1.7).is_err());
+    let bmi = calc_bmi(68.5, 1.72).expect("dữ liệu hợp lệ");
+    println!("BMI = {bmi:.2}");
 }
+```
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+### Thí nghiệm 2: Đo Stack Frame và Kích thước Word Của `String` vs `&str`
 
-    #[test]
-    fn bmi_formula() {
-        // 68.5 / (1.72 * 1.72) ≈ 23.15
-        let bmi = compute_bmi(68.5, 1.72);
-        assert!((bmi - 23.15).abs() < 0.01);
+```rust
+use std::mem::{size_of, size_of_val};
+
+fn main() {
+    let w = size_of::<usize>();
+    let _static_slice: &str = "Xin chào RODATA";
+    let heap_string = String::from("Xin chào Heap với độ dài bất kỳ vượt xa 24 byte!");
+
+    assert_eq!(size_of::<&str>(), 2 * w);          // Fat pointer: ptr + len
+    assert_eq!(size_of_val(&heap_string), 3 * w);  // Stack header: ptr + len + capacity
+    println!("Stack &str = {}B | Stack String = {}B | Heap len = {}B",
+        size_of::<&str>(), size_of_val(&heap_string), heap_string.len());
+}
+```
+
+### Thí nghiệm 3: Đếm Số lần Tái cấp phát Heap: `new()` vs `with_capacity()`
+
+```rust
+fn main() {
+    let mut dynamic = String::new();
+    let mut reallocs = 0;
+    for chunk in ["Rust", " ", "2024", " Stack", " &", " Heap", " Optimization"] {
+        let prev = dynamic.capacity();
+        dynamic.push_str(chunk);
+        if dynamic.capacity() > prev {
+            reallocs += 1;
+        }
     }
 
-    #[test]
-    fn body_status_thresholds_have_no_gaps() {
-        // Các mốc 24.95 và 29.95 từng rơi nhầm nhóm khi ngưỡng viết là 24.9 / 29.9.
-        assert!(body_status(18.4).starts_with("Thiếu cân"));
-        assert!(body_status(18.5).starts_with("Thể trạng lý tưởng"));
-        assert!(body_status(24.95).starts_with("Thể trạng lý tưởng"));
-        assert!(body_status(25.0).starts_with("Thừa cân"));
-        assert!(body_status(29.95).starts_with("Thừa cân"));
-        assert!(body_status(30.0).starts_with("Béo phì"));
+    let mut preallocated = String::with_capacity(64);
+    let cap_init = preallocated.capacity();
+    preallocated.push_str(&dynamic);
+    assert_eq!(preallocated.capacity(), cap_init); // Không tái cấp phát lần nào!
+    println!("String::new realloc={reallocs} lần | with_capacity(64) realloc=0 lần");
+}
+```
+
+### Thí nghiệm 4: Tái sử dụng Bộ đệm Line bằng `.clear()` Tránh Cấp phát Lặp
+
+```rust
+fn main() {
+    let mut buf = String::with_capacity(32);
+    let cap0 = buf.capacity();
+    for line in ["dòng một", "dòng hai", "dòng ba"] {
+        buf.clear(); // Đặt len = 0 nhưng giữ nguyên capacity trên Heap!
+        buf.push_str(line);
+        assert_eq!(buf.capacity(), cap0);
+        println!("Đang xử lý: \"{buf}\" (len={}, cap={})", buf.len(), buf.capacity());
     }
 }
 ```
+
+### Thí nghiệm 5: Kiểm thử Giao tiếp `BufRead` / `Write` Bằng `std::io::Cursor`
+
+```rust
+use std::io::{BufRead, Cursor, Write};
+
+fn greet_user<R: BufRead, W: Write>(r: &mut R, w: &mut W) -> std::io::Result<String> {
+    write!(w, "Tên bạn: ")?;
+    w.flush()?;
+    let mut name = String::new();
+    r.read_line(&mut name)?;
+    let clean = name.trim().to_string();
+    writeln!(w, "Chào {clean}!")?;
+    Ok(clean)
+}
+
+fn main() {
+    let mut input = Cursor::new("Minh\n");
+    let mut output = Vec::new();
+    let user = greet_user(&mut input, &mut output).unwrap();
+    assert_eq!(user, "Minh");
+    assert_eq!(String::from_utf8(output).unwrap(), "Tên bạn: Chào Minh!\n");
+    println!("Đã kiểm thử I/O tự động thành công!");
+}
+```
+
+> **Mã nguồn chuẩn thực hành đầy đủ (`code/ch05/src/main.rs`)**: Cài đặt hoàn chỉnh bộ tính BMI `compute_bmi`/`body_status`, trình theo dõi tăng trưởng Heap `trace_string_growth`, giải phẫu bộ nhớ `inspect_string_vs_slice`, đọc số an toàn `read_positive_f64<R: BufRead, W: Write>` và phiên `run_bmi_session` kèm **24 unit tests**. Chạy `cd code && cargo run -p ch05` và `cd code && cargo test -p ch05` để kiểm chứng toàn bộ.
+
+### Giải phẫu Kiến trúc Crate `ch05` & Tính Di động Giữa 64-bit / `wasm32`
+
+Crate `code/ch05/src/main.rs` giải quyết triệt để hai vấn đề thường bị bỏ sót trong sách nhập môn Rust: **khả năng kiểm thử tự động các hàm I/O** và **tính đúng đắn khi chạy chéo giữa kiến trúc 64-bit và 32-bit WebAssembly**:
+1. **`compute_bmi` & `body_status` (Phân tách Tầng Thuần Hàm và Ngưỡng Không Hở)**: Hàm tính toán kiểm tra cả `weight_kg.is_finite()` lẫn `bmi.is_finite()` (phòng trường hợp chiều cao cực nhỏ $10^{-20}$ chia ra `INFINITY`), còn `body_status` dùng các điều kiện nối tiếp `< 18.5`, `< 25.0`, `< 30.0`, `else` để các mốc thực `18.49`, `18.5`, `24.99`, `25.0`, `29.99`, `30.0` không bao giờ rơi vào khoảng trống. Đáng chú ý, trả về `&'static str` giúp mọi nhãn kết luận nằm hoàn toàn trong vùng RODATA — **0 byte Heap được cấp phát**.
+2. **`trace_string_growth` & `inspect_string_vs_slice` (Đo Kích thước Theo `size_of::<usize>()`)**: Một sai lầm phổ biến là viết cứng `assert_eq!(size_of::<String>(), 24)` trong bộ test! Con số `24` byte chỉ đúng trên CPU `64-bit` (`3 * 8` byte); nếu biên dịch sang mục tiêu WebAssembly `wasm32-wasip1` (`usize = 4` byte), kích thước thẻ `String` chỉ còn **`12` byte (`3 * 4`)** và `&str` chỉ còn **`8` byte (`2 * 4`)**! Cách viết `3 * size_of::<usize>()` và `2 * size_of::<usize>()` trong `test_06` bảo đảm toàn bộ chứng minh kiến trúc luôn đúng trên mọi máy tính lẫn máy ảo WASM trình duyệt.
+3. **`read_positive_f64<R: BufRead, W: Write>` & `run_bmi_session` (Loại bỏ `#[allow(dead_code)]` Nhờ Tiêm Phụ Thuộc I/O)**: Trong phiên bản thô sơ trước đây, hàm đọc bàn phím bị cô lập vì gọi trực tiếp `io::stdin()`. Phiên bản mới nhận hai tham số generic `reader: &mut R` và `writer: &mut W`:
+   - Luôn gọi `writer.flush()` ngay sau `write!(writer, "{prompt}")` vì cả Terminal TTY (đệm theo dòng khi thiếu `\n`) lẫn pipe chuyển hướng tệp (đệm theo khối 4–8 KB) đều có thể giữ câu hỏi trong bộ nhớ đệm mà chưa đẩy ra màn hình.
+   - Khi đọc bằng `reader.read_line(&mut line_buf)`, giá trị trả về `Ok(0)` là tín hiệu chuẩn của **End-Of-File (EOF)** — hàm dừng ngay lập tức thay vì lặp vô hạn như nhiều mã sơ khai hay mắc phải khi chạy trong script tự động.
+   - Nhờ tái sử dụng một `line_buf` duy nhất với `.clear()`, cả chuỗi nhập sai nhiều lần (`"abc\n-10\n68.5\n1.72\n"`) đều chạy mượt mà trong `main()` lẫn `24` unit tests trên `Cursor` và mock `AlwaysFailWriter` (kiểm chứng đường lan truyền lỗi `broken pipe`) mà không cần bất kỳ thuộc tính `#[allow(dead_code)]` nào.
+
+#### Phân biệt Đệm Ngăn xếp *TTY* vs *Pipe* & Tối ưu bằng `BufWriter`
+Trong hệ điều hành POSIX và Windows, luồng chuẩn `stdout` tự động đổi cơ chế đệm tùy nơi gắn đầu ra: khi chạy trực tiếp trên màn hình dòng lệnh (*TTY*), `stdout` xả ngay mỗi khi gặp ký tự xuống dòng `\n`; nhưng khi bạn chạy `ch05 > out.txt` (chuyển hướng sang *Pipe/File*), `stdout` chuyển sang đệm khối lớn để giảm số lần chuyển ngữ cảnh vào nhân OS (*syscall*). Khi chuyển sang viết công cụ CLI tốc độ cao xuất hàng trăm nghìn dòng văn bản hoặc JSON (các chương xử lý tệp và dữ liệu lớn ở phần sau), việc giữ một `BufWriter` bên ngoài vòng lặp rồi gọi `.flush()` một lần cuối cùng là kỹ năng nền tảng không thể thiếu để giữ thông lượng tối đa.
 
 ---
 
 ## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
 
-Dưới đây là các lỗi kinh điển khi làm việc với hàm và các kiểu dữ liệu bộ nhớ:
-
-| Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
 |---|---|---|---|
-| **E0308** | `mismatched types: expected 'f32', found '()'` | Bạn vô tình thêm dấu chấm phẩy `;` vào dòng cuối cùng của hàm có kiểu trả về, khiến Rust hiểu đó là câu lệnh sinh ra kiểu rỗng `()`. | Xóa dấu chấm phẩy `;` ở dòng cuối cùng của hàm để biến nó thành biểu thức trả về giá trị. |
-| **E0061** | `this function takes 2 arguments but 1 argument was supplied` | Bạn gọi hàm với số lượng tham số ít hơn hoặc nhiều hơn so với định nghĩa ban đầu. | Kiểm tra lại định nghĩa của hàm và truyền đúng, đủ số lượng tham số theo yêu cầu. |
-| **E0433** | `cannot find module or crate 'io' in this scope` (kèm `use of unresolved module or unlinked crate 'io'`) | Bạn sử dụng đường dẫn `io::stdin()` nhưng quên chưa nhập khẩu module `io` ở đầu tệp, nên trình biên dịch không giải được đường dẫn `io::...`. | Thêm dòng `use std::io;` vào dòng đầu tiên của tệp mã nguồn. |
-| **E0284** | `type annotations needed` (kèm `cannot infer type of the type parameter 'F' declared on the method 'parse'`) | Gọi `.parse()` mà không chỉ định kiểu số đích cần chuyển đổi, khiến trình biên dịch không biết bạn muốn biến chuỗi thành `f32`, `i32` hay `u64`. | Sử dụng cú pháp Turbofish `.parse::<f32>()` hoặc khai báo tường minh kiểu dữ liệu cho biến nhận: `let x: f32 = ...`. |
-| **Lỗi Runtime (Panic)** | `ParseFloatError { kind: Invalid }` | Quên gọi `.trim()` trước khi `.parse()`, khiến chuỗi nhận từ bàn phím vẫn còn dính ký tự xuống dòng `\n`. Lỗi này không bị chặn lúc biên dịch mà làm sập chương trình lúc chạy khi gọi `.expect()`. | Luôn viết theo chuỗi phương thức chuẩn: `input.trim().parse::<f32>()`. |
+| **E0308** | `mismatched types: expected 'f64', found '()'` | Thân hàm trả về kiểu nhưng dòng cuối lại đặt dấu `;` khiến nó trả về `()`. | Xóa dấu `;` ở dòng biểu thức cuối thân hàm. |
+| **E0061** | `this function takes 2 arguments but 1 argument was supplied` | Gọi hàm truyền thiếu hoặc thừa tham số so với chữ ký `fn`. | Bổ sung hoặc chỉnh đúng số lượng tham số theo định nghĩa hàm. |
+| **E0596** | `cannot borrow 'buf' as mutable, as it is not declared as mutable` | Truyền `&mut buf` vào `read_line(&mut buf)` trong khi biến khai báo `let buf = String::new();` thiếu `mut`. | Đổi thành `let mut buf = String::new();`. |
+| **E0277** | `the size for values of type 'str' cannot be known at compilation time` | Truyền `str` trần vào tham số hàm hoặc `size_of::<str>()` thay vì dùng `&str`. | Dùng tham chiếu mượn `&str` hoặc `String`. |
+
+### Chẩn đoán Thực tế Khi Đặt Dấu `;` Cuối Hàm (`E0308`) & Thiếu `mut` Khi Cho Mượn (`E0596`)
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh hoạ):
+fn square(x: i32) -> i32 {
+    x * x; // E0308: dấu ';' làm thân hàm trả về Unit `()`!
+}
+
+fn read_name() {
+    let buf = String::new();
+    std::io::stdin().read_line(&mut buf).unwrap(); // E0596: thiếu `mut` ở `buf`!
+}
+```
+
+Đầu ra chẩn đoán từ `rustc`:
+
+```text
+error[E0308]: mismatched types
+ --> src/main.rs:2:23
+  |
+2 | fn square(x: i32) -> i32 {
+  |    ------            ^^^ expected `i32`, found `()`
+3 |     x * x;
+  |          - help: remove this semicolon to return this value
+
+error[E0596]: cannot borrow `buf` as mutable, as it is not declared as mutable
+ --> src/main.rs:8:32
+  |
+8 |     std::io::stdin().read_line(&mut buf).unwrap();
+  |                                ^^^^^^^^ cannot borrow as mutable
+  |
+help: consider changing this to be mutable
+  |
+7 |     let mut buf = String::new();
+  |         +++
+```
 
 ---
 
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ:
-1. **Hàm trong Rust**: Khai báo bằng `fn`, bắt buộc ghi rõ kiểu dữ liệu của tất cả các tham số, và trả về giá trị thanh lịch bằng biểu thức cuối không có dấu chấm phẩy.
-2. **Ngăn xếp (Stack)**: Nhanh như chớp, tổ chức theo nguyên lý Vào sau - Ra trước (LIFO), dành riêng cho các kiểu dữ liệu có kích thước cố định đã biết trước lúc biên dịch.
-3. **Vùng nhớ Tự do (Heap)**: Rộng lớn và linh hoạt, dành cho dữ liệu co giãn kích thước; truy xuất thông qua vé giữ xe (con trỏ địa chỉ) được cất trên Stack.
-4. **Bản chất của `String`**: Một cấu trúc gồm 3 trường trên Stack (Con trỏ `ptr`, Độ dài `len`, Sức chứa `capacity`) quản lý một mảng byte thực sự nằm ngoài bãi đỗ Heap.
+### 5 Điểm cốt lõi cần ghi nhớ
+1. **Hàm Rust đòi hỏi chữ ký rõ ràng**: Không suy luận kiểu qua biên hàm; dòng cuối không có `;` trả kết quả tức thì.
+2. **Stack $O(1)$ nhưng giới hạn dung lượng**: Mọi giá trị biết chắc kích thước nằm trên Stack Frame; giải phóng tự động ngay khi thoát hàm.
+3. **Giải phẫu `String` vs `&str`**: `String` giữ 3 word trên Stack (`ptr | len | capacity`) và sở hữu bộ đệm Heap; `&str` chỉ là 2 word (`ptr | len`) đi mượn.
+4. **Dùng `with_capacity` và `.clear()` để tránh tái cấp phát Heap**: Giảm copy bộ nhớ thừa từ `N` lần về `0` lần.
+5. **Tách I/O qua `<R: BufRead, W: Write>`**: Luôn `.flush()` sau khi in prompt chưa xuống dòng, và kiểm thử luồng nhập/xuất dễ dàng qua `std::io::Cursor`.
 
-### Bài tập rèn luyện tự giải:
-1. **Bài tập thực hành 1**: Viết một hàm có tên là `rectangle_perimeter_area(length: f32, width: f32) -> (f32, f32)` nhận vào chiều dài và chiều rộng của một hình chữ nhật, sau đó trả về một bộ đôi (Tuple) gồm cả chu vi và diện tích của hình chữ nhật đó.
-2. **Bài tập tư duy 2**: Hãy chỉ ra các biến sau đây nằm ở vùng nhớ nào (Stack hay Heap):
-   - `let a: i64 = 1000;`
-   - `let b: bool = false;`
-   - `let c: String = String::from("Rustacean");` (Phân tích rõ phần con trỏ nằm ở đâu, phần chữ cái nằm ở đâu).
-3. **Bài tập mở rộng 3**: Viết chương trình yêu cầu người dùng nhập vào nhiệt độ tính theo độ C (`Celsius`), sau đó gọi một hàm chuyển đổi nhiệt độ này sang độ F (`Fahrenheit`) theo công thức: $F = C \times 1.8 + 32$. In kết quả định dạng 1 chữ số thập phân ra màn hình.
+### Bài tập rèn luyện tự giải
+
+1. **Bài tập 1 (Hàm Đọc Số Nguyên Giới hạn Biên qua `BufRead` / `Write`)**:
+   Viết hàm `read_u16_in_range<R: BufRead, W: Write>(reader: &mut R, writer: &mut W, min: u16, max: u16) -> Result<u16, String>` tái sử dụng một `String` buffer qua `.clear()` để đọc số nguyên `u16` nằm trong đoạn `[min, max]`, tự động yêu cầu nhập lại nếu sai định dạng hoặc ngoài đoạn, và báo lỗi rõ nếu gặp EOF.
+
+2. **Bài tập 2 (Bộ Đếm Chi phí Tái cấp phát `String` Bằng `trace_string_growth`)**:
+   Sử dụng hàm `trace_string_growth` của `ch05`, viết hàm `compare_heap_efficiency(chunks: &[&str]) -> (usize, usize, usize)` trả về `(tổng_byte_cuối, số_lần_realloc_mặc_định, số_lần_realloc_khi_đặt_trước)` trong đó lần gọi thứ hai tính tổng độ dài trước rồi truyền đúng con số đó vào `preallocate`. Chứng minh kết quả đạt đúng `0` lần tái cấp phát.
+
+3. **Bài tập 3 (Xử lý Hàng loạt Hồ sơ BMI Từ Nguồn CSV `BufRead`)**:
+   Kết hợp `compute_bmi` và `body_status` của `ch05`, viết hàm `process_bmi_csv<R: BufRead>(reader: &mut R) -> Result<Vec<BmiReport>, String>` đọc từng dòng định dạng `"<weight_kg>,<height_m>"` (bỏ qua dòng trống hoặc comment `#`), trả `Err` kèm số dòng nếu sai cú pháp hoặc không dương.
 
 ---
 
@@ -301,114 +403,142 @@ Dưới đây là các lỗi kinh điển khi làm việc với hàm và các ki
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Trả về nhiều giá trị bằng cách gói vào một tuple `(perimeter, area)`. Người gọi tách ra bằng `let (p, a) = ...`.
+Khai báo `let mut buf = String::with_capacity(16);` ngoài `loop`. Mỗi lượt gọi `buf.clear(); if reader.read_line(&mut buf)? == 0 { return Err(...); }`. Parse sang `u16` và kiểm tra `(min..=max).contains(&v)`.
 </details>
 
 <details>
 <summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-// Trả về nhiều giá trị cùng lúc bằng cách gói vào một tuple.
-fn rectangle_perimeter_area(length: f32, width: f32) -> (f32, f32) {
-    let perimeter = 2.0 * (length + width);
-    let area = length * width;
-    (perimeter, area) // dòng cuối không dấu ; -> đây là giá trị trả về
+fn read_u16_in_range<R: BufRead, W: Write>(
+    reader: &mut R,
+    writer: &mut W,
+    min: u16,
+    max: u16,
+) -> Result<u16, String> {
+    if min > max {
+        return Err(format!("khoảng biên không hợp lệ [{min}, {max}]"));
+    }
+    let mut buf = String::with_capacity(16);
+    loop {
+        buf.clear();
+        let n = reader
+            .read_line(&mut buf)
+            .map_err(|e| format!("lỗi đọc I/O: {e}"))?;
+        if n == 0 {
+            return Err("gặp EOF trước khi nhận số u16 hợp lệ".to_string());
+        }
+        let trimmed = buf.trim();
+        if let Ok(val) = trimmed.parse::<u16>()
+            && (min..=max).contains(&val)
+        {
+            return Ok(val);
+        }
+        writeln!(writer, "Giá trị '{trimmed}' phải thuộc [{min}, {max}].")
+            .map_err(|e| format!("lỗi ghi: {e}"))?;
+    }
 }
 
 fn main() {
-    // Tách tuple ngay khi nhận: p lấy phần tử 0, a lấy phần tử 1.
-    let (p, a) = rectangle_perimeter_area(5.0, 3.0);
-    println!("Chu vi = {p}, Diện tích = {a}");
-}
-
-#[test]
-fn rectangle_5x3() {
-    let (p, a) = rectangle_perimeter_area(5.0, 3.0);
-    assert_eq!(p, 16.0); // 2*(5+3)
-    assert_eq!(a, 15.0); // 5*3
+    let mut r = Cursor::new("5\n9999\nabc\n80\n");
+    let mut w = Vec::new();
+    let port = read_u16_in_range(&mut r, &mut w, 20, 443).unwrap();
+    assert_eq!(port, 80);
+    assert!(String::from_utf8(w).unwrap().contains("phải thuộc [20, 443]"));
+    println!("Đọc u16 hợp lệ sau retry: {port}");
 }
 ```
-
-Tuple là cách nhẹ nhất để một hàm trả về **nhiều mảnh dữ liệu** mà không cần định nghĩa struct riêng. Nó hợp khi các mảnh đi liền nhau một cách hiển nhiên (chu vi và diện tích của *cùng* một hình). Khi số mảnh nhiều lên hoặc ý nghĩa dễ lẫn (dễ nhầm phần tử 0 với 1), bạn sẽ nâng cấp lên struct có tên trường — nhưng ở quy mô hai giá trị thế này, tuple là lựa chọn đúng.
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-Nguyên tắc: dữ liệu **kích thước cố định, biết lúc biên dịch** nằm trên Stack; dữ liệu **kích thước thay đổi lúc chạy** đặt phần thân trên Heap, để lại con trỏ trên Stack.
+Tính `let total_len: usize = chunks.iter().map(|c| c.len()).sum();`, gọi `trace_string_growth(chunks, 0)` và `trace_string_growth(chunks, total_len)`, rồi đếm `.filter(|s| s.reallocated).count()`.
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Lời giải</b></summary>
 
-Phân tích từng biến:
+```rust
+fn compare_heap_efficiency(chunks: &[&str]) -> (usize, usize, usize) {
+    let total_len: usize = chunks.iter().map(|c| c.len()).sum();
+    let without = trace_string_growth(chunks, 0);
+    let with_prealloc = trace_string_growth(chunks, total_len);
+    let reallocs_without = without.iter().filter(|s| s.reallocated).count();
+    let reallocs_with = with_prealloc.iter().filter(|s| s.reallocated).count();
+    (total_len, reallocs_without, reallocs_with)
+}
 
-**`let a: i64 = 1000;` → hoàn toàn trên Stack.**
-`i64` luôn đúng 8 byte, biết chắc lúc biên dịch. Cấp phát trên Stack cực nhanh (chỉ dời con trỏ ngăn xếp).
-
-**`let b: bool = false;` → hoàn toàn trên Stack.**
-`bool` đúng 1 byte, cố định. Cùng lý do như `a`.
-
-**`let c: String = String::from("Rustacean");` → chia làm hai nơi:**
-
-```text
-   STACK (biết trước, cố định)          HEAP (thay đổi lúc chạy)
-   ┌─────────────────────────┐          ┌───────────────────────┐
-c: │ con trỏ  ───────────────┼─────────▶│ R u s t a c e a n     │
-   │ độ dài  = 9             │          └───────────────────────┘
-   │ sức chứa = 9            │              (9 byte chữ cái)
-   └─────────────────────────┘
+fn main() {
+    let chunks = ["alpha", "-", "1234567890", "-", "telemetry", "-", "payload-end"];
+    let (total, r0, r1) = compare_heap_efficiency(&chunks);
+    assert!(r0 >= 2);
+    assert_eq!(r1, 0);
+    println!("Tổng {total}B: mặc định realloc={r0}, đặt trước đúng tổng độ dài realloc={r1}");
+}
 ```
-
-- **Phần con trỏ** (con trỏ + độ dài + sức chứa, 24 byte) nằm trên **Stack** — kích thước cố định, luôn biết trước.
-- **Phần chữ cái** thật sự (`Rustacean`) nằm trên **Heap** — vì chuỗi *có thể dài ra lúc chạy* (bạn `.push_str()` thêm), nên không thể đặt cố định trên Stack.
-
-Đây là hình mẫu chung của mọi kiểu "sở hữu dữ liệu co giãn" trong Rust (`String`, `Vec`, `HashMap`): **một mẩu cố định trên Stack trỏ tới phần thân co giãn trên Heap**. Hiểu hình vẽ này là hiểu được một nửa hệ thống sở hữu của Rust.
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-Công thức thẳng: `F = C * 1.8 + 32`. Định dạng 1 chữ số thập phân bằng `{:.1}`.
+Duyệt `reader.lines().enumerate()`, bỏ qua dòng trống hoặc `#`. Dùng `.split_once(',')` để tách `w_str` và `h_str`, parse `f64`, gọi `compute_bmi(w, h)` và `body_status(bmi)` của `ch05`.
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
-use std::io;
-
-// Đổi độ C sang độ F. Dùng f64 cho đủ chính xác.
-fn celsius_to_fahrenheit(c: f64) -> f64 {
-    c * 1.8 + 32.0
+fn process_bmi_csv<R: BufRead>(reader: &mut R) -> Result<Vec<BmiReport>, String> {
+    let mut reports = Vec::new();
+    for (idx, line_res) in reader.lines().enumerate() {
+        let line_no = idx + 1;
+        let line = line_res.map_err(|e| format!("dòng {line_no}: lỗi đọc: {e}"))?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let (w_s, h_s) = trimmed
+            .split_once(',')
+            .ok_or_else(|| format!("dòng {line_no}: thiếu dấu ',' phân tách"))?;
+        let weight_kg: f64 = w_s
+            .trim()
+            .parse()
+            .map_err(|_| format!("dòng {line_no}: cân nặng không hợp lệ '{w_s}'"))?;
+        let height_m: f64 = h_s
+            .trim()
+            .parse()
+            .map_err(|_| format!("dòng {line_no}: chiều cao không hợp lệ '{h_s}'"))?;
+        let bmi = compute_bmi(weight_kg, height_m)
+            .map_err(|e| format!("dòng {line_no}: {e}"))?;
+        let status = body_status(bmi);
+        reports.push(BmiReport {
+            weight_kg,
+            height_m,
+            bmi,
+            status,
+            summary_line: format!("BMI={bmi:.2} | {status}"),
+        });
+    }
+    Ok(reports)
 }
 
 fn main() {
-    println!("Nhập nhiệt độ (độ C):");
-
-    // Chuỗi trên Heap để hứng dòng người dùng gõ vào.
-    let mut input = String::new();
-    io::stdin()
-        .read_line(&mut input)
-        .expect("Lỗi: Không thể đọc dữ liệu từ bàn phím!");
-
-    // .trim() bỏ ký tự xuống dòng \n trước khi .parse() — quên trim là parse hỏng!
-    match input.trim().parse::<f64>() {
-        // {:.1} = định dạng đúng 1 chữ số sau dấu phẩy.
-        Ok(c) => println!("{c:.1}°C = {:.1}°F", celsius_to_fahrenheit(c)),
-        Err(_) => println!("'{}' không phải là một con số hợp lệ.", input.trim()),
-    }
-}
-
-#[test]
-fn familiar_reference_points() {
-    assert_eq!(celsius_to_fahrenheit(0.0), 32.0);      // nước đá tan
-    assert_eq!(celsius_to_fahrenheit(100.0), 212.0);   // nước sôi
-    // 37 * 1.8 + 32 ra 98.60000000000001 do sai số dấu phẩy động (chương 03),
-    // nên so sánh với dung sai thay vì assert_eq! tuyệt đối.
-    assert!((celsius_to_fahrenheit(37.0) - 98.6).abs() < 1e-9); // thân nhiệt người
+    let csv = "# weight_kg, height_m\n68.5, 1.72\n50.0, 1.70\n";
+    let mut cursor = Cursor::new(csv);
+    let reports = process_bmi_csv(&mut cursor).unwrap();
+    assert_eq!(reports.len(), 2);
+    assert!(reports[0].status.starts_with("Thể trạng lý tưởng"));
+    assert!(reports[1].status.starts_with("Thiếu cân"));
+    println!("Đã xử lý {} hồ sơ BMI từ CSV thành công!", reports.len());
 }
 ```
-
-Ba mốc trong test là cách **tự kiểm công thức** không cần máy tính: nước đá tan (0°C = 32°F) và nước sôi (100°C = 212°F) là hai điểm ai cũng nhớ, nếu hàm cho đúng cả hai thì công thức tuyến tính chắc chắn đúng ở mọi điểm giữa. Mốc thứ ba còn dạy thêm một bài học: `37.0 * 1.8 + 32.0` **không** cho ra đúng `98.6` mà là `98.60000000000001` — vì vậy với số thực, hãy so sánh bằng dung sai (`(x - y).abs() < ε`) chứ đừng dùng `==`. Đây là thói quen tốt: chọn vài đầu vào mà bạn *đã biết* đáp án để chốt rằng code đúng, thay vì tin suông.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Steve Klabnik & Carol Nichols — *The Rust Programming Language* (No Starch Press, Ch. 1–4: Cài đặt Cargo, Kiểu dữ liệu, Luồng điều khiển, Hàm & Stack/Heap).
+2. Randal E. Bryant & David R. O'Hallaron — *Computer Systems: A Programmer's Perspective (CS:APP)*, 3rd ed. (Pearson, Ch. 1–3: Biểu diễn nhị phân & Bố cục bộ nhớ tiến trình).
+3. The Rust Project — *The Cargo Book & The Rust Reference* (<https://doc.rust-lang.org/cargo/>).

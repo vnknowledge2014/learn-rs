@@ -2,11 +2,13 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **Chương 98** — chương mở đầu của **Chủ đề 28: An ninh Ứng dụng & Khai thác Nhị phân**. Đây là chương đầu tiên trong giáo trình đưa chúng ta vào một lĩnh vực mà bạn có thể đã nghe nói rất nhiều nhưng hiếm khi được học một cách *có hệ thống*: **khai thác phần mềm (software exploitation)**.
 
 Trong 97 chương trước, chúng ta đã xây dựng từ con số không: hệ điều hành nhúng, cơ chế đồng thời, bộ khung tác tử AI, đến cả một mô hình ngôn ngữ lớn hoàn chỉnh. Tất cả những thứ đó đều dựa trên một giả định **ngầm** mà ít khi ai nói ra: *chương trình luôn tuân thủ hợp đồng về kích thước và kiểu dữ liệu*. Chương 98 là chương đầu tiên **phá vỡ giả định đó một cách có kiểm soát** — để hiểu vì sao phần mềm thực sự bị khai thác, và làm sao viết phần mềm *không* bị khai thác.
+
+Kế thừa tấm bản đồ không gian địa chỉ ảo từ [Chương 37](chuong_37.md), giải phẫu tham nhũng bộ nhớ ở [Chương 38](chuong_38.md), ranh giới chứng minh `unsafe` ở [Chương 39](chuong_39.md) và tư duy tấn công/phòng thủ OSCP tại [Chương 42](chuong_42.md), phòng thí nghiệm này cụ thể hoá toàn bộ chuỗi khai thác nhị phân thành từng mô-đun kiểm chứng được bằng toán học trước khi mở rộng sang tầng giao thức mạng ở [Chương 99](chuong_99.md). Bạn có thể tra cứu thuật ngữ chuẩn Việt–Anh xuyên suốt chương tại [Bảng thuật ngữ](GLOSSARY.md).
 
 > ### ⚠️ Cam kết đạo đức — đọc trước khi bắt đầu
 >
@@ -24,13 +26,13 @@ Trong 97 chương trước, chúng ta đã xây dựng từ con số không: h�
 
 | Mục tiêu học tập | Vì sao bắt buộc phải tự cài đặt từ đầu? | Chuẩn đầu ra thực chứng |
 |---|---|---|
-| **Mô hình khung ngăn xếp & tràn bộ đệm** | Hiểu chính xác bộ nhớ con trỏ được bố trí như thế nào (buffer → canary → saved RBP → return address) và tại sao ghi quá bộ đệm lại làm thay đổi *luồng điều khiển*. | `test_01`…`test_05`: canary vỡ khi tràn 1 byte; `trigger()` trả đúng địa chỉ bị ghi đè. |
-| **Định vị offset bằng mẫu tuần hoàn** | Offset ghi đè là thông tin **then chốt** của mọi khai thác tràn bộ đệm. Dò thử mù mẫn là O(n) lần thử; mẫu kiểu De Bruijn biến bài toán thành O(1). | `test_06`…`test_11`: nhãn 4 ký tự là **duy nhất**; `find_offset` trả đúng offset tuyệt đối. |
-| **Dò byte xấu (bad character)** | Kênh truyền thường lọc `0x00`/`0x0A` hoặc biến đổi byte. Payload chứa byte xấu sẽ bị "chặn" giữa chừng, biến cuộc tấn công thành một crash vô nghĩa. | `test_12`…`test_15`: phát hiện đúng byte bị lọc và byte bị XOR; lọc payload sạch. |
-| **Mã hoá shellcode XOR & stub giải mã** | Hiểu cơ chế XOR tự nghịch đảo, khoá xoay vòng, và vì sao "decoder stub" cho phép vượt qua bộ lọc byte mà không cần shellcode thô. | `test_16`…`test_24`: XOR là nghịch đảo; stub mô phỏng giải mã đúng shellcode gốc. |
-| **NOP sled & biên an toàn của địa chỉ** | Nếu địa chỉ đích bị trượt vài byte, toàn bộ khai thác sập. NOP sled biến "đúng một điểm" thành "một vùng". | `test_25`…`test_27`: sled đa byte phân rã trọn vẹn thành lệnh NOP hợp lệ, tất định theo hạt giống. |
-| **Lắp ráp payload & chuỗi ROP** | ROP là câu trả lời cho cơ chế NX/DEP: thay vì thực thi mã tùy ý, ta chỉ "trả về" qua các gadget có sẵn. | `test_28`…`test_34`: payload đúng thứ tự đoạn; chuỗi `ret2libc` đặt `rdi` và gọi `system`. |
-| **Kịch bản tổng thể & tư duy phòng thủ** | Biết "đường đi" của kẻ tấn công là biết **phải kiểm tra gì**: biên đệm, canary, NX, PIE, ASLR, seccomp. | `test_38`…`test_40`: kịch bản tràn → dò byte xấu → mã hoá → lắp ráp → ROP → leo thang trên vỏ giả. |
+| **Mô hình khung ngăn xếp & tràn bộ đệm** | Hiểu chính xác bộ nhớ con trỏ được bố trí như thế nào (buffer → canary → saved RBP → return address) và tại sao ghi quá bộ đệm lại làm thay đổi *luồng điều khiển*. | `test_01`–`test_05`: canary vỡ khi tràn 1 byte; `trigger()` trả đúng địa chỉ bị ghi đè. |
+| **Định vị offset bằng mẫu tuần hoàn** | Offset ghi đè là thông tin **then chốt** của mọi khai thác tràn bộ đệm. Dò thử mù mẫn là O(n) lần thử; mẫu kiểu De Bruijn biến bài toán thành O(1). | `test_06`–`test_11`: nhãn 4 ký tự là **duy nhất**; `find_offset` trả đúng offset tuyệt đối. |
+| **Dò byte xấu (bad character)** | Kênh truyền thường lọc `0x00`/`0x0A` hoặc biến đổi byte. Payload chứa byte xấu sẽ bị "chặn" giữa chừng, biến cuộc tấn công thành một crash vô nghĩa. | `test_12`–`test_15`: phát hiện đúng byte bị lọc và byte bị XOR; lọc payload sạch. |
+| **Mã hoá shellcode XOR & stub giải mã** | Hiểu cơ chế XOR tự nghịch đảo, khoá xoay vòng, và vì sao "decoder stub" cho phép vượt qua bộ lọc byte mà không cần shellcode thô. | `test_16`–`test_24`: XOR là nghịch đảo; stub mô phỏng giải mã đúng shellcode gốc. |
+| **NOP sled & biên an toàn của địa chỉ** | Nếu địa chỉ đích bị trượt vài byte, toàn bộ khai thác sập. NOP sled biến "đúng một điểm" thành "một vùng". | `test_25`–`test_27`: sled đa byte phân rã trọn vẹn thành lệnh NOP hợp lệ, tất định theo hạt giống. |
+| **Lắp ráp payload & chuỗi ROP** | ROP là câu trả lời cho cơ chế NX/DEP: thay vì thực thi mã tùy ý, ta chỉ "trả về" qua các gadget có sẵn. | `test_28`–`test_34`: payload đúng thứ tự đoạn; chuỗi `ret2libc` đặt `rdi` và gọi `system`. |
+| **Kịch bản tổng thể & tư duy phòng thủ** | Biết "đường đi" của kẻ tấn công là biết **phải kiểm tra gì**: biên đệm, canary, NX, PIE, ASLR, seccomp. | `test_38`–`test_40`: kịch bản tràn → dò byte xấu → mã hoá → lắp ráp → ROP → leo thang trên vỏ giả. |
 
 ### Bảng Ma trận 12 Bất biến Toán học & Hệ thống Bắt buộc Phải Chứng minh
 
@@ -38,18 +40,26 @@ Mọi hệ thống trong `learn-rs` đều được định nghĩa thông qua c�
 
 | STT | Bất biến | Định nghĩa toán học / hệ thống | Cơ chế kiểm chứng trong mã nguồn |
 |---|---|---|---|
-| **1** | **Canary Integrity** | Canary chỉ còn nguyên vẹn khi và chỉ khi không có byte nào ghi đè lên nó: $\text{canary}_{\text{new}} = \text{canary}_{\text{magic}} \iff \|payload\| \le 64$. | `test_01_canary_detects_buffer_overflow`: ghi đúng 64 byte → canary nguyên; ghi 65 byte → canary vỡ. |
+| **1** | **Canary Integrity** | Canary chỉ còn nguyên vẹn khi và chỉ khi không có byte nào ghi đè lên nó: $\text{canary}_{\text{new}} = \text{canary}_{\text{magic}} \iff \lvert \text{payload} \rvert \le 64$. | `test_01_canary_detects_buffer_overflow`: ghi đúng 64 byte → canary nguyên; ghi 65 byte → canary vỡ. |
 | **2** | **Return Address Control** | Địa chỉ trả về bị kiểm soát khi và chỉ khi $\text{ret}_{\text{new}} \neq \text{ret}_{\text{default}}$; lệnh `ret` mô phỏng trả về đúng giá trị mới. | `test_02_return_address_overwrite_is_observed_by_trigger`: `trigger()` = `0xDEADBEEFCAFEBABE`. |
 | **3** | **Frame Layout Consistency** | Tổng kích thước khung ngăn xếp luôn bằng $64 + 8 + 8 + 8 = 88$ byte; các ô nằm đúng thứ tự và không chồng lấn. | `test_03_canary_position_and_stack_frame_layout`. |
-| **4** | **Exact-Fit Safety** | Payload vừa khít không được làm hỏng bất kỳ ô nào ngoài bộ đệm: $\text{overflow} = \max(0, \|payload\| - 64)$. | `test_04_exact_fit_payload_leaves_frame_untouched`, `test_05_overflow_amount_matches_frame_arithmetic`. |
+| **4** | **Exact-Fit Safety** | Payload vừa khít không được làm hỏng bất kỳ ô nào ngoài bộ đệm: $\text{overflow} = \max(0, \lvert \text{payload} \rvert - 64)$. | `test_04_exact_fit_payload_leaves_frame_untouched`, `test_05_overflow_amount_matches_frame_arithmetic`. |
 | **5** | **Alphabet Purity** | Mọi byte sinh ra từ mẫu đều thuộc bảng chữ cái 62 ký tự: $\forall b \in \text{pattern},\ b \in \{A..Z\} \cup \{a..z\} \cup \{0..9\}$. | `test_06`, `test_11_generated_pattern_uses_only_alphabet_bytes`. |
 | **6** | **Label Uniqueness (De Bruijn)** | Nhãn 4 ký tự là hàm đơn ánh của chỉ số nhãn trong phạm vi $36 \cdot 26 \cdot 36 \cdot 26 = 876\,096$ nhãn: $\text{label}(i) = \text{label}(j) \Rightarrow i = j$. | `test_07_chunk_labels_are_unique_and_printable`. |
 | **7** | **Offset Recoverability** | Với mọi offset chia hết cho 4 (và $o < 3744$): $\text{find\_offset}(\text{label}(o)) = o$ — *tức là* định vị là **duy nhất**, không mơ hồ. | `test_08_cyclic_find_offset_recovers_exact_offset`. |
-| **8** | **Bad Character Detection** | Byte là "xấu" nếu $\text{received}[0] \neq \text{sent}$ hoặc $\text{received} = \varnothing$; payload đã lọc chứa **không** byte xấu nào. | `test_12`…`test_15`, `test_39_end_to_end_payload_is_bad_char_free`. |
+| **8** | **Bad Character Detection** | Byte là "xấu" nếu $\text{received}[0] \neq \text{sent}$ hoặc $\text{received} = \varnothing$; payload đã lọc chứa **không** byte xấu nào. | `test_12`–`test_15`, `test_39_end_to_end_payload_is_bad_char_free`. |
 | **9** | **XOR Involution** | $\forall s, k:\ \ \text{decode}(\text{encode}(s, k), k) = s$, vì $(x \oplus k) \oplus k = x$. | `test_16_xor_encode_decode_is_involutive`, `test_17`. |
 | **10** | **Transform Inverse** | Với mọi biến đổi $T \in \{I, \text{NOT}, \text{ROL}_n, \text{ROR}_n\}$: $\text{decode}(\text{encode}(s, T), T) = s$ vì $T^{-1}(T(x)) = x$. | `test_22_transform_roundtrip_for_all_variants`. |
 | **11** | **NOP Sled Validity** | Sled phải phân rã **trọn vẹn** thành các lệnh NOP hợp lệ ($1$, $2$ hoặc $7$ byte): $\forall o < \text{len},\ \exists\, l \in \{1,2,7\}$ sao cho sled[o..o+l] là một lệnh NOP. | `test_26_multibyte_nop_sled_contains_only_valid_nops`. |
 | **12** | **ROP Chain Semantics** | Mô phỏng chuỗi `pop rdi ; ret` → địa chỉ chuỗi → `system` phải cho $\text{rdi} = \text{addr}(/bin/sh)$ và gọi được hàm `system`. | `test_33_ret2libc_chain_simulation_sets_rdi_and_calls_system`, `test_40`. |
+
+Mục tiêu học tập của chương này:
+- Mô phỏng khung ngăn xếp giả lập và phát hiện ghi đè canary an toàn bằng lát cắt byte.
+- Định vị chính xác offset ghi đè bằng mẫu tuần hoàn cơ sở hỗn kiểu De Bruijn.
+- Dò byte xấu bị lọc hoặc biến đổi trên kênh truyền và loại bỏ trước khi đóng gói.
+- Mã hoá shellcode bằng phép XOR xoay vòng kết hợp biến đổi bit và stub giải mã mô phỏng.
+- Dựng đường trượt NOP đa byte tất định không cắt ngang lệnh và lắp ráp payload chuẩn.
+- Tìm gadget trên binary giả lập, xây chuỗi ROP gọi hàm ABI System V và kiểm chứng hậu quả.
 
 ---
 
@@ -182,6 +192,28 @@ tail[16..24].copy_from_slice(&self.return_address.to_le_bytes());
 
 Điều này cho ta **cùng một hành vi quan sát được** (canary vỡ, ret bị đổi) mà không một lần nào vi phạm quy tắc an toàn bộ nhớ của Rust. Đây là bài học lớn: **mô phỏng lỗ hổng không đòi hỏi phải viết lỗ hổng thật**.
 
+```text
+DẤU VẾT BỘ NHỚ & SAO CHÉP AN TOÀN TRONG `VulnerableBuffer::write_input(data: &[u8])`
+──────────────────────────────────────────────────────────────────────────────────────────
+  Đầu vào: data = [ 'A' × 64 | 'B' × 8 | 'C' × 8 | 0xBE,0xBA,0xFE,0xCA,0xEF,0xBE,0xAD,0xDE ]
+                    0..64      64..72    72..80    80..88 (Little-Endian = 0xDEADBEEFCAFEBABE)
+
+  Bước 1 — Chép phần vừa bộ đệm (in_len = min(88, 64) = 64):
+    self.buffer[0..64] ◄── copy_nonoverlapping(data[0..64])   [hợp lệ 100%: nằm gọn trong 64B]
+
+  Bước 2 — Tính phần tràn & dựng mảng cục bộ `tail: [u8; 24]` trên Stack an toàn:
+    spill_len = 88 - 64 = 24  (copy_len = min(spill_len, 24) = 24, chặn cứng tràn > 24B!)
+    tail trước ghi đè:
+      tail[0..8]   = [0x34, 0x12, 0xFE, 0xCA, 0xEF, 0xBE, 0xDE, 0x00]  (CANARY_MAGIC)
+      tail[8..16]  = [0x00, 0x00, 0x00, 0x00, 0xFF, 0x7F, 0x00, 0x00]  (DEFAULT_SAVED_RBP)
+      tail[16..24] = [0x00, 0x10, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00]  (DEFAULT_RETURN_ADDRESS)
+
+    tail sau `copy_nonoverlapping(data.add(64), tail, 24)`:
+      tail[0..8]   = 0x4242_4242_4242_4242  ──► self.canary_value   (is_canary_intact() == false)
+      tail[8..16]  = 0x4343_4343_4343_4343  ──► self.saved_rbp
+      tail[16..24] = 0xDEAD_BEEF_CAFE_BABE  ──► self.return_address (trigger() trả đúng địa chỉ)
+```
+
 #### 3.1.3 Vì sao `trigger()` không nhảy thật
 
 ```rust
@@ -212,8 +244,8 @@ $$\text{label}(n) = \Big( E[n \bmod 36],\; O[\lfloor n/36 \rfloor \bmod 26],\; E
 
 trong đó:
 
-* $E = $ `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"` (36 ký tự: chữ hoa + chữ số) — dùng cho **vị trí chẵn** (0, 2);
-* $O = $ `"abcdefghijklmnopqrstuvwxyz"` (26 ký tự: chữ thường) — dùng cho **vị trí lẻ** (1, 3).
+* $E$ = `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"` (36 ký tự: chữ hoa + chữ số) — dùng cho **vị trí chẵn** (0, 2);
+* $O$ = `"abcdefghijklmnopqrstuvwxyz"` (26 ký tự: chữ thường) — dùng cho **vị trí lẻ** (1, 3).
 
 Hệ cơ sở hỗn $36 \cdot 26 \cdot 36 \cdot 26 = 876\,096$ nhãn đảm bảo **tính duy nhất tuyệt đối** trong phạm vi thực tế. Với nhãn đầu tiên:
 
@@ -262,8 +294,22 @@ Bảng tra cứu nhanh:
 | `generate(L)` | Chuỗi $L$ byte, cắt thành nhãn 4 byte liên tiếp | Mẫu gửi đi |
 | `find_offset(seq)` | Vị trí đầu tiên của `seq` trong cửa sổ quét rộng `max(len(seq) + 186 + 4, 2048)` byte | Offset bị ghi đè |
 | `pattern_size_for_offset(o)` | $o + 4$ | Số byte tối thiểu để phủ trọn nhãn tại `o` |
-| `verify_offset(o, obs)` | $\text{mẫu}[o..o+\|obs\|) = \text{obs}$ | Kiểm chứng chéo |
+| `verify_offset(o, obs)` | $\text{mẫu}[o..o+\lvert \text{obs} \rvert) = \text{obs}$ | Kiểm chứng chéo |
 | `chunk_label(o)` | 4 ký tự ASCII tại `o` | Nhãn để đọc "chữ ký" vùng ghi đè |
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự dự đoán hành vi của `VulnerableBuffer` và `CyclicPatternGenerator` trong ba tình huống biên dưới đây trước khi mở phần phân tích:
+
+1. Gửi payload dài đúng `70` byte (gồm `64` byte `'A'` và `6` byte `'B'`) vào `VulnerableBuffer::write_input`: giá trị trả về của `write_input`, `is_canary_intact()`, `did_overwrite_return_address()` và `trigger()` lần lượt là gì?
+2. Nếu truyền một payload dài `96` byte (`spill_len = 32 > 24`) vào `write_input`, vòng lặp chép sang mảng `tail: [u8; 24]` có gây lỗi tràn bộ nhớ hay panic không?
+3. Vì sao biểu thức trong `chunk_bytes` dùng bộ chia `36`, `26`, `36` rồi cuối cùng là `n / 33696` (với `EVEN_CHARS` ở vị trí chẵn, `ODD_CHARS` ở vị trí lẻ)? Nếu tìm chuỗi con `b"aAaA"` (lệch 1 byte khỏi ranh giới chunk), `find_offset` trả về gì?
+
+- **Phân tích**:
+  1. Payload `70` byte tràn `6` byte (`spill_len = 6`), nên `write_input` trả về `false`. Chỉ `6` byte đầu của `tail[0..6]` (`canary_value`) bị ghi đè thành `0x42`, `2` byte cao của canary và toàn bộ `saved_rbp` + `return_address` giữ nguyên. Do đó `is_canary_intact() == false`, `did_overwrite_return_address() == false`, và `trigger()` vẫn trả `DEFAULT_RETURN_ADDRESS` (`0x0040_1000`).
+  2. Không bao giờ tràn hay panic: dòng `let copy_len = spill_len.min(tail.len());` kẹp chặt số byte chép xuống tối đa `24` byte, nên `8` byte dư (`[88..96)`) bị bỏ qua an toàn đúng với hợp đồng giả lập khung ngăn xếp `88` byte.
+  3. Tích cơ số hỗn `36 * 26 * 36 = 33696` (và `33696 * 26 = 876096` nhãn). Vì vị trí chẵn luôn lấy từ `EVEN_CHARS` (`A-Z0-9`) và vị trí lẻ luôn lấy từ `ODD_CHARS` (`a-z`), hai tập rời nhau hoàn toàn (`EVEN ∩ ODD = ∅`), nên cửa sổ `b"aAaA"` bắt đầu bằng chữ thường (lớp `ODD-EVEN-ODD-EVEN`) **không bao giờ khớp** bất kỳ cửa sổ nào trong mẫu — `find_offset(b"aAaA")` trả về `None`.
+</details>
 
 ### 3.3 Dò byte xấu: `BadCharDetector`
 
@@ -305,7 +351,7 @@ Lưu ý: đây là biện pháp **cuối cùng**, không phải biện pháp đ�
 
 Với shellcode $s$ và khoá $k$:
 
-$$e_i = s_i \oplus k_{i \bmod |k|}$$
+$$e_i = s_i \oplus k_{i \bmod \lvert k \rvert}$$
 
 Phép XOR là **tự nghịch đảo** (involution):
 
@@ -352,6 +398,20 @@ Trên đời thực, khi payload không được phép chứa byte xấu, ta đ�
 ```
 
 `simulate_decode` kiểm tra ba điều trước khi giải mã: magic đúng, khoá nhúng trong stub khớp khoá thật, và chiều dài payload đủ. Nếu một trong ba sai ⇒ trả về vector rỗng (từ chối giải mã). Đây là mô phỏng *có kiểm chứng* chứ không phải mô phỏng "cho vui".
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Quan sát các tình huống xử lý byte xấu và mã hoá trong `BadCharDetector` cùng `ShellcodeEncoder`:
+
+1. Trên một kênh truyền bị lỗi phần cứng, byte `0x00` bị nuốt mất (`received = []`), còn byte `0x41` (`'A'`) bị lật bit 0 thành `0x40` (`'@'`). Khi gọi `detect_from_transformation` cho hai byte này, tập `bad_chars` gồm những byte nào, và vì sao gọi `filter_payload` lên shellcode nhị phân lại làm hỏng chương trình?
+2. Khi mã hoá bằng `encode_with_transform(&shellcode, BitwiseTransform::Rol(3))` với khoá `k = [0x11, 0x22]`, điều gì xảy ra nếu ta gọi `xor_decode` **trước** khi áp dụng `BitwiseTransform::Ror(3)`?
+3. Nếu ai đó đưa một `stub` dài `8` byte hoặc có `stub_key != key` vào `ShellcodeEncoder::simulate_decode`, hàm xử lý thế nào?
+
+- **Phân tích**:
+  1. Cả `0x00` (vì `received.is_empty()`) lẫn `0x41` (vì `xor_delta = 0x40 ^ 0x41 = 0x01 != 0`) đều bị đánh dấu là byte xấu (`[0x00, 0x41]`). Tuy nhiên, nếu dùng `filter_payload` để *xoá* `0x00` hoặc `0x41` khỏi shellcode thô, độ dài mã máy bị co lại làm lệch toàn bộ nhảy tương đối (`jmp`/`call`) và phá hỏng chuỗi chỉ thị — bắt buộc phải **mã hoá** (chẳng hạn tìm khoá XOR sạch qua `find_single_byte_key` hoặc `encode_best`) để giữ nguyên độ dài và ngữ nghĩa sau giải mã.
+  2. Giải mã ra dữ liệu sai! Bởi vì `encode_with_transform` tính $T(s_i \oplus k_i)$, nên phép ngược bắt buộc phải tháo lớp ngoài trước: $T^{-1}(e_i) = s_i \oplus k_i$, rồi mới XOR lại với $k_i$ để thu về $s_i$. Xoay bit và XOR không giao hoán theo kiểu giải mã ngược chiều.
+  3. Hàm kiểm tra hai rào chắn đầu: `stub.len() < STUB_HEADER_LEN` (`10` byte) và `stub[0] != STUB_MAGIC` (`0xEB`), rồi đối chiếu `stub_key != key` và `encoded.len() < encoded_len`. Bất kỳ sai lệch nào đều trả về `Vec::new()` rỗng an toàn thay vì panic khi cắt lát cắt hoặc giải mã sai khoá.
+</details>
 
 ### 3.5 Đường trượt NOP: `NopSledBuilder`
 
@@ -473,6 +533,41 @@ rdi ← 0x0000000000402000
 gọi hàm `system` (0x0000000000401500)
 ```
 
+Dấu vết chi tiết từng bước của thanh ghi và con trỏ ngăn xếp (`RSP`) bên trong `RopChainBuilder::simulate_execution`:
+
+```text
+DẤU VẾT NGĂN XẾP & THANH GHI KHI THỰC THI CHUỖI `ret2libc` (`base_address = 0x0040_0000`)
+──────────────────────────────────────────────────────────────────────────────────────────
+  Địa chỉ ngăn xếp   Nội dung (8B LE)            Hành động của bộ mô phỏng
+  ────────────────   ──────────────────────────  ─────────────────────────────────────────
+  0x0040_0000 (+00)  pop_rdi   (0x0040_0040) ──► lookup_name == "pop_rdi", consumed += 8
+  0x0040_0008 (+08)  "/bin/sh" (0x0040_2000) ──► registers["rdi"] ← 0x0040_2000, consumed += 8
+  0x0040_0010 (+16)  system    (0x0040_1500) ──► lookup_name == "system" (không là "ret"),
+                                                 called = Some(("system", 0x0040_1500)),
+                                                 consumed += 8 (tổng consumed = 24 byte)
+  ────────────────   ──────────────────────────  ─────────────────────────────────────────
+  Trạng thái cuối:
+    state["rdi"]           = 0x0040_2000
+    state["called"]        = 0x0040_1500
+    state["called_name"]   = FNV-1a("system")
+    state["chain_base"]    = 0x0040_0000
+    state["stack_pointer"] = 0x0040_0000 + 24 = 0x0040_0018
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Kiểm tra khả năng tính toán ranh giới của `NopSledBuilder`, `ExploitAssembler` và `RopChainBuilder`:
+
+1. Khi gọi `NopSledBuilder::new(15).multibyte(0xDEAD_BEEF).build()`, vì sao sled thu được **không bao giờ** kết thúc bằng `2` byte lửng `[0x0F, 0x1F]` trích từ mẫu 7 byte `MULTIBYTE_NOP_7`? Làm thế nào `is_valid_nop_sled` và `coverage` phát hiện một sled bị cắt ngang?
+2. Giả sử bạn lắp ráp payload bằng `ExploitAssembler::new(64, 0x0040_5000).with_nop_sled(vec![0x90; 24]).with_shellcode(vec![0xAA; 11])`. Hãy tính `return_address_offset()`, `nop_sled_offset()`, `shellcode_offset()` và `total_len()`.
+3. Nếu một chuỗi ROP có thứ tự `[(pop_rdi, Some(binsh)), (0xDEAD_BEEF, Some(0x99)), (system, None)]` (với `0xDEAD_BEEF` không có trong `registry`), kết quả `state.get("rdi")`, `state.get("called")` và `state.get("consumed")` trong `simulate_execution` bằng bao nhiêu?
+
+- **Phân tích**:
+  1. Hàm `fit_pattern(preferred, fallback, remaining)` luôn kiểm tra `preferred.len() <= remaining` rồi mới tới `fallback.len() <= remaining`; nếu `remaining == 1`, nó rơi xuống `&MULTIBYTE_NOP_1` (`[0x90]`). Nhờ vậy không lệnh nào bị cắt đôi. Trong `is_valid_nop_sled` và `coverage`, hàm `nop_instruction_len` chỉ khớp trọn vẹn `2` byte `[0x66, 0x90]`, `4` byte `[0x0F, 0x1F, 0x40, 0x00]`, hoặc `1` byte `[0x90]`; một đuôi `[0x0F, 0x1F]` bị cắt sẽ trả về `None`, khiến `is_valid_nop_sled` trả `false` và `coverage(sled) < sled.len()`.
+  2. Theo công thức bố cục `padding | return_address | nop_sled | encoded_shellcode`: `return_address_offset() = 64`, `nop_sled_offset() = 64 + 8 = 72`, `shellcode_offset() = 72 + 24 = 96`, và `total_len() = 96 + 11 = 107` byte.
+  3. Tại phần tử 1 (`pop_rdi`), `registers["rdi"] = binsh` và `consumed = 16`. Tại phần tử 2 (`0xDEAD_BEEF`), `consumed` tăng `8 + 8 = 16` lên `32`, rồi `lookup_name` trả `None` nên vòng lặp **`break` ngay lập tức** — không chạy tới `system`. Do đó `state["rdi"] == binsh`, `state.get("called") == None` (`!state.contains_key("called")`), và `state["consumed"] == 32`.
+</details>
+
 ### 3.8 Vỏ giả & kịch bản tổng thể: `MockShell` & `BinaryExploitLab`
 
 `MockShell` là một bảng tra cứu điều kiện cố định:
@@ -516,11 +611,68 @@ flowchart TD
 
 Bảng này là **lương tâm đạo đức** của chương: mọi hiện tượng quan sát được được giữ lại, mọi hành vi nguy hiểm bị loại bỏ.
 
+### 3.10 Đối chiếu liên ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Khi xây dựng phòng thí nghiệm khai thác nhị phân, cách tiếp cận của `C/C++`, `Python` (kiểu `pwntools`) và `Rust 2024` phản ánh ba triết lý thiết kế hoàn toàn khác nhau:
+
+| Khía cạnh thiết kế | `C / C++` | `Python` (kiểu `pwntools`) | `Rust 2024` (`crate ch98`) |
+|---|---|---|---|
+| **Mô phỏng tràn bộ đệm & an toàn bộ nhớ** | Ghi thẳng qua con trỏ `strcpy`/`memcpy` rất dễ làm hỏng chính bộ nhớ tiến trình lab (UB/crash thật) | Chỉ thao tác trên `bytes`/`bytearray` tách biệt; không biểu diễn trực tiếp bố cục 88 byte của khung ngăn xếp bằng kiểu tĩnh | Mô phỏng tràn trên mảng cục bộ `tail: [u8; 24]` kết hợp `// SAFETY:` tường minh — **tái hiện đúng tràn byte mà 0 UB** |
+| **Thứ tự byte & con trỏ địa chỉ** | Dễ nhầm endianness khi ép kiểu `uint64_t*` vi phạm strict aliasing / alignment | Đóng gói qua `p64(...)` / `struct.pack('<Q', ...)`; lỗi kích thước chỉ phát hiện lúc chạy | `u64::to_le_bytes()` và `u64::from_le_bytes(slice.try_into()?)` ép độ dài chính xác 8 byte lúc biên dịch |
+| **Mẫu tuần hoàn & định vị offset** | Tự viết vòng lặp dò chuỗi dễ lỗi off-by-one hoặc tràn chỉ số mảng | `cyclic(n)` / `cyclic_find(...)` có sẵn nhưng khó kiểm chứng ranh giới parity bằng hệ thống kiểu | `CyclicPatternGenerator` tách `EVEN_CHARS`/`ODD_CHARS` theo parity, dùng `.windows(len)` an toàn không vượt biên |
+| **Dò byte xấu & mã hoá shellcode** | Dễ sót byte `0x00` kết thúc chuỗi khi truyền `char*` qua hàm thư viện chuẩn C | Mạnh về thao tác chuỗi byte nhưng lỗi sai độ dài khoá rỗng hoặc đảo thứ tự giải mã chỉ lộ lúc chạy | `BadCharDetector` dùng lát cắt `&[u8]` chấp nhận `0x00`; `BitwiseTransform::inverse()` bảo toàn tính nghịch đảo |
+| **Sled đa byte & kiểm chứng ROP** | Phải tự quản lý bộ nhớ cấp phát bằng `malloc`/`free` cho mảng gadget và trace | Nhanh khi dựng chuỗi nhưng thiếu kiểu enum ràng buộc loại gadget (`GadgetType`) | `NopSledBuilder::fit_pattern` dùng `&'static [u8]` không cấp phát Heap; `RopChainBuilder` mô phỏng thanh ghi tất định |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+Bốn cặp đối mẫu dưới đây tóm tắt các lỗi tư duy phổ biến khi lập trình công cụ bảo mật cấp hệ thống bằng Rust:
+
+1. **Ghi tràn trực tiếp lên bộ đệm hoặc bỏ qua kiểm tra chiều dài nguồn/đích**:
+
+```rust,ignore
+// ❌ ĐỐI MẪU: Chép không kẹp biên đích — tràn thẳng ra ngoài mảng và gây UB!
+unsafe fn write_raw_spill(dst: &mut [u8; 24], src: &[u8]) {
+    std::ptr::copy_nonoverlapping(src.as_ptr(), dst.as_mut_ptr(), src.len());
+}
+```
+
+```rust
+// ✅ CHUẨN MỰC RUST 2024: Luôn kẹp `copy_len = spill.min(tail.len())` hoặc dùng `copy_from_slice` an toàn
+fn write_bounded_spill(tail: &mut [u8; 24], data: &[u8], buffer_size: usize) {
+    let spill_len = data.len().saturating_sub(buffer_size);
+    let copy_len = spill_len.min(tail.len());
+    if copy_len > 0 {
+        tail[..copy_len].copy_from_slice(&data[buffer_size..buffer_size + copy_len]);
+    }
+}
+```
+
+2. **Dùng `.unwrap()` khi đọc đầu vào ngắn hoặc tính hiệu độ dài bằng phép trừ thường**:
+   - ❌ **Đối mẫu**: Viết `let spill = data.len() - BUFFER_SIZE;` (hoặc `u32::from_le_bytes(stub[2..6].try_into().unwrap())` trước khi kiểm tra `stub.len() >= 10`) — chỉ cần payload ngắn hơn `64` byte hay stub cụt là tiến trình lập tức `panic!`.
+   - ✅ **Chuẩn mực**: Dùng **`data.len().saturating_sub(BUFFER_SIZE)`** cho mọi phép trừ kích thước và kiểm tra rào chắn `if stub.len() < STUB_HEADER_LEN || stub[0] != STUB_MAGIC { return Vec::new(); }` trước khi cắt lát cắt.
+
+3. **Viết phép chia lấy dư thủ công hoặc dùng số hex lệch nhóm chữ số**:
+   - ❌ **Đối mẫu**: Viết `if offset % 4 == 0` và hằng số `0x00007FFF_0000_0000` (nhóm 8 chữ số trộn nhóm 4 chữ số) khiến `clippy` cảnh báo `manual_is_multiple_of` và `unusual_byte_groupings`.
+   - ✅ **Chuẩn mực**: Dùng API chuẩn Rust 2024 **`offset.is_multiple_of(CHUNK_LABEL_LEN)`** và nhóm đều từng cụm 4 chữ số **`0x0000_7FFF_0000_0000`**.
+
+4. **Cấp phát `Vec` trên Heap cho lát cắt cố định hoặc cắt ngang lệnh NOP đa byte**:
+   - ❌ **Đối mẫu**: Truyền `&vec![b'A'; BUFFER_SIZE]` khi chỉ cần đọc lát cắt, hoặc lấy `&MULTIBYTE_NOP_7[..remaining]` khi cuối sled chỉ còn `2` byte (tạo ra mã máy `[0x90, 0x90]` hoặc `[0x0F, 0x1F]` cụt giữa chừng lệnh!).
+   - ✅ **Chuẩn mực**: Dùng mảng tĩnh `&[b'A'; BUFFER_SIZE]` hoặc `std::iter::repeat_n(0x90u8, n)` và hàm `fit_pattern` chọn mẫu `&'static [u8]` vừa khít `remaining`, bảo đảm `is_valid_nop_sled()` luôn đạt 100%.
+
 ---
 
 ## 4. Mã nguồn minh hoạ thực chiến
 
-Tất cả đoạn mã dưới đây được trích **nguyên văn** từ `code/ch98/src/main.rs` (crate `ch98`, Rust 2024 thuần `std`).
+Tất cả đoạn mã dưới đây được trích **nguyên văn** từ `code/ch98/src/main.rs` (crate `ch98`, Rust 2024 thuần `std`, `2.559` dòng, `0` thuộc tính `#[allow(dead_code)]`, `40` unit tests tất định). Bảng dưới đây giúp bạn định vị nhanh toàn bộ 12 phân hệ trong crate:
+
+| Phân hệ trong `code/ch98/src/main.rs` | Kiểu dữ liệu & hàm trọng tâm | Trách nhiệm cốt lõi |
+|---|---|---|
+| **1. `VulnerableBuffer`** | `BUFFER_SIZE`, `CANARY_MAGIC`, `write_input`, `trigger` | Khung ngăn xếp 88 byte giả lập; mô phỏng tràn an toàn trên `tail: [u8; 24]` |
+| **2. `CyclicPatternGenerator`** | `generate`, `chunk_bytes`, `find_offset`, `chunk_label` | Sinh mẫu De Bruijn cơ sở hỗn `36·26·36·26` và tìm offset duy nhất |
+| **3–4. `BadCharDetector` & `ShellcodeEncoder`** | `MockChannel`, `BitwiseTransform`, `encode_best`, `simulate_decode` | Dò 256 byte xấu, mã hoá XOR + bit transform và giải mã qua stub |
+| **5–6. `NopSledBuilder` & `ExploitAssembler`** | `MULTIBYTE_NOP_7`, `fit_pattern`, `is_valid_nop_sled`, `assemble` | Dựng sled đa byte không cắt lệnh và lắp ráp 4 đoạn payload |
+| **7–8. `RopGadgetFinder` & `RopChainBuilder`** | `GadgetType`, `demo_binary`, `simulate_execution` | Tìm gadget trong 256 byte ELF giả và mô phỏng chuỗi `ret2libc` |
+| **9–12. `MockShell`, `BinaryExploitLab`, `main`, `tests`** | `MOCK_SHADOW`, `ExploitRunReport`, `run`, `test_01`–`test_40` | Vỏ giả, bộ điều phối 6 bước, trình diễn CLI và 40 bài test bất biến |
 
 ### 4.1 Khung ngăn xếp dễ bị khai thác: `VulnerableBuffer`
 
@@ -1401,6 +1553,12 @@ impl BinaryExploitLab {
 
 ### 4.11 Hàm `main` — bản điều khiển trực quan của toàn bộ phòng thí nghiệm
 
+Hàm `main()` chạy trọn vẹn **9 chặng trình diễn liên hoàn** (`[1]`–`[9]`) theo đúng trình tự một ca kiểm thử khai thác nhị phân trong phòng lab:
+- **Chặng `[1]`–`[2]`**: Kiểm tra ranh giới `64` byte vs tràn `24` byte trên `VulnerableBuffer`, rồi dùng `CyclicPatternGenerator` xác định lại đúng `offset = 80` của `return_address`.
+- **Chặng `[3]`–`[4]`**: Quét đủ `256` byte qua `MockChannel` để tách `[0x00, 0x0A]`, sau đó tìm khoá tối ưu qua `encode_best` và xác thực `simulate_decode`.
+- **Chặng `[5]`–`[6]`**: So sánh sled 1-byte với sled đa byte (`0xDEAD_BEEF`) và lắp ráp thành payload hoàn chỉnh bằng `ExploitAssembler`.
+- **Chặng `[7]`–`[9]`**: Quét gadget từ `demo_binary()`, mô phỏng `pop rdi ; ret → "/bin/sh" → system`, kiểm chứng `MockShell` và xuất `ExploitRunReport` qua `BinaryExploitLab::run()`.
+
 ```rust
 fn main() {
 println!("=== CHƯƠNG 98: PHÒNG THÍ NGHIỆM KHAI THÁC NHỊ PHÂN (BINARY EXPLOIT LAB) ===");
@@ -1672,22 +1830,87 @@ println!("\n=== HOÀN TẤT PHÒNG THÍ NGHIỆM KHAI THÁC NHỊ PHÂN CH98 ===
 
 ## 5. Bảng tra cứu lỗi biên dịch thường gặp
 
-Khi xây dựng một phòng thí nghiệm khai thác bằng Rust 2024 thuần `std`, bạn sẽ gặp rất nhiều lỗi "kỳ lạ" — đặc biệt là các lỗi liên quan tới `unsafe`, con trỏ thô, và các lint của clippy. Dưới đây là 12 tình huống thực tế đã gặp khi viết chương này, cùng cách xử lý dứt điểm:
+Khi xây dựng một phòng thí nghiệm khai thác bằng Rust 2024 thuần `std`, bạn sẽ gặp rất nhiều lỗi đặc trưng liên quan tới khối `unsafe`, con trỏ thô, lifetime của lát cắt tĩnh, quy tắc mượn tham chiếu và các lint của clippy. Dưới đây là 14 tình huống thực tế tiêu biểu (trong đó có 5 mã lỗi `E0xxx` trọng tâm của `rustc`), cùng cách xử lý dứt điểm:
 
 | Mã lỗi / Cảnh báo | Hoàn cảnh xuất hiện | Nguyên nhân gốc rễ | Cách khắc phục triệt để |
 |---|---|---|---|
+| `error[E0106]: missing lifetime specifier` | Viết `fn fit_pattern(preferred: &[u8], fallback: &[u8], remaining: usize) -> &[u8]` | Hàm trả về một lát **có thể** trỏ về `preferred` **hoặc** `fallback`, nhưng chữ ký không nói rõ lifetime nào. | Khai báo `'static` cho các tham số và kết quả: `fn fit_pattern(preferred: &'static [u8], fallback: &'static [u8], remaining: usize) -> &'static [u8]`. |
+| `error[E0133]: call to unsafe function` | Gọi `ptr::copy_nonoverlapping(...)` trực tiếp trong `write_input` mà không bọc `unsafe { ... }` | `ptr::copy_nonoverlapping` là hàm `unsafe`: trình biên dịch không thể tự chứng minh nguồn/đích hợp lệ và không chồng lấn. | Bọc lệnh gọi trong khối `unsafe { ... }` kèm chú thích `// SAFETY:` chứng minh rõ biên `in_len <= BUFFER_SIZE` và hai vùng nhớ rời nhau. |
+| `error[E0277]: can't compare &[u8] with [u8]` | So sánh `sled.windows(4).any(\|w\| w == MULTIBYTE_NOP_7[3..])` | `windows()` trả về `&[u8]`, còn `MULTIBYTE_NOP_7[3..]` là `[u8]` (mảng không tham chiếu). | So sánh `*window == MULTIBYTE_NOP_7[3..]`. |
+| `error[E0308]: mismatched types` — `expected u32, found u8` | Viết `byte.rotate_left(*bits % 8)` với `bits: &u8` | `u8::rotate_left` nhận tham số kiểu `u32`, không phải `u8`. | `byte.rotate_left(u32::from(*bits % 8))`. |
+| `error[E0502]: cannot borrow as mutable because it is also borrowed as immutable` | Đọc `let last = shell.history().last()` rồi gọi `shell.execute(...)` trước khi dùng xong `last` | Tham chiếu bất biến `last` vào `Vec` lịch sử vẫn còn sống khi hàm `execute(&mut self, ...)` có thể tái cấp phát bộ đệm. | Sao chép dữ liệu cần dùng (`to_string()`) hoặc hoàn tất việc đọc `last` trước khi gọi `shell.execute(...)`. |
 | `clippy::new_without_default` | Định nghĩa `pub fn new() -> Self` cho `VulnerableBuffer`, `BadCharDetector`, `MockShell`… | Clippy yêu cầu mọi constructor không tham số phải có `impl Default` tương ứng, để người dùng có thể tạo giá trị mặc định bằng `Default::default()`. | Thêm `impl Default for X { fn default() -> Self { Self::new() } }` ngay sau `impl X`. |
 | `clippy::unusual_byte_groupings` | Viết `0x00007FFF_0000_0000` | Rust (và clippy) yêu cầu mỗi nhóm trong số hex phải có **cùng số chữ số**. `00007FFF` (8 chữ số) lệch với `0000` (4 chữ số) và `0000` (4 chữ số). | Viết `0x0000_7FFF_0000_0000` — mọi nhóm đều 4 chữ số. |
 | `clippy::manual_is_multiple_of` | Viết `if offset % CHUNK_LABEL_LEN == 0` | Từ Rust 1.87, `x % n == 0` có API chính thức `x.is_multiple_of(n)` nhanh hơn và rõ nghĩa hơn. | `offset.is_multiple_of(CHUNK_LABEL_LEN)`. |
 | `clippy::useless_vec` | Viết `target.write_input(&vec![b'A'; BUFFER_SIZE])` | Khi chỉ cần một lát slice tạm, `vec!` cấp phát heap là thừa. | Dùng mảng: `&[b'A'; BUFFER_SIZE]`. |
 | `clippy::unnecessary_get_then_check` | Viết `assert!(state.get("called").is_none())` | Clippy nhận ra đây chính là `contains_key` viết dài. | `assert!(!state.contains_key("called"))`. |
-| `error[E0106]: missing lifetime specifier` | Viết `fn fit_pattern(preferred: &[u8], fallback: &[u8], remaining: usize) -> &[u8]` | Hàm trả về một lát **có thể** trỏ về `preferred` **hoặc** `fallback`, nhưng chữ ký không nói rõ lifetime nào. | Khai báo `'static` cho các tham số và kết quả: `fn fit_pattern(preferred: &'static [u8], fallback: &'static [u8], remaining: usize) -> &'static [u8]`. |
-| `error[E0308]: mismatched types` — `expected u32, found u8` | Viết `byte.rotate_left(*bits % 8)` với `bits: &u8` | `u8::rotate_left` nhận tham số kiểu `u32`, không phải `u8`. | `byte.rotate_left(u32::from(*bits % 8))`. |
 | `error: cannot explicitly dereference within an implicitly-borrowing pattern` | Viết `.find(\|(_, &value)\| value == address)` | Khi closure nhận `&(&K, &V)`, Rust đã tự giải tham chiếu theo "binding mode", nên không được dùng pattern `&value`. | `.find(\|(_, value)\| **value == address)`. |
-| `error[E0277]: can't compare &\[u8\] with [u8]` | So sánh `sled.windows(4).any(\|w\| w == MULTIBYTE_NOP_7[3..])` | `windows()` trả về `&[u8]`, còn `MULTIBYTE_NOP_7[3..]` là `[u8]` (mảng không tham chiếu). | So sánh `*window == MULTIBYTE_NOP_7[3..]`. |
 | `warning: unused variable: value` | Viết `if let Some(value) = argument { consumed += 8; }` | Biến `value` bị khai báo nhưng không dùng — chỉ cần biết `Option` là `Some` hay `None`. | `if argument.is_some() { consumed += 8; }`. |
 | `panic: attempt to subtract with overflow` | Tính `self.length - out.len()` trong vòng lặp dựng NOP sled | Vòng lặp có thể chạy thêm một lần khi `out.len()` đã bằng `length`. | Dùng `saturating_sub` cho mọi phép trừ liên quan tới độ dài: `data.len().saturating_sub(BUFFER_SIZE)`. |
 | `clippy::too_many_arguments` | Cố truyền cả thông số cấu hình (khoá, biến đổi, tập byte xấu, độ dài…) vào một hàm | Clippy giới hạn 7 tham số để giữ chữ ký dễ đọc. | Gom tham số vào một struct cấu hình (`EncoderConfig { key, transform, bad_chars }`) hoặc dùng builder pattern (`with_nop_sled`, `with_shellcode`). |
+
+### Chẩn đoán thực tế từ `rustc --edition 2024` (`E0106`, `E0133`, `E0502`)
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh hoạ):
+use std::ptr;
+
+struct DemoBuf {
+    buffer: [u8; 64],
+}
+
+impl DemoBuf {
+    fn bad_copy(&mut self, data: &[u8]) {
+        ptr::copy_nonoverlapping(data.as_ptr(), self.buffer.as_mut_ptr(), 4); // E0133
+    }
+}
+
+fn bad_fit_pattern(preferred: &[u8], fallback: &[u8], remaining: usize) -> &[u8] { // E0106
+    if preferred.len() <= remaining { preferred } else { fallback }
+}
+
+fn bad_borrow_history(history: &mut Vec<(String, String)>, cmd: &str) {
+    let last = history.last().map(|(_, out)| out.as_str()).unwrap_or("");
+    history.push((cmd.to_string(), format!("after:{last}"))); // E0502
+    println!("prev={last}");
+}
+```
+
+Đầu ra chẩn đoán nguyên bản từ `rustc --edition 2024`:
+
+```text
+error[E0106]: missing lifetime specifier
+  --> src/main.rs:14:76
+   |
+14 | ...eferred: &[u8], fallback: &[u8], remaining: usize) -> &[u8] {
+   |             -----            -----                       ^ expected named lifetime parameter
+   |
+   = help: this function's return type contains a borrowed value, but the signature does not say whether it is borrowed from `preferred` or `fallback`
+help: consider introducing a named lifetime parameter
+   |
+14 | fn bad_fit_pattern<'a>(preferred: &'a [u8], fallback: &'a [u8], remaining: usize) -> &'a [u8] {
+   |                   ++++             ++                  ++                             ++
+
+error[E0133]: call to unsafe function `std::ptr::copy_nonoverlapping` is unsafe and requires unsafe block
+  --> src/main.rs:10:9
+   |
+10 | ...   ptr::copy_nonoverlapping(data.as_ptr(), self.buffer.as_mut_ptr(), 4);
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ call to unsafe function
+   |
+   = note: consult the function's documentation for information on how to avoid undefined behavior
+
+error[E0502]: cannot borrow `*history` as mutable because it is also borrowed as immutable
+  --> src/main.rs:20:5
+   |
+19 |     let last = history.last().map(|(_, out)| out.as_str()).unwrap_or("");
+   |                ------- immutable borrow occurs here
+20 |     history.push((cmd.to_string(), format!("after:{last}")));
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+21 |     println!("prev={last}");
+   |                     ---- immutable borrow later used here
+```
+
+**Cách xử lý triệt để**: với `E0106` ở hàm chọn mẫu NOP tĩnh, gắn `'static` (hoặc chung `'a`) cho cả hai tham số và kết quả; với `E0133`, kiểm tra `min(BUFFER_SIZE)` trước rồi đặt `copy_nonoverlapping` trong khối `unsafe` kèm `// SAFETY:`; còn với `E0502`, trích chuỗi `let prev = history.last().map(|(_, out)| out.clone()).unwrap_or_default();` để kết thúc tham chiếu bất biến trước khi gọi `history.push(...)`.
 
 > **Mẹo phòng thủ cho chương này:** luôn chạy `cargo clippy --all-targets -- -D warnings` **trước** khi chạy test. Nhiều lỗi "logic" trong bài lab này (ví dụ quên kiểm tra `stub[0] == STUB_MAGIC`) trông giống hệt một lỗi style của clippy — và clippy sẽ chỉ ra chúng trước khi bạn phải tự tìm.
 
@@ -1716,8 +1939,7 @@ Hiện tại `VulnerableBuffer` chỉ cho biết *canary còn nguyên không* v�
 
 Yêu cầu bổ sung: với `data_len = 64` hàm trả về vector rỗng; với `data_len = 65` trả về `["canary"]`; với `data_len = 88` trả về đủ ba ô.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 impl VulnerableBuffer {
@@ -1775,8 +1997,7 @@ mod extra_tests {
 
 Sau đó chứng minh bằng test rằng mọi nhãn 4 ký tự sinh từ `chunk_label` đều **không mơ hồ**, tức là `find_all_offsets(chunk_label(o)) == vec![o]`.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 impl CyclicPatternGenerator {
@@ -1843,8 +2064,7 @@ Khi kênh truyền biến đổi byte (XOR/ADD), ta cần biết **độ lệch*
 * `detect_transformations(&self) -> Vec<(u8, u8)>` — trả về cặp `(byte_gửi_đi, độ_lệch_XOR)` cho mọi byte bị biến đổi;
 * `undo_transformations(&self, payload: &[u8]) -> Vec<u8>` — áp ngược độ lệch đã phát hiện lên một payload để khôi phục dữ liệu gốc.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 impl BadCharDetector {
@@ -1912,8 +2132,7 @@ mod extra_tests {
 
 > **Gợi ý hiệu năng:** $65\,536$ phép thử × độ dài payload là rất nhiều. Hãy dùng *early exit*: dừng ngay khi phát hiện một byte xấu, đừng dựng cả payload trước.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 impl ShellcodeEncoder {
@@ -1987,8 +2206,7 @@ Nếu địa chỉ đích bị lệch vài byte, NOP sled cứu ta. Hãy bổ su
 
 Kèm theo đó, hãy thêm chế độ `mixed(self, seed: u64) -> Self` xen kẽ NOP một byte với NOP đa byte, và chứng minh sled vẫn phân rã trọn vẹn thành lệnh NOP hợp lệ.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 impl NopSledBuilder {
@@ -2055,8 +2273,7 @@ mod extra_tests {
 
 Yêu cầu bổ sung: chỉ chèn gadget `pop` cho những tham số **thực sự có mặt** trong `args`; nếu registry không có gadget `pop_rsi` thì tham số thứ hai phải bị bỏ qua (hoặc báo lỗi bằng `assert!`).
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 impl RopChainBuilder {
@@ -2147,8 +2364,7 @@ Hãy viết một hàm `scan_frame_overflow(frame: &[u8], canary: u64) -> FrameS
 
 Đây chính là ý tưởng mà các công cụ phân tích tĩnh (static analysis) hiện đại dùng để *phát hiện* khả năng tràn bộ đệm chỉ bằng phân tích dữ liệu, không cần chạy chương trình.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu (Mã nguồn Rust 2024 biên dịch sạch)</summary>
+<details><summary><b>Bài tập 7 — Lời giải</b></summary>
 
 ```rust
 /// Báo cáo quét khung ngăn xếp byte thô.
@@ -2216,7 +2432,7 @@ mod extra_tests {
 }
 ```
 
-**Giải thích:** dải giá trị "hợp lý" cho `saved_rbp` và `return_address` là quy ước **hiện hành** trên các hệ điều hành phổ biến (ngăn xếp ở nửa cao `$0x7FFF...`, mã thực thi ở nửa thấp `$0x0040...`). Đây chính là lý do ASLR và PIE (Position-Independent Executable) là hai biện pháp phòng thủ **hiệu quả nhất**: chúng làm cho các "dải hợp lý" đoán không được.
+**Giải thích:** dải giá trị "hợp lý" cho `saved_rbp` và `return_address` là quy ước **hiện hành** trên các hệ điều hành phổ biến (ngăn xếp ở nửa cao `0x7FFF...`, mã thực thi ở nửa thấp `0x0040...`). Đây chính là lý do ASLR và PIE (Position-Independent Executable) là hai biện pháp phòng thủ **hiệu quả nhất**: chúng làm cho các "dải hợp lý" đoán không được.
 
 </details>
 
@@ -2232,3 +2448,12 @@ mod extra_tests {
 
 ---
 
+Chương trước: [Chương 97 — Đại dự án Tích hợp II](chuong_97.md) | Chương tiếp: [Chương 99 — Bộ Công cụ Thâm nhập Mạng](chuong_99.md). Tham khảo thêm [ROADMAP](ROADMAP.md) và [Bảng thuật ngữ](GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

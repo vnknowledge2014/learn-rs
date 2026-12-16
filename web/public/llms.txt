@@ -1,0 +1,183 @@
+# learn-rs — SOTA Interactive Rust 2024 Curriculum
+
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.4.0 & agent harness curriculum (133 chapters + Appendix A, 33 topics, 141 pure-std Cargo crates, 4362 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 742 glossary terms).
+
+## Core Entrypoints
+- Home & Reader: https://vnknowledge2014.github.io/learn-rs/
+- Learning Roadmap (Tracks A–H): https://vnknowledge2014.github.io/learn-rs/#/roadmap
+- Simulation Hub & 3D Teardowns: https://vnknowledge2014.github.io/learn-rs/#/hub
+- WASM Rust 2024 Sandbox: https://vnknowledge2014.github.io/learn-rs/#/sandbox
+- Glossary & rustc Error Reference: https://vnknowledge2014.github.io/learn-rs/#/reference
+- Progress & Quiz Inspector: https://vnknowledge2014.github.io/learn-rs/#/progress
+- Agent Skill Pack (agentskills.io ZIP): https://vnknowledge2014.github.io/learn-rs/learn-rs-skill.zip
+
+## Topics (33)
+- 01: Lập trình căn bản / Programming Fundamental (5 chapters)
+- 02: Cú pháp & Tư duy thiết kế Rust / Rust Syntax & Design (7 chapters)
+- 03: Lập trình hàm / Functional Programming (9 chapters)
+- 04: Siêu lập trình / Macro & Meta Programming (4 chapters)
+- 05: Cấu trúc dữ liệu & Thuật toán (DSA) / Cấu trúc dữ liệu & Thuật toán (DSA) (6 chapters)
+- 06: Thiết kế & Kiến trúc cơ sở dữ liệu / Database Internal & Design (6 chapters)
+- 07: An toàn thông tin & Kỹ thuật tấn công/phòng thủ OSCP / Cyber Security (6 chapters)
+- 08: Lập trình hiện đại cùng AI / Vibe Coding (5 chapters)
+- 09: Thiết kế hệ thống phân tán & hiệu năng cao / System Design (7 chapters)
+- 10: Kiểm thử & Đảm bảo chất lượng / Testing & Quality (1 chapters)
+- 11: Kỹ nghệ Tác tử AI / Agentic AI Engineering (1 chapters)
+- 12: Bảo mật Ứng dụng Web — OSWE / Web Application Security (1 chapters)
+- 13: Kỹ nghệ Dữ liệu & Phân tích / Data Engineering & Analytics (1 chapters)
+- 14: Thiết kế hệ thống mở rộng / Scaling Patterns (1 chapters)
+- 15: Khoa học Máy tính & Thuật toán nâng cao / Algorithm Design (1 chapters)
+- 16: Phát triển Web — Backend & Frontend / Web Development (2 chapters)
+- 17: Ứng dụng Desktop & Đa nền tảng / Desktop & Cross-Platform (1 chapters)
+- 18: Hệ điều hành & Mạng máy tính / Operating Systems & Networking (2 chapters)
+- 19: Hệ thống nhúng & Phần cứng số / Embedded & Digital Hardware (2 chapters)
+- 20: Lập trình Game / Game Development (1 chapters)
+- 21: Hệ thống giao dịch thuật toán / Algorithmic Trading Systems (1 chapters)
+- 22: Blockchain & Web3 với Rust / Blockchain from Scratch (4 chapters)
+- 23: Hệ sinh thái giao dịch tần suất cao / HFT Ecosystem (6 chapters)
+- 24: Hiệu năng cấp phần cứng / Hardware-Level Performance (3 chapters)
+- 25: Tài chính định lượng bằng Rust / Quantitative Finance — OpenAlgo (3 chapters)
+- 26: Kỹ nghệ Bộ khung, Ngữ cảnh, Kỹ năng & Đồ thị Tác tử Cấp sản xuất / Production Agent Harness, Context, Skills & Graph Engineering (6 chapters)
+- 27: Kiến trúc, Suy luận & Hậu huấn luyện Mô hình Ngôn ngữ Lớn Từ số không / LLMs & Reasoning RLVR from Scratch in Pure Rust (6 chapters)
+- 28: OSCP Thế Hệ Mới — Bộ Công Cụ Khai Thác Bảo Mật & Tác Tử Pentest Tự Hành Bằng Rust 2024 Thuần std / Offensive Security Engineering & Autonomous Pentest Agent (8 chapters)
+- 29: OSWP, Active Directory, OSINT & Red Team Methodology — Phần II / OSWP, Active Directory, OSINT & Red Team Methodology — Phần II (7 chapters)
+- 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm / Building Modern AI Developer Tools from Scratch in Pure Rust & FP (8 chapters)
+- 31: Tác Tử AI Thực Chiến Bằng Rust Thuần std — Agent Harness / Practical AI Agent Harness in Pure std Rust (4 chapters)
+- 32: Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao / Advanced CS & Systems Core (5 chapters)
+- 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.4.0 / High-Throughput Agent Protocol: GraphProtocol GAP v1.4.0 (4 chapters)
+
+## Chapters (134)
+- [ch01](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch01/1): Máy tính hoạt động thế nào? CPU, RAM và Ngôn ngữ máy | EN: How Computers Work: CPU, RAM, Bits & Bytes | Run: `cargo run -p ch01`
+- [ch02](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch02/1): Bắt đầu với Rust & Cargo: Cài đặt và chương trình đầu tiên | EN: Getting Started with Rust & Cargo: Installation and First Program | Run: `cargo run -p ch02`
+- [ch03](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch03/1): Biến, Bất biến và Kiểu dữ liệu nguyên bản | EN: Variables, Mutability & Primitive Types | Run: `cargo run -p ch03`
+- [ch04](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch04/1): Điều khiển dòng chảy: Rẽ nhánh và Vòng lặp | EN: Control Flow: If/Else and Loops | Run: `cargo run -p ch04`
+- [ch05](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch05/1): Hàm, Bộ nhớ Ngăn xếp vs Vùng nhớ tự do, và Nhập/Xuất chuẩn | EN: Functions, Stack vs Heap, and Standard I/O | Run: `cargo run -p ch05`
+- [ch06](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch06/1): Trọng tâm Rust: Quy tắc Sở hữu & Cơ chế Di chuyển | EN: The Core of Rust: Ownership Rules & Move Semantics | Run: `cargo run -p ch06`
+- [ch07](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch07/1): Vay mượn & Tham chiếu: Chia sẻ an toàn tuyệt đối | EN: Borrowing & References: Sharing Safely | Run: `cargo run -p ch07`
+- [ch08](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch08/1): Vòng đời dữ liệu: Hiểu đúng mà không cần đau đầu | EN: Lifetimes: Mental Models & Safe References | Run: `cargo run -p ch08`
+- [ch09](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch09/1): Cấu trúc dữ liệu tự tạo và Phương thức | EN: Structs, Tuples & Associated Functions | Run: `cargo run -p ch09`
+- [ch10](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch10/1): Kiểu liệt kê, Option và So khớp mẫu | EN: Enums, Option, and Pattern Matching | Run: `cargo run -p ch10`
+- [ch11](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch11/1): Xử lý lỗi chuyên nghiệp: Panic! vs Result<T, E> và Toán tử `?` | EN: Error Handling: Panic vs Result and the `?` Operator | Run: `cargo run -p ch11`
+- [ch12](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch12/1): Giao ước hành vi, Kiểu tổng quát và Tổ chức dự án | EN: Traits, Generics, Modules & Crates | Run: `cargo run -p ch12`
+- [ch13](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch13/1): Lập trình hàm là gì? Bất biến, Minh bạch tham chiếu và Hàm toàn phần | EN: Introduction to FP: Immutability, Referential Transparency & Total Functions | Run: `cargo run -p ch13`
+- [ch14](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch14/1): Ghép hàm, Curry hóa và Áp dụng từng phần | EN: Function Composition, Currying & Partial Application | Run: `cargo run -p ch14`
+- [ch15](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch15/1): Hàm ẩn danh: Các chế độ bắt giữ giá trị Fn, FnMut, FnOnce | EN: Closures & Capturing Traits: Fn, FnMut, FnOnce | Run: `cargo run -p ch15`
+- [ch16](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch16/1): Bộ lặp lười biếng & Toàn bộ đường ống dữ liệu: map, filter_map, fold, collect | EN: Iterators & the Complete Data Pipeline Toolkit | Run: `cargo run -p ch16`
+- [ch17](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch17/1): Hàm bậc cao & Mẫu thiết kế lập trình hàm trong Rust | EN: Higher-Order Functions & Functional Design Patterns | Run: `cargo run -p ch17`
+- [ch18](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch18/1): Cấu trúc đại số & Luật: Nửa nhóm, Vị nhóm và cách kiểm chứng | EN: Semigroup, Monoid & Verifying Laws | Run: `cargo run -p ch18`
+- [ch19](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch19/1): Hàm tử, Hàm tử áp dụng và Đơn nguyên — bản đồ sang thư viện chuẩn Rust | EN: Functor, Applicative & Monad | Run: `cargo run -p ch19`
+- [ch20](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch20/1): Mô hình hóa nghiệp vụ bằng kiểu: Kiểu bọc, Hàm khởi tạo có kiểm chứng và Typestate | EN: Domain Modeling with Types | Run: `cargo run -p ch20`
+- [ch21](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch21/1): Khái niệm Siêu lập trình: Khi code tự động viết code | EN: Declarative Macros: macro_rules! & Syntax Matchers | Run: `cargo run -p ch21`
+- [ch22](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch22/1): Tính vệ sinh trong Macro, Mẫu lặp lại & Các trường hợp biên | EN: Macro Hygiene, Repetition Patterns & Edge Cases | Run: `cargo run -p ch22`
+- [ch23](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch23/1): Macro thủ tục: syn, quote & Khám phá Cây cú pháp trừu tượng | EN: Procedural Macros: syn, quote & AST Traversal | Run: `cargo run -p ch23`
+- [ch24](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch24/1): Chế tạo Macro: Custom Derive, Thuộc tính và Macro dạng hàm | EN: Custom Derive, Attribute & Function-like Macros | Run: `cargo run -p ch24`
+- [ch25](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch25/1): Độ phức tạp tính toán & Trực quan hóa Big-O | EN: Computational Complexity & Big-O Visualized | Run: `cargo run -p ch25`
+- [ch26](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch26/1): Lưu trữ vùng nhớ liền kề: Mảng cố định, Vector động và Lát cắt | EN: Contiguous Memory: Arrays, Vectors & Slices | Run: `cargo run -p ch26`
+- [ch27](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch27/1): Danh sách liên kết & Con trỏ thông minh: Box, Rc, RefCell | EN: Linked Lists & Smart Pointers: Box, Rc, RefCell | Run: `cargo run -p ch27`
+- [ch28](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch28/1): Ngăn xếp, Hàng đợi & Hàng đợi hai đầu: Triển khai an toàn và Ứng dụng thực tế | EN: Stacks, Queues & VecDeque | Run: `cargo run -p ch28`
+- [ch29](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch29/1): Cây, Cây nhị phân tìm kiếm & Duyệt đệ quy an toàn | EN: Trees, Binary Search Trees & Safe Recursive Traversals | Run: `cargo run -p ch29`
+- [ch30](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch30/1): Bảng băm, Đồ thị & Các thuật toán tìm kiếm, sắp xếp cốt lõi | EN: Hash Tables, Graphs & Core Search/Sort Algorithms | Run: `cargo run -p ch30`
+- [ch31](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch31/1): Cơ chế lưu trữ đĩa cứng & Thao tác vào ra tệp nhị phân | EN: Disk Storage & File I/O Mechanics | Run: `cargo run -p ch31`
+- [ch32](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch32/1): Kiến trúc trang Slotted-Page & Quản lý bộ nhớ đệm Buffer Pool | EN: Slotted-Page Architecture & Buffer Pool Management | Run: `cargo run -p ch32`
+- [ch33](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch33/1): Chỉ mục hiệu năng cao B-Tree & B+ Tree | EN: High-Performance B-Tree & B+ Tree Indexing | Run: `cargo run -p ch33`
+- [ch34](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch34/1): Nhật ký ghi trước WAL & Động cơ lưu trữ hiện đại LSM-Tree | EN: Write-Ahead Logging & LSM-Tree Engine | Run: `cargo run -p ch34`
+- [ch35](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch35/1): Giao dịch, Đảm bảo ACID & Kiểm soát đồng thời MVCC | EN: Transactions, ACID Guarantees & MVCC Concurrency Control | Run: `cargo run -p ch35`
+- [ch36](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch36/1): Dự án lớn: Xây dựng động cơ lưu trữ Mini-Bitcask Key-Value bền vững | EN: Capstone Project: Building a Persistent Mini-Bitcask Key-Value Engine | Run: `cargo run -p ch36`
+- [ch37](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch37/1): Bản đồ bộ nhớ & Không gian địa chỉ ảo | EN: Virtual Address Space & Memory Layout | Run: `cargo run -p ch37`
+- [ch38](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch38/1): Tam đại hiểm họa tham nhũng bộ nhớ: Buffer Overflow, Use-After-Free & Format Strings | EN: Memory Corruption: Buffer Overflow, UAF & Format Strings | Run: `cargo run -p ch38`
+- [ch39](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch39/1): Kiểm chứng an toàn bộ nhớ Rust vs Unsafe Rust & FFI | EN: Rust Memory Safety Verification vs Unsafe Rust & FFI | Run: `cargo run -p ch39`
+- [ch40](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch40/1): Tự chế công cụ quét cổng mạng đa luồng siêu tốc | EN: High-Speed Concurrent Network Port Scanner Tool | Run: `cargo run -p ch40`
+- [ch41](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch41/1): Phân tích gói tin mạng không sao chép & Giải mã tệp nhị phân ELF/PE | EN: Zero-Copy Network Packet Inspection & ELF/PE Parsing | Run: `cargo run -p ch41`
+- [ch42](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch42/1): Tư duy tấn công thực chiến OSCP, Mô hình hóa mối đe dọa & Gia cố bảo mật hệ thống | EN: OSCP Offensive Mindset, Threat Modeling & Hardening | Run: `cargo run -p ch42`
+- [ch43](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch43/1): Tư Duy Vibe Coding: Từ Thợ Gõ Cú Pháp Thành Tổng Đạo Diễn Kiến Trúc | EN: The Vibe Coding Paradigm: System Architect vs Syntax Typist | Run: `cargo run -p ch43`
+- [ch44](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch44/1): Kỹ Nghệ Prompt Kỹ Thuật Hệ Thống & Quản Lý Cửa Sổ Ngữ Cảnh | EN: Systems Prompt Engineering & Context Management | Run: `cargo run -p ch44`
+- [ch45](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch45/1): Quy Trình Phát Triển Dựa Trên Đặc Tả & TDD Cùng AI | EN: Spec-Driven Development SDD & AI-Assisted TDD | Run: `cargo run -p ch45`
+- [ch46](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch46/1): Trình Biên Dịch Là Trọng Tài Tối Cao: Tự Sửa Lỗi Cùng AI | EN: Compiler as Supreme Arbiter: AI Self-Correction & Refactoring | Run: `cargo run -p ch46`
+- [ch47](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch47/1): Dự Án Thực Chiến: Xây Dựng Công Cụ CLI Chuẩn Sản Xuất Bằng Vibe Coding | EN: Capstone Project: AI-Assisted Production CLI Tool | Run: `cargo run -p ch47`
+- [ch48](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch48/1): Kiến trúc hệ thống: Từ khối đơn Monolith đến Microservices phân tán hiệu năng cao | EN: Monolithic vs High-Performance Microservices | Run: `cargo run -p ch48`
+- [ch49](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch49/1): Động cơ bất đồng bộ Tokio Runtime, Vòng lặp sự kiện & Cơ chế Epoll | EN: Asynchronous Tokio Runtime, Event Loops & Epoll | Run: `cargo run -p ch49`
+- [ch50](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch50/1): Mô hình Actor & Giao tiếp hộp thư đa luồng qua Channel | EN: Actor Model & Thread-Safe Channels mpsc/oneshot | Run: `cargo run -p ch50`
+- [ch51](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch51/1): Dịch vụ REST & gRPC thông lượng cao với Axum & Tonic | EN: High-Throughput REST & gRPC Services with Axum & Tonic | Run: `cargo run -p ch51`
+- [ch52](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch52/1): Tầng lưu trữ đệm phân tán Redis & Hàng đợi thông điệp | EN: Distributed Caching with Redis & Message Queuing | Run: `cargo run -p ch52`
+- [ch53](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch53/1): Nền tảng hệ phân tán, Định lý CAP & Thuật toán đồng thuận Raft | EN: Distributed Consensus, CAP Theorem & Raft Protocol | Run: `cargo run -p ch53`
+- [ch54](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch54/1): Đại dự án tốt nghiệp: Xây dựng Động cơ Xử lý Đơn hàng Phân tán | EN: Capstone Project: Distributed Order Processing Engine | Run: `cargo run -p ch54`
+- [ch55](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch55/1): Kim tự tháp Kiểm thử — Unit, Integration, E2E, TDD, BDD, Property & Doctest | EN: The Testing Pyramid | Run: `cargo run -p ch55`
+- [ch56](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch56/1): Kỹ nghệ Ngữ cảnh, Bộ khung, Vòng lặp và Đồ thị cho Tác tử AI | EN: Context, Harness, Loop & Graph Engineering | Run: `cargo run -p ch56`
+- [ch57](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch57/1): Bảo mật ứng dụng Web — OSWE: SQLi, XSS, IDOR, SSRF, Xác thực & Path Traversal | EN: Web Application Security | Run: `cargo run -p ch57`
+- [ch58](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch58/1): Kỹ nghệ Dữ liệu & Phân tích bằng Rust — ETL, DataFrame dạng cột, Group-By, Window & Join | EN: Data Engineering & Analytics | Run: `cargo run -p ch58`
+- [ch59](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch59/1): Thiết kế hệ thống mở rộng — Cân bằng tải, Băm nhất quán, Giới hạn tần suất & Back-Pressure | EN: Scaling Patterns | Run: `cargo run -p ch59`
+- [ch60](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch60/1): Khoa học máy tính — Quy hoạch động, Quay lui, Tham lam & Lý thuyết số | EN: Algorithm Design Paradigms | Run: `cargo run -p ch60`
+- [ch61](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch61/1): Phát triển Backend Web với Axum — Định tuyến, Bộ trích xuất, Trạng thái & Xử lý lỗi | EN: Backend Web Development | Run: `cargo run -p ch61`
+- [ch62](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch62/1): Phát triển Frontend với Rust & WebAssembly — Hệ phản ứng, Phản ứng mịn & Virtual DOM | EN: Frontend Development | Run: `cargo run -p ch62`
+- [ch63](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch63/1): Ứng dụng Desktop & Đa nền tảng — Tauri 2.0, gpui & wgpu | EN: Desktop & Cross-Platform Apps | Run: `cargo run -p ch63`
+- [ch64](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch64/1): Hệ điều hành từ bên trong — Lập lịch CPU, Bộ nhớ ảo & Bế tắc | EN: Operating Systems Internals | Run: `cargo run -p ch64`
+- [ch65](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch65/1): Mạng máy tính & Giao thức — Từ Bit Trên Dây Tới HTTP | EN: Computer Networking & Protocols | Run: `cargo run -p ch65`
+- [ch66](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch66/1): Lập trình nhúng & `no_std` — Rust Trên Con Chip 32 KB RAM | EN: Embedded Rust | Run: `cargo run -p ch66`
+- [ch67](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch67/1): FPGA & Thiết kế phần cứng số — Khi Chương Trình Trở Thành Mạch Điện | EN: Digital Hardware Design in Rust | Run: `cargo run -p ch67`
+- [ch68](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch68/1): Lập trình Game — Vòng Lặp, Vật Lý, Va Chạm & ECS | EN: Game Development in Rust | Run: `cargo run -p ch68`
+- [ch69](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch69/1): Hệ thống giao dịch thuật toán — Sổ Lệnh, Khớp Lệnh & Kiểm Định Chiến Lược | EN: Algorithmic Trading Systems | Run: `cargo run -p ch69`
+- [ch70](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch70/1): Blockchain từ đầu — SHA-256, Cây Merkle, UTXO & Bằng chứng công việc | EN: Building a Blockchain from Scratch | Run: `cargo run -p ch70`
+- [ch71](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch71/1): Mạng ngang hàng — Kademlia, Gossip & Đồng thuận Byzantine | EN: P2P Networking | Run: `cargo run -p ch71`
+- [ch72](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch72/1): Hợp đồng thông minh với Rust — CosmWasm & Solana | EN: Smart Contracts in Rust | Run: `cargo run -p ch72`
+- [ch73](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch73/1): Ethereum với Rust — Keccak-256, ABI, RLP & Alloy | EN: Ethereum Tooling in Rust | Run: `cargo run -p ch73`
+- [ch74](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch74/1): Nền tảng HFT — Đo độ trễ, Vòng Disruptor & Bố cục bộ nhớ | EN: HFT Foundations | Run: `cargo run -p ch74`
+- [ch75](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch75/1): Dữ liệu thị trường — Giao thức nhị phân, Phát hiện khe & Sổ lệnh | EN: Market Data Pipeline | Run: `cargo run -p ch75`
+- [ch76](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch76/1): Phục dựng phiên giao dịch — Ghi phiên, Đồng hồ ảo & Phát lại | EN: Session Capture & Replay | Run: `cargo run -p ch76`
+- [ch77](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch77/1): Chiến lược & Quản trị rủi ro — Cổng rủi ro, Tín hiệu & Định cỡ vị thế | EN: Strategy & Risk Management | Run: `cargo run -p ch77`
+- [ch78](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch78/1): Thị trường blockchain — AMM, MEV & Chênh lệch giá CEX–DEX | EN: Blockchain Market Microstructure | Run: `cargo run -p ch78`
+- [ch85](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch85/1): Hệ sinh thái HFT tích hợp — Nối mọi mảnh thành một hệ chạy được | EN: Integrated HFT Ecosystem | Run: `cargo run -p ch85`
+- [ch79](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch79/1): Tăng tốc phần cứng — Tư duy FPGA cho giao dịch | EN: Hardcaml / RHDL | Run: `cargo run -p ch79`
+- [ch80](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch80/1): Hiệu năng CPU sâu — Cache, Dự đoán rẽ nhánh, ILP & SIMD (LeetCPU) | EN: Hiệu năng CPU sâu — Cache, Dự đoán rẽ nhánh, ILP & SIMD (LeetCPU) | Run: `cargo run -p ch80`
+- [ch81](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch81/1): Mô hình lập trình GPU — SIMT, Gộp truy cập & Bờ ngân hàng (LeetGPU) | EN: Mô hình lập trình GPU — SIMT, Gộp truy cập & Bờ ngân hàng (LeetGPU) | Run: `cargo run -p ch81`
+- [ch82](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch82/1): Phân tích kỹ thuật bằng Rust — Nến, Chỉ báo & Bẫy nhìn trộm tương lai | EN: Technical Analysis — OpenAlgo I | Run: `cargo run -p ch82`
+- [ch83](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch83/1): Quyền chọn & Greeks bằng Rust — Black-Scholes, Biến động ngụ ý | EN: Options & Greeks — OpenAlgo II | Run: `cargo run -p ch83`
+- [ch84](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch84/1): Định lượng & Chênh lệch thống kê — Đồng liên kết, Kalman & Kiểm định tiến | EN: Quant & Statistical Arbitrage — OpenAlgo III | Run: `cargo run -p ch84`
+- [ch86](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch86/1): Vòng lặp Tác tử Streaming, Kinh tế học KV-Cache, Nén Hai Tầng & Gương Ngữ cảnh Tự quản | EN: Streaming Agent Loop, KV-Cache Economics & Live Context Mirror | Run: `cargo run -p ch86`
+- [ch87](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch87/1): Hệ thống Công cụ Định kiểu, Chuẩn Kỹ năng SKILL.md, Đường nối Năng lực, Vá Tệp Nguyên tử & Hộp cát | EN: Typed Tool System, SKILL.md Standard, Capability Seam & Atomic Patching | Run: `cargo run -p ch87`
+- [ch88](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch88/1): Suy luận Có Cấu trúc, Kỹ nghệ Đồ thị Kép, Máy Trạng thái HITL & Truy xuất Lai BM25 + RRF | EN: Structured Reasoning, Dual-Graph Engineering, HITL StateGraph & Hybrid RAG | Run: `cargo run -p ch88`
+- [ch89](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch89/1): Độ bền Phục hồi Sự cố — Cổng Mô hình, Nhật ký WAL, Cây Phiên, Outbox, Saga & Giao thức MCP + A2A + ANP | EN: Crash-Resilient Durability, Session Tree, Saga & Agent Protocols | Run: `cargo run -p ch89`
+- [ch90](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch90/1): Điều phối Đa Tác tử, Cổng Kỷ luật Bàn thợ, Hiến pháp, Bánh cóc Tự tiến hóa & Diễn tập LoopDrill | EN: Multi-Agent Orchestration, Workbench Gates, RSI Ratchet & LoopDrill Evals | Run: `cargo run -p ch90`
+- [ch91](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch91/1): Đại dự án Tích hợp I — Bộ khung Tác tử Lập trình Tự hành An toàn End-to-End | EN: Integrated Autonomous Coding Agent Harness | Run: `cargo run -p ch91`
+- [ch92](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch92/1): Bộ tách từ Byte-Level BPE Tăng tốc Heap, Tensor Bước nhảy & Động cơ Vi phân ngược Autograd | EN: Byte-Level Heap BPE, Strided Tensor & Reverse-Mode Autograd | Run: `cargo run -p ch92`
+- [ch93](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch93/1): Từ GPT-2 Cổ điển Đến Bộ giải mã Hiện đại — RMSNorm, RoPE/YaRN, SwiGLU, GQA, DeepSeek MLA, DeltaNet & MoE | EN: Modern Transformer Decoder Architectures | Run: `cargo run -p ch93`
+- [ch94](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch94/1): Tiền huấn luyện (AdamW, Muon, WSD) & Động cơ Phục vụ Suy luận (PagedAttention, RadixAttention, Giải mã Suy đoán & Int8) | EN: Pretraining Optimizers & LLM Serving Engine | Run: `cargo run -p ch94`
+- [ch95](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch95/1): Huấn luyện Hậu kỳ I — Tinh chỉnh Có Mặt nạ SFT, LoRA Trộn Không Chi phí, Mô hình Phần thưởng & Năm Hàm Ưu tiên DPO/IPO/SimPO/ORPO/KTO | EN: Supervised Fine-Tuning, LoRA & Preference Alignment | Run: `cargo run -p ch95`
+- [ch96](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch96/1): Huấn luyện Hậu kỳ II — Học Tăng cường Có Phần thưởng Kiểm chứng RLVR: PPO + GAE So với GRPO / Dr. GRPO / DAPO / GSPO | EN: Reinforcement Learning with Verifiable Rewards | Run: `cargo run -p ch96`
+- [ch97](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch97/1): Đại dự án Tích hợp II — Đường ống Micro-LLM Suy luận End-to-End Từ Byte-BPE Tới GRPO & Tác tử Gọi Công cụ Nội sinh | EN: End-to-End Reasoning Micro-LLM & Native Tool Agent | Run: `cargo run -p ch97`
+- [ch98](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch98/1): Phòng thí nghiệm Khai thác Nhị phân — Mã Dính Lỗi, Mẫu Tuần hoàn, Mã hoá Shellcode & Chuỗi ROP | EN: Binary Exploit Lab: Vulnerable Binaries, Cyclic Patterns, Shellcode Encoding & ROP Chains | Run: `cargo run -p ch98`
+- [ch99](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch99/1): Bộ Công cụ Thâm nhập Mạng — Proxy SOCKS5, Chuyển tiếp Cổng, Nhận dạng Dịch vụ & Đầu độc ARP/DNS | EN: Network Pentest Toolkit: SOCKS5 Proxy, Port Forwarding, Service Fingerprinting & ARP/DNS Spoofing | Run: `cargo run -p ch99`
+- [ch100](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch100/1): Động cơ Khai thác Web & Kiểm thử Bảo mật LLM — SQLi Mù, LFI/RFI, JWT, Tiêm Lệnh & Tấn công Prompt AI | EN: Web Exploit Engine & LLM Security: Blind SQLi, LFI, JWT, Command Injection & AI Prompt Attacks | Run: `cargo run -p ch100`
+- [ch101](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch101/1): Tấn công Thông tin xác thực & Kerberos — Bẻ khoá Băm, Giao thức Kerberos, RC4-HMAC/AES & Đột biến Từ điển | EN: Credential Attacks: Hash Cracking, Kerberos Protocol, RC4-HMAC/AES & Wordlist Mutation | Run: `cargo run -p ch101`
+- [ch102](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch102/1): Động cơ Leo thang Đặc quyền — SUID/Sudo/Cron/Capabilities Linux, Token/Service/DLL Windows & Kiểm chứng Sự thật Nền | EN: Privilege Escalation Engine: Linux & Windows PrivEsc with Ground-truth Verification | Run: `cargo run -p ch102`
+- [ch103](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch103/1): Xoay chiều Mạng & Khung Chỉ huy-Kiểm soát — Đường hầm SSH, Chuỗi SOCKS, C2 Mini & Kênh Mã hoá | EN: Pivoting & C2: SSH Tunnels, SOCKS Relay, Mini C2 & Encrypted Channels | Run: `cargo run -p ch103`
+- [ch104](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch104/1): Đại dự án Tích hợp I — Bộ Công cụ Red Team Khai Thác Toàn Diện End-to-End kèm Chứng minh Khai thác | EN: Red Team Exploit Kit with Proof-by-Exploitation | Run: `cargo run -p ch104`
+- [ch105](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch105/1): Đại dự án Tích hợp II — Tác tử Pentest Tự hành Đa Tác tử, Phần thưởng RL, Đối kháng Red-vs-Blue & Hiến pháp An toàn | EN: Autonomous Multi-Agent Pentest: RL Reward, Red-vs-Blue Adversarial & Constitutional Safety | Run: `cargo run -p ch105`
+- [ch106](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch106/1): An ninh Không dây & Phòng lab OSWP Tổng hợp — RF, 802.11, WPA2/WPA3, Handshake, PMKID & Evil Twin | EN: Wireless Security & OSWP Lab | Run: `cargo run -p ch106`
+- [ch107](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch107/1): Active Directory Fundamentals & Enumeration — Domain, LDAP, Kerberos, GPO, ACL & Typed Attack-Path Graph | EN: Active Directory Fundamentals & Enumeration — Domain, LDAP, Kerberos, GPO, ACL & Typed Attack-Path Graph | Run: `cargo run -p ch107`
+- [ch108](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch108/1): Active Directory Attack Paths & Detection — Roasting, Delegation, ACL, DCSync, PtH/OPtH & Precondition Graph | EN: Active Directory Attack Paths & Detection — Roasting, Delegation, ACL, DCSync, PtH/OPtH & Precondition Graph | Run: `cargo run -p ch108`
+- [ch109](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch109/1): Agentic OSINT & Evidence Graph — ReAct Harness, Sáu Nguồn Passive Giả, Provenance & Báo Cáo Tái Lập | EN: Agentic OSINT & Evidence Graph — ReAct Harness, Sáu Nguồn Passive Giả, Provenance & Báo Cáo Tái Lập | Run: `cargo run -p ch109`
+- [ch110](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch110/1): Post-Exploitation & Persistence Audit — Baseline Diff, Kiểm Kê Persistence, Lateral Graph, Telemetry & Cleanup Lũy Đẳng | EN: Post-Exploitation & Persistence Audit — Baseline Diff, Kiểm Kê Persistence, Lateral Graph, Telemetry & Cleanup Lũy Đẳng | Run: `cargo run -p ch110`
+- [ch111](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch111/1): Methodology, Reporting, CVSS 3.1 & Legal — Rules of Engagement, Chuỗi Bằng Chứng, Tái Kiểm Thử & Báo Cáo Tất Định | EN: Methodology, Reporting, CVSS 3.1 & Legal — Rules of Engagement, Chuỗi Bằng Chứng, Tái Kiểm Thử & Báo Cáo Tất Định | Run: `cargo run -p ch111`
+- [ch112](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch112/1): Red Team Capstone II — Tác tử Đa Module Tự Hành, Điều Phối Scope/Checkpoint, Đối Kháng Red-vs-Blue & Báo Cáo End-to-End | EN: Red Team Capstone II — Tác tử Đa Module Tự Hành, Điều Phối Scope/Checkpoint, Đối Kháng Red-vs-Blue & Báo Cáo End-to-End | Run: `cargo run -p ch112`
+- [ch113](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch113/1): Xây Dựng OpenCode Từ Đầu — Event Sourcing CQRS, Phân Quyền Đại Số, Ảnh Chụp Merkle & Lõi Tác Tử Thuần Hàm | EN: Building OpenCode from Scratch: Event Sourcing, Algebraic Policy & Merkle Snapshots | Run: `cargo run -p ch113`
+- [ch114](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch114/1): Xây Dựng Oh-My-OpenCode Từ Đầu — Định Tuyến Danh Mục, Hook Kleisli 5 Tầng, Cổng Lũy Đẳng & Vòng Lặp Bền Bỉ | EN: Building Oh-My-OpenCode from Scratch: Category Routing, Kleisli Hooks & Continuation Loops | Run: `cargo run -p ch114`
+- [ch115](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch115/1): Xây Dựng OpenCode Rune Từ Đầu — Hạt Nhân Giao Diện Không Unsafe, Bộ Lập Lịch Kahn 4 Pha, Máy Trạng Thái Attempt & DSL UI Sinh | EN: Building OpenCode Rune from Scratch: Safe Shell Kernel, Kahn Scheduler & Generative UI DSL | Run: `cargo run -p ch115`
+- [ch116](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch116/1): Xây Dựng Pi Từ Đầu — Tối Giản 4 Công Cụ, Chuyển Ngữ Cảnh Đa Nhà Cung Cấp, Cây Phiên JSONL & Bộ Kết Xuất TUI Vi Sai | EN: Building Pi from Scratch: 4-Tool Core, Cross-Provider Handoff, JSONL Tree & Differential TUI | Run: `cargo run -p ch116`
+- [ch117](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch117/1): Xây Dựng Oh-My-Pi Từ Đầu — Đại Số Chỉnh Sửa Hashline v2, Luật Dòng Du Hành Thời Gian TTSR & Cô Lập Tác Tử Phụ CoW | EN: Building Oh-My-Pi from Scratch: Hashline v2 Edit Algebra, TTSR Rollback & CoW Subagents | Run: `cargo run -p ch117`
+- [ch118](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch118/1): Xây Dựng OpenSEO Từ Đầu — Bộ Tách HTML Không DOM, Monoid Kiểm Toán, Đồ Thị Liên Kết & Đánh Giá Hiển Thị AI GEO | EN: Building OpenSEO from Scratch: Zero-DOM Streaming Audit, Link-Graph Cycles & AI Visibility GEO | Run: `cargo run -p ch118`
+- [ch119](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch119/1): Xây Dựng OpenDesign Từ Đầu — Hợp Đồng Design Token 4 Tầng, Đồ Thị Cảnh Auto-Layout, Huet Zipper & Hội Đồng Thẩm Định Critique Theater | EN: Building OpenDesign from Scratch: Token Compiler, Scene-Graph Zipper, Critique Theater & CLI Adapters | Run: `cargo run -p ch119`
+- [ch120](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch120/1): Đại Dự Án Tích Hợp III — Xưởng Tác Tử Lập Trình Hàm End-to-End Hợp Nhất Cả Bảy Kiến Trúc | EN: Capstone III: End-to-End Functional Agentic Studio | Run: `cargo run -p ch120`
+- [ch121](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch121/1): Từ Một Lời Gọi LLM Đến Vòng Lặp Tác Tử & Sổ Đăng Ký Công Cụ Định Kiểu | EN: From Single LLM Call to Agent Loop & Typed Tool Registry | Run: `cargo run -p ch121`
+- [ch122](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch122/1): Ngữ Cảnh Trượt, Trí Nhớ Bền Vững, Lập Kế Hoạch Typestate & Tự Phục Hồi | EN: Context Compaction, Persistent Memory, Typestate Planning & Self-Correction | Run: `cargo run -p ch122`
+- [ch123](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch123/1): Thực Thi Song Song Giới Hạn, Hàng Rào An Toàn HITL, Truy Vết Observability & Đa Tác Tử | EN: Parallel Bounded Execution, Safety Guardrails, Tracing & Sub-Agents | Run: `cargo run -p ch123`
+- [ch124](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch124/1): Đại Dự Án Tích Hợp IV — Khai Thác Sản Xuất, Giao Thức MCP Thuần std & Kiểm Toán Sẵn Sàng | EN: Capstone IV: Production Agent Harness, Pure-std MCP & Readiness Audit | Run: `cargo run -p ch124`
+- [ch125](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch125/1): Đồng thời Tầng thấp — Atomics, Thứ tự Bộ nhớ, Pin & Cấu trúc Không Khóa | EN: Low-Level Concurrency: Atomics, Memory Ordering & Lock-Free | Run: `cargo run -p ch125`
+- [ch126](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch126/1): Cấu trúc Dữ liệu & Thuật toán Nâng cao — AVL, Red-Black, Segment Tree, Aho-Corasick, SCC & Luồng Cực Đại | EN: Advanced DSA: Balanced Trees, Strings & Network Flows | Run: `cargo run -p ch126`
+- [ch127](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch127/1): Trình Biên Dịch & Máy Ảo Bytecode Từ Số Không — Lexer, Pratt Parser, Type Checker & Stack VM | EN: Crafting a Compiler & Bytecode VM | Run: `cargo run -p ch127`
+- [ch128](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch128/1): Động cơ Thực thi SQL, Bộ Tối ưu Hóa Truy vấn & Phục hồi ARIES | EN: SQL Query Execution, CBO & ARIES Crash Recovery | Run: `cargo run -p ch128`
+- [ch129](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch129/1): Mật mã Học Ứng dụng Hiện đại — Constant-Time, ChaCha20-Poly1305, HKDF, X25519 & TLS 1.3 | EN: Applied Modern Cryptography & TLS 1.3 | Run: `cargo run -p ch129`
+- [ch130](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch130/1): Cổng GAP Hợp nhất, Khám phá Lũy tiến & Định tuyến System-1 | EN: Unified GAP Gateway, Progressive Discovery & System-1 Routing | Run: `cargo run -p ch130`
+- [ch131](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch131/1): Quản trị Tác tử Zero-Trust — Cedar RBAC, Rule-of-Two, SSRF CIDR & Biên lai Nối chuỗi | EN: Zero-Trust Agent Governance: Cedar RBAC, Taint Spotlighting, SSRF & Receipts | Run: `cargo run -p ch131`
+- [ch132](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch132/1): Động cơ LMAX Disruptor Thuần Safe Rust — Ring Buffers, Cache Padding & Diamond Audit | EN: Safe-Rust LMAX Disruptor: Ring Buffers, Cache Padding & Micro-Batching | Run: `cargo run -p ch132`
+- [ch133](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch133/1): Đại Dự Án Tích Hợp V — Giao thức Nhị phân GAPB, Cache Hai Tầng & Kênh Bật Tắt Nóng | EN: Capstone V: GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports | Run: `cargo run -p ch133`
+- [phu-luc-a](https://vnknowledge2014.github.io/learn-rs/#/chapter/phu-luc-a/1): Phụ lục A: Bản đồ đầy đủ 24 Cấu trúc Đại số Fantasy Land trong Rust | EN: Appendix A: All 24 Fantasy Land Algebraic Structures in Rust | Run: `cargo run -p phu_luc_a`

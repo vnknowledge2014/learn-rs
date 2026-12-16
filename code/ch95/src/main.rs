@@ -17,6 +17,8 @@
 //!    - `kto_loss`: Kahneman-Tversky Optimization (lý thuyết triển vọng cho dữ liệu đơn lẻ).
 //! 7. Kiểm chứng giải tích so với sai phân hữu hạn trung tâm đạt sai số < 1e-8.
 
+#![forbid(unsafe_code)]
+
 use std::collections::HashMap;
 
 // ============================================================================
@@ -2108,5 +2110,97 @@ mod tests {
         // Khi hai câu bằng nhau, delta_odds = 0, sigmoid = 0.5, d_or = -0.5
         assert!((res_equal.log_odds_w - res_equal.log_odds_l).abs() < 1e-12);
         assert!(res_equal.or_loss > 0.0);
+    }
+
+    // Test 36: Kiểm chứng chuẩn Euclid L2 và tích vô hướng
+    #[test]
+    fn test_vector_norm_l2_and_dot_product() {
+        let v = vec![3.0, -4.0, 12.0];
+        assert!((vector_norm_l2(&v) - 13.0).abs() < 1e-12);
+        assert!((dot_product(&v, &v) - 169.0).abs() < 1e-12);
+    }
+
+    // Test 37: DPO Label Smoothing kiểm chứng đạo hàm cả hai nhánh (w và l)
+    #[test]
+    fn test_dpo_label_smoothing_both_gradients_central_difference() {
+        let log_pi_w = -1.4;
+        let log_pi_l = -2.9;
+        let log_ref_w = -1.9;
+        let log_ref_l = -2.1;
+        let cfg = DpoConfig {
+            beta: 0.25,
+            label_smoothing: 0.12,
+        };
+
+        let res = dpo_loss(log_pi_w, log_pi_l, log_ref_w, log_ref_l, &cfg);
+        let diff_w = check_grad_central_diff(
+            |pw| dpo_loss(pw, log_pi_l, log_ref_w, log_ref_l, &cfg).loss,
+            log_pi_w,
+            res.grad_log_pi_w,
+            EPS_FINITE_DIFF,
+        );
+        let diff_l = check_grad_central_diff(
+            |pl| dpo_loss(log_pi_w, pl, log_ref_w, log_ref_l, &cfg).loss,
+            log_pi_l,
+            res.grad_log_pi_l,
+            EPS_FINITE_DIFF,
+        );
+        assert!(diff_w < GRAD_TOLERANCE, "diff_w={diff_w}");
+        assert!(diff_l < GRAD_TOLERANCE, "diff_l={diff_l}");
+        assert!((res.grad_log_pi_w + res.grad_log_pi_l).abs() < 1e-12);
+    }
+
+    // Test 38: SimPO chống bẫy dài dòng (Verbosity Bias) bằng chuẩn hóa độ dài
+    #[test]
+    fn test_simpo_length_normalization_anti_verbosity() {
+        // Câu thắng ngắn gọn (10 token, trung bình -0.20/token -> tổng -2.0)
+        // Câu thua dài dòng (40 token, trung bình -0.50/token -> tổng -20.0)
+        let cfg = SimPoConfig {
+            beta: 2.0,
+            gamma_margin: 0.3,
+        };
+        let res = simpo_loss(-2.0, -20.0, 10, 40, &cfg);
+        assert!((res.normalized_log_pi_w - (-0.2)).abs() < 1e-12);
+        assert!((res.normalized_log_pi_l - (-0.5)).abs() < 1e-12);
+        assert!((res.margin - 0.3).abs() < 1e-12);
+
+        // Nếu viết câu thua dài 100 token với trung bình -0.15 (tốt hơn -0.20), margin trở thành âm -> phạt nặng
+        let verbose_trap = simpo_loss(-2.0, -15.0, 10, 100, &cfg);
+        assert!(verbose_trap.margin < 0.0);
+        assert!(verbose_trap.loss > res.loss);
+    }
+
+    // Test 39: ORPO giữ ổn định số học khi log xác suất tiến gần 0 (-1e-13)
+    #[test]
+    fn test_orpo_near_zero_log_prob_stability() {
+        let cfg = OrpoConfig { lambda_or: 0.25 };
+        // s_w = -1e-13 nằm sát 0, đòi hỏi log1mexp nhánh 1 hoạt động chuẩn
+        let res = orpo_loss(-1e-12, -12.0, 10, 10, &cfg);
+        assert!(res.total_loss.is_finite());
+        assert!(res.or_loss.is_finite());
+        assert!(res.log_odds_w.is_finite() && res.log_odds_w > 20.0);
+        assert!(res.grad_log_pi_w.is_finite() && res.grad_log_pi_l.is_finite());
+    }
+
+    // Test 40: KTO dịch chuyển đường cơ sở KL và giữ bất đối xứng lambda_U > lambda_D
+    #[test]
+    fn test_kto_kl_baseline_shifts_and_asymmetric_penalties() {
+        let cfg = KtoConfig {
+            beta: 0.2,
+            lambda_desirable: 1.0,
+            lambda_undesirable: 1.33,
+        };
+        let low_base = kto_loss(-2.0, -2.5, 0.0, true, &cfg);
+        let high_base = kto_loss(-2.0, -2.5, 0.5, true, &cfg);
+        assert!(
+            high_base.loss > low_base.loss,
+            "Baseline KL cao hơn khiến mẫu mong muốn chịu tổn thất lớn hơn"
+        );
+
+        let same_diff_desirable = kto_loss(-2.0, -2.5, 0.0, true, &cfg);
+        let same_diff_undesirable = kto_loss(-3.0, -2.5, 0.0, false, &cfg);
+        // Với |diff| = 0.1 bằng nhau, tỷ số loss phải bằng lambda_U / lambda_D = 1.33
+        let ratio = same_diff_undesirable.loss / same_diff_desirable.loss;
+        assert!((ratio - 1.33).abs() < 1e-12, "ratio={ratio}");
     }
 }

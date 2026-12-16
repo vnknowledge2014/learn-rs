@@ -2,254 +2,602 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Chào mừng bạn đến với chương quan trọng nhất trong toàn bộ cuốn sách này. Khái niệm mà bạn chuẩn bị khám phá chính là "trái tim và linh hồn", là phát minh vĩ đại nhất đã đưa ngôn ngữ Rust lên đỉnh cao của ngành công nghệ: **Quy tắc Sở hữu (Ownership)**.
+Trong lịch sử kỹ nghệ phần mềm hệ thống, phần lớn sự cố an ninh nghiêm trọng đều bắt nguồn từ bài toán tưởng chừng đơn giản: **ai là người chịu trách nhiệm giải phóng một khối bộ nhớ trên Heap, và khối bộ nhớ đó hết hiệu lực vào đúng thời điểm nào?** Các báo cáo an toàn bộ nhớ từ *Microsoft Security Response Center (MSRC)* và dự án *Chromium* suốt nhiều năm qua chỉ ra rằng xấp xỉ `70%` lỗ hổng mức độ nghiêm trọng cao trong các hệ thống C và C++ xuất phát từ sai sót quản lý vòng đời bộ nhớ, nổi bật nhất là hai thảm họa kinh điển: **Giải phóng hai lần (*Double Free*, CWE-415)** và **Sử dụng sau khi giải phóng (*Use-After-Free*, CWE-416)**. Trong một bộ phân tích gói tin mạng hay thư viện giải mã mật mã viết bằng C, chỉ cần hai con trỏ cùng trỏ tới một vùng đệm Heap rồi cả hai nhánh dọn dẹp đều gọi `free()`, cấu trúc danh sách khối trống (*free-list*) của trình cấp phát bộ nhớ lập tức bị phá hỏng — mở đường cho kẻ tấn công ghi đè địa chỉ trả về và chiếm quyền điều khiển tiến trình.
 
-Trong suốt nhiều thập kỷ qua, các kỹ sư phần mềm luôn bị mắc kẹt giữa hai lựa chọn đau đớn:
-1. Hoặc chọn các ngôn ngữ như **C / C++**: Tự tay xin cấp phát bộ nhớ và tự tay giải phóng. Hậu quả là sinh ra hàng ngàn thảm họa bảo mật nổi tiếng thế giới (như rò rỉ bộ nhớ, lỗi giải phóng hai lần, hay con trỏ lơ lửng).
-2. Hoặc chọn các ngôn ngữ có Bộ gom rác như **Java, C#, Go, Python**: Máy tính phải dành riêng một tiến trình chạy ngầm để liên tục quét và dọn rác bộ nhớ, khiến chương trình bị khựng, tiêu tốn nhiều RAM và không thể ứng dụng trong các hệ thống thời gian thực siêu tốc độ.
+Để thoát khỏi cơn ác mộng đó, các ngôn ngữ phổ biến như **Java, Go, Python hay JavaScript** lựa chọn giao toàn bộ quyền dọn dẹp cho **Bộ gom rác (*Garbage Collector — GC*)** chạy ngầm. Nhưng cái giá của sự tiện lợi ấy lại đánh thẳng vào hạ tầng độ trễ thấp: chương trình phải chịu những nhịp dừng **Stop-The-World** khó lường khi GC quét đồ thị đối tượng, đồng thời thường phải cấp dư từ 2 đến 5 lần dung lượng RAM thực tế để giữ chu kỳ gom rác không bóp nghẹt CPU. Ở chiều ngược lại, lập trình viên **C++** dùng kỹ thuật truyền tham trị lại thường xuyên vấp phải một cái bẫy hiệu năng thầm lặng khác: quên một ký tự `&` ở tham số hàm có thể biến thao tác truyền một `std::string` hay `std::vector` thành một phép **sao chép sâu toàn bộ Heap** tốn $O(n)$ thời gian mà không có bất kỳ cảnh báo biên dịch nào.
 
-Rust xuất hiện và giải quyết triệt để bài toán hóc búa này bằng một giải pháp thứ ba: **Quản lý bộ nhớ thông qua Hệ thống Sở hữu được kiểm tra chặt chẽ ngay tại thời điểm biên dịch**. Không có bộ gom rác, không tốn dù chỉ một nano giây khi chạy thực tế!
+**Rust 2024** mở ra con đường thứ ba mang tính đột phá: kiểm soát vòng đời mọi tài nguyên ngay tại **thời điểm biên dịch** thông qua **Hệ thống Sở hữu (*Ownership System*)** và **Cơ chế Di chuyển (*Move Semantics*)**. Tiếp nối kiến thức về CPU/RAM từ [Chương 01](./chuong_01.md), tính bất biến mặc định ở [Chương 03](./chuong_03.md), cùng giải phẫu `Stack Frame` và bố cục `ptr | len | capacity` của `String` tại [Chương 05](./chuong_05.md), chương này sẽ đưa bạn đi thẳng vào trái tim của trình biên dịch `rustc`. Toàn bộ bài toán Double Free, Use-After-Free lẫn chi phí sao chép ẩn đều bị triệt tiêu với **0 byte chi phí Garbage Collector** lúc chạy thực tế — đặt nền móng trực tiếp cho [Vay mượn & Tham chiếu](./chuong_07.md), [Vòng đời Lifetimes](./chuong_08.md), [Con trỏ thông minh](./chuong_27.md), và kỹ thuật phòng thủ bộ nhớ ở [Chương 38](./chuong_38.md) (tra cứu thêm thuật ngữ nhất quán tại [Bảng thuật ngữ](./GLOSSARY.md)).
 
 Mục tiêu học tập của chương này:
-- Nằm lòng 3 Quy tắc vàng của Quyền sở hữu (The 3 Rules of Ownership).
-- Hiểu sâu sắc Cơ chế Di chuyển (**Move Semantics**) khi chuyển giao dữ liệu cấp phát trên Heap.
-- Phân biệt sự khác nhau giữa kiểu tự động sao chép trên Stack (**Copy**) và kiểu chuyển giao sở hữu (**Move**).
-- Biết khi nào nên dùng phương thức nhân bản sâu `.clone()` và hiểu rõ cái giá về mặt hiệu năng.
-- Hiểu cơ chế dọn dẹp tự động khi biến ra khỏi phạm vi hoạt động (**Drop Trait**).
+- Nắm vững 3 quy tắc vàng của Quyền sở hữu và hệ kiểu Ái lực.
+- Theo dõi chuyển dịch quyền truy cập qua sơ đồ Aquascope khi gán và gọi hàm.
+- Giải phẫu cơ chế Di chuyển, Di chuyển từng phần và bản sao sâu tường minh.
+- Phân biệt rạch ròi tính chất sao chép bit với hàm hủy và cấp phát Stack.
+- Kiểm soát thứ tự giải phóng tất định khi thoát khối, gán đè hoặc trả lỗi sớm.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-Để làm chủ Quyền sở hữu mà không cần bất kỳ kiến thức máy tính hàn lâm nào, hãy cùng quan sát 4 hình ảnh vô cùng sống động sau:
+Trước khi mổ xẻ thanh ghi và cây kiểm tra mượn của `rustc`, hãy hình dung bốn cơ chế cốt lõi của Quyền sở hữu Rust thông qua bốn tình huống quen thuộc ngoài đời thực:
 
+```text
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│               MÔ HÌNH ĐỜI THỰC CỦA SỞ HỮU, DI CHUYỂN, SAO CHÉP VÀ DROP                 │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│   SỔ ĐỎ CHÍNH CHỦ (Own)    │  SANG TÊN XE MÁY (Move)    │  TỜ RƠI IN SẴN (Copy)        │
+│                            │                            │                              │
+│ - 1 tài sản chỉ có ĐÚNG    │ - Trao chìa khóa + giấy tờ │ - Tờ giấy nhỏ in sẵn số `42` │
+│   1 chủ sở hữu hợp pháp    │   sang cho người khác      │ - Photocopy trao bản giống   │
+│ - Không có 2 sổ đỏ độc     │ - Chủ mới toàn quyền dùng  │   hệt cho bạn đồng hành      │
+│   lập cho cùng 1 mảnh đất  │ - Chủ cũ mất quyền mở khóa │ - Cả hai bản dùng độc lập    │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│   TRẢ PHÒNG KHÁCH SẠN ĐÚNG GIỜ CHECK-OUT (Drop RAII — LIFO)                            │
+│ - Bước qua cửa thoát khỏi phạm vi `{ ... }`: nhân viên dọn phòng tự động thu hồi phòng │
+│ - Thu hồi phòng thuê sau trước, phòng thuê trước sau — không cần khách tự tay lau dọn  │
+└────────────────────────────────────────────────────────────────────────────────────────┘
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                   HÌNH TƯỢNG ĐỜI SỐNG VỀ QUYỀN SỞ HỮU TRONG RUST                 │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│   SỔ ĐỎ NHÀ ĐẤT CHÍNH CHỦ│     BÀN GIAO & SANG TÊN XE MÁY│   KHÁCH TRẢ PHÒNG KHÁCH│
-│       (Quy tắc Sở hữu)  │       (Cơ chế Move Semantics) │         SẠN (Hàm Drop) │
-│                         │                               │                        │
-│ - Mảnh đất chỉ có 1 sổ đỏ│ - Bạn có xe SH, trao chìa khóa│ - Khách hết hạn thuê,  │
-│ - Đúng 1 người đứng tên │   và sang tên cho em trai     │   bước ra khỏi sảnh    │
-│ - Không thể 2 người xa lạ│ - Em trai là chủ sở hữu mới   │ - Nhân viên tự động vào│
-│   cùng nhận quyền sở hữu│ - Bạn mất quyền dắt xe đi chơi│   lau dọn sạch sẽ      │
-│   độc lập tại một lúc   │   (Biến cũ bị vô hiệu hóa)    │ - Không cần khách giặt │
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
-```
 
-### 1. Sổ đỏ nhà đất chính chủ (Quy tắc Sở hữu cốt lõi)
-Hãy tưởng tượng một căn nhà trên một mảnh đất:
-- Trên giấy chứng nhận quyền sở hữu nhà đất (Sổ đỏ), tại một thời điểm chỉ có duy nhất **MỘT chủ sở hữu hợp pháp** đứng tên.
-- Không bao giờ có chuyện hai người hoàn toàn xa lạ, không liên quan gì đến nhau, lại cùng cầm trong tay hai cuốn sổ đỏ chính chủ độc lập cho cùng một mảnh đất duy nhất đó.
-
-### 2. Sang tên đổi chủ xe máy (Cơ chế Di chuyển - Move Semantics)
-Giả sử bạn đang sở hữu một chiếc xe máy SH rất đẹp:
-- Bạn làm thủ tục sang tên đổi chủ, trao toàn bộ giấy tờ đăng ký xe và chùm chìa khóa cho người em trai của mình (`let brother = your_bike;`).
-- Kể từ giây phút chiếc chìa khóa rời khỏi tay bạn: **Người em trai là chủ nhân hợp pháp duy nhất của chiếc xe**.
-- Bạn không còn chìa khóa xe trong túi nữa. Nếu bạn cố tình ra cổng tìm chiếc xe để phóng đi chơi, người nhà sẽ chặn bạn lại ngay: *"Anh đã sang tên xe cho em trai rồi, anh không còn quyền sử dụng chiếc xe đó nữa!"*.
-Đây chính là cách Rust ngăn chặn lỗi nguy hiểm: **Khi quyền sở hữu đã bị chuyển đi (Move), biến ban đầu sẽ lập tức bị khóa lại và không thể truy cập được nữa!**
-
-### 3. Tờ rơi quảng cáo in sẵn (Kiểu tự sao chép - Copy Trait)
-Đối với các kiểu dữ liệu siêu nhỏ nằm gọn trên Stack (như con số nguyên `i32` hay `bool`):
-- Chúng giống như những tờ rơi quảng cáo được in hàng loạt.
-- Khi bạn muốn chia sẻ con số `42` cho bạn của mình (`let y = x;`), bạn không cần sang tên đổi chủ chiếc xe cồng kềnh. Bạn chỉ việc tiện tay photocopy thêm một tờ giấy mới và đưa cho người bạn đó.
-- Bạn vẫn giữ tờ rơi của mình, người bạn có tờ rơi của họ. Cả hai người đều có bản sao riêng biệt trên Stack và dùng độc lập không ảnh hưởng gì tới nhau.
-
-### 4. Khách trả phòng khách sạn (Cơ chế tự động dọn dẹp - Drop)
-Khi bạn đi du lịch và thuê một phòng khách sạn:
-- Trong suốt thời gian bạn còn ở trong phòng (`{ ... }`), căn phòng thuộc quyền sử dụng của bạn.
-- Khi hết giờ thuê và bạn bước chân ra khỏi cửa sảnh khách sạn (`}`), nhân viên dọn phòng sẽ tự động bước vào thu dọn rác, thay ga trải giường và khóa phòng lại.
-- Bạn không cần phải tự tay mang chổi quét nhà hay giặt khăn tắm trước khi về. Trong Rust, cơ chế dọn dẹp tự động siêu tốc này được gọi là **`Drop`**.
+- **Sổ đỏ nhà đất chính chủ (Quyền sở hữu duy nhất)**: Một mảnh đất trên thực địa (tương ứng một vùng bộ nhớ trên Heap) luôn chỉ được đứng tên bởi một chủ sở hữu hợp pháp tại bất kỳ thời điểm nào. Nếu hai người xa lạ cùng cầm hai cuốn sổ đỏ độc lập cho cùng một căn nhà rồi cùng mang đi bán hoặc phá dỡ, hệ thống pháp lý sẽ sụp đổ ngay lập tức — giống hệt thảm họa Double Free trong quản lý bộ nhớ.
+- **Sang tên đổi chủ phương tiện (`Move Semantics`)**: Khi bạn gán `let new_owner = old_bike;`, thay vì đúc một chiếc xe máy mới toanh (việc này tương đương cấp phát một vùng Heap mới và sao chép toàn bộ dữ liệu), bạn chỉ việc trao bộ chìa khóa và giấy đăng ký sang tay người nhận. Kể từ khoảnh khắc đó, người nhận trở thành chủ sở hữu duy nhất; chiếc xe vật lý không hề dịch chuyển khỏi bãi đỗ, còn biến `old_bike` lập tức mất hiệu lực để bạn không bao giờ vô tình dùng nhầm tài sản đã chuyển nhượng.
+- **Tờ rơi quảng cáo (`Copy Trait`)**: Ngược lại, nếu thứ bạn muốn chia sẻ chỉ là một con số `i32` hay một cờ `bool` nằm gọn trên tờ giấy nhỏ ở Stack, việc làm thủ tục sang tên là hoàn toàn thừa thãi. Sao chép vài byte ngắn ngủi trên Stack vừa nhanh ngang với một phép gán thanh ghi, vừa không nắm giữ tài nguyên ngoài cần thu hồi. Vì vậy cả bản gốc lẫn bản sao đều có thể tồn tại song song mà không làm phiền nhau.
+- **Khách trả phòng khách sạn (`Drop` tất định)**: Khi bạn mở một khối lệnh `{ ... }` và thuê một bộ đệm chuỗi hay một kết nối cơ sở dữ liệu, tài nguyên đó sống trọn trong suốt thời gian bạn còn ở trong phạm vi khối. Ngay giây phút luồng thực thi bước qua dấu ngoặc nhọn đóng `}`, cơ chế dọn dẹp `Drop` tự động bước vào giải phóng đúng một lần duy nhất — không chờ bộ gom rác quét định kỳ, cũng không lo lập trình viên quên gọi hàm giải phóng khi thoát sớm vì lỗi.
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-Bây giờ chúng ta sẽ soi chiếu cơ chế này dưới góc độ các ô nhớ vật lý trên thanh RAM máy tính.
+### 1. Ba Quy tắc Vàng & Hệ kiểu Ái lực (*Affine Type System*)
 
-### 1. Ba quy tắc vàng của Quyền sở hữu (The 3 Rules of Ownership)
+Toàn bộ cơ chế bảo đảm an toàn bộ nhớ không cần Bộ gom rác của Rust đứng vững trên đúng **ba quy tắc bất biến**:
 
-Mọi dòng mã Rust bạn viết ra đều bị trình biên dịch giám sát dựa trên 3 quy tắc bất di bất dịch sau:
-1. **Mỗi giá trị trong Rust đều có một Chủ sở hữu duy nhất (được đại diện bởi một biến).**
-2. **Tại một thời điểm bất kỳ, chỉ có duy nhất một chủ sở hữu hợp pháp.**
-3. **Khi chủ sở hữu đi ra khỏi phạm vi sống (Scope - biểu thị bởi dấu ngoặc nhọn đóng `}`), giá trị đó sẽ tự động bị tiêu hủy (drop) và bộ nhớ của nó được trả lại ngay lập tức.**
+1. **Mỗi giá trị trong Rust đều có một biến đóng vai trò Chủ sở hữu (*Owner*)**. Một giá trị đang tồn tại trên Stack hay Heap không bao giờ trôi nổi vô chủ nếu không được gắn vào một định danh, một trường dữ liệu hoặc một phần tử tập hợp nào đó (trường hợp duy nhất một giá trị tạm thời không gắn tên biến sẽ bị hủy ngay cuối câu lệnh chứa nó).
+2. **Tại một thời điểm bất kỳ, chỉ có duy nhất một Chủ sở hữu hợp pháp**. Không thể tồn tại hai biến độc lập cùng giữ quyền sở hữu đối với một vùng tài nguyên Heap. Mọi hành động chuyển giao giá trị không cài đặt `Copy` đều chuyển quyền sở hữu sang đích và vô hiệu hóa nguồn.
+3. **Khi Chủ sở hữu đi ra khỏi phạm vi hoạt động (*Scope*), giá trị sẽ tự động bị tiêu hủy (`Drop`)**. Phạm vi cơ bản nhất là một khối lệnh bọc bởi cặp ngoặc nhọn `{ ... }`. Ngay trước khi khung Ngăn xếp kết thúc hoặc khi nhánh điều kiện thoát sớm, `rustc` chèn chính xác lời gọi hủy cho từng chủ sở hữu còn sống.
 
-### 2. Mổ xẻ thảm họa "Giải phóng hai lần" (Double Free) trong C/C++ và cách Rust khắc phục
+Dưới góc nhìn lý thuyết ngôn ngữ lập trình, hệ thống kiểu của Rust được xây dựng theo mô hình **Hệ kiểu Ái lực (*Affine Type System*)** — một biến thể thực dụng của *Substructural Type Systems*. Để hiểu tại sao lựa chọn này lại xuất sắc, hãy so sánh ba họ hệ kiểu:
 
-Hãy xem điều gì sẽ xảy ra ở cấp độ bộ nhớ khi bạn gán một biến chuỗi sang biến khác:
-```rust
-let s1 = String::from("Xin chào");
-let s2 = s1;
+- **Hệ kiểu Tự do (*Unrestricted*)** như C, Python hoặc Go cho phép sử dụng một giá trị `0` lần, `1` lần hoặc `n` lần tùy ý. Điều này khiến trình biên dịch không thể biết liệu biến nào còn giữ bí mật quyền giải phóng tài nguyên duy nhất.
+- **Hệ kiểu Tuyến tính thuần (*Linear Type System*)** đòi hỏi mọi biến phải được tiêu thụ **chính xác 1 lần**. Nếu Rust áp dụng kiểu tuyến tính thuần túy, bạn sẽ không thể khai báo một chuỗi rồi thoát sớm ở giữa hàm bằng toán tử `?` hay `return Err(...)` mà không tự tay viết lời gọi hủy chuỗi đó trên mọi nhánh lỗi — gây cực kỳ nặng nề trong mã nguồn sản xuất.
+- **Hệ kiểu Ái lực (*Affine Type System*)** yêu cầu mọi tài nguyên sở hữu chỉ được sử dụng **tối đa 1 lần** (*at most once*). Bạn được phép dùng giá trị đó 0 lần (tự động bị `Drop` khi ra khỏi scope) hoặc chuyển giao nó đúng 1 lần (sau đó biến nguồn lập tức hết hiệu lực), nhưng tuyệt đối không được nhân đôi quyền sở hữu ngầm định. Nhờ phép thỏa hiệp thông minh này, Rust vừa giữ được sự gọn gàng khi xử lý lỗi sớm, vừa chứng minh toán học rằng không tài nguyên nào bị giải phóng hai lần.
+
+### 2. Mô hình Quyền Truy cập Aquascope (`R`, `W`, `O`) & Giải phẫu Bộ nhớ
+
+Để đọc mã Rust như một trình biên dịch thực thụ, phương pháp trực quan nhất — được phổ biến bởi nhóm nghiên cứu Đại học Brown trong công cụ **Aquascope** — là hình dung mỗi biến (hoặc từng đường dẫn trường dữ liệu) sở hữu một bộ ba huy hiệu quyền năng tại từng dòng lệnh:
+
+- **`R` (Read)**: Quyền đọc dữ liệu từ biến đó (in ra màn hình, sao chép nếu là `Copy`, tính độ dài).
+- **`W` (Write)**: Quyền ghi đè giá trị mới hoặc chỉnh sửa nội dung tại chỗ (yêu cầu biến khai báo với từ khóa `mut` và không bị mượn khóa).
+- **`O` (Own)**: Quyền sở hữu tối cao — cho phép bạn **di chuyển (*Move*)** giá trị đi nơi khác hoặc **tiêu hủy (*Drop*)** nó.
+
+Hãy theo dõi từng dòng lệnh của một phép gán chuỗi `String` trên máy tính `64-bit` (`usize = 8` byte) qua sơ đồ Aquascope và bản đồ Stack/Heap dưới đây:
+
+```text
+MÃ NGUỒN RUST                                  QUYỀN AQUASCOPE        BỘ NHỚ STACK & HEAP (64-BIT)
+──────────────────────────────────────────────────────────────────────────────────────────────────────────
+1. let s1 = String::from("Rust");              s1: [R - O]            STACK: s1 = { ptr: 0x6000_01a0,
+                                                                                    len: 4, cap: 4 } (24B)
+                                                                      HEAP : 0x6000_01a0 -> ['R','u','s','t']
+
+2. let mut s2 = s1;  // MOVE!                  s1: [- - -] (DEAD!)    STACK: s1 = [bị vô hiệu hóa tĩnh]
+                                               s2: [R W O]                   s2 = { ptr: 0x6000_01a0,
+                                                                                    len: 4, cap: 4 } (24B)
+                                                                      HEAP : 0x6000_01a0 -> ['R','u','s','t']
+                                                                             ▲ ĐỊA CHỈ HEAP KHÔNG ĐỔI!
+
+3. s2.push_str(" 2024");                       s1: [- - -]            HEAP : 0x6000_01a0 (hoặc cấp mới nếu
+                                               s2: [R W O]                   thiếu cap) -> "Rust 2024"
+
+4. // println!("{s1}");                        LỖI E0382!             `s1` thiếu quyền [R] vì đã Move sang `s2`
+
+5. } // Kết thúc khối                          s2: [DROPPED]          CHỈ `s2` gọi giải phóng Heap!
+                                                                      `s1` KHÔNG BAO GIỜ gọi Drop -> 0 Double Free!
 ```
 
-Như chúng ta đã biết ở Chương 05, một chuỗi `String` gồm 2 phần:
-- Phần 24 bytes trên **Stack**: chứa con trỏ `ptr`, độ dài `len`, và sức chứa `capacity`.
-- Dãy ký tự thực tế trên **Heap**: chứa chuỗi byte `"Xin chào"`.
+Quan sát thật kỹ dòng số `2` trên sơ đồ phần cứng, vì đây là nơi giải tỏa hai hiểu lầm lớn nhất của người mới học:
 
-```
-      STACK                          HEAP
-  ┌───────────┬──────────┐         ┌────────────────────────┐
-  │ s1 (cũ)   │ 0x00A1   │ ──────> │  "Xin chào" (9 bytes)  │
-  ├───────────┼──────────┤         └────────────────────────┘
-  │ s2 (mới)  │ 0x00A1   │ ──────>              ▲
-  └───────────┴──────────┘                      │
-                                (CÙNG TRỎ VÀO MỘT VÙNG HEAP!)
-```
+Thứ nhất, **cơ chế Move trong Rust làm gì trên CPU?** Khi viết `let mut s2 = s1;`, CPU hoàn toàn **không chạm tới vùng nhớ Heap `0x6000_01a0`**. Thao tác vật lý duy nhất (nếu trình tối ưu LLVM chưa gộp hẳn `s1` và `s2` vào cùng một ô Stack) là chép `24` byte từ thẻ `s1` trên Stack sang thẻ `s2` trên Stack bằng một vài lệnh `mov` / `memcpy` cực nhanh với độ phức tạp $O(1)$, bất kể chuỗi trên Heap dài `4` byte hay `400` megabyte! Điều tạo nên phép màu an toàn không nằm ở phần cứng tại thời điểm chạy, mà nằm ở **bảng trạng thái của trình biên dịch**: ngay tại dòng `2`, huy hiệu quyền của `s1` tụt từ `[R - O]` xuống `[- - -]`. Từ đó trở đi, bất kỳ nỗ lực đọc (`R`), sửa (`W`), hay chuyển giao (`O`) từ `s1` đều bị chặn đứng bằng mã lỗi **`E0382`**.
 
-Nếu hệ thống cho phép cả `s1` và `s2` cùng tồn tại:
-- Khi hàm kết thúc, `s2` đi ra khỏi scope -> Hệ thống dọn dẹp vùng nhớ Heap tại địa chỉ `0x00A1`.
-- Tiếp theo, `s1` cũng đi ra khỏi scope -> Hệ thống lại cố gắng giải phóng vùng nhớ `0x00A1` một lần nữa!
-- Hiện tượng này gọi là **Double Free (Giải phóng hai lần)** — một trong những lỗi kinh hoàng nhất có thể phá nát bảng phân phối bộ nhớ của hệ điều hành và tạo kẽ hở cho tin tặc tấn công.
+Thứ hai, **tại sao một biến bất biến `s1` lại có thể di chuyển sang một biến khả biến `mut s2`?** Rất nhiều kỹ sư nhầm lẫn rằng biến `s1` không có `mut` thì chuỗi bên trong "bị đóng băng vĩnh viễn". Hoàn toàn không phải! Trong Rust, **tính bất biến hay khả biến (`mut`) là thuộc tính của định danh giữ quyền (*binding*), không phải thuộc tính cố hữu của giá trị**. Khi `s1` nắm giữ quyền `[R - O]`, nó vẫn có quyền **`O` (Own)** — tức quyền sang tên toàn phần tài sản đó cho chủ nhân mới. Một khi `s2` tiếp quản toàn bộ quyền sở hữu và không còn ai khác dùng `s1`, `s2` hoàn toàn có thể mở khóa quyền **`W`** (`[R W O]`) để chỉnh sửa dữ liệu mà không gây xung đột với bất kỳ bên nào.
 
-**Giải pháp kỳ tài của Rust**:
-Thay vì sao chép dữ liệu tốn kém trên Heap, Rust sao chép 24 bytes trên Stack từ `s1` sang `s2`, nhưng ngay lập tức **HỦY BỎ TÍNH HỢP LỆ CỦA `s1`**.
-Kể từ dòng lệnh `let s2 = s1;`, biến `s1` coi như đã "chết". Nếu bạn cố tình đọc biến `s1`, trình biên dịch Rust sẽ báo lỗi `E0382` ngay lập tức!
-Vì `s1` đã bị vô hiệu hóa, khi ra khỏi scope, **chỉ có duy nhất `s2` đứng ra giải phóng vùng Heap đó**. Bài toán Double Free được giải quyết sạch sẽ 100%!
+<details>
+<summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
 
-### 3. Phân biệt: Kiểu Move vs Kiểu Copy
-
-Làm thế nào để biết khi gán biến thì Rust sẽ **Move (chuyển giao)** hay **Copy (sao chép)**?
-
-- **Kiểu Copy**:
-  - Dành cho các kiểu mà việc **sao chép nguyên văn từng bit** là đủ và an toàn — tức là kiểu không sở hữu tài nguyên nào cần dọn dẹp (không cài `Drop`).
-  - Lưu ý: `Copy` nói về **cách sao chép**, không nói về **nơi dữ liệu nằm**. Một `i32` nằm trong `Vec<i32>` thì ở trên Heap nhưng vẫn là `Copy`; ngược lại `[u8; 4096]` là `Copy` nhưng mỗi lần sao chép là chép 4 KB — không hề "miễn phí".
-  - Với các kiểu nhỏ, chi phí sao chép chỉ là chép vài byte — rất rẻ.
-  - Bao gồm: tất cả các kiểu số nguyên (`i32`, `u64`,...), số thực (`f32`, `f64`), kiểu logic (`bool`), ký tự (`char`), tham chiếu chia sẻ `&T` (nhưng **không** phải `&mut T`), con trỏ hàm (`fn(i32) -> i32`), và mảng `[T; N]` cũng như Tuple nếu tất cả phần tử bên trong đều là kiểu Copy.
-  - Khi gán `let y = x;`, biến `x` vẫn hoàn toàn nguyên vẹn và dùng bình thường.
-- **Kiểu Move**:
-  - Bất kỳ kiểu dữ liệu nào **không** cài `Copy`. Điển hình là các kiểu nắm giữ tài nguyên bên ngoài Stack (như vùng nhớ Heap của `String`, `Vec<T>`, tệp tin đang mở, hoặc kết nối mạng) — nhưng kể cả một struct tự định nghĩa chỉ chứa số, như `struct Point { x: i32 }`, cũng là kiểu Move nếu bạn chưa `#[derive(Clone, Copy)]` cho nó.
-  - Khi gán hoặc truyền vào hàm, quyền sở hữu sẽ bị di chuyển (Move). Biến cũ bị vô hiệu hóa.
-
-### 4. Phương thức `.clone()` — Khi bạn thực sự muốn nhân bản Heap
-
-Nếu bạn thực sự muốn cả hai biến đều có dữ liệu riêng biệt trên Heap, bạn phải gọi phương thức `.clone()` một cách rõ ràng:
-```rust
-let s1 = String::from("Bí mật");
-let s2 = s1.clone(); // Cấp phát thêm một ô nhớ Heap mới toanh và sao chép toàn bộ nội dung sang!
-```
-Khi dùng `.clone()`, máy tính sẽ phải chạy ra bãi đỗ xe Heap, tìm một ô đất trống mới, sao chép từng ký tự sang ô mới đó. Quá trình này tiêu tốn nhiều thời gian và bộ nhớ hơn. Rust ép bạn phải tự tay gõ `.clone()` để bạn luôn có ý thức về chi phí tài nguyên mà mình đang tiêu hao.
-
----
-
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
-
-Chương trình dưới đây minh họa toàn bộ các sắc thái của Quy tắc Sở hữu, cơ chế Move, cơ chế Copy, và cách chuyển giao quyền sở hữu qua các lời gọi hàm:
+Quan sát đoạn mã sau và dự đoán xem chương trình có biên dịch được không, đồng thời xác định bộ quyền `[R W O]` của `raw` và `editable` tại từng dòng:
 
 ```rust
-// File: src/main.rs
-// Chương trình thực chiến làm chủ Quy tắc Sở hữu & Cơ chế Di chuyển (Move Semantics)
-
-// 1. Hàm tiếp nhận quyền sở hữu: Biến truyền vào sẽ bị "nuốt chửng" tại đây!
-fn consume_string(text: String) {
-    println!("-> [Trong hàm consume_string]: Đã nhận được: '{}'", text);
-    // Khi hàm này kết thúc tại dấu ngoặc nhọn dưới, text đi ra khỏi scope
-    // Bộ nhớ Heap của chuỗi này sẽ tự động bị giải phóng (DROP) ngay lập tức!
+fn main() {
+    let raw = String::from("log");
+    let mut editable = raw;
+    editable.push_str(":ok");
+    println!("{editable}");
 }
+```
 
-// 2. Hàm tiếp nhận và trả lại quyền sở hữu cho người gọi
-fn append_suffix(mut text: String) -> String {
-    text.push_str(" (Đã được kiểm định)");
-    text // Trả lại quyền sở hữu chuỗi mới về cho nơi gọi hàm
-}
+- **Phân tích**: Chương trình **biên dịch và chạy hoàn toàn hợp lệ**!
+  1. Tại dòng `let raw = String::from("log");`, `raw` nhận quyền `[R - O]` (có `R` và `O`, không có `W` vì thiếu `mut`).
+  2. Tại dòng `let mut editable = raw;`, Rust kiểm tra `raw` có quyền **`O` (Own)** hay không — vì có `O`, phép Move thành công. Ngay sau dòng này, `raw` rơi về `[- - -]`, còn `editable` nhận đủ `[R W O]` vì tự khai báo `mut`.
+  3. Lệnh `editable.push_str(":ok");` cần quyền `W` trên `editable` và thỏa mãn tuyệt đối. Tính bất biến gắn với *biến*, không đóng băng vĩnh viễn *giá trị* khi đã chuyển giao toàn bộ quyền sở hữu.
+</details>
 
-// 3. Hàm nhận kiểu Copy trên Stack: Không ảnh hưởng gì đến biến gốc
-fn print_int(n: i32) {
-    println!("-> [Trong hàm print_int]: Giá trị số là: {}", n);
+### 3. Đối chiếu Move trong Rust vs `std::move` trong C++ & Cờ Giải phóng (*Drop Flags*)
+
+Những lập trình viên chuyển từ C++ sang Rust thường thắc mắc: *"C++11 cũng có Move Semantics với `std::move`, vậy cơ chế Move của Rust khác gì về bản chất?"* Câu trả lời nằm ở sự đối lập giữa **Move phá hủy tĩnh (*Static Destructive Move*)** của Rust và **Move giữ xác sống (*Non-Destructive Move*)** của C++:
+
+1. **Trong C++**: Lời gọi `std::move(s1)` thực chất không hề di chuyển byte nào cả — nó chỉ là một phép ép kiểu tĩnh biến `s1` thành tham chiếu giá trị phải (`std::string&&`) để kích hoạt *Move Constructor* của biến đích `s2`. Điều đáng nói là sau dòng `std::string s2 = std::move(s1);`, trình biên dịch C++ **vẫn coi `s1` là một biến đang sống hợp lệ**, đặt trong trạng thái gọi là *"valid but unspecified state"* (trạng thái hợp lệ nhưng không xác định nội dung). Hậu quả kép xảy ra ngay lập tức:
+   - Thứ nhất, lập trình viên vẫn có thể lỡ tay đọc `s1` sau khi đã `std::move(s1)` và nhận về chuỗi rỗng hoặc dữ liệu rác mà trình biên dịch không hề báo lỗi.
+   - Thứ hai, khi kết thúc hàm, C++ **vẫn bắt buộc phải gọi hàm hủy `~string()` lên cả `s2` lẫn `s1`**! Để tránh Double Free, lớp `std::string` của C++ phải gán con trỏ bên trong `s1` về `nullptr` lúc move và luôn phải chèn lệnh kiểm tra nhánh rẽ `if (ptr != nullptr)` bên trong hàm hủy.
+2. **Trong Rust**: Cơ chế Move là **phá hủy vĩnh viễn ở cấp độ tĩnh (*Destructive Move*)**. Khi `s1` đã chuyển sang `s2`, `rustc` ghi nhận biến `s1` đã hết vòng đời sở hữu. Do đó, trình biên dịch **không cần biến `s1` thành giá trị rỗng `null`, không chạy `Drop` lên `s1` khi thoát khối, và cũng không cần bất kỳ lệnh kiểm tra `if (ptr != nullptr)` nào lúc giải phóng `s2`**! Mọi chi phí kiểm soát dọn dẹp thừa trên đường dẫn thẳng đều biến mất hoàn toàn khỏi mã máy.
+
+Vậy điều gì xảy ra khi hành động Move **nằm trong một nhánh điều kiện `if` mà trình biên dịch không thể đoán trước kết quả lúc biên dịch**? Hãy xét tình huống tinh tế sau:
+
+```text
+  let msg = String::from("cảnh báo");       // [1] Stack có cờ `drop_flag = 1` (nếu cần động)
+  if runtime_condition {                    // [2] Chỉ biết true/false khi chương trình chạy!
+      consume_string(msg);                  //     Nhánh true: Move `msg` -> đặt `drop_flag = 0`
+  }                                         //     Nhánh false: `msg` chưa Move -> `drop_flag` vẫn = 1
+  // Kết thúc khối `{ ... }`                // [3] Thoát khối: kiểm tra `drop_flag`!
+                                            //     Nếu == 1 -> gọi `Drop` cho `msg`
+                                            //     Nếu == 0 -> bỏ qua (hàm `consume_string` đã Drop rồi!)
+```
+
+Đây chính là cơ chế **Cờ Giải phóng (*Drop Flags*)** nổi tiếng của `rustc`:
+- Ở hơn `95%` mã nguồn thông thường (khi biến chắc chắn còn sống hoặc chắc chắn đã Move trên mọi đường đi), phân tích tĩnh của Rust biết chính xác trạng thái biến và **không tạo bất kỳ Drop Flag nào** (`0` byte, `0` câu lệnh CPU phụ thêm).
+- Chỉ khi một biến bị **di chuyển có điều kiện (*conditional move*)** phụ thuộc vào nhánh rẽ lúc chạy, trình biên dịch mới tự động cấp phát một biến `bool` nhỏ (`1` byte) ẩn ngay trên **Stack Frame** (kể từ Rust 1.12 trở đi, cờ này nằm trên Stack chứ không còn nhét vào struct như thời Rust 0.x — giúp kích thước kiểu `String` luôn giữ nguyên `24` byte thuần khiết!). Nhờ chiếc cờ Stack siêu nhẹ này, ngay cả trong các luồng rẽ nhánh phức tạp nhất, mỗi vùng Heap vẫn được bảo đảm giải phóng **chính xác 1 lần duy nhất**.
+
+### 4. Tam giác Bất khả thi: `Copy` vs `Clone` vs `Drop` & Bóc trần 4 Hiểu lầm Kinh điển
+
+Một câu hỏi thường xuyên khiến người mới lúng túng là: *Tại sao `let y = x;` với `x: i32` thì `x` vẫn sống, nhưng với `x: String` hoặc một `struct` bình thường thì `x` lại biến mất?* Bí mật nằm ở hai giao ước hành vi (*trait*) quan trọng nhất của thư viện chuẩn `core::marker::Copy` và `core::clone::Clone`:
+
+1. **`Copy` là một Marker Trait (Giao ước đánh dấu)**: `Copy` không chứa bất kỳ phương thức nào bên trong (`pub trait Copy: Clone {}`). Khi một kiểu triển khai `Copy`, nó cam kết với trình biên dịch rằng: *"Mọi bản sao của kiểu này đều có thể tạo ra an toàn tuyệt đối chỉ bằng cách chép nguyên xi từng bit liền kề trên bộ nhớ (`memcpy`), không cần chạy thêm logic cấp phát nào và cũng không cần hủy bỏ biến gốc!"* Bởi vì mọi kiểu `Copy` đương nhiên có thể sao chép dễ dàng, ngôn ngữ bắt buộc `Copy` phải kế thừa từ `Clone` — nghĩa là mọi kiểu `Copy` đều tự động hỗ trợ gọi `.clone()`, nhưng chiều ngược lại thì không.
+2. **`Clone` là một Hành vi Tường minh (*Explicit Trait*)**: `Clone` định nghĩa phương thức `fn clone(&self) -> Self`. Khác với `Copy` âm thầm chạy sau dấu `=`, `.clone()` buộc lập trình viên phải tự tay gõ rõ ý định nhân bản. Bên trong `.clone()`, mã nguồn có thể thực hiện các thao tác tốn kém tùy ý như xin cấp phát vùng nhớ Heap mới và sao chép từng byte của `String`/`Vec<T>`, hoặc tăng bộ đếm tham chiếu nguyên tử của `Arc<T>`.
+3. **Quy tắc Loại trừ Tuyệt đối `Copy` vs `Drop` (`E0184`)**: Trong Rust, **một kiểu dữ liệu KHÔNG BAO GIỜ được phép triển khai đồng thời cả `Copy` lẫn `Drop`**! Nếu bạn cố tình viết `#[derive(Clone, Copy)]` lên một `struct` có cài `impl Drop`, trình biên dịch lập tức dừng lại với lỗi **`E0184`**. Lý do toán học rất rõ ràng: một kiểu chỉ cần cài `Drop` khi nó đang giữ một tài nguyên độc quyền cần được giải phóng đúng một lần (như con trỏ Heap, file descriptor từ OS, hoặc socket mạng). Nếu ta đồng thời cho phép sao chép nguyên văn các bit của nó qua `Copy`, hai biến độc lập sẽ cùng giữ chung con trỏ/tài nguyên đó và cùng chạy `Drop` khi thoát phạm vi — tái sinh đúng lỗ hổng Double Free mà Rust sinh ra để tiêu diệt!
+
+Từ nền tảng trên, chúng ta có thể bóc trần **4 hiểu lầm phổ biến nhất** mà ngay cả lập trình viên lâu năm đôi khi vẫn mắc phải:
+
+- **Hiểu lầm 1: "`Copy` nghĩa là dữ liệu nằm trên Stack, còn `!Copy` nghĩa là nằm trên Heap"**.
+  *Sự thật*: `Copy` quy định **ngữ nghĩa sao chép khi gán**, hoàn toàn không nói về **vị trí vật lý của dữ liệu**. Một số nguyên `i32` nằm bên trong một `Vec<i32>` thực chất đang cư trú trên **Heap**, nhưng khi bạn lấy nó ra theo giá trị, `i32` vẫn là kiểu `Copy`! Ngược lại, một mảng tĩnh `[u8; 8192]` nặng `8 KB` nằm hoàn toàn trên **Stack**, nó vẫn cài `Copy`, nhưng mỗi lần truyền nó theo giá trị qua hàm là CPU phải chép đủ `8 KB` — chậm hơn rất nhiều so với thao tác Move một `String` chỉ chép `24` byte!
+- **Hiểu lầm 2: "Một `struct` chỉ chứa toàn số nguyên trên Stack thì tự động là `Copy`"**.
+  *Sự thật*: Hoàn toàn sai! Nếu bạn khai báo `struct Point { x: i32, y: i32 }` mà quên gắn `#[derive(Clone, Copy)]`, `Point` sẽ mặc định dùng cơ chế **Move**! Tại sao Rust lại bảo thủ như vậy? Vì `Copy` là một **cam kết API công khai (*SemVer contract*)**. Nếu bạn viết một thư viện public và gắn `Copy` cho `UserConfig`, về sau bạn chỉ cần bổ sung một trường `description: String` vào `UserConfig` là lập tức không gắn `Copy` được nữa — làm vỡ mã nguồn của hàng nghìn dự án đang dựa vào ngữ nghĩa `Copy` của thư viện bạn. Vì thế Rust bắt tác giả phải chủ động đồng ý gắn `#[derive(Clone, Copy)]`.
+- **Hiểu lầm 3: "Mọi tham chiếu đều nhẹ như nhau nên cả `&T` lẫn `&mut T` đều là `Copy`"**.
+  *Sự thật*: Tham chiếu chia sẻ chỉ đọc `&T` là **`Copy`** (bạn có thể nhân bản 100 bản sao con trỏ đọc `&String` cùng lúc một cách an toàn). Nhưng tham chiếu khả biến độc quyền `&mut T` thì **KHÔNG phải `Copy`** — nó bị **Move** khi gán hoặc truyền vào hàm! Nếu `&mut T` cho phép `Copy`, hai biến sẽ đồng thời giữ hai con trỏ cùng có quyền ghi vào một vùng nhớ, phá hủy hoàn toàn quy tắc an toàn bộ nhớ mà chúng ta sẽ khảo sát kỹ ở [Chương 07](./chuong_07.md).
+- **Hiểu lầm 4: "`Box<T>` là con trỏ có kích thước 8 byte nên có thể `Copy`"**.
+  *Sự thật*: `Box<i32>` chỉ chiếm đúng `8` byte trên Stack, nhưng nó **sở hữu độc quyền** một ô nhớ `i32` trên Heap và cài `Drop` để gọi hàm giải phóng Heap đó, nên `Box<T>` **luôn luôn là Move**, bất kể `T` bên trong có `Copy` hay không!
+
+Danh sách chuẩn xác các kiểu nguyên thủy tự động cài `Copy` trong Rust: toàn bộ số nguyên (`i8`..`i128`, `u8`..`u128`, `isize`, `usize`), số thực (`f32`, `f64`), kiểu luận lý (`bool`), ký tự Unicode (`char`), đơn vị `()`, tham chiếu chia sẻ `&T`, con trỏ hàm `fn(...) -> ...`, và các `tuple` hoặc mảng cố định `[T; N]` chỉ khi **mọi phần tử bên trong** đều là `Copy`.
+
+<details>
+<summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Xem xét bốn kiểu dữ liệu sau đây. Kiểu nào triển khai `Copy`, kiểu nào sẽ kích hoạt cơ chế `Move` khi gán `let b = a;`?
+
+1. `struct Metric { count: u64, flag: bool }` (không có `#[derive(...)]`).
+2. `([u8; 4096], bool)`.
+3. `&mut String`.
+4. `Option<i32>`.
+
+- **Phân tích**:
+  1. `Metric` -> **Move**! Dù mọi trường đều là kiểu Stack nhỏ gọn, tác giả chưa chủ động khai báo `#[derive(Clone, Copy)]`, nên mặc định Rust coi là kiểu không `Copy` để tránh phá vỡ SemVer về sau.
+  2. `([u8; 4096], bool)` -> **`Copy`**! Mảng `[T; N]` với `u8: Copy` là `Copy`, `bool` là `Copy`, nên tuple chứa cả hai cũng là `Copy`. Lưu ý: mỗi lần gán sẽ sao chép hơn `4 KB` trên Stack — không hề miễn phí!
+  3. `&mut String` -> **Move**! Tham chiếu khả biến `&mut T` đại diện cho quyền sửa chữa độc quyền; nếu nó `Copy` thì sẽ tồn tại 2 đường dẫn cùng ghi được vào 1 chuỗi.
+  4. `Option<i32>` -> **`Copy`**! Kiểu chuẩn `Option<T>` triển khai `Copy` có điều kiện (`where T: Copy`); vì `i32: Copy` nên `Option<i32>` là `Copy`, trong khi `Option<String>` sẽ là **Move**.
+</details>
+
+### 5. Di chuyển Từng phần (*Partial Move*), Chuyển giao Qua Hàm & Mẫu Đường ống
+
+Ở các phần trước, ta xét di chuyển nguyên một biến độc lập. Vậy khi một biến là một `struct` hoặc `tuple` chứa **nhiều trường pha trộn** — ví dụ `SessionTicket { session_id: u64, tier: u8, bearer_token: String }` trong `code/ch06/src/main.rs` — thì trình biên dịch quản lý quyền ở mức biến hay mức trường? Câu trả lời của Rust vô cùng tinh vi: **trình biên dịch theo dõi quyền `[R W O]` cho từng đường dẫn (*Place / Path*) riêng biệt!**
+
+Hãy quan sát điều xảy ra khi ta rút riêng trường `bearer_token` ra khỏi `ticket`:
+
+```text
+TRẠNG THÁI ĐƯỜNG DẪN TRONG `SessionTicket`:
+1. Khởi tạo `let ticket = SessionTicket { session_id: 9001, tier: 3, bearer_token: String::from("tok") };`
+   ├── ticket              : [R - O]
+   ├── ticket.session_id   : [R - O]  (u64  -> Copy)
+   ├── ticket.tier         : [R - O]  (u8   -> Copy)
+   └── ticket.bearer_token : [R - O]  (String -> OwnedHeap)
+
+2. Thực hiện Di chuyển từng phần: `let token = ticket.bearer_token;`
+   ├── ticket              : [- - -]  <-- MẤT QUYỀN TOÀN BỘ STRUCT! Không thể truyền hay Drop cả `ticket`!
+   ├── ticket.session_id   : [R - O]  <-- VẪN SỐNG & ĐỌC ĐƯỢC BÌNH THƯỜNG!
+   ├── ticket.tier         : [R - O]  <-- VẪN SỐNG & ĐỌC ĐƯỢC BÌNH THƯỜNG!
+   └── ticket.bearer_token : [- - -]  <-- Đã Move sang `token`!
+```
+
+Cơ chế **Di chuyển từng phần (*Partial Move*)** tuân theo hai quy luật sắt đá:
+- Bạn **được phép** tách riêng một trường sở hữu Heap ra khỏi một `struct` hoặc `tuple` (miễn là struct đó **không** tự định nghĩa `impl Drop` riêng — bởi nếu có `Drop` tùy chỉnh, hàm `Drop::drop(&mut self)` ở cuối khối sẽ cần toàn bộ các trường còn nguyên vẹn để dọn dẹp, nên Rust sẽ báo lỗi `E0509: cannot move out of type ..., which implements the Drop trait`).
+- Ngay sau khi một trường con bị Move, **biến cha `ticket` bị đánh dấu "thiếu mảnh" (mất quyền sử dụng tổng thể)**: bạn không thể truyền nguyên `ticket` vào hàm `consume_ticket(ticket)` hoặc in cả struct bằng `println!("{ticket:?}")` nữa. Tuy nhiên, mọi trường còn lại chưa bị Move — đặc biệt là các trường `Copy` như `ticket.session_id` và `ticket.tier` — vẫn giữ nguyên quyền đọc bình thường! Cuối hàm, Rust không gọi `Drop` lên `ticket.bearer_token` nữa vì quyền sở hữu chuỗi đó đã nằm gọn trong tay biến `token`.
+
+Bên cạnh Partial Move, khi truyền dữ liệu qua biên giới **Hàm (`fn`)**, ngữ nghĩa gán và ngữ nghĩa truyền tham số là **giống hệt nhau**:
+- Truyền một kiểu `Copy` (`print_int(base_score)`) sẽ tự động chép giá trị vào khung Stack của hàm được gọi, giữ nguyên biến gốc của người gọi.
+- Truyền một kiểu `OwnedHeap` (`consume_string(greeting)`) sẽ **chuyển vĩnh viễn quyền sở hữu** vào tham số hàm. Nếu hàm đó không trả lại giá trị, hàm sẽ tự động gọi `Drop` lên tham số đó khi kết thúc thân hàm — biến `greeting` ở nơi gọi bị vô hiệu hóa hoàn toàn.
+- Nếu muốn hàm sửa đổi hoặc đo đạc một chuỗi rồi **trả lại quyền sở hữu** cho người gọi, trong thế giới thuần Ownership (chưa học phép mượn `&T` ở [Chương 07](./chuong_07.md)), ta buộc phải đóng gói dữ liệu vào giá trị trả về, chẳng hạn hàm `calculate_length(s: String) -> (String, usize)` hoặc `append_suffix(mut text: String) -> String`.
+
+Rõ ràng, viết `(s, len)` rồi phải giải nén lại `let (s, len) = calculate_length(s);` cho mọi thao tác đọc đơn giản là vô cùng cồng kềnh — chính sự bất tiện có chủ đích này là động lực ra đời của cơ chế **Vay mượn (`&T` / `&mut T`)** ở chương kế tiếp. Tuy vậy, đừng vội nghĩ mẫu **"truyền giá trị vào rồi trả giá trị mới ra"** chỉ là công cụ giáo dục tạm thời! Trong kiến trúc Rust hiện đại, mô hình di chuyển quyền sở hữu toàn phần chính là nền tảng cho hai mẫu thiết kế cực mạnh:
+1. **Đường ống xử lý Zero-Copy (*Ownership Transfer Pipeline*)**: Như cấu trúc `PayloadBuffer` $\to$ `attach_routing_tag` $\to$ `seal_pipeline` $\to$ `SealedEnvelope` trong `code/ch06/src/main.rs`, mỗi chặng nhận quyền sở hữu toàn phần bộ đệm `Vec<u8>`, chỉnh sửa siêu dữ liệu hoặc niêm phong mà **không bao giờ sao chép lại dữ liệu trên Heap**, đồng thời bảo đảm chặng trước không thể vô tình ghi đè vào bộ đệm đã chuyển sang chặng sau.
+2. **Mẫu Trạng thái Kiểu (*Typestate Pattern*)**: Khi chuyển đổi một thực thể từ trạng thái `DraftOrder` sang `ValidatedOrder` rồi `PaidOrder` (bạn sẽ đào sâu ở [Chương 20](./chuong_20.md)), việc hàm chuyển đổi nhận `self` theo giá trị (Move) bảo đảm rằng sau khi đơn hàng đã thanh toán thành công, đối tượng `DraftOrder` cũ biến mất khỏi hệ thống kiểu — khiến việc "sửa lại giá tiền sau khi đã thanh toán" trở thành trạng thái **không thể biểu diễn được lúc biên dịch**.
+
+### 6. Thứ tự `Drop` RAII Tất định, Gán đè (*Reassignment Drop*), `std::mem::drop` & *Stack Unwinding*
+
+Khác hoàn toàn với Garbage Collector giải phóng đối tượng vào một thời điểm ngẫu nhiên nào đó trong tương lai, cơ chế **RAII (*Resource Acquisition Is Initialization*)** kết hợp trait **`Drop`** của Rust thực thi việc dọn dẹp theo một lịch trình **tất định 100%** mà bạn có thể kiểm chứng tới từng dòng lệnh. Tuy nhiên, có **năm quy tắc chi tiết về thời điểm chạy `Drop`** mà rất nhiều lập trình viên dễ nhầm lẫn nếu không từng tự kiểm nghiệm:
+
+```text
+MÃ NGUỒN MINH HỌA TIMELINE `Drop`                   THỜI ĐIỂM `Drop` THỰC TẾ ĐƯỢC RUSTC CHÈN VÀO
+─────────────────────────────────────────────────────────────────────────────────────────────────────
+{
+    let mut active = TrackedResource("old_conn");  ──┐
+    let early      = TrackedResource("early_buf");   │  Sống: [old_conn, early_buf, survivor]
+    let survivor   = TrackedResource("survivor");    │
+                                                     │
+    active = TrackedResource("new_conn");          ──┼─► [1] GÁN ĐÈ: `old_conn` Drop NGAY TẠI ĐÂY!
+                                                     │       (Trước khi `new_conn` thay thế vào `active`)
+    {                                                │
+        let _nested = TrackedResource("nested_tmp"); │
+    }                                              ──┼─► [2] THOÁT KHỐI CON: `nested_tmp` Drop NGAY TẠI `}`!
+                                                     │
+    std::mem::drop(early);                         ──┼─► [3] GỌI `drop()`: `early_buf` Drop NGAY TẠI ĐÂY!
+                                                     │
+}                                                  ──┴─► [4] THOÁT KHỐI CHÍNH (LIFO — Ngược khai báo!):
+                                                             `survivor` Drop TRƯỚC, rồi mới tới `new_conn`!
+```
+
+Hãy ghi nhớ chính xác **5 quy luật thực thi của `Drop`**:
+
+1. **Biến cục bộ trên Stack giải phóng theo thứ tự ngược chiều khai báo (LIFO)**: Nếu bạn khai báo `r1`, rồi `r2`, rồi `r3` trong cùng một khối, thì khi khối kết thúc tại `}`, `rustc` luôn gọi `Drop` theo thứ tự **`r3` $\to$ `r2` $\to$ `r1`**. Tại sao phải ngược chiều? Vì trong lập trình thực tế, biến khai báo sau (`r2`) thường mượn hoặc phụ thuộc vào biến khai báo trước (`r1`) — ví dụ một `BufReader` mượn tệp `File` mở trước đó. Dọn `r2` trước bảo đảm mọi tham chiếu phụ thuộc đều biến mất an toàn trước khi tài nguyên nền `r1` đóng lại.
+2. **Các trường bên trong một `struct` hoặc `tuple` giải phóng theo chiều THUẬN (từ trên xuống dưới)**: Ngược hẳn với biến cục bộ, nếu `struct TwoStageGuard { first: TrackedResource, second: TrackedResource }` hết phạm vi, Rust sẽ gọi `Drop` lên `first` **trước**, rồi mới tới `second` (sau khi thân hàm `Drop::drop(&mut self)` của chính `TwoStageGuard` chạy xong, nếu có). Khi thiết kế một cấu trúc bọc giữ cả kết nối DB và bộ khóa phiên, bạn phải đặt các trường theo đúng thứ tự phụ thuộc nếu thứ tự đóng có ý nghĩa nghiệp vụ.
+3. **Phép gán đè (`x = new_val;`) giải phóng giá trị cũ NGAY LẬP TỨC tại dấu `=`**: Đây là chi tiết sống còn trong lập trình đa luồng và xử lý tệp! Nếu biến `mut active` đang giữ một tài nguyên cũ (chẳng hạn một tệp đang mở khóa ghi hoặc một kết nối TCP), khi bạn gán `active = replacement;`, Rust **gọi `Drop` lên `old_conn` ngay tại dòng gán đè đó** chứ không chờ tới cuối hàm! Nắm quy tắc này giúp bạn tránh những lỗi treo khóa (*deadlock*) ngớ ngẩn khi giữ tài nguyên lâu hơn dự kiến.
+4. **Hàm `std::mem::drop` hoàn toàn KHÔNG phải phép thuật của trình biên dịch**: Mở mã nguồn thư viện chuẩn Rust, bạn sẽ bất ngờ thấy toàn bộ cài đặt của `std::mem::drop` chỉ dài đúng một dòng trống: `pub fn drop<T>(_x: T) {}`! Bởi vì chữ ký hàm nhận tham số `_x: T` **theo giá trị (by value)**, bất kỳ biến nào truyền vào `drop(early)` đều bị Move vào phạm vi siêu ngắn của hàm `drop`, rồi ngay khi thân hàm trống kết thúc tại dấu `}`, quy tắc thứ 3 của Ownership tự động hủy `_x` lập tức! Hai hệ quả thực tiễn cực quan trọng đi kèm:
+   - Bạn **không được phép** tự gọi phương thức hủy trực tiếp như `early.drop()` — trình biên dịch sẽ báo lỗi **`E0040`** vì sau khi hàm kết thúc, biến `early` vẫn còn trong scope và sẽ bị hủy lần thứ hai. Luôn dùng hàm tự do `drop(early)` (được nhập sẵn trong *prelude* nên không cần viết `std::mem::drop`).
+   - **Cạm bẫy kinh điển với `Copy`**: Nếu bạn vô tình viết `drop(x)` với `x: i32` hoặc `drop(&s)` với một tham chiếu `&String`, vì `i32` và `&String` đều cài `Copy`, bản sao của chúng bị đẩy vào `drop`, biến gốc `x` hoặc `s` **vẫn sống nguyên vẹn và không có vùng Heap nào được giải phóng cả**! Trình kiểm tra `clippy` cảnh báo lỗi logic này rất gắt thông qua rule `dropping_copy_types` / `dropping_references`.
+5. **Thoát sớm (`return`, `?`) và Xổ cuộn Ngăn xếp (*Stack Unwinding*) khi `panic!`**: Dù hàm thoát bình thường ở dòng cuối, thoát sớm ở giữa hàm qua `return Err(...)` / `?`, hay thậm chí nổ `panic!` (ở chế độ mặc định `unwind`), Rust đều lần ngược qua từng khung Stack đang mở và gọi `Drop` cho mọi giá trị đã được khởi tạo hợp lệ theo đúng thứ tự LIFO. Tuy nhiên, cần phân biệt rạch ròi giữa **An toàn bộ nhớ (*Memory Safety*)** và **Rò rỉ bộ nhớ (*Memory Leak*)**: hàm `std::mem::forget(x)` có thể chuyển quyền sở hữu biến `x` đi và cố tình **bỏ qua không gọi `Drop`** khiến vùng Heap bị rò rỉ vĩnh viễn tới khi tiến trình tắt. Dù nghe có vẻ nguy hiểm, Rust coi việc rò rỉ bộ nhớ là **an toàn bộ nhớ (*safe*)** (vì nó không tạo ra con trỏ lơ lửng hay giải phóng hai lần — chi tiết về sự kiện *Leakpocalypse* sẽ được phân tích thêm ở [Chương 27](./chuong_27.md) và [Chương 39](./chuong_39.md)).
+
+<details>
+<summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Dự đoán thứ tự chính xác các chuỗi được in ra màn hình khi thực thi đoạn mã Rust dưới đây (lưu ý `i32` là `Copy`, còn `Guard` tự cài `Drop`):
+
+```rust
+struct Guard(&'static str);
+impl Drop for Guard {
+    fn drop(&mut self) {
+        print!("[drop:{}] ", self.0);
+    }
 }
 
 fn main() {
-    println!("============================================================");
-    println!("     KHÁM PHÁ QUY TẮC SỞ HỮU & CƠ CHẾ DI CHUYỂN TRONG RUST  ");
-    println!("============================================================");
-
-    // --- PHẦN 1: CƠ CHẾ SAO CHÉP TRÊN STACK (COPY TRAIT) ---
-    println!("\n1. Kiểm tra kiểu dữ liệu Copy trên Stack:");
-    let base_score = 100;
-    let copied_score = base_score; // Tự động nhân bản trên Stack
-
-    println!(
-        "- Điểm gốc: {}, Điểm sao chép: {}",
-        base_score, copied_score
-    );
-    print_int(base_score);
-    // Biến base_score vẫn sử dụng hoàn toàn bình thường sau khi truyền vào hàm!
-    println!("- Sau khi gọi hàm, điểm gốc vẫn còn nguyên: {}", base_score);
-
-    // --- PHẦN 2: CƠ CHẾ DI CHUYỂN TRÊN HEAP (MOVE SEMANTICS) ---
-    println!("\n2. Kiểm tra cơ chế Di chuyển quyền sở hữu (Move):");
-    let security_certificate = String::from("CHỨNG THƯ BẢO MẬT 2026");
-    println!("- Biến 'security_certificate' đang là chủ sở hữu hợp pháp duy nhất.");
-
-    // Chuyển giao quyền sở hữu từ security_certificate sang new_owner:
-    let new_owner = security_certificate;
-    println!("- Đã sang tên đổi chủ thành công cho: {}", new_owner);
-
-    // NẾU BẠN BỎ CHÚ THÍCH DÒNG LỆNH SAU, RUSTC SẼ BÁO LỖI E0382 NGAY:
-    // println!("Thử dùng lại biến cũ: {}", security_certificate);
-
-    // --- PHẦN 3: DI CHUYỂN VÀO HÀM VÀ MẤT QUYỀN SỞ HỮU ---
-    println!("\n3. Chuyển quyền sở hữu vào một hàm con:");
-    let greeting = String::from("Xin chào từ Hà Nội");
-
-    // Khi gọi hàm này, greeting bị Move vào hàm con và biến mất khỏi main!
-    consume_string(greeting);
-
-    // Dòng sau cũng bị lỗi E0382 vì greeting đã bị move vào hàm con (và bị Drop ở cuối hàm đó):
-    // println!("Thử in lại thông điệp: {}", greeting);
-
-    // --- PHẦN 4: LẤY LẠI QUYỀN SỞ HỮU THÔNG QUA GIÁ TRỊ TRẢ VỀ ---
-    println!("\n4. Chuyển giao đi và nhận lại quyền sở hữu qua return:");
-    let profile = String::from("Hồ sơ ứng viên Nguyễn Văn A");
-    let decorated_profile = append_suffix(profile);
-    // Lúc này 'profile' đã bị move, nhưng 'decorated_profile' là chủ nhân mới nắm giữ kết quả!
-    println!("- Kết quả hồ sơ sau khi xử lý: {}", decorated_profile);
-
-    // --- PHẦN 5: NHÂN BẢN SÂU BẰNG .clone() KHI CẦN THIẾT ---
-    println!("\n5. Nhân bản sâu toàn diện bằng phương thức .clone():");
-    let original_data = String::from("Bản quyền sở hữu trí tuệ");
-    let cloned_data = original_data.clone(); // Cấp phát thêm một vùng nhớ Heap mới
-
-    println!("- Bản gốc     : {}", original_data);
-    println!("- Bản nhân bản: {}", cloned_data);
-    println!("=> Cả hai biến đều cùng tồn tại và hoạt động độc lập trên 2 vùng Heap riêng biệt!");
+    let mut a = Guard("A1");
+    let b = Guard("B");
+    let id: i32 = 99;
+    let _prev = a.0;
+    a = Guard("A2");
+    {
+        let _c = Guard("C");
+    }
+    drop(id);
+    drop(b);
+    print!("| end-main | ");
+    let _last = a.0;
 }
 ```
+
+- **Phân tích**: Đầu ra chính xác theo đúng thứ tự thời gian là:
+  `[drop:A1] [drop:C] [drop:B] | end-main | [drop:A2] `
+  1. `a = Guard("A2");` gán đè lên `a`, làm `Guard("A1")` bị **Drop ngay tại dòng gán đè** (trước cả khối con lẫn lệnh `println!`).
+  2. `{ let _c = Guard("C"); }` hủy `_c` ngay tại dấu `}` của khối lồng nhau.
+  3. `drop(id);` chỉ sao chép `99` (`Copy`) vào `drop` — không hề có side-effect hay thông báo nào xảy ra, biến `id` vẫn còn nguyên.
+  4. `drop(b);` di chuyển quyền sở hữu `Guard("B")` vào `drop`, kích hoạt `[drop:B]` ngay trước `println!`.
+  5. Sau khi in `| end-main |`, khung `main` kết thúc và dọn nốt biến còn sống duy nhất là `a` (`[drop:A2]`).
+</details>
+
+### 7. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Bảng đối chiếu dưới đây đặt thiết kế Quyền sở hữu & Di chuyển của Rust 2024 cạnh các ngôn ngữ công nghiệp phổ biến để làm rõ sự đánh đổi kỹ thuật:
+
+| Khía cạnh kỹ thuật | `C / C++` | `Python / JS / Go` | `Rust 2024` |
+|---|---|---|---|
+| **Cơ chế quản lý vòng đời** | Thủ công `malloc`/`free` (C) hoặc RAII + Smart Pointers (C++, dễ dính lỗi cấu hình) | Bộ gom rác tự động (*Garbage Collector*) chạy ngầm định kỳ | **Hệ thống Sở hữu tĩnh lúc biên dịch + `Drop` RAII** (0 GC runtime) |
+| **Ngữ nghĩa gán mặc định (`b = a`)** | C sao chép bit thô (dễ tạo 2 con trỏ cùng trỏ 1 Heap); C++ mặc định sao chép sâu $O(n)$ (chỉ Move khi ép `std::move`) | Sao chép **tham chiếu đối tượng** (`b` và `a` trỏ chung 1 object trên Heap) | **`Copy` với kiểu giá trị nhỏ opt-in; `Move` $O(1)$ mặc định với dữ liệu sở hữu Heap** |
+| **Trạng thái biến gốc sau khi Move** | C++ `std::move` giữ biến cũ sống ở *moved-from state* — vẫn gọi `~T()` và vẫn đọc nhầm được | Không có khái niệm Move; cả hai biến tiếp tục sống song song | **Vô hiệu hóa vĩnh viễn ở mức tĩnh (`E0382`)**; không chạy `Drop` lên biến đã Move |
+| **Chi phí nhân bản sâu (*Deep Copy*)** | Dễ bị kích hoạt **âm thầm** trong C++ khi quên dấu `&` ở tham số hàm | Phải gọi thủ công (`copy.deepcopy` / `structuredClone`) | Bắt buộc viết tường minh **`.clone()`** — chi phí Heap luôn hiện hữu trước mắt |
+| **Tính tất định giải phóng tài nguyên** | C tự gọi `free()` dễ quên trên nhánh lỗi; C++ RAII tất định nếu không rò rỉ con trỏ thô | Không tất định — phụ thuộc chu kỳ GC (GC pause *Stop-The-World*) | **Tất định 100% theo thứ tự LIFO** kể cả khi thoát sớm hoặc `panic!` unwind |
+| **Nguy cơ Double Free / Use-After-Free** | Cao (~`70%` lỗ hổng nghiêm trọng trong các báo cáo MSRC / Chromium) | Gần như `0` nhờ GC (đổi lại chi phí RAM và độ trễ dừng GC) | **`0` trong Safe Rust** — chặn tuyệt đối ngay trước khi sinh tệp thực thi |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Gọi `.clone()` vô tội vạ chỉ để tắt báo lỗi `E0382` của trình biên dịch**:
+   - ❌ **Đối mẫu**: Thấy `rustc` báo `borrow of moved value`, lập tức thêm `.clone()` vào mọi chỗ gọi hàm trong vòng lặp nóng, làm nhân bản hàng megabyte `String`/`Vec` trên Heap vô ích.
+   - ✅ **Chuẩn mực**: Trước khi gõ `.clone()`, luôn tự hỏi: *hàm này chỉ cần đọc dữ liệu (`&T` ở Chương 07), hay thực sự cần chiếm quyền sở hữu toàn phần (Move qua đường ống không sao chép)?* Chỉ gọi `.clone()` khi thực sự cần hai bản sao độc lập tồn tại song song.
+2. **Dùng `std::mem::drop` sai đối tượng (`&T` hoặc `Copy`)**:
+   - ❌ **Đối mẫu**: Viết `drop(&buffer);` hoặc `drop(counter);` (với `counter: usize`) với kỳ vọng giải phóng bộ nhớ sớm — thực chất chỉ truyền một bản `Copy` vào hàm rỗng!
+   - ✅ **Chuẩn mực**: Chỉ truyền trực tiếp giá trị sở hữu không `Copy` (`drop(buffer)`), hoặc gom tài nguyên vào một khối `{ ... }` riêng để tận dụng tự động giải phóng ngay tại `}`.
+3. **Gắn `#[derive(Copy)]` bừa bãi cho mảng khổng lồ hoặc cấu trúc công khai dễ mở rộng**:
+   - ❌ **Đối mẫu**: Gắn `Copy` cho một struct chứa `[u64; 1024]` (`8 KB`) hoặc một `pub struct Config` chưa chốt xong các trường chuỗi văn bản.
+   - ✅ **Chuẩn mực**: Chỉ gắn `#[derive(Clone, Copy)]` cho các kiểu dữ liệu nhỏ (thường $\le 64$ byte), ngữ nghĩa thuần giá trị (như tọa độ `Point`, mã màu, `CopyHeader`), và chắc chắn sẽ không cần giữ tài nguyên `Drop` về sau.
+4. **Giữ tài nguyên nặng sống quá lâu trong một hàm dài**:
+   - ❌ **Đối mẫu**: Mở kết nối, đệm vài megabyte ở đầu hàm, xử lý xong từ dòng 10 nhưng để biến sống tận tới dòng 200 mới kết thúc hàm.
+   - ✅ **Chuẩn mực**: Gán đè sớm, gọi `drop(heavy_buf)` ngay sau bước xử lý cuối cùng, hoặc tách đoạn dùng tài nguyên vào một khối `{ ... }` độc lập để giải phóng RAM ngay lập tức.
+
+---
+
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
+
+Hãy tự tay kiểm chứng năm thí nghiệm độc lập dưới đây. Mỗi thí nghiệm bóc tách một khía cạnh then chốt của Quyền sở hữu và Cơ chế Di chuyển, và toàn bộ đều biên dịch sạch không cảnh báo trên Rust 2024:
+
+### Thí nghiệm 1: Chứng minh Move không sao chép Heap (`as_ptr() as usize`) so với `.clone()`
+
+```rust
+fn main() {
+    let original = String::from("Bộ đệm dữ liệu 100MB mô phỏng trên Heap");
+    let addr_before = original.as_ptr() as usize;
+
+    // 1. MOVE: Chỉ chuyển 24 byte thẻ Stack (trên 64-bit), địa chỉ Heap GIỮ NGUYÊN 100%!
+    let moved = original;
+    let addr_after_move = moved.as_ptr() as usize;
+    assert_eq!(addr_before, addr_after_move);
+
+    // 2. CLONE: Xin cấp phát vùng Heap hoàn toàn MỚI, địa chỉ thay đổi!
+    let cloned = moved.clone();
+    let addr_after_clone = cloned.as_ptr() as usize;
+    assert_ne!(addr_after_move, addr_after_clone);
+    assert_eq!(moved, cloned);
+
+    println!("Move giữ nguyên địa chỉ Heap: {addr_before:#x} == {addr_after_move:#x}");
+    println!("Clone cấp phát Heap mới    : {addr_after_clone:#x}");
+}
+```
+
+### Thí nghiệm 2: Di chuyển Qua Hàm, Trả Lại Quyền qua Tuple & `Copy` trên Stack
+
+```rust
+fn consume_string(text: String) -> usize {
+    println!("Đã tiêu thụ & Drop '{text}'");
+    text.len()
+}
+
+fn calculate_length(s: String) -> (String, usize) {
+    let len = s.len();
+    (s, len) // Trả lại cả chuỗi lẫn độ dài để người gọi không mất quyền sở hữu
+}
+
+fn double_copy_int(n: i32) -> i32 {
+    n * 2
+}
+
+fn main() {
+    let base_score = 50;
+    let doubled = double_copy_int(base_score); // `i32` là Copy -> `base_score` vẫn nguyên!
+    assert_eq!(base_score, 50);
+    assert_eq!(doubled, 100);
+
+    let msg = String::from("Rust 2024");
+    let (msg_back, len) = calculate_length(msg); // `msg` mất hiệu lực, `msg_back` nhận lại chuỗi
+    assert_eq!(len, 9);
+    assert_eq!(consume_string(msg_back), 9); // Từ đây `msg_back` cũng hết hiệu lực
+}
+```
+
+### Thí nghiệm 3: Kiểu `struct` Mặc định Move vs Opt-in `#[derive(Clone, Copy)]`
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct StackPoint {
+    x: i32,
+    y: i32,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct NonCopyPoint {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let p1 = StackPoint { x: 10, y: 20 };
+    let p2 = p1; // Copy bitwise vì đã gắn #[derive(Clone, Copy)]
+    assert_eq!(p1, p2);
+
+    let m1 = NonCopyPoint { x: 10, y: 20 };
+    let m2 = m1; // MOVE dù hai trường đều là i32! Thử đọc `m1` ở dưới sẽ báo E0382.
+    assert_eq!(m2.x + m2.y, 30);
+    println!("StackPoint giữ nguyên p1={p1:?}, NonCopyPoint chuyển sang m2={m2:?}");
+}
+```
+
+### Thí nghiệm 4: Di chuyển Từng phần (*Partial Move*) trên Cấu trúc Pha trộn
+
+```rust
+struct AccountPacket {
+    account_id: u64,   // Copy
+    tier: u8,          // Copy
+    secret_key: String // OwnedHeap (không Copy)
+}
+
+fn main() {
+    let packet = AccountPacket {
+        account_id: 2026,
+        tier: 3,
+        secret_key: String::from("sk_live_rust_core"),
+    };
+
+    // Di chuyển riêng trường `secret_key` ra ngoài:
+    let extracted_key = packet.secret_key;
+
+    // Hai trường `Copy` còn lại của `packet` VẪN đọc được bình thường!
+    assert_eq!(packet.account_id, 2026);
+    assert_eq!(packet.tier, 3);
+    assert_eq!(extracted_key, "sk_live_rust_core");
+
+    // Lưu ý: Không thể truyền nguyên `packet` đi hay in cả `packet` nữa vì `secret_key` đã Move!
+    println!("Partial Move thành công: id={}, tier={}, key={extracted_key}",
+        packet.account_id, packet.tier);
+}
+```
+
+### Thí nghiệm 5: Kiểm chứng Thứ tự `Drop` LIFO, Gán đè Tức thì & Thứ tự Trường `struct`
+
+```rust
+use std::sync::mpsc::{self, Sender};
+
+struct ScopeProbe {
+    name: &'static str,
+    tx: Sender<&'static str>,
+}
+
+impl Drop for ScopeProbe {
+    fn drop(&mut self) {
+        let _ = self.tx.send(self.name);
+    }
+}
+
+struct Pair {
+    first: ScopeProbe,
+    second: ScopeProbe,
+}
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    {
+        let mut slot = ScopeProbe { name: "slot_old", tx: tx.clone() };
+        let _ = slot.name;
+        slot = ScopeProbe { name: "slot_new", tx: tx.clone() }; // Drop `slot_old` NGAY LẬP TỨC!
+
+        let pair = Pair {
+            first: ScopeProbe { name: "field_1", tx: tx.clone() },
+            second: ScopeProbe { name: "field_2", tx: tx.clone() },
+        };
+        assert_eq!((pair.first.name, pair.second.name), ("field_1", "field_2"));
+        assert_eq!(slot.name, "slot_new");
+        // Khi `pair` (khai báo sau) ra khỏi khối trước `slot`, `field_1` drop trước `field_2` (thuận khai báo),
+        // rồi cuối cùng mới tới `slot` (`slot_new`) theo đúng thứ tự LIFO!
+    }
+    drop(tx);
+    let events: Vec<_> = rx.iter().collect();
+    assert_eq!(events, vec!["slot_old", "field_1", "field_2", "slot_new"]);
+    println!("Thứ tự Drop chính xác: {events:?}");
+}
+```
+
+> **Mã nguồn chuẩn thực hành đầy đủ (`code/ch06/src/main.rs`)**: Cài đặt hoàn chỉnh bốn hàm sở hữu cơ sở (`consume_string`, `append_suffix`, `calculate_length`, `print_int`), đường ống không sao chép `PayloadBuffer` $\to$ `SealedEnvelope`, minh họa Partial Move qua `SessionTicket`, hệ thống thám tử `Drop` RAII (`TrackedResource` kiểm chứng LIFO, gán đè tức thì, thoát sớm `Result`, thứ tự trường `struct`), và máy trạng thái kiểm tra quyền `R / W / O` **`OwnershipMachine`** kèm **26 unit tests** tất định, `0` `#[allow(dead_code)]`, `#![forbid(unsafe_code)]`.
+
+### Giải phẫu Kiến trúc Crate `ch06` & Bất biến Kỹ thuật
+
+Để biến lý thuyết Quyền sở hữu trừu tượng thành hệ thống phần mềm kiểm chứng được hoàn toàn ngoại tuyến, crate `code/ch06/src/main.rs` được tổ chức thành ba tầng phối hợp chặt chẽ:
+
+1. **Tầng Chứng minh Phần cứng & Đường ống Zero-Copy (`CopyHeader`, `PayloadBuffer`, `SealedEnvelope`, `SessionTicket`)**:
+   - `CopyHeader` tách riêng phần siêu dữ liệu nhẹ (`packet_id: u64`, `priority: u8`, `checksum: u32`) với `#[derive(Clone, Copy)]`, chứng minh gán bản sao trên Stack giữ nguyên biến gốc.
+   - `PayloadBuffer` mang thêm `channel: String` và `data: Vec<u8>` nên bị buộc phải đi theo ngữ nghĩa Move. Hàm `heap_ptr_addr(&self) -> usize` đọc địa chỉ con trỏ `self.data.as_ptr() as usize` mà **không hề giải tham chiếu con trỏ thô**, hoàn toàn tương thích với `#![forbid(unsafe_code)]`. Khi `PayloadBuffer` đi xuyên qua hai hàm truyền theo giá trị `seal_pipeline` và `attach_routing_tag`, thuộc tính `SealedEnvelope::is_zero_copy()` khẳng định địa chỉ Heap đầu vào và đầu ra **trùng khớp tuyệt đối**, trong khi `.clone()` tạo ra một địa chỉ Heap khác biệt hoàn toàn.
+   - `extract_bearer_partial_move` nhận `SessionTicket` theo giá trị, tách riêng `ticket.bearer_token` ra biến độc lập và chứng minh hai trường `Copy` (`session_id`, `tier`) vẫn hợp lệ khi đọc tiếp từ `ticket`.
+2. **Tầng Thám tử `Drop` RAII Tất định (`TrackedResource` & 4 hàm `trace_*`)**:
+   - Sử dụng `std::sync::mpsc::Sender<String>` thuần thư viện chuẩn (không đụng `Rc`/`RefCell` vốn thuộc [Chương 27](./chuong_27.md), không dùng biến toàn cục, an toàn tuyệt đối khi chạy test song song trên Linux, macOS, Windows và WebAssembly), `TrackedResource` phát ra nhãn tài nguyên ngay trong hàm `Drop::drop`.
+   - Bộ bốn hàm `trace_stack_lifo_three`, `trace_early_drop_and_reassignment`, `trace_early_return_cleanup`, và `trace_struct_field_drop_order` kiểm chứng thực nghiệm mọi quy tắc vòng đời: biến cục bộ hủy ngược chiều LIFO, trường `struct` hủy thuận chiều khai báo, phép gán đè hủy giá trị cũ tức thì tại dấu `=`, và hàm trả lỗi sớm `Err` vẫn thu hồi sạch mọi tài nguyên đã cấp phát tới thời điểm lỗi.
+3. **Tầng Máy Mô phỏng Quyền Aquascope (`OwnershipMachine`)**:
+   - Mô phỏng chính xác tập huy hiệu `PermissionSet` (`[R W O]` / `[R - O]` / `[- - -]`), `ValueKind` (`CopyPrimitive` vs `OwnedHeap`), và bảng biến sử dụng `std::collections::BTreeMap` để bảo đảm dấu vết ảnh chụp (*snapshot*) luôn tất định theo thứ tự từ điển ở mọi lần chạy.
+   - Theo dõi `declared_mut` tách biệt với trạng thái hiện hành để tái hiện đúng ngữ nghĩa thực của `rustc`: gán đè vào biến bất biến dù đang sống hay đã Move đều báo **`E0384`**, nhưng gán giá trị mới cho một biến `mut` đã Move (`test_26`) lại khôi phục trạng thái sống hợp lệ mà không gọi `Drop` trùng lên tài nguyên cũ! Đồng thời `ExplicitDrop` trên `CopyPrimitive` mô phỏng chính xác cạm bẫy *"no-op"* của `std::mem::drop(x)` đối với kiểu `Copy` (`test_20`).
 
 ---
 
 ## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
 
-Đây là những lỗi biên dịch kinh điển mà mọi lập trình viên Rust đều phải đối mặt khi mới làm quen với Ownership:
+Dưới đây là 5 mã lỗi biên dịch kinh điển nhất do hệ thống Quyền sở hữu và Di chuyển kích hoạt trong Rust 2024:
 
-| Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
+| Mã lỗi | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi | Cách khắc phục chuẩn mực |
 |---|---|---|---|
-| **E0382** | `error[E0382]: borrow of moved value: 's1'` | Bạn cố tình sử dụng lại một biến sau khi nó đã bị chuyển giao quyền sở hữu (Move) sang biến khác hoặc truyền vào hàm. | Có 3 cách khắc phục:<br>1. Dùng `.clone()` nếu muốn giữ lại bản sao.<br>2. Thay vì chuyển giao sở hữu, hãy dùng cơ chế **Vay mượn (Borrowing)** bằng dấu `&` (sẽ học ở Chương 07).<br>3. Cho hàm trả lại quyền sở hữu qua giá trị return. |
-| **E0505** | `error[E0505]: cannot move out of 'x' because it is borrowed` | Bạn đang có một người khác mượn xem biến `x`, nhưng lại cố tình bán đứt (Move) biến `x` đi nơi khác. | Chờ cho người mượn dùng xong biến `x` rồi mới được phép di chuyển quyền sở hữu. |
-| **E0384** | `cannot assign twice to immutable variable` | Cố tình gán lại giá trị cho biến bất biến sau khi đã Move. | Khai báo biến với từ khóa `mut` nếu bạn muốn tái sử dụng biến để chứa giá trị mới. |
+| **E0382** | `borrow of moved value: 's1'` | Cố đọc, mượn hoặc dùng lại một biến không `Copy` sau khi đã Move quyền sở hữu sang biến hoặc hàm khác. | Truyền tham chiếu mượn `&s1` (Chương 07), trả lại giá trị qua tuple/return, hoặc gọi `.clone()` nếu thực sự cần hai bản Heap độc lập. |
+| **E0505** | `cannot move out of 'x' because it is borrowed` | Đang tồn tại một tham chiếu mượn `r = &x` còn dùng ở phía sau, nhưng bạn lại cố chuyển quyền sở hữu `x` đi chỗ khác (nếu cho Move thì `r` sẽ trở thành con trỏ lơ lửng!). | Kết thúc việc dùng tham chiếu `r` trước khi Move `x`, hoặc tách bản sao trước khi mượn. |
+| **E0384** | `cannot assign twice to immutable variable` | Biến khai báo không có `mut`, sau đó bạn lại gán đè giá trị mới cho nó (kể cả khi giá trị cũ đã bị Move). | Thêm từ khóa `mut` khi khai báo biến nếu cần gán lại, hoặc dùng kỹ thuật *Shadowing* `let x = ...;` nếu muốn tạo binding mới. |
+| **E0184** | `the trait 'Copy' cannot be implemented for this type; the type has a destructor` | Gắn `#[derive(Copy)]` cho một `struct`/`enum` có tự cài đặt `impl Drop` — vi phạm định lý loại trừ Double Free. | Bỏ `Copy`, chỉ giữ `Clone` nếu cần nhân bản có kiểm soát, hoặc bỏ `Drop` nếu là kiểu giá trị thuần túy. |
+| **E0040** | `explicit use of destructor method` | Tự tay gọi thẳng phương thức `g.drop()` thay vì để khối lệnh tự hủy hoặc dùng hàm tự do `drop(g)`. | Thay `g.drop()` bằng hàm prelude `drop(g)` (tức `std::mem::drop(g)`). |
+
+### Chẩn đoán Thực tế từ `rustc` Khi Vi phạm Quy tắc Sở hữu (`E0382`, `E0384`, `E0505`)
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa):
+fn demo_borrowck() {
+    let s1 = String::from("Rust 2024");
+    let _s2 = s1;
+    println!("{s1}"); // E0382: sử dụng sau khi đã Move!
+
+    let imm = String::from("immutable");
+    let _m = imm;
+    imm = String::from("new"); // E0384: gán lại cho biến bất biến!
+
+    let x = String::from("borrowed");
+    let r = &x;
+    let _y = x;       // E0505: Move trong khi `r` vẫn đang mượn `x`!
+    println!("{r}");
+}
+```
+
+Đầu ra chẩn đoán thực tế từ trình biên dịch `rustc --edition 2024`:
+
+```text
+error[E0382]: borrow of moved value: `s1`
+ --> src/main.rs:4:16
+  |
+2 |     let s1 = String::from("Rust 2024");
+  |         -- move occurs because `s1` has type `String`, which does not implement the `Copy` trait
+3 |     let _s2 = s1;
+  |               -- value moved here
+4 |     println!("{s1}");
+  |                ^^ value borrowed here after move
+  |
+help: consider cloning the value if the performance cost is acceptable
+  |
+3 |     let _s2 = s1.clone();
+  |                 ++++++++
+
+error[E0384]: cannot assign twice to immutable variable `imm`
+ --> src/main.rs:8:5
+  |
+6 |     let imm = String::from("immutable");
+  |         --- first assignment to `imm`
+7 |     let _m = imm;
+8 |     imm = String::from("new");
+  |     ^^^ cannot assign twice to immutable variable
+  |
+help: consider making this binding mutable
+  |
+6 |     let mut imm = String::from("immutable");
+  |         +++
+
+error[E0505]: cannot move out of `x` because it is borrowed
+  --> src/main.rs:12:14
+   |
+10 |     let x = String::from("borrowed");
+   |         - binding `x` declared here
+11 |     let r = &x;
+   |             -- borrow of `x` occurs here
+12 |     let _y = x;
+   |              ^ move out of `x` occurs here
+13 |     println!("{r}");
+   |                - borrow later used here
+```
+
+Hãy chú ý cách `rustc` chỉ ra chính xác cả ba mốc thời gian trong dòng đời của lỗi: *nơi khai báo biến*, *nơi giá trị bị chuyển giao hoặc mượn*, và *nơi vi phạm xảy ra*. Đọc thông báo lỗi theo trình tự từ trên xuống dưới là kỹ năng giúp bạn giải quyết 90% lỗi Ownership chỉ trong vài giây.
 
 ---
 
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ:
-1. **Triết lý 1 chủ**: Mỗi giá trị trên bộ nhớ chỉ có duy nhất một chủ sở hữu hợp pháp tại một thời điểm; khi chủ sở hữu ra khỏi scope, bộ nhớ tự động được dọn dẹp sạch sẽ bằng hàm `Drop`.
-2. **Cơ chế Move**: Gán hoặc truyền một kiểu dữ liệu Heap (như `String`) sang biến/hàm khác sẽ chuyển giao quyền sở hữu và vô hiệu hóa vĩnh viễn biến ban đầu, ngăn chặn triệt để lỗi Double Free.
-3. **Cơ chế Copy**: Các kiểu không sở hữu tài nguyên cần dọn (`i32`, `f64`, `bool`, `char`, `&T`, mảng/tuple của các kiểu Copy) sẽ tự động sao chép giá trị mà không làm mất biến gốc.
-4. **Chi phí của `.clone()`**: Dùng `.clone()` khi thực sự cần 2 bản sao độc lập trên Heap, nhưng cần cẩn trọng vì hành động này tiêu tốn thêm bộ nhớ và thời gian cấp phát.
+### 5 Điểm cốt lõi cần ghi nhớ
+1. **Triết lý 1 chủ sở hữu tại một thời điểm**: Mọi giá trị có duy nhất một chủ sở hữu hợp pháp theo hệ kiểu Ái lực; ra khỏi scope thì `Drop` chạy tất định, triệt tiêu hoàn toàn *Double Free* và *Use-After-Free* với **0 chi phí GC**.
+2. **Move là chuyển thẻ Stack $O(1)$ kèm vô hiệu hóa tĩnh**: Dữ liệu trên Heap giữ nguyên địa chỉ; nguồn bị khóa quyền `[R W O]` ngay lúc biên dịch (trừ khi rẽ nhánh động cần cờ `Drop Flag` 1 byte trên Stack).
+3. **`Copy` vs `Clone` vs `Drop`**: `Copy` là sao chép bit ngầm định; `Clone` là nhân bản tường minh; tuyệt đối không thể cài cả `Copy` và `Drop` (`E0184`); và `Copy` không đồng nghĩa với nằm trên Stack.
+4. **Partial Move**: Có thể rút từng trường không `Copy` khỏi `struct`, khi đó biến cha mất quyền dùng tổng thể nhưng các trường `Copy` còn lại vẫn đọc bình thường.
+5. **Thứ tự `Drop` tất định**: Biến cục bộ hủy theo LIFO (ngược khai báo), trường `struct` hủy thuận chiều khai báo, phép gán đè hủy giá trị cũ ngay tại dấu `=`, và `drop(val)` chỉ hủy giá trị không `Copy`.
 
-### Bài tập rèn luyện tự giải:
-1. **Bài tập phán đoán (Code inspection)**: Hãy quan sát đoạn mã sau và đoán xem dòng nào sẽ gây ra lỗi biên dịch:
-   ```rust
-   let a = String::from("Học Rust");
-   let b = a;
-   let c = 50;
-   let d = c;
-   println!("Giá trị: {} và {}", a, c);
-   ```
-   Hãy giải thích tại sao biến `c` in được mà biến `a` lại báo lỗi.
-2. **Bài tập thực hành 2**: Viết một hàm `calculate_length(s: String) -> (String, usize)` nhận vào một chuỗi, đo độ dài của chuỗi đó, sau đó trả về một bộ đôi Tuple chứa lại chính chuỗi đó và độ dài vừa đo được, để người gọi hàm không bị mất quyền sở hữu chuỗi.
-3. **Bài tập tư duy 3**: Tại sao Rust không tự động thực hiện `.clone()` ngầm định cho chúng ta mỗi khi gán biến `String` giống như cách nó làm với số nguyên `i32`? Lợi ích về mặt hiệu năng hệ thống của quyết định thiết kế này là gì?
+### Bài tập rèn luyện tự giải
+
+1. **Bài tập 1 (Cơ bản — Chứng minh Zero-Copy Move vs `.clone()` qua `PayloadBuffer`)**:
+   Sử dụng `PayloadBuffer`, `seal_pipeline`, và `OwnershipError` của `ch06`, viết hàm `verify_zero_copy_vs_clone(packet_id: u64, channel: &str, payload: Vec<u8>) -> Result<(bool, bool), OwnershipError>` thực hiện: tạo một `PayloadBuffer`, nhân bản một bản sao bằng `.clone()`, so sánh địa chỉ Heap giữa bản gốc và bản `.clone()` (`clone_allocated_new: bool`), rồi đưa bản gốc qua `seal_pipeline(..., "lab")` để xác nhận `envelope.is_zero_copy()` (`moved_zero_copy: bool`).
+
+2. **Bài tập 2 (Trung bình — Điều phối Vòng đời `TrackedResource` & Thứ tự `Drop`)**:
+   Sử dụng `TrackedResource` của `ch06` và kênh `std::sync::mpsc::channel()`, viết hàm `orchestrate_resource_lifecycle() -> Vec<String>` tạo lần lượt ba tài nguyên `"alpha"` (`10` byte), `"beta"` (`20` byte), `"gamma"` (`30` byte) sao cho chuỗi kết quả ghi nhận thứ tự `Drop` chính xác là `["alpha:10B", "temp:5B", "gamma:30B", "beta:20B"]` bằng cách kết hợp **gán đè** `"alpha"` thành `"temp"` (trong một khối con hoặc drop sớm) và giữ thứ tự LIFO phù hợp.
+
+3. **Bài tập 3 (Nâng cao — Kịch bản Kiểm toán Quyền `R/W/O` trên `OwnershipMachine`)**:
+   Sử dụng `OwnershipMachine`, `OwnershipOp`, `OwnershipError`, và `ValueKind` của `ch06`, viết hàm `simulate_ownership_audit() -> (Vec<(String, u64)>, OwnershipError)` mô phỏng:
+   - Khai báo `buf_a` (`OwnedHeap`), mở một scope con khai báo `tmp` (`OwnedHeap`), đóng scope con (`tmp` phải bị Drop trước).
+   - Di chuyển `buf_a` sang `buf_b`, nhân bản `buf_b` sang `buf_c`, rồi gọi `finish_root_scope()`.
+   - Sau đó thử `ReadUse` lên biến đã bị Move `buf_a` và trả về `(vm.drop_log().to_vec(), err)` để xác minh thứ tự `Drop` toàn vòng đời và mã lỗi `E0382`.
 
 ---
 
@@ -258,81 +606,144 @@ fn main() {
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-`String` bị **di chuyển** (move) khi gán, còn `i32` được **sao chép** (copy). Câu hỏi là: kiểu nào cài `Copy`, kiểu nào không, và vì sao.
+Tạo `buf` bằng `PayloadBuffer::new(packet_id, 1, channel, payload)?`. Lấy `let orig_addr = buf.heap_ptr_addr();` trước khi truyền `buf` vào `seal_pipeline(buf, "lab")?`. Trước đó nhớ gọi `let cloned = buf.clone();` và kiểm tra `cloned.heap_ptr_addr() != orig_addr`.
 </details>
 
 <details>
 <summary><b>Bài tập 1 — Lời giải</b></summary>
 
-**Dòng lỗi: `println!` cố dùng lại `a`.** Biến `c` in được, còn `a` báo lỗi `E0382` ``borrow of moved value: `a` ``.
+```rust
+fn verify_zero_copy_vs_clone(
+    packet_id: u64,
+    channel: &str,
+    payload: Vec<u8>,
+) -> Result<(bool, bool), OwnershipError> {
+    let buf = PayloadBuffer::new(packet_id, 1, channel, payload)?;
+    let orig_addr = buf.heap_ptr_addr();
+    let cloned = buf.clone();
+    let clone_allocated_new = cloned.heap_ptr_addr() != orig_addr;
 
-Giải thích qua đúng bốn dòng:
-```text
-let a = String::from("Học Rust");  // a SỞ HỮU chuỗi trên heap
-let b = a;                         // DI CHUYỂN: quyền sở hữu sang b, a hết hiệu lực
-let c = 50;                        // c là i32
-let d = c;                         // SAO CHÉP: i32 cài Copy, c vẫn dùng được
+    // Di chuyển `buf` qua chặng niêm phong — không sao chép lại dữ liệu trên Heap
+    let envelope = seal_pipeline(buf, "lab")?;
+    let moved_zero_copy = envelope.is_zero_copy();
+    Ok((moved_zero_copy, clone_allocated_new))
+}
+
+fn main() {
+    let (zero_copy, new_alloc) =
+        verify_zero_copy_vs_clone(77, "sensor", b"ownership-lab".to_vec()).unwrap();
+    assert!(zero_copy);
+    assert!(new_alloc);
+    println!("Xác minh thành công: zero_copy={zero_copy}, clone_new_heap={new_alloc}");
+}
 ```
-
-Vì sao **`c` in được mà `a` thì không:**
-- `i32` là kiểu **`Copy`**: nó nhỏ, nằm gọn trên Stack, sao chép chỉ là nhân đôi 4 byte — rẻ và vô hại. Nên `let d = c;` *sao chép*, `c` vẫn còn nguyên.
-- `String` **không** `Copy`: nó sở hữu một vùng nhớ trên Heap. Nếu `let b = a;` chỉ nhân đôi phần con trỏ thì **hai biến cùng trỏ một vùng heap**, và khi cả hai bị dọn sẽ giải phóng hai lần — hỏng bộ nhớ. Rust chặn nguy cơ đó bằng cách **di chuyển**: sau `let b = a;`, chỉ `b` còn hiệu lực, `a` bị vô hiệu.
-
-Vậy lỗi không phải sự phiền toái ngẫu nhiên — nó chính là Rust ngăn lỗi giải phóng hai lần **ngay lúc biên dịch**. Muốn cả `a` lẫn `b` cùng dùng, bạn phải nói rõ ý định bằng `let b = a.clone();`.
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-Trả lại quyền sở hữu cho người gọi bằng cách **gói chuỗi vào tuple trả về** cùng với độ dài. Đây là cách vụng về mà bài học cố ý cho thấy — để sau này bạn trân trọng phép mượn `&`.
+Khai báo `mut alpha`, `beta`, `gamma` trong cùng khối chính (đọc nhẹ `alpha.size_bytes` để tránh cảnh báo `unused_assignments`), sau đó mở khối con tạo `tmp` rồi gán đè `alpha = tmp;` — khi đó `alpha:10B` sẽ bị Drop ngay tại dấu `=`, còn `tmp:5B` sống trong `alpha`? Khoan! Muốn `temp:5B` bị Drop **ngay sau** `alpha:10B` và **trước** `gamma:30B` / `beta:20B`, hãy gán đè `alpha = TrackedResource::new("temp", 5, ...)` rồi gọi `drop(alpha);` ngay trước khi khối chính kết thúc!
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
-// Nhận String theo sở hữu, rồi TRẢ LẠI nó (kèm độ dài) để người gọi không mất chuỗi.
-fn calculate_length(s: String) -> (String, usize) {
-    let len = s.len(); // đo trước khi trả đi
-    (s, len) // trả cả chuỗi lẫn độ dài -> người gọi lấy lại quyền sở hữu
+fn orchestrate_resource_lifecycle() -> Vec<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    {
+        let mut alpha = TrackedResource::new("alpha", 10, tx.clone());
+        let _beta = TrackedResource::new("beta", 20, tx.clone());
+        let _gamma = TrackedResource::new("gamma", 30, tx.clone());
+        let _inspected = alpha.size_bytes;
+
+        // 1. Gán đè làm `"alpha:10B"` Drop NGAY TẠI ĐÂY
+        alpha = TrackedResource::new("temp", 5, tx.clone());
+        // 2. Giải phóng sớm `"temp:5B"` trước khi khối kết thúc
+        drop(alpha);
+        // 3. Cuối khối: `_gamma` (khai báo sau) Drop trước `_beta` (khai báo trước)
+    }
+    drop(tx);
+    rx.iter().collect()
 }
 
 fn main() {
-    let s = String::from("Rustacean");
-    let (s, len) = calculate_length(s); // nhận lại s, giờ vẫn dùng được
-    println!("Chuỗi \"{s}\" dài {len} byte");
-}
-
-#[test]
-fn returns_string_and_length() {
-    let (s, len) = calculate_length(String::from("Rustacean"));
-    assert_eq!(len, 9);
-    assert_eq!(s, "Rustacean"); // chuỗi vẫn nguyên, không bị nuốt mất
+    let log = orchestrate_resource_lifecycle();
+    assert_eq!(log, vec!["alpha:10B", "temp:5B", "gamma:30B", "beta:20B"]);
+    println!("Chuỗi sự kiện Drop khớp tuyệt đối: {log:?}");
 }
 ```
-
-Cách này **chạy đúng nhưng vụng**: mỗi lần muốn dùng chuỗi sau khi gọi hàm, bạn phải nhận lại nó rồi gán đè — phiền và dễ quên. Bài học cố tình cho bạn nếm sự vụng này để **dẫn tới chương phép mượn**: thay vì chuyển sở hữu đi rồi đòi về, bạn chỉ cần *cho hàm mượn* chuỗi bằng `&String`. Khi đó chữ ký thành `fn calculate_length(s: &String) -> usize` — gọn hơn hẳn, và người gọi không bao giờ mất quyền sở hữu ngay từ đầu. Hãy nhớ cảm giác vụng ở đây; nó là lý do phép mượn tồn tại.
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-Câu hỏi thiết kế: nếu Rust tự `.clone()` ngầm cho `String` mỗi lần gán, thì cái giá vô hình nào sẽ xuất hiện trong chương trình lớn?
+Dùng `vm.run_program(&[...])?` cho dãy lệnh hợp lệ kết thúc bằng `vm.finish_root_scope()`, sau đó gọi riêng `let err = vm.step(OwnershipOp::ReadUse { name: "buf_a".to_string() }).unwrap_err();`.
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Lời giải</b></summary>
 
-Rust **không** tự clone ngầm cho `String` vì làm vậy sẽ giấu đi một chi phí đắt đỏ ngay dưới một phép gán trông có vẻ vô hại.
+```rust
+fn simulate_ownership_audit() -> (Vec<(String, u64)>, OwnershipError) {
+    let mut vm = OwnershipMachine::new();
+    let ops = [
+        OwnershipOp::Declare {
+            name: "buf_a".to_string(),
+            mutable: false,
+            kind: ValueKind::OwnedHeap,
+        }, // #1
+        OwnershipOp::EnterScope,
+        OwnershipOp::Declare {
+            name: "tmp".to_string(),
+            mutable: false,
+            kind: ValueKind::OwnedHeap,
+        }, // #2
+        OwnershipOp::ExitScope, // Drop ("tmp", 2)
+        OwnershipOp::AssignMoveOrCopy {
+            from: "buf_a".to_string(),
+            to: "buf_b".to_string(),
+            to_mutable: false,
+        }, // `buf_a` Moved -> `buf_b` (#1)
+        OwnershipOp::CloneFrom {
+            from: "buf_b".to_string(),
+            to: "buf_c".to_string(),
+            to_mutable: false,
+        }, // `buf_c` (#3)
+    ];
 
-So sánh hai bên:
-- `let y = x;` với `x: i32` — sao chép **4 byte trên Stack**. Rẻ tới mức không đáng bận tâm, nên Rust làm ngầm (đó là ý nghĩa của trait `Copy`).
-- `let y = x;` với `x: String` — nếu clone ngầm thì phải **cấp phát vùng heap mới và chép từng byte** của cả chuỗi. Với chuỗi dài megabyte, một phép gán tưởng chừng miễn phí lại âm thầm cấp phát và sao chép cả megabyte.
+    vm.run_program(&ops).expect("kịch bản mẫu hợp lệ");
+    vm.finish_root_scope().expect("đóng scope gốc");
 
-**Lợi ích của quyết định "không clone ngầm":**
-1. **Chi phí luôn hiện rõ.** Trong Rust, mọi cấp phát heap đắt đỏ đều *phải* được bạn viết ra: `.clone()`. Đọc code là thấy ngay chỗ nào tốn kém — không có chi phí ẩn dưới dấu `=`. Đây gọi là nguyên tắc **chi phí tường minh** (explicit cost): không có thao tác đắt đỏ nào xảy ra sau lưng bạn.
-2. **Mặc định là con đường nhanh.** Di chuyển (move) chỉ chuyển phần con trỏ 24 byte trên Stack — nhanh như sao chép số. Bạn chỉ trả giá clone khi *chủ động* yêu cầu.
-3. **Ép người viết cân nhắc.** Phải gõ `.clone()` buộc bạn dừng lại nghĩ "mình có thật sự cần bản sao thứ hai không, hay chỉ cần *mượn* là đủ?". Rất thường xuyên, câu trả lời là mượn — và code trở nên nhanh hơn nhờ chính sự cân nhắc đó.
+    let err = vm
+        .step(OwnershipOp::ReadUse {
+            name: "buf_a".to_string(),
+        })
+        .unwrap_err();
 
-Nói ngắn: các ngôn ngữ khác chọn tiện lợi (clone ngầm) và trả giá bằng chậm-âm-thầm; Rust chọn minh bạch, đổi vài ký tự `.clone()` lấy việc **bạn luôn nhìn thấy đúng cái giá mình đang trả**.
+    (vm.drop_log().to_vec(), err)
+}
+
+fn main() {
+    let (drops, err) = simulate_ownership_audit();
+    assert_eq!(
+        drops,
+        vec![
+            ("tmp".to_string(), 2),
+            ("buf_c".to_string(), 3),
+            ("buf_b".to_string(), 1),
+        ]
+    );
+    assert_eq!(err.error_code(), "E0382");
+    println!("Drop log: {drops:?} | Caught: {err}");
+}
+```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Steve Klabnik & Carol Nichols — *The Rust Programming Language* (Ch. 4 & Ch. 10.3: Ownership, Borrowing & Lifetimes).
+2. Will Crichton & Shriram Krishnamurthi — *Rust Book Experiment (Brown University)* (<https://rust-book.cs.brown.edu/>): mô hình quyền đọc/ghi/sở hữu.
+3. Nicholas Matsakis & Felix Klock — *RFC 2094: Non-Lexical Lifetimes (NLL)* (<https://rust-lang.github.io/rfcs/2094-nll.html>).

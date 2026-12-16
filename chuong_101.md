@@ -2,13 +2,13 @@
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## 1. Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với chương mở đầu phần bảo mật "phía kẻ tấn công" của **Chủ đề 28 — An ninh mạng & Bảo mật ứng dụng** trong giáo trình `learn-rs`.
 
 Trong 100 chương trước, chúng ta đã đi từ "bit là gì" tới những hệ thống phân tán phức tạp nhất. Nhưng có một mảnh ghép chúng ta **chưa** chạm tới và là mảnh ghép được cả thế giới bảo mật dựa vào: **thông tin xác thực** (authentication information) — mật khẩu, giá trị băm của mật khẩu, khoá dài hạn, vé và thẻ.
 
-Bề mặt tấn công kinh điển nhất trên thế giới này không phải là "giải mã thuật toán mã hoá" (điều mà máy tính hiện đại làm rất nhanh), mà là **bẻ khoá băm** (hash cracking) và **lạm dụng giao thức xác thực** (protocol abuse). Những cuộc tấn công Kerberoast hay AS-REP Roasting nổi tiếng đều dựa trên một sự thật hiển nhiên nhưng thường bị bỏ qua:
+Bề mặt tấn công kinh điển nhất trên thế giới này không phải là "phá vỡ toán học của thuật toán mã hoá" (điều bất khả thi với các nguyên thủy hiện đại như AES-256 hay SHA-256), mà là **bẻ khoá băm** (hash cracking) và **lạm dụng giao thức xác thực** (protocol abuse). Những cuộc tấn công Kerberoast hay AS-REP Roasting nổi tiếng đều dựa trên một sự thật hiển nhiên nhưng thường bị bỏ qua:
 
 > Hệ thống xác thực Windows và Kerberos **không bao giờ gửi mật khẩu qua mạng**. Chúng gửi một *bằng chứng* (proof) được băm bằng khoá dài hạn của tài khoản. Kẻ tấn công chỉ cần *đoán* mật khẩu, băm ra khoá dài hạn, rồi kiểm tra xem bằng chứng có khớp không — và phép kiểm tra này **rẻ hơn hàng triệu lần** so với việc gặp gỡ trực tiếp.
 
@@ -28,6 +28,16 @@ Chương này sẽ dựng lại toàn bộ chuỗi công cụ đó **từ số k
 | **ASN.1 DER** | X.690 (rút gọn) | Đóng gói thông điệp Kerberos |
 | **Kerberos 5** | RFC 4120 | Giao thức xác thực mạng |
 | **NTLM** | MS-NLMP | Giao thức xác thực Windows |
+
+### Mục tiêu học tập
+
+- Tự cài đặt hàm băm MD5, MD4, SHA-256 và HMAC/PBKDF2 bằng Rust 2024 thuần `std`, khớp 100% vector chuẩn RFC/FIPS.
+- Hiện thực hóa tính toán NT Hash (`UTF-16LE`), LM Hash minh hoạ và chứng minh phản hồi NTLMv2 (`NTProofStr`, `SessionKey`).
+- Xây dựng mã hoá dòng đồng bộ RC4 (RFC 4757) và mã hoá khối AES-256 kèm chế độ CBC-CTS không giãn khối.
+- Thiết kế bộ mã hoá/giải mã ASN.1 DER tối giản cho bốn thông điệp Kerberos 5 (`AS-REQ`, `AS-REP`, `TGS-REQ`, `TGS-REP`).
+- Mô phỏng hoàn chỉnh cơ chế tấn công ngoại tuyến Kerberoast (etype 23, 18) và AS-REP Roasting qua chữ ký oracle tất định.
+- Chế tạo bộ bẻ khoá `CrackEngine` và `WordlistMutator` hỗ trợ đột biến quy tắc kép cùng lặp lười `MutationIter` khử trùng lặp.
+- Đối chiếu rủi ro từ điển, nguyên tắc phòng thủ Active Directory và xử lý lỗi biên dịch `rustc --edition 2024`.
 
 ### Bảng Mục tiêu Học tập & Kỹ năng Đạt được
 
@@ -49,12 +59,12 @@ Toàn bộ hệ thống trong `ch101` được định nghĩa thông qua **bất
 |---|---|---|---|
 | **1** | **MD5 chuẩn RFC 1321** | $\mathrm{MD5}(x)$ khớp vector chính thức cho mọi $x$ thử. | `test_01`…`test_04`: ba vector chuẩn + tính dòng bằng nhiều lần `update()` phải bằng `md5()` một lần. |
 | **2** | **MD4 chuẩn RFC 1320** | $\mathrm{MD4}(x)$ khớp bộ test suite 7 chuỗi của RFC. | `test_05`…`test_07`. |
-| **3** | **HMAC đúng đặc tả** | $\mathrm{HMAC}(K,m) = H((K'\oplus opad)\|\|H((K'\oplus ipad)\|\|m))$. | `test_08`, `test_09`, `test_17`: vector RFC 2202 và RFC 4231. |
+| **3** | **HMAC đúng đặc tả** | $\mathrm{HMAC}(K,m) = H((K'\oplus opad)\Vert H((K'\oplus ipad)\Vert m))$. | `test_08`, `test_09`, `test_17`: vector RFC 2202 và RFC 4231. |
 | **4** | **NT Hash chuẩn Windows** | $\mathrm{NT\_Hash} = \mathrm{MD4}(\mathrm{UTF16LE}(pwd))$. | `test_10`: $\mathrm{NT\_Hash}(\text{"password"}) = \texttt{8846f7eaee8fb117ad06bdd830b7586c}$. |
-| **5** | **NTLMv2 đúng công thức** | $\mathrm{NTLMv2Hash} = \mathrm{HMAC\text{-}MD5}(\mathrm{NT\_Hash}, \mathrm{UPPER}(u)\|\|\mathrm{UPPER}(d))$. | `test_11`, `test_12`. |
+| **5** | **NTLMv2 đúng công thức** | $\mathrm{NTLMv2Hash} = \mathrm{HMAC\text{-}MD5}(\mathrm{NT\_Hash}, \mathrm{UPPER}(u)\Vert\mathrm{UPPER}(d))$. | `test_11`, `test_12`. |
 | **6** | **RC4 đúng chuẩn** | $\mathrm{RC4}(k, m)$ là mã hoá dòng **đồng bộ** và đối xứng. | `test_19`, `test_20`, `test_21`. |
 | **7** | **SHA-256 đúng chuẩn** | $\mathrm{SHA\text{-}256}$ khớp FIPS 180-4. | `test_14`…`test_16`. |
-| **8** | **PBKDF2 đúng chuẩn** | $\mathrm{PBKDF2}(p,s,c,dk) = (F_1 \,\|\, F_2 \,\|\, \dots)[0 \mathinner{..} dk]$ | `test_18`. |
+| **8** | **PBKDF2 đúng chuẩn** | $\mathrm{PBKDF2}(p,s,c,dk) = (F_1 \,\Vert\, F_2 \,\Vert\, \dots)[0 \mathinner{..} dk]$ | `test_18`. |
 | **9** | **Bộ bẻ khoá tìm được mật khẩu** | $\exists c \in W: H(c) = H^\star$ | `test_22`, `test_23`, `test_24`, `test_25`. |
 | **10** | **Đột biến từ điển sinh đúng & loại trùng** | $\lvert \mathrm{generate\_all}(W)\rvert = \lvert \mathrm{unique}(\mathrm{generate\_all}(W))\rvert$ | `test_26`…`test_32`. |
 | **11** | **ASN.1 round-trip** | $\mathrm{decode}(\mathrm{encode}(x)) = x$ | `test_33`…`test_36`. |
@@ -69,7 +79,7 @@ Toàn bộ hệ thống trong `ch101` được định nghĩa thông qua **bất
 
 ### 1.1. Bối cảnh: vì sao "xác thực" là mặt trận lâu dài nhất
 
-Nếu bạn nhìn lịch sử an ninh mạng 30 năm n��o, bạn sẽ thấy một mẫu hình lặp đi lặp lại:
+Nếu bạn nhìn lịch sử an ninh mạng 30 năm qua, bạn sẽ thấy một mẫu hình lặp đi lặp lại:
 
 1. Một lớp bảo vệ mới xuất hiện (firewall → VPN → TLS → MFA).
 2. Lớp bảo vệ đó **thành công** trong nhiều năm.
@@ -111,25 +121,25 @@ Chương này nằm đúng ở giữa dòng chảy đó: nó dựng lại **cơ 
 
 ### Hình tượng 1: Thợ tháo khoá làm "khoá vân tay" (bẻ khoá băm)
 
-Hãy hình dung một thợ tháo khoả bị đưa cho một cái **ổ khoá** mà không có chìa khoá. Thay vì cố mở, thợ làm việc khác: **ép ổ khoá** cho đến khi nó kêu "cạch" — rồi thợ **đo** thành khoá mới và tự chế khoá đó.
+Hãy hình dung một thợ tháo khoá bị đưa cho một cái **ổ khoá** mà không có chìa khoá. Thay vì cố mở, thợ làm việc khác: **ép ổ khoá** cho đến khi nó kêu "cạch" — rồi thợ **đo** thành khoá mới và tự chế khoá đó.
 
 ```
-        ┌──────────────┐          ┌──────────────┐
-        │  Ổ KHOÁ GỐC  │  ép dần  │  Ổ KHOÁ GỐC  │
+        ┌──────────────┐          ┌───────────────┐
+        │  Ổ KHOÁ GỐC  │  ép dần  │  Ổ KHOÁ GỐC   │
         │  (mật khẩu)  │ ───────► │  bị biến dạng │
-        └──────────────┘          └──────────────┘
+        └──────────────┘          └───────────────┘
                  │                        │
                  │                        ▼
-                 │              ┌────────────────────┐
+                 │              ┌──────────────────────┐
                  │              │  "KHOÁ VÂN TAY"      │
                  │              │  (giá trị băm)       │
                  │              │  8846f7eaee8fb117... │
-                 │              └────────────────────┘
+                 │              └──────────────────────┘
                  │                        │
                  ▼                        ▼
     ┌──────────────────────────────────────────────────┐
-    │  BẢNG MẪU: "độ sâu 3mm" + "hình vân" + "hướng"  │
-    │  → ép lần lượt cho tới khi khớp                   │
+    │  BẢNG MẪU: "độ sâu 3mm" + "hình vân" + "hướng"   │
+    │  → ép lần lượt cho tới khi khớp                  │
     └──────────────────────────────────────────────────┘
 ```
 
@@ -183,30 +193,30 @@ flowchart TD
     F -.->|"KERBEROAST: vé dịch vụ bị thu được"| I["Kẻ tấn công ép vé, tìm mật khẩu svc_http"]
 ```
 
-Ba mũi tên đứt đứt chính là hai cuộc tấn công mà chương này sẽ cài đặt lại từ đầu.
+Hai mũi tên nét đứt chính là hai cuộc tấn công mà chương này sẽ cài đặt lại từ đầu.
 
 ### Hình tượng 3: Bàn chữ cái của kẻ trộm (đột biến từ điển)
 
 Hình tượng cuối cùng nói về **chiến thuật** chứ không nói về **cơ chế**. Hãy hình dung một tên trộm chuyên đoán mật khẩu để mở két sắt:
 
-Tên trộm không bao giờ thử *"d0g"* ngẫu nhiên. Tên trộm có **một cuốn sổ tay** ghi lại những mẫu mật khẩu đã thấy ở khắp nơi: `dog`, `cat`, `dragon`, `monkey`… Nhưng két sắt của khách hàng thì chứa `D0g!`, `d0g2024`, `Dog`, `dogdog`.
+Tên trộm không bao giờ thử *"d0g"* ngẫu nhiên. Tên trộm có **một cuốn sổ tay** ghi lại những mẫu mật khẩu đã thấy ở khắp nơi: `dog`, `cat`, `dragon`, `monkey`. Nhưng két sắt của khách hàng thì chứa `D0g!`, `d0g2024`, `Dog`, `dogdog`.
 
 Vì vậy tên trộm không chỉ đọc cuốn sổ tay — tên trộm **biến đổi** nó:
 
 ```
         Cuốn sổ tay                    Bàn thử
      ┌──────────────┐             ┌───────────────────────────┐
-     │    dog       │  ──────►    │  dog     D0g     d0g     │
-     │    cat       │  biến đổi  │  Dog     Dog!    dog1    │
-     │   dragon     │             │  dog2    dog3    dog$    │
-     └──────────────┘             │  ...     (rất nhiều)        │
+     │    dog       │  ──────►    │  dog     D0g     d0g      │
+     │    cat       │   biến đổi  │  Dog     Dog!    dog1     │
+     │   dragon     │             │  dog2    dog3    dog$     │
+     └──────────────┘             │  ...     (rất nhiều)      │
                                   └───────────────────────────┘
 ```
 
 Ba điều từ hình tượng này:
 
 1. **Tên trộm không cần biết mật khẩu thật** — chỉ cần thử và nghe phản hồi. Giống hệt việc bẻ khoá băm: phép so sánh giá trị băm rẻ hơn hàng triệu lần so với việc thử mật khẩu thật trên hệ thống.
-2. **Biến đổi là đòn bẻy**, không phải chi tiết phụ. Nếu mật khẩu của bạn là `D0g!` thì nó *chính là* một biến thể của `dog` — và mọi cuốn sổ tay đều chứa `dog`.
+2. **Biến đổi là đòn bẩy**, không phải chi tiết phụ. Nếu mật khẩu của bạn là `D0g!` thì nó *chính là* một biến thể của `dog` — và mọi cuốn sổ tay đều chứa `dog`.
 3. **Chi phí tăng tuyến tính, hiệu quả tăng theo hình học**. 11 từ gốc × 9 biến thể ≈ 103 ứng viên, và chỉ mất thêm vài micro-giây.
 
 ```mermaid
@@ -235,16 +245,16 @@ MD5 là ví dụ kinh điển của họ **cấu trúc Merkle–Damgård**: băm
       │
       ▼
   ┌────────────────────────────────────────────┐
-  │ BƯỚC 1: ĐỆM (padding)                       │
-  │  M || 1 || 0* || len(M) (64-bit LE)         │
+  │ BƯỚC 1: ĐỆM (padding)                      │
+  │  M || 1 || 0* || len(M) (64-bit LE)        │
   │  sao cho độ dài ≡ 448 (mod 512) bit        │
   └────────────────────────────────────────────┘
       │  các khối 512-bit: M_0, M_1, ..., M_{N-1}
       ▼
   ┌────────────────────────────────────────────┐
-  │ BƯỚC 2: KHỞI TẠO                            │
-  │  A=0x67452301 B=0xefcdab89                   │
-  │  C=0x98badcfe D=0x10325476                   │
+  │ BƯỚC 2: KHỞI TẠO                           │
+  │  A=0x67452301 B=0xefcdab89                 │
+  │  C=0x98badcfe D=0x10325476                 │
   └────────────────────────────────────────────┘
       │  lặp trên từng khối
       ▼
@@ -278,13 +288,13 @@ Hằng số $K[i] = \lfloor 2^{32} \cdot |\sin(i+1)| \rfloor$ — "hằng số p
 
 #### 3.1.3. Đệm — nơi rất nhiều lỗi bảo mật bắt nguồn
 
-Đệm của MD5 (và SHA-256) là **bất biến của độ dài**: với hai thông điệp khác nhau nhưng cùng độ dài, phần đệm giống hệt nhau. Đây là gốc rễ của tấn công **mở rộng độ dài** (length-extension) và là lý do HMAC phải chăng thêm một lớp đệm riêng.
+Đệm của MD5 (và SHA-256) là **bất biến của độ dài**: với hai thông điệp khác nhau nhưng cùng độ dài, phần đệm giống hệt nhau. Đây là gốc rễ của tấn công **mở rộng độ dài** (length-extension) và là lý do HMAC phải bọc thêm một lớp đệm riêng.
 
 ### 3.2. MD4 (RFC 1320) — "ông tổ" của NT Hash
 
 MD4 là cha của MD5, và là **nền tảng của NT Hash** mà Windows dùng để lưu mật khẩu. Nó có **ba vòng** thay vì bốn, và điểm hay gây bất ngờ là:
 
-> MD4 **có** hằng số cộng thêm giống MD5, và lịch xoay vòng 1 là **3, 7, 11, 19** — lỗi hay gặp là ghi nhầm số cuối thành **17** (MD4 và MD5 có lịch xoay hoàn toàn khác nhau; vòng 1 của MD5 là 7, 12, 17, 22). Ai nhớ nhầm sẽ ra sai vector ngay lập tức.
+> MD4 chỉ có **hai** hằng số cộng thêm cố định ở vòng 2 và vòng 3 (không dùng bảng 64 hằng số sin như MD5), và lịch xoay vòng 1 là **3, 7, 11, 19** — lỗi hay gặp là ghi nhầm số cuối thành **17** (vòng 1 của MD5 là 7, 12, 17, 22). Ai nhớ nhầm sẽ ra sai vector ngay lập tức.
 
 | Vòng | Hàm trộn | Hằng số cộng thêm | Chỉ số từ $g$ | Lịch xoay |
 |---|---|---|---|---|
@@ -374,7 +384,27 @@ $$
 
 #### 3.6.3. LM Hash — cái bóng của thời xưa
 
-LMHASH chuẩn dùng DES: mật khẩu viết HOA, cắt/đệm về 14 byte, tách thành hai nửa **7 byte**, mỗi nửa làm **khoá DES** để mã hoá hằng số cố định `KGS!@#$%`: `LMHASH = DES_H1("KGS!@#$%") || DES_H2("KGS!@#$%")`. Vì DES quá nặng so với giá trị bảo mật mà nó mang, chương này **không cài DES** mà dùng một **biến thể minh hoạ** (MD5 cắt 8 byte, giữ nguyên cấu trúc hai nửa 8 byte) — và ghi rõ trong doc-comment rằng đây **không phải** LMHASH chuẩn, chỉ để minh hoạ luồng "bẻ khoá băm cũ".
+LMHASH chuẩn dùng DES: mật khẩu viết HOA, cắt/đệm về 14 byte, tách thành hai nửa **7 byte**, mỗi nửa làm **khoá DES** để mã hoá hằng số cố định KGS!@#\$%:
+
+```text
+LMHASH = DES_{H1}("KGS!@#$%") || DES_{H2}("KGS!@#$%")
+```
+
+Vì DES quá nặng so với giá trị bảo mật mà nó mang, chương này **không cài DES** mà dùng một **biến thể minh hoạ** (MD5 cắt 8 byte, giữ nguyên cấu trúc hai nửa 8 byte) — và ghi rõ trong doc-comment rằng đây **không phải** LMHASH chuẩn, chỉ để minh hoạ luồng "bẻ khoá băm cũ".
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng hiểu biết về băm Merkle–Damgård, KDF và xác thực NTLM qua ba câu hỏi sau:
+
+1. Nếu cùng một mật khẩu `"password"` được truyền vào hàm `md4` trên mảng byte UTF-8 và truyền vào `nt_hash` (sử dụng `UTF-16LE`), kết quả có giống nhau không? Đối với ký tự có dấu tiếng Việt như `"MậtKhẩu"`, sai khác còn nghiêm trọng hơn thế nào?
+2. Trong công thức $\mathrm{PBKDF2}(P, S, c, dkLen) = (F_1 \,\|\, F_2 \,\|\, \dots)[0..dkLen]$, chuyện gì xảy ra nếu triển khai nhầm phép ghép nối $\|$ giữa các block $F_i$ thành phép XOR ($F_1 \oplus F_2$)? Và vì sao công cụ bẻ khoá phải trả chi phí $O(c)$ cho *mỗi* mật khẩu ứng viên thay vì tính trước một lần?
+3. Khi kẻ tấn công thu được `NTProofStr` và `ServerChallenge` qua mạng LAN (ví dụ từ LLMNR/NBT-NS spoofing), vì sao giá trị `NTLMv2Hash` tính từ `ALICE` + `LAB.LOCAL` lại cho kết quả hoàn toàn khác với `alice` + `lab.local`?
+
+- **Phân tích**:
+  1. Không giống nhau ngay cả với chuỗi ASCII thuần `"password"`: trong UTF-8 mỗi ký tự chiếm 1 byte (`8` byte), còn `UTF-16LE` chèn byte `0x00` xen kẽ (`16` byte: `70 00 61 00 ...`), dẫn tới giá trị MD4 hoàn toàn khác (`8846f7eaee8fb117ad06bdd830b7586c`). Với ký tự ngoài ASCII như `"MậtKhẩu"`, UTF-8 dùng mã hóa nhiều byte biến thiên còn UTF-16LE dùng đơn vị mã 16-bit little-endian cố định cho BMP, nên băm sai bảng mã sẽ trượt 100%.
+  2. Ghép nối $(F_1 \,\|\, F_2)$ cho phép mở rộng khóa đầu ra tới $dkLen$ bất kỳ (ví dụ 32 byte cho AES-256 từ các block 32 byte hay 20 byte HMAC-SHA-1); nếu XOR $F_1 \oplus F_2$ thì độ dài tối đa bị khóa cứng ở $hLen$ và mất hẳn tính chất chuẩn RFC 8018. Mỗi ứng viên mật khẩu làm khóa cho $U_1 = \mathrm{PRF}(P, S \,\|\, \mathrm{INT}(1))$ và $c - 1$ vòng tiếp theo nên không thể tái sử dụng giữa hai mật khẩu hoặc hai salt khác nhau.
+  3. Theo đặc tả MS-NLMP, `NTLMv2Hash = HMAC-MD5(NT_Hash, UPPER(User) || UPPER(Domain))`. Vì chữ hoa và chữ thường có mã UTF-16LE/ASCII khác nhau, không chuẩn hóa `UPPER` sẽ sinh `NTLMv2Hash` hoàn toàn khác và khiến `NTProofStr` sai lệch (được kiểm chứng trực tiếp ở `test_12`).
+</details>
 
 ### 3.7. RC4 (RFC 4757) — mã hoá dòng của Kerberos
 
@@ -495,6 +525,20 @@ RFC 3962 §5 quy định: IV của lần mã hoá sau được lấy từ **kh�
 
 Ba vector này bao phủ đủ ba trường hợp: khối cuối ngắn 1 byte, ngắn 15 byte, và đủ 16 byte.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng cơ chế mã hoá dòng đồng bộ và mã hoá khối không giãn kích thước qua ba câu hỏi sau:
+
+1. Tại sao nói RC4 (RFC 4757) là mã hoá dòng **đồng bộ** (synchronous stream cipher) chứ không phải *tự đồng bộ*, và điều gì xảy ra nếu mã hoá hai bản rõ $P_1, P_2$ bằng cùng một khóa RC4 mà không đổi confounder/nonce?
+2. Trong lịch khoá AES-256 (`aes_key_expansion`), nếu quên nhánh `else if nk > 6 && i % nk == 4 { temp = sub_word(temp); }` (vốn không xuất hiện ở AES-128), hoặc lỡ gọi `mix_columns` ở vòng thứ 14 (vòng cuối cùng), bộ mã hoá bị hỏng ở đâu?
+3. Trong giải mã CBC-CTS của `aes_cts_decrypt_with_iv`, khi bản rõ có đúng `17` byte (`blocks = 2`, `last_len = 1`), làm sao bước 5 có thể khôi phục nguyên vẹn khối $E_{n-1}$ (`16` byte) khi bản mã cuối $C_n$ chỉ dài có `1` byte?
+
+- **Phân tích**:
+  1. Dòng khóa RC4 được sinh hoàn toàn từ hoán vị `s` và hai con trỏ `i, j` khởi tạo từ khóa, **không phụ thuộc vào bản rõ hay bản mã trước đó** — đó là định nghĩa của mã hóa dòng đồng bộ (trái với CFB tự đồng bộ khi bản mã đi vào thanh ghi dịch). Nếu dùng cùng khóa (dòng khóa $KS$ giống hệt nhau) cho hai thông điệp, ta có $C_1 \oplus C_2 = (P_1 \oplus KS) \oplus (P_2 \oplus KS) = P_1 \oplus P_2$, làm rò rỉ tương quan hai bản rõ.
+  2. Với AES-256 ($N_k = 8$), FIPS-197 quy định thêm `SubWord` tại $i \equiv 4 \pmod 8$ để phá tính tuyến tính giữa hai nửa khóa 256-bit; thiếu nhánh này làm lệch toàn bộ các khóa vòng từ $w_{12}$ trở đi. Vòng cuối AES bỏ `MixColumns` để bộ giải mã đối xứng không phải thực hiện phép nghịch đảo thừa và giữ cân bằng cấu trúc đầu–cuối: thêm `MixColumns` ở vòng 14 sẽ làm sai mọi vector FIPS-197 (`test_42`) và hỏng nghịch đảo (`test_43`).
+  3. Khi mã hóa `17` byte, $C_{n-1} = E(E_{n-1} \oplus (P_n \,\|\, 0^{15}))$. Khi giải mã, ta tính $D_n = D(C_{n-1}) = E_{n-1} \oplus (P_n \,\|\, 0^{15})$. Vì $15$ byte cuối của $(P_n \,\|\, 0^{15})$ bằng `0`, $15$ byte cuối của $D_n$ **chính là $15$ byte cuối của $E_{n-1}$**! Ghép $1$ byte $C_n$ ở đầu với $15$ byte cuối của $D_n$ ta thu hồi trọn vẹn $16$ byte của $E_{n-1}$, từ đó giải mã được $P_{n-1}$ và trích $P_n$ từ $D_n[0..1] \oplus C_n$.
+</details>
+
 ### 3.10. ASN.1 DER rút gọn — ngôn ngữ nhị phân của Kerberos
 
 #### 3.10.1. Cấu trúc TLV
@@ -591,7 +635,7 @@ PA-DATA ::= SEQUENCE {
 | 24 | `rc4-hmac-exp` | 128-bit | HMAC-MD5 | Lỗi thời (xuất khẩu, 40-bit hiệu dụng) |
 | 1 | `des-cbc-crc` | 56-bit | CRC32 | Rất lỗi thời |
 
-etype 23 bị "ghin vào tường" bởi lịch sử: nó là mặc định của Windows 2000/XP và rất nhiều thiết bị mạng cũ vẫn dùng. Chính vì vậy Kerberoast nhắm vào nó.
+etype 23 bị "đóng băng" bởi lịch sử: nó là mặc định của Windows 2000/XP và rất nhiều thiết bị mạng cũ vẫn dùng. Chính vì vậy Kerberoast nhắm vào nó.
 
 #### 3.11.2. Bảng các loại PA-DATA
 
@@ -622,7 +666,7 @@ Quy tắc (rút gọn trong chương này): **salt = realm viết hoa + từng t
 
 | etype | Công thức suy ra khoá (rút gọn cho chương) |
 |---|---|
-| 23 (`rc4-hmac`) | $K = \mathrm{MD5}\big(\mathrm{MD5}(pwd) \,\|\, salt\big)$ |
+| 23 (`rc4-hmac`) | $K = \mathrm{MD5}\big(\mathrm{MD5}(pwd) \,\Vert\, salt\big)$ |
 | 18 (`aes256-cts`) | $K = \mathrm{PBKDF2\text{-}HMAC\text{-}SHA256}(pwd, salt, c, 32)$ |
 | 17 (`aes128-cts`) | $K = \mathrm{PBKDF2\text{-}HMAC\text{-}SHA256}(pwd, salt, c, 16)$ |
 
@@ -688,7 +732,7 @@ sequenceDiagram
 | Đối tượng bị ép | Phần `enc-part` của AS-REP | Vé dịch vụ (TGS-REP) |
 | Khoá dài hạn bị tấn công | Của **người dùng** | Của **tài khoản dịch vụ** |
 | Salt suy ra từ | `realm + tên người dùng` | `realm + tên dịch vụ` |
-| Điều kiện tiên quyết | Miền bật **không** pre-authentication | Thu được vé dịch vụ (qua log/backup) |
+| Điều kiện tiên quyết | Tài khoản tắt **pre-authentication** (`DONT_REQ_PREAUTH`) | Bất kỳ tài khoản miền hợp lệ nào gửi `TGS-REQ` cho SPN (hoặc thu vé qua log/backup) |
 | etype hay bị nhắm | 23, 18 | 23 (đặc biệt) |
 | Hậu quả | Vào được tài khoản người dùng | Vào được tài khoản dịch vụ → leo thang |
 
@@ -703,6 +747,38 @@ pub const TICKET_PLAINTEXT_MAGIC: &[u8; 8] = b"KRB5TICK";
 
 Về mặt xác suất: xác suất một bản giải mã ngẫu nhiên trùng 8 byte cụ thể là $2^{-64}$ — thấp hơn nhiều so với xác suất sập đúng mật khẩu. Đây chính là lý do các công cụ thật dùng "kiểm tra cấu trúc" thay vì so sánh toàn bộ bản rõ.
 
+#### 3.12.5. Dấu vết Thực thi OSCP/AD End-to-End (State Trace)
+
+Trong một bài kiểm thử xâm nhập Active Directory thực chiến (OSCP/CRTO), chuỗi tác vụ xác thực không dừng ở lý thuyết băm đơn lẻ mà đi qua một dấu vết trạng thái liên hoàn từ liệt kê thư mục đến bẻ khoá ngoại tuyến:
+
+```text
+[Pha 1: Liệt kê AD (CredentialDb / LDAP)]
+  ├─ Tìm tài khoản bật DONT_REQ_PREAUTH -> `alice@LAB.LOCAL` (không yêu cầu PA-ENC-TIMESTAMP)
+  └─ Tìm tài khoản có servicePrincipalName khác rỗng ->
+       - `svc_backup`: SPN = `HTTP/web01.lab.local@LAB.LOCAL`   (etype 23: Rc4Hmac)
+       - `svc_sql`   : SPN = `MSSQLSvc/db01.lab.local@LAB.LOCAL` (etype 18: Aes256Cts)
+
+[Pha 2: Thu thập bằng chứng trên dây (AS-REP & TGS-REP)]
+  ├─ Gửi `AS-REQ` cho `alice` (không pre-auth) -> KDC trả `AS-REP` (52 byte, enc-part etype 23)
+  └─ Dùng TGT hợp lệ gửi `TGS-REQ` xin vé cho `HTTP/web01` & `MSSQLSvc/db01` ->
+       Nhận `ServiceTicket` được mã hoá bằng khoá dài hạn của tài khoản dịch vụ (KDC KHÔNG kiểm tra quyền truy cập dịch vụ ở bước cấp vé!)
+
+[Pha 3: Tấn công Ngoại tuyến & Suy vết Oracle (ch101 Engine)]
+  ├─ AS-REP Roast (`alice@LAB.LOCAL`):
+  │    salt = "LAB.LOCALALICE"
+  │    cand = "P@ssw0rd!" -> key = rc4_hmac_key(cand, salt)
+  │    -> rc4_hmac_decrypt(key, blob, Rc4Hmac) -> HMAC-MD5 checksum khớp 5 byte cuối
+  │    -> core bắt đầu bằng `b"KRB5TICK|enc-kdc-rep-part|alice"` -> KHỚP!
+  │
+  └─ Kerberoast (`MSSQLSvc/db01.lab.local@LAB.LOCAL`, etype 18):
+       salt = "LAB.LOCALMSSQLSVCDB01.LAB.LOCAL"
+       cand = "SqlSvc2026!" -> key = PBKDF2-HMAC-SHA256(cand, salt, 1000, 32)
+       -> aes_cts_decrypt(key, cipher) (bỏ confounder 16 byte đầu)
+       -> core bắt đầu bằng `b"KRB5TICK|enc-part-ticket|MSSQLSvc/db01..."` -> KHỚP!
+```
+
+Nhìn vào dấu vết trên, bạn thấy ngay hai quy luật sống còn khi đi từ phòng lab sang thực tế: (1) chỉ cần trật một chữ cái trong `kerberos_salt(principal)` là toàn bộ khóa AES/RC4 lệch hết, và (2) tốc độ bẻ `etype 23` (2 phép MD5 mỗi ứng viên) nhanh hơn hàng nghìn lần so với `etype 18` ($1000$–$4096$ vòng lặp PBKDF2 + AES-256-CTS), giải thích vì sao kẻ tấn công luôn ưu tiên hạ cấp hoặc săn các vé RC4-HMAC trước.
+
 ### 3.13. Bẻ khoá từ điển & đột biến từ điển
 
 #### 3.13.1. Vì sao cần đột biến?
@@ -712,7 +788,7 @@ Từ điển "thô" chỉ chứa mật khẩu phổ biến nhất. Nhưng mật 
 | Mẫu | Biến thể phổ biến | Quy tắc trong `MutationRule` |
 |---|---|---|
 | `password` | `Password`, `PASSWORD` | `UppercaseFirst`, `Capitalize` |
-| `password` | `p@$$w0rd` | `Leet` |
+| `password` | p@\$\$w0rd | `Leet` |
 | `admin` | `admin2026`, `admin1` | `AppendDigits` |
 | `admin` | `admin!`, `admin@`, `admin#` | `AppendSpecial` |
 | `admin` | `nimda` | `Reverse` |
@@ -723,7 +799,7 @@ Từ điển "thô" chỉ chứa mật khẩu phổ biến nhất. Nhưng mật 
 | Ký tự | Thay bằng | | Ký tự | Thay bằng |
 |---|---|---|---|---|
 | `a` | `@` | | `o` | `0` |
-| `e` | `3` | | `s` | `$` |
+| `e` | `3` | | `s` | \$ |
 | `i` | `1` | | *(khác)* | giữ nguyên |
 
 #### 3.13.3. Số lượng ứng viên
@@ -763,6 +839,20 @@ Ba truy vấn quan trọng:
 | `total_accounts()` | "Có bao nhiêu tài khoản?" | Đánh giá quy mô chiến dịch |
 
 Cấu trúc `Account` mang cả `password` (chỉ trong dữ liệu tổng hợp) lẫn `kerberos_keys` — đó là **mô hình** của kho dữ liệu bị lộ trong các sự cố lớn (vd. kho 93 triệu tài khoản của LinkedIn năm 2012). Chương này dùng nó để **minh hoạ** mức độ nguy hiểm của việc lộ kho băm: một lần lộ là mất toàn bộ hệ thống.
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng luồng Kerberos ASN.1, chiến lược bẻ khoá ngoại tuyến và đột biến từ điển qua ba câu hỏi sau:
+
+1. Nếu một tổ chức Active Directory bật bắt buộc `Kerberos Pre-Authentication` (`PA-ENC-TIMESTAMP`) cho toàn bộ người dùng, kỹ thuật nào trong cặp `{AS-REP Roasting, Kerberoasting}` bị vô hiệu hoá và kỹ thuật nào **vẫn thực thi được** với một tài khoản miền bình thường? Vì sao?
+2. Tại sao hàm `rc4_hmac_decrypt` kiểm tra 5 byte `HMAC-MD5(key, core)` và trả về `Vec::new()` khi sai checksum, thay vì trả về thẳng mảng byte sau khi XOR dòng khoá RC4? Nếu chỉ kiểm tra `TICKET_PLAINTEXT_MAGIC` (8 byte) thì sao?
+3. Khi quét một từ điển lớn 10 triệu từ gốc qua `WordlistMutator`, tại sao `iter_mutations` tiết kiệm bộ nhớ hơn `generate_all`, và điểm nghẽn bộ nhớ duy nhất còn lại trong `MutationIter` là gì?
+
+- **Phân tích**:
+  1. `AS-REP Roasting` bị vô hiệu hoá hoàn toàn vì khi bật pre-authentication, máy khách buộc phải chứng minh mình biết khóa dài hạn bằng cách mã hóa dấu thời gian (`PA-ENC-TIMESTAMP`) trong `AS-REQ` trước khi KDC gửi `AS-REP`. Ngược lại, `Kerberoasting` **vẫn hoạt động**: bất kỳ người dùng đã đăng nhập nào đều có thể dùng TGT hợp lệ của chính mình để xin TGS vé dịch vụ cho bất kỳ SPN nào, và vé đó luôn được mã hóa bằng khóa dài hạn của **tài khoản dịch vụ** chứ không phải của người dùng.
+  2. Trả về `Vec::new()` biến hàm giải mã thành một **oracle hai lớp**: 5 byte checksum ($2^{-40}$ khả năng trùng ngẫu nhiên) lọc bỏ hầu hết khóa sai ngay tại tầng mật mã trước khi tầng giao thức kiểm tra tiếp 8 byte `TICKET_PLAINTEXT_MAGIC` ($2^{-64}$), đồng thời ngăn người gọi giải mã nhầm dữ liệu rác khi truyền sai `Etype` (như `Etype::Aes256Cts`).
+  3. `generate_all` phải dựng toàn bộ ~90–100 triệu `String` trên Heap cùng lúc trước khi bắt đầu băm một ứng viên nào; ngược lại `iter_mutations` chỉ sinh biến thể cho **một từ gốc tại một thời điểm** (`pending`) và đẩy ra qua `Iterator::next`. Điểm nghẽn còn lại của `MutationIter` là `seen: HashSet<String>` tích tụ dần để khử trùng lặp giữa các từ khác nhau — trong công cụ quy mô lớn cần đổi sang Bloom filter hoặc chuẩn hóa tập từ gốc trước khi đột biến.
+</details>
 
 ### 3.15. Bảng tra cứu API đầy đủ của crate `ch101`
 
@@ -856,34 +946,34 @@ Tám mươi phần trăm công sức của một cuộc tấn công Kerberoast n
 
 ### 3.18. Đi hết một phiên xác thực — đọc hex từng byte
 
-Hãy đọc lại AS-REQ mà chương trình in ra, để thấy TLV nằm chồng lên nhau như thế nào:
+Hãy đọc lại AS-REQ 86 byte mà chương trình in ra, để thấy TLV nằm chồng lên nhau như thế nào:
 
 ```text
-6a 54 30 52 a1 03 02 01 05 a2 03 02 01 0a a3 14 30 12 30 10
-a1 03 02 01 13 a2 04 04 02 00 12 a3 03 02 01 12 a4 30 3e
-02 ea 00 30 20 10 0a 11 30 10 a0 03 02 01 01 a1 09 30 07
-1b 05 61 6c 69 63 65 a2 0b 1b 09 4c 41 42 2e 4c 4f 43 41
-4c a7 06 02 04 23 34 e1 e6
+6a 54 30 52 a1 03 02 01 05 a2 03 02 01 0a a3 14
+30 12 30 10 a1 03 02 01 13 a2 04 04 02 00 12 a3
+03 02 01 12 a4 30 30 2e a0 03 02 01 00 a1 12 30
+10 a0 03 02 01 01 a1 09 30 07 1b 05 61 6c 69 63
+65 a2 0b 1b 09 4c 41 42 2e 4c 4f 43 41 4c a7 06
+02 04 23 34 e1 e6
 ```
 
 | Offset | Byte | Ý nghĩa |
 |---|---|---|
-| `00` | `6a` | **APPLICATION 10** (constructed) → đây là AS-REQ |
-| `01` | `54` | Độ dài nội dung = 0x54 = 84 byte |
-| `02` | `30` | **SEQUENCE** bắt đầu KDC-REQ |
-| `03` | `52` | Độ dài = 82 byte |
+| `00` | `6a 54` | **APPLICATION 10** (constructed), độ dài `0x54` = 84 byte → đây là AS-REQ |
+| `02` | `30 52` | **SEQUENCE** bắt đầu KDC-REQ, độ dài `0x52` = 82 byte |
 | `04` | `a1 03 02 01 05` | `pvno[1] = 5` — phiên bản giao thức |
 | `09` | `a2 03 02 01 0a` | `msg-type[2] = 10` — AS-REQ |
-| `0e` | `a3 14 …` | `padata[3]` — SEQUENCE OF PA-DATA |
+| `0e` | `a3 14 …` | `padata[3]` — SEQUENCE OF PA-DATA (20 byte) |
+| `10` | `30 12` | SEQUENCE OF PA-DATA (18 byte) |
 | `12` | `30 10` | PA-DATA: SEQUENCE dài 16 byte |
 | `14` | `a1 03 02 01 13` | `padata-type[1] = 19` (PA-ETYPE-INFO2) |
 | `19` | `a2 04 04 02 00 12` | `padata-value[2] = 00 12` → etype **18** (AES-256-CTS) |
 | `1f` | `a3 03 02 01 12` | `padata-etype[3] = 18` |
-| `24` | `a4 30 3e …` | `req-body[4]` — SEQUENCE dài 62 byte |
-| `27` | `a0 03 02 01 00` | `kdc-options[0] = 0` |
-| `2c` | `a1 09 30 07 1b 05 …` | `cname[1]` → PrincipalName → `name-string[1]` → GeneralString `"alice"` |
-| `3a` | `a2 0b 1b 09 …` | `realm[2] = "LAB.LOCAL"` |
-| `47` | `a7 06 02 04 23 34 e1 e6` | `nonce[7] = 0x2334e1e6` — chống chơi lại |
+| `24` | `a4 30 30 2e …` | `req-body[4]` (48 byte) chứa `SEQUENCE` dài `0x2e` = 46 byte |
+| `28` | `a0 03 02 01 00` | `kdc-options[0] = 0` |
+| `2d` | `a1 12 30 10 …` | `cname[1]` → PrincipalName (`name-type=1`) → `name-string[1]` → GeneralString `"alice"` |
+| `41` | `a2 0b 1b 09 …` | `realm[2] = "LAB.LOCAL"` (9 byte ASCII) |
+| `4e` | `a7 06 02 04 23 34 e1 e6` | `nonce[7] = 0x2334e1e6` — chống chơi lại (8 byte cuối kết thúc ở `0x56 = 86`) |
 
 Điểm đáng chú ý nhất: **`a1` và `a2` xuất hiện nhiều lần ở các cấp khác nhau**. Đó chính là sức mạnh của thẻ ngữ cảnh: cùng một mã thẻ `0xA1` ở cấp `KDC-REQ` nghĩa là `pvno`, còn ở cấp `req-body` nghĩa là `cname`. Ngữ cảnh quyết định ý nghĩa — và đó là lý do ASN.1 phải có "ngữ cảnh" trong tên.
 
@@ -927,13 +1017,64 @@ fn main() {
 
 Hiệu năng của `ch101` trên CPU x86-64 hiện đại (chế độ release) vào khoảng **vài triệu phép băm MD5 mỗi giây** cho một lõi — chậm hơn hashcat (dùng GPU) nhưng nhanh hơn hàng trăm lần so với phiên bản Python của cùng thuật toán, và **hoàn toàn đủ** để minh hoạ nguyên lý.
 
-> **Ghi chú đạo đức về hiệu năng:** tối ưu hoá tốc độ bẻ khoá chỉ có ý nghĩa trong **phòng thủ** khi bạn muốn *kiểm tra* khoá của chính mình ( ví dụ đánh giá độ mạnh của mật khẩu trong hệ thống của bạn). Trên hệ thống của người khác, hãy tuân thủ pháp luật và điều khoản dịch vụ.
+> **Ghi chú đạo đức về hiệu năng:** tối ưu hoá tốc độ bẻ khoá chỉ có ý nghĩa trong **phòng thủ** khi bạn muốn *kiểm tra* khoá của chính mình (ví dụ đánh giá độ mạnh của mật khẩu trong hệ thống của bạn). Trên hệ thống của người khác, hãy tuân thủ pháp luật và điều khoản dịch vụ.
+
+### 3.20. Đối chiếu Liên Ngôn ngữ, Kiến trúc & Chuẩn mực `Effective Rust 2024`
+
+Khi hiện thực hóa trọn vẹn chuỗi băm, mã hoá dòng/khối, phân tích ASN.1 DER và mô phỏng tấn công Kerberos từ số không, lựa chọn ngôn ngữ lập trình quyết định trực tiếp tính đúng đắn số học, an toàn bộ nhớ khi phân tích gói tin lạ và hiệu năng bẻ khoá:
+
+| Chiều kỹ thuật | `Python` (`impacket` / `pycryptodome`) | `C / C++` (`OpenSSL` / `MIT krb5` / `hashcat`) | `Go` (`gokrb5` / `kerbrute`) | `Rust 2024` (`ch101` thuần `std`) |
+|---|---|---|---|---|
+| **Số học tràn & Xoay bit (MD4/MD5/SHA-256)** | Phải viết `(a + b) & 0xffffffff` ở mọi bước cộng; vòng nén thuần Python chậm hơn C/Rust hàng trăm lần. | Số nguyên có dấu tràn là **Undefined Behavior (UB)**; dễ dính bẫy dịch chuyển bit âm hoặc tối ưu hóa cắt bỏ phép kiểm tra. | Dùng `uint32` cộng tràn im lặng nhưng thiếu `rotate_left` tự nhiên cho mọi độ rộng nếu không nhập `math/bits`. | `u32::wrapping_add` và `rotate_left` rõ nghĩa ngay trong kiểu dữ liệu, không panic ở `debug` và tối ưu về lệnh CPU ở `release`. |
+| **Biểu diễn `Etype` & Mã thông điệp** | Thường dùng hằng số `int` rời rạc (`23`, `18`), dễ lọt mã etype lạ vào nhánh sai mà không báo lúc biên dịch. | `#define` hoặc `enum` C không ép xử lý toàn diện `switch`, dễ bỏ sót biến thể mới. | `int32` constants; kiểu hóa lỏng, cần viết kiểm tra thủ công ở mọi nơi. | `#[repr(u16)] enum Etype` kèm `Unknown(u16)` ép trình biên dịch kiểm tra vét cạn mọi `match` (`test_46`, `crack`). |
+| **Giải mã ASN.1 DER An toàn Biên** | `pyasn1` tiện nhưng nặng và khó theo dõi từng byte TLV trên đường dây khi debug sự cố thực tế. | Phân tích `length` dài (`0x80 \| count`) bằng con trỏ thô là nguồn gốc kinh điển của lỗi tràn bộ đệm (CVE bảo mật). | Dựa vào `encoding/asn1` reflection; hoặc tự viết dễ hoảng loạn (`panic`) nếu thiếu kiểm tra `offset + len`. | `decode_tlv` kiểm tra `pos + count <= bytes.len()` và `pos + length <= bytes.len()` trước khi đọc, trả về `Result` tường minh (`test_36`). |
+| **Mã hoá dòng & CBC-CTS không rò rỉ** | Dễ tạo danh sách bản sao `bytes` trung gian liên tục; hay nhầm giữa `CBC + PKCS7` và `CBC-CTS` RFC 2040 §8. | Con trỏ buffer `in`/`out` chồng lấn hoặc quên xử lý trường hợp `len <= 16` trong CTS gây lỗi bộ nhớ. | Cấp phát slice thủ công, khó tách biệt bất biến khối 16 byte tại thời điểm biên dịch. | `&[u8; 16]` khóa cứng kích thước khối AES tại compile-time; `aes_cts_encrypt_with_iv` xử lý cả 1 khối lẫn đa khối đúng chuẩn RFC 3962. |
+| **Đột biến Từ điển & Tính Tất định** | Dựng danh sách biến thể bằng `list` dễ làm nổ RAM; cần thư viện ngoài cho toàn bộ tầng crypto. | Tự cấp phát `malloc`/`free` từng chuỗi dễ rò rỉ bộ nhớ hoặc lỗi `use-after-free` khi giải phóng tập từ điển. | Goroutine chia mảng dễ đua dữ liệu (`data race`) nếu dùng chung `map` ghi biến thể đã thấy. | `MutationIter<'a>` mượn bất biến `&'a [String]` sinh lười qua `Iterator`; `0` `unsafe`, `0` crate ngoài, 50 unit tests tất định. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Dùng `+` thông thường thay vì `wrapping_add` trong vòng nén MD4/MD5/SHA-256 & KSA/PRGA của RC4**:
+   - ❌ **Đối mẫu**: Viết `a + f + MD5_K[i] + m[g]` trong `md5_compress` hoặc `self.i + 1` trong `Rc4::apply` — chạy `cargo test --release` thì qua nhưng chạy `cargo test` (chế độ `debug`) sập ngay với `attempt to add with overflow`.
+   - ✅ **Chuẩn mực**: Dùng **`wrapping_add`** xuyên suốt mọi phép cộng vòng nén băm và chỉ số vòng `u8` của RC4 để hành vi modulo $2^{32}$ / $2^8$ đồng nhất tuyệt đối giữa debug và release.
+2. **Đặt biến thể mang payload `Unknown(u16)` sau các biến thể có discriminant tường minh**:
+   - ❌ **Đối mẫu**: Khai báo `enum Etype { Rc4Hmac = 23, Aes256Cts = 18, Aes128Cts = 17, Unknown(u16) }` — Rust tự tăng discriminant của `Unknown` thành `17 + 1 = 18`, gây lỗi biên dịch `E0081: discriminant value 18 assigned more than once`.
+   - ✅ **Chuẩn mực**: Gắn **`#[repr(u16)]`** và đặt biến thể mang dữ liệu **`Unknown(u16)` ở đầu tiên** (discriminant `0`), sau đó mới liệt kê `Rc4Hmac = 23`, `Aes256Cts = 18`, `Aes128Cts = 17`.
+3. **Băm NT Hash bằng UTF-8 hoặc quên chuẩn hoá `UPPER` khi tính NTLMv2**:
+   - ❌ **Đối mẫu**: Gọi `md4(password.as_bytes())` (sai bảng mã) hoặc ghép thẳng `format!("{user}{domain}")` giữ nguyên chữ thường vào `hmac_md5(&nt_hash, ...)` (làm lệch `NTProofStr` như đã chứng minh ở `test_12`).
+   - ✅ **Chuẩn mực**: Chuyển qua **`to_utf16le(password)`** khi tính `nt_hash`, và chuẩn hoá **`username.to_uppercase()`**, **`domain.to_uppercase()`** đúng theo MS-NLMP (hoặc kiểm tra cả hai biến thể khi phân tích lưu lượng thực địa).
+4. **Nạp hết từ điển đột biến vào RAM hoặc so sánh chuỗi hex không chuẩn hoá**:
+   - ❌ **Đối mẫu**: Gọi `mutator.generate_all(&huge_wordlist)` trên hàng triệu từ (gây tràn RAM OOM) hoặc so sánh trực tiếp `hash_for(...) == target_hash` khiến dấu cách thừa hoặc hex viết hoa (`8846F7...`) không bao giờ khớp.
+   - ✅ **Chuẩn mực**: Dùng **`mutator.iter_mutations(&words)`** để sinh lười từng ứng viên, đồng thời luôn `.trim().to_ascii_lowercase()` giá trị mục tiêu trong `CrackEngine::crack`.
+5. **Truyền `&Vec<u8>` vào tham số khối cố định `&[u8; 16]` hoặc gộp `update`/`finalize` trong cùng một biểu thức mượn**:
+   - ❌ **Đối mẫu**: Để hàm khối AES nhận `&[u8]` (mất đảm bảo kích thước tại compile-time) rồi cố truyền `&Vec<u8>` cho `&[u8; 16]` (`E0308`), hoặc giữ tham chiếu `&self` khi gọi `self.finalize()` (`E0502`).
+   - ✅ **Chuẩn mực**: Khai báo tham số khối bằng **`&[u8; 16]`** (ép chuyển đổi tường minh qua `try_into()` / `copy_from_slice`), và tách các lệnh **`hasher.update(...)` / `hasher.finalize()`** thành từng câu lệnh độc lập.
 
 ---
 
 ## 4. Mã nguồn minh hoạ thực chiến
 
 > Toàn bộ mã dưới đây được trích **nguyên văn** từ `code/ch101/src/main.rs`.
+
+### 4.0. Bản đồ 14 Phân hệ trong `code/ch101/src/main.rs` (`Section Walkthrough Signposts`)
+
+Crate [`code/ch101/src/main.rs`](./code/ch101/src/main.rs) gồm **`3.630` dòng** thuần `std` (0 phụ thuộc ngoài, 0 `#![allow(dead_code)]`, 50 bài kiểm thử đơn vị). Thay vì nhồi một khối mã khổng lồ vào trang sách, 15 mục trích dẫn bên dưới (§4.1–§4.15) bám theo **14 phân hệ đánh dấu `// ====`** trong tệp nguồn:
+
+| Phân hệ trong `main.rs` | Các kiểu & hàm trọng tâm | Vai trò kiến trúc & Mục trích liên quan |
+|---|---|---|
+| **1. Tiện ích Hex, FNV-1a & UTF-16LE** | `to_hex`, `from_hex`, `fnv1a32`, `to_utf16le` | Biến đổi byte-hex, sinh nonce tất định và mã hoá chuỗi Windows UTF-16LE. |
+| **2. MD5 (RFC 1321)** | `Md5Hasher`, `md5_compress`, `md5`, `md5_hex` | Hàm băm dòng Merkle–Damgård 64 vòng (trích chi tiết tại §4.1). |
+| **3. MD4 (RFC 1320)** | `md4_compress`, `md4`, `md4_hex` | Hàm băm 3 vòng với lịch xoay `3, 7, 11, 19` làm lõi cho NT Hash. |
+| **4. HMAC & PBKDF2** | `hmac_md5`, `Sha256Hasher`, `hmac_sha256`, `pbkdf2_hmac_sha256` | Lớp xác thực hai đệm `ipad/opad` và hàm dẫn xuất khoá chậm (trích tại §4.2). |
+| **5. NTLM (MS-NLMP)** | `NtlmHasher`, `LmHashCracker`, `NetNtlmV2Responder` | Tính `NT Hash`, `LM Hash` minh hoạ và `NTProofStr`/`SessionKey` (trích tại §4.3). |
+| **6. RC4 (RFC 4757)** | `Rc4`, `Rc4::apply`, `rc4` | Bộ sinh dòng khoá đồng bộ KSA + PRGA cho Kerberos etype 23 (trích tại §4.4). |
+| **7. AES-256 + CBC-CTS** | `aes_key_expansion`, `aes_encrypt_block`, `aes_cts_encrypt_with_iv`, `aes_cts_decrypt_with_iv` | S-box `const fn`, bốn phép biến đổi FIPS-197 và thuật toán cướp bản mã RFC 2040 §8 (§4.5–§4.6). |
+| **8. ASN.1 DER rút gọn** | `encode_tlv`, `decode_tlv`, `encode_integer`, `parse_children`, `read_integer` | Mã hoá/giải mã TLV kiểm biên an toàn cho toàn bộ thông điệp Kerberos (trích tại §4.7). |
+| **9. Kerberos 5 (RFC 4120)** | `Etype`, `KerberosMessageType`, `PaData`, `KrbPrincipal`, `AsReq`, `AsRep`, `TgsReq`, `TgsRep` | Cấu trúc bốn thông điệp bắt tay cùng round-trip DER (trích `AsReq` tại §4.8). |
+| **10. RC4-HMAC, Kerberoast & AS-REP Roast** | `kerberos_salt`, `rc4_hmac_key`, `rc4_hmac_decrypt`, `KerberoastCracker`, `AsRepRoaster`, `build_service_ticket`, `build_as_rep` | Dẫn xuất khoá theo salt, bẻ vé dịch vụ etype 23/18 và bẻ `AS-REP` (§4.9, §4.13, §4.14). |
+| **11. Bẻ khoá & Đột biến Từ điển** | `HashAlgorithm`, `hash_for`, `CrackEngine`, `HashCracker`, `MutationRule`, `WordlistMutator`, `MutationIter` | Bộ bẻ khoá thống nhất và bộ sinh biến thể eager/lazy khử trùng lặp (§4.10, §4.12). |
+| **12. Kho Thông tin Tín dụng** | `KerberosKey`, `Account`, `CredentialDb` | Dữ liệu miền `LAB.LOCAL` tổng hợp hỗ trợ tra cứu username và SPN (trích tại §4.11). |
+| **13. Chương trình minh hoạ (`main`)** | `fn main()` (8 phân đoạn báo cáo) | Chạy trọn luồng kiểm vector, đột biến, NTLMv2, AS-REP/Kerberoast và in kết quả (§4.15). |
+| **14. Bộ Kiểm thử (`50` tests)** | `mod tests` (`test_01` .. `test_50`) | Kiểm chứng độc lập mọi vector RFC/FIPS, round-trip DER, CTS và bẻ khoá đầu-cuối. |
 
 ### 4.1. Nén MD5 — 64 vòng trong 30 dòng
 
@@ -1378,7 +1519,7 @@ impl CrackEngine {
 }
 ```
 
-`.trim().to_ascii_lowercase()` ở cả hai vế là chi tiết quan trọng trong đời thực: giá trị băm lấy từ file `hashes.txt` thường kèm khoảng trắng, chữ hoa/thường lẫn lộn, và còn tiền tố kiểu `$NT$` — nếu không chuẩn hoá, bẻ khoá sẽ **không bao giờ** khớp.
+`.trim().to_ascii_lowercase()` ở cả hai vế là chi tiết quan trọng trong đời thực: giá trị băm lấy từ file `hashes.txt` thường kèm khoảng trắng, chữ hoa/thường lẫn lộn, và còn tiền tố kiểu \$NT\$ — nếu không chuẩn hoá, bẻ khoá sẽ **không bao giờ** khớp.
 
 ### 4.13. Suy ra khoá RC4-HMAC và salt
 
@@ -1500,6 +1641,119 @@ Khi tự cài mã hoá và giao thức trong Rust 2024, bạn sẽ gặp những
 | `this function takes 4 arguments but 7 were supplied` cho `clippy::too_many_arguments` | Viết hàm nhận nhiều tham số như `(key, iv, plaintext, etype, salt, iterations, mode)`. | Clippy giới hạn 7 tham số để giữ hàm dễ đọc. | Gom tham số vào một `struct` cấu hình, ví dụ `struct CipherConfig { key: Vec<u8>, iv: [u8; 16], etype: Etype }`. |
 | `Etype` không dùng được trong `match` với `Etype::Unknown(x)` | Viết `match etype { Etype::Rc4Hmac => …, … }` mà thiếu nhánh `Unknown`. | Biến thể có payload buộc phải xử lý tường minh. | Thêm nhánh `Etype::Unknown(value) => …` và ghi rõ trong doc-comment rằng etype lạ sẽ bị từ chối. |
 
+### Phòng thí nghiệm Chẩn đoán `rustc --edition 2024` (`E0081`, `E0308`, `E0502`, `E0382`)
+
+Đoạn mã dưới đây tái hiện bốn lỗi biên dịch điển hình nhất khi viết nguyên thủy mã hoá, `enum Etype` và bộ bẻ khoá trong `ch101` (đánh dấu `rust,ignore` để giữ minh hoạ lỗi chuẩn xác):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh họa E0081, E0308, E0502, E0382):
+#[repr(u16)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BadEtype {
+    Rc4Hmac = 23,
+    Aes256Cts = 18,
+    Aes128Cts = 17,
+    Unknown(u16),
+}
+
+fn aes_encrypt_block_stub(_key: &[u8], block: &[u8; 16]) -> [u8; 16] {
+    *block
+}
+
+struct Md5HasherStub {
+    len: usize,
+}
+impl Md5HasherStub {
+    fn update(&mut self, data: &[u8]) {
+        self.len += data.len();
+    }
+    fn finalize(&mut self) -> usize {
+        self.len
+    }
+    fn hash_with_len(&mut self, data: &[u8]) -> usize {
+        self.update(data);
+        let n_ref = &self.len;
+        let total = self.finalize();
+        total + *n_ref
+    }
+}
+
+fn crack_wordlist(wordlist: Vec<String>) -> usize {
+    let moved = wordlist;
+    wordlist.len() + moved.len()
+}
+
+fn main() {
+    let key = vec![0u8; 32];
+    let block_vec = vec![0u8; 16];
+    let _ = aes_encrypt_block_stub(&key, &block_vec);
+    let mut h = Md5HasherStub { len: 0 };
+    let _ = h.hash_with_len(b"abc");
+    let _ = crack_wordlist(vec!["admin".to_string()]);
+    let _ = BadEtype::Rc4Hmac;
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024 src/main.rs`:
+
+```text
+error[E0081]: discriminant value `18` assigned more than once
+ --> src/main.rs:4:1
+  |
+4 | enum BadEtype {
+  | ^^^^^^^^^^^^^
+5 |     Rc4Hmac = 23,
+6 |     Aes256Cts = 18,
+  |                 -- `18` assigned here
+7 |     Aes128Cts = 17,
+  |     --------- discriminant for `Unknown` incremented from this startpoint (`Aes128Cts` + 1 variant later => `Unknown` = 18)
+8 |     Unknown(u16),
+  |     ------- `18` assigned here
+
+error[E0308]: mismatched types
+  --> src/main.rs:41:42
+   |
+41 |     let _ = aes_encrypt_block_stub(&key, &block_vec);
+   |             ----------------------       ^^^^^^^^^^ expected `&[u8; 16]`, found `&Vec<u8>`
+   |             |
+   |             arguments to this function are incorrect
+   |
+   = note: expected reference `&[u8; 16]`
+              found reference `&Vec<u8>`
+note: function defined here
+  --> src/main.rs:11:4
+   |
+11 | fn aes_encrypt_block_stub(_key: &[u8], block: &[u8; 16]) -> [u8; 16] {
+   |    ^^^^^^^^^^^^^^^^^^^^^^              ----------------
+
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> src/main.rs:28:21
+   |
+27 |         let n_ref = &self.len;
+   |                     --------- immutable borrow occurs here
+28 |         let total = self.finalize();
+   |                     ^^^^^^^^^^^^^^^ mutable borrow occurs here
+29 |         total + *n_ref
+   |                 ------ immutable borrow later used here
+
+error[E0382]: borrow of moved value: `wordlist`
+  --> src/main.rs:35:5
+   |
+33 | fn crack_wordlist(wordlist: Vec<String>) -> usize {
+   |                   -------- move occurs because `wordlist` has type `Vec<String>`, which does not implement the `Copy` trait
+34 |     let moved = wordlist;
+   |                 -------- value moved here
+35 |     wordlist.len() + moved.len()
+   |     ^^^^^^^^ value borrowed here after move
+   |
+help: consider cloning the value if the performance cost is acceptable
+   |
+34 |     let moved = wordlist.clone();
+   |                         ++++++++
+```
+
+Bốn chẩn đoán trên lý giải trực tiếp thiết kế của `code/ch101/src/main.rs`: đặt `Unknown(u16)` lên đầu `Etype`, giữ tham số khối cố định `&[u8; 16]` cho AES, tách đọc dữ liệu trước khi gọi `finalize(&mut self)`, và dùng tham chiếu `&[String]` hoặc `iter_mutations` để tránh chuyển quyền sở hữu thừa của `Vec<String>`.
+
 ---
 
 ## 6. Tóm tắt chương & Bài tập rèn luyện
@@ -1517,116 +1771,154 @@ Khi tự cài mã hoá và giao thức trong Rust 2024, bạn sẽ gặp những
 > **Lưu ý:** Mọi lời giải dưới đây được viết để **thêm vào cùng module** với các kiểu đã có trong `code/ch101/src/main.rs` (vì chúng truy cập các hằng số và hàm helper ở mức riêng tư). Nếu bạn đặt chúng ở module khác, hãy thêm `use crate::*;` ở đầu module.
 
 
-#### Bài 1 — Băm "nhiều tầng" (đa tiến trình)
+#### Bài tập 1 — Băm "nhiều tầng" (`DoubleCracker`)
 
-Viết hàm `double_md5(data) -> [u8; 16]` tính `MD5(MD5(data))` và hàm `double_md5_hex(data) -> String` in ra kết quả. Sau đó viết `DoubleCracker` tái sử dụng `CrackEngine` để bẻ khoá một giá trị `double_md5`.
+Viết hàm `double_md5(data) -> [u8; 16]` tính `MD5(MD5(data))` và hàm `double_md5_hex(data) -> String` trả về hex viết thường. Sau đó viết `DoubleCracker` bọc/tái sử dụng cấu trúc `CrackEngine` để bẻ khoá một giá trị `double_md5`.
 
-<details><summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Bạn không cần viết lại bộ bẻ khoá: chỉ cần thêm một biến thể `HashAlgorithm` hoặc một hàm băm tuỳ biến. Cách gọn nhất là viết hàm băm riêng rồi so sánh thủ công.
+Hãy định nghĩa `double_md5(data)` bằng `md5(&md5(data))`, sau đó đóng gói `wordlist: Vec<String>` và `target_hash: String` trong `DoubleCracker` chuẩn hoá `.trim().to_ascii_lowercase()` tương tự `CrackEngine::crack`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
-fn double_md5(data: &[u8]) -> [u8; 16] {
+pub fn double_md5(data: &[u8]) -> [u8; 16] {
     md5(&md5(data))
 }
 
-fn double_md5_hex(data: &[u8]) -> String {
+pub fn double_md5_hex(data: &[u8]) -> String {
     to_hex(&double_md5(data))
 }
 
-fn main() {
-    let wordlist = vec!["admin".to_string(), "Summer2026".to_string()];
-    let target = double_md5_hex(b"Summer2026");
-    let found = wordlist
-        .iter()
-        .find(|candidate| double_md5_hex(candidate.as_bytes()) == target)
-        .cloned();
-    assert_eq!(found, Some("Summer2026".to_string()));
-    println!("double MD5 = {target}");
-}
-```
-
-**Vì sao bài này không nhàm chán?** Vì nó cho thấy "bẻ khoá" thực chất là **phép so sánh chuỗi**, và bất kỳ hàm băm nào cũng có thể thay thế cho nhau. Nếu bạn hiểu điều này, bạn hiểu vì sao `hashcat` hỗ trợ hàng chục thuật toán bằng **một** cơ chế: đổi hàm băm, giữ nguyên vòng lặp.
-
-</details>
-
-#### Bài 2 — Tự cài `HashAlgorithm::Sha512` mở rộng
-
-Bổ sung một thuật toán băm mới cho `HashAlgorithm` mà **không** sửa logic bẻ khoá. Gợi ý: dùng `sha256` có sẵn nhưng ghép hai lần (`sha256(sha256(x))`) để mô phỏng SHA-512/256.
-
-<details><summary>Gợi ý & Lời giải mẫu</summary>
-
-Vì `HashAlgorithm` là enum đóng, bạn phải thêm biến thể — đây là bài tập để hiểu "enum đóng" và cách mở rộng mà không phá vỡ API.
-
-> **Cách áp dụng**: đây là **bản vá** cho crate, không phải mã bổ sung. Bạn cần sửa **hai** chỗ trong `code/ch101/src/main.rs`:
-> 1. Thêm biến thể `Sha256Double` vào enum `HashAlgorithm`.
-> 2. Cập nhật **cả hai** `match` trên `HashAlgorithm`: hàm `hash_for` và `impl fmt::Display`.
->
-> Bỏ sót `impl Display` là lỗi kinh điển của người mới: trình biên dịch báo `non-exhaustive patterns` đúng lúc bạn tưởng đã xong.
-
-```rust,ignore
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HashAlgorithm {
-    Md5,
-    NtHash,
-    Sha256,
-    Ntlmv2,
-    Lm,
-    /// SHA-256-256: băm SHA-256 hai lần (mô phỏng SHA-512/256).
-    Sha256Double,
+pub struct DoubleCracker {
+    pub wordlist: Vec<String>,
+    pub target_hash: String,
 }
 
-impl fmt::Display for HashAlgorithm {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let name = match self {
-            HashAlgorithm::Md5 => "md5",
-            HashAlgorithm::NtHash => "nt-hash",
-            HashAlgorithm::Sha256 => "sha256",
-            HashAlgorithm::Ntlmv2 => "ntlmv2",
-            HashAlgorithm::Lm => "lm",
-            HashAlgorithm::Sha256Double => "sha256-double",
-        };
-        f.write_str(name)
+impl DoubleCracker {
+    pub fn new(wordlist: Vec<String>, target_hash: String) -> Self {
+        Self {
+            wordlist,
+            target_hash,
+        }
+    }
+
+    pub fn crack(&self) -> Option<String> {
+        let target = self.target_hash.trim().to_ascii_lowercase();
+        self.wordlist
+            .iter()
+            .find(|candidate| double_md5_hex(candidate.as_bytes()) == target)
+            .cloned()
     }
 }
 
-pub fn hash_for(algorithm: HashAlgorithm, candidate: &str) -> String {
-    match algorithm {
-        HashAlgorithm::Md5 => md5_hex(candidate.as_bytes()),
-        HashAlgorithm::NtHash => nt_hash_hex(candidate),
-        HashAlgorithm::Sha256 => sha256_hex(candidate.as_bytes()),
-        HashAlgorithm::Ntlmv2 => {
-            let nt = nt_hash(candidate);
-            let identity = format!("{DEMO_NTLMV2_USER}{DEMO_NTLMV2_DOMAIN}").to_uppercase();
-            to_hex(&hmac_md5(&nt, identity.as_bytes()))
+#[test]
+fn test_ex1_double_md5_cracker() {
+    let wordlist = vec!["admin".to_string(), "Summer2026".to_string()];
+    let target = double_md5_hex(b"Summer2026");
+    let cracker = DoubleCracker::new(wordlist, target.to_uppercase());
+    assert_eq!(cracker.crack(), Some("Summer2026".to_string()));
+}
+```
+
+**Vì sao bài này không nhàm chán?** Vì nó cho thấy "bẻ khoá" thực chất là **phép so sánh băm chuẩn hoá**, và bất kỳ hàm băm nào cũng có thể thay thế cho nhau. Nếu bạn hiểu điều này, bạn hiểu vì sao `hashcat` hỗ trợ hàng trăm thuật toán bằng **một** vòng lặp: đổi hàm băm, giữ nguyên bộ máy tìm kiếm.
+
+</details>
+
+#### Bài tập 2 — Mở rộng `HashAlgorithm` với `Sha256Double`
+
+Bổ sung thuật toán băm `Sha256Double` (`sha256(sha256(x))`, mô phỏng SHA-512/256) bằng bộ điều hợp mở rộng `ExtendedHashAlgorithm` mà **không** phá vỡ `HashAlgorithm` hay logic so khớp gốc.
+
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Nếu sửa trực tiếp `code/ch101/src/main.rs`, bạn phải cập nhật cả ba nơi (`enum HashAlgorithm`, `impl Display`, `hash_for`) để tránh lỗi `non-exhaustive patterns`. Để mở rộng theo nguyên tắc Open–Closed bên ngoài crate, hãy bọc `HashAlgorithm` trong `enum ExtendedHashAlgorithm { Base(HashAlgorithm), Sha256Double }`.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
+
+```rust
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExtendedHashAlgorithm {
+    Base(HashAlgorithm),
+    /// Băm SHA-256 hai lần (mô phỏng cấu trúc băm kép).
+    Sha256Double,
+}
+
+impl fmt::Display for ExtendedHashAlgorithm {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ExtendedHashAlgorithm::Base(algo) => write!(f, "{algo}"),
+            ExtendedHashAlgorithm::Sha256Double => f.write_str("sha256-double"),
         }
-        HashAlgorithm::Lm => to_hex(&lm_hash(candidate)),
-        HashAlgorithm::Sha256Double => {
+    }
+}
+
+pub fn hash_for_extended(algorithm: ExtendedHashAlgorithm, candidate: &str) -> String {
+    match algorithm {
+        ExtendedHashAlgorithm::Base(base) => hash_for(base, candidate),
+        ExtendedHashAlgorithm::Sha256Double => {
             to_hex(&sha256(&sha256(candidate.as_bytes())))
         }
     }
 }
 
-fn main() {
-    let target = to_hex(&sha256(&sha256(b"Summer2026")));
-    let engine = CrackEngine::new(
-        HashAlgorithm::Sha256Double,
-        vec!["Summer2026".to_string()],
-        target,
+pub struct ExtendedCrackEngine {
+    pub algorithm: ExtendedHashAlgorithm,
+    pub wordlist: Vec<String>,
+    pub target_hash: String,
+}
+
+impl ExtendedCrackEngine {
+    pub fn crack(&self) -> Option<String> {
+        let target = self.target_hash.trim().to_ascii_lowercase();
+        self.wordlist
+            .iter()
+            .find(|cand| hash_for_extended(self.algorithm, cand).to_ascii_lowercase() == target)
+            .cloned()
+    }
+}
+
+#[test]
+fn test_ex2_extended_hash_algorithm() {
+    let words = vec!["admin".to_string(), "Summer2026".to_string()];
+    let target_double = to_hex(&sha256(&sha256(b"Summer2026")));
+    let engine_double = ExtendedCrackEngine {
+        algorithm: ExtendedHashAlgorithm::Sha256Double,
+        wordlist: words.clone(),
+        target_hash: target_double,
+    };
+    assert_eq!(engine_double.crack(), Some("Summer2026".to_string()));
+    assert_eq!(
+        ExtendedHashAlgorithm::Sha256Double.to_string(),
+        "sha256-double"
     );
-    assert_eq!(engine.crack(), Some("Summer2026".to_string()));
+
+    let engine_base = ExtendedCrackEngine {
+        algorithm: ExtendedHashAlgorithm::Base(HashAlgorithm::Md5),
+        wordlist: words,
+        target_hash: md5_hex(b"admin"),
+    };
+    assert_eq!(engine_base.crack(), Some("admin".to_string()));
+    assert_eq!(
+        ExtendedHashAlgorithm::Base(HashAlgorithm::Md5).to_string(),
+        "md5"
+    );
 }
 ```
 
 </details>
 
-#### Bài 3 — Bộ đột biến "leet nâng cao"
+#### Bài tập 3 — Bộ đột biến "leet nâng cao"
 
-Mở rộng `MutationRule::Leet` để hỗ trợ bảng tra cứu đầy đủ (`a→@, e→3, i→1, o→0, s→$`, `t→7`, `l→1`, `g→9`, `b→8`) và viết hàm `leet_variants(word) -> Vec<String>` sinh **tất cả** tổ hợp thay thế (ví dụ `"password"` → 3 số cách điệu `p@$$w0rd`, `p@55w0rd`, `p@$$w0rđ`...). Sau đó chứng minh số biến thể bằng một test.
+Mở rộng bảng thay thế leet đầy đủ (`a→@`, `e→3`, `i→1`, `o→0`, `s` → \$, `t→7`, `l→1`, `g→9`, `b→8`) và viết hàm `leet_variants(word) -> Vec<String>` sinh **tất cả** tổ hợp thay thế (ví dụ `"password"` → p@\$\$w0rd, `p@ssw0rd`). Sau đó viết test kiểm chứng số biến thể.
 
-<details><summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-Dùng đệ quy: mỗi ký tự có $k$ lựa chọn thì tổng số biến thể là $\prod k_i$. Với `"password"` (8 ký tự, 2 ký tự có 2 lựa chọn: `a` và `s`) ta có $2 \times 2 = 4$ biến thể.
+Mỗi ký tự có $k_i$ lựa chọn thì tổng số biến thể là $\prod k_i$. Với `"password"`, có **4** ký tự biến đổi được (`a`, `s`, `s`, `o`), mỗi ký tự có 2 lựa chọn, nên kết quả có đúng $2^4 = 16$ biến thể. Hãy nhân từng bước theo chiều dài chuỗi thay vì nối đệ quy phức tạp.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 fn leet_table(ch: char) -> Vec<char> {
@@ -1645,7 +1937,7 @@ fn leet_table(ch: char) -> Vec<char> {
 }
 
 /// Sinh mọi tổ hợp thay thế leet của một từ.
-fn leet_variants(word: &str) -> Vec<String> {
+pub fn leet_variants(word: &str) -> Vec<String> {
     let mut result: Vec<String> = vec![String::new()];
     for ch in word.chars() {
         let mut next = Vec::new();
@@ -1661,29 +1953,32 @@ fn leet_variants(word: &str) -> Vec<String> {
     result
 }
 
-fn main() {
+#[test]
+fn test_ex3_leet_variants_combinatorics() {
     let variants = leet_variants("password");
     assert_eq!(variants.len(), 16);
     assert!(variants.contains(&"p@$$w0rd".to_string()));
     assert!(variants.contains(&"password".to_string()));
-    for variant in &variants {
-        println!("{variant}");
-    }
 }
 ```
 
-**Ghi chú về tổ hợp:** với mỗi ký tự có $k$ lựa chọn, tổng số biến thể là $\prod k_i$. Trong `"password"` có **bốn** ký tự biến đổi được (`a`, `s`, `s` và `o`), nên ta có $2^4 = 16$ biến thể. Với `"administrator"` (có `a`, `d`, `i`, `o`, `r`, `t` → 6 ký tự biến đổi) con số này là $2^6 = 64$ — và đó chính là lý do công cụ thật **giới hạn** số biến thể, vì $k$ tăng theo số ký tự.
+**Ghi chú về tổ hợp:** với mỗi ký tự có $k_i$ lựa chọn, tổng số biến thể là $\prod k_i$. Trong `"password"` có **bốn** ký tự biến đổi được (`a`, `s`, `s` và `o`), nên ta có $2^4 = 16$ biến thể. Với `"administrator"` (có `a`, `i`, `i`, `s`, `t`, `a`, `t`, `o` → 8 vị trí biến đổi) con số này là $2^8 = 256$ — và đó chính là lý do công cụ thật **giới hạn** số biến thể, vì số tổ hợp tăng theo hàm mũ.
 
 </details>
 
-#### Bài 4 — Phân tích vé dịch vụ Kerberos
+#### Bài tập 4 — Phân tích vé dịch vụ Kerberos
 
-Viết hàm `describe_service_ticket(ticket: &ServiceTicket) -> String` in ra: tên dịch vụ, etype, salt suy ra, độ dài bản mã, và **liệt kê các ứng viên mật khẩu hợp lệ** bằng cách thử toàn bộ từ điển với `KerberoastCracker` (dùng `attempts()` để báo cáo số phép thử).
+Viết hàm `describe_service_ticket(ticket: &ServiceTicket, cracker: &KerberoastCracker) -> String` in ra: tên dịch vụ, etype, salt suy ra, độ dài bản mã, số phép thử tối đa (`attempts()`), và kết quả giải mã từ `KerberoastCracker`.
 
-<details><summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 4 — Gợi ý</b></summary>
+
+Dùng `kerberos_salt(&ticket.service_principal)` để dựng salt chuẩn, gọi `cracker.crack(ticket)` để thu `Option<String>`, rồi định dạng báo cáo rõ ràng bằng `format!`.
+</details>
+
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
-fn describe_service_ticket(ticket: &ServiceTicket, cracker: &KerberoastCracker) -> String {
+pub fn describe_service_ticket(ticket: &ServiceTicket, cracker: &KerberoastCracker) -> String {
     let salt = kerberos_salt(&ticket.service_principal);
     let cracked = cracker.crack(ticket);
     format!(
@@ -1697,7 +1992,8 @@ fn describe_service_ticket(ticket: &ServiceTicket, cracker: &KerberoastCracker) 
     )
 }
 
-fn main() {
+#[test]
+fn test_ex4_describe_service_ticket() {
     let ticket = build_service_ticket(
         "HTTP/web01.lab.local@LAB.LOCAL",
         "Backup#2026",
@@ -1705,20 +2001,27 @@ fn main() {
     );
     let wordlist = vec!["admin".to_string(), "Backup#2026".to_string()];
     let cracker = KerberoastCracker::new(wordlist);
-    println!("{}", describe_service_ticket(&ticket, &cracker));
+    let report = describe_service_ticket(&ticket, &cracker);
+    assert!(report.contains("LAB.LOCALHTTPWEB01.LAB.LOCAL"));
+    assert!(report.contains("Backup#2026"));
 }
 ```
 
 </details>
 
-#### Bài 5 — Máy phát hiện vé "roastable"
+#### Bài tập 5 — Máy phát hiện vé "roastable"
 
 Viết hàm `find_roastable_tickets(tickets: &[ServiceTicket]) -> Vec<usize>` trả về chỉ số của những vé dùng etype yếu (`Rc4Hmac`) — vì etype 23 là mục tiêu ưu tiên của Kerberoast hiện đại.
 
-<details><summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 5 — Gợi ý</b></summary>
+
+Duyệt `tickets.iter().enumerate()`, lọc các phần tử có `ticket.etype == Etype::Rc4Hmac` rồi gom chỉ số `(index, _)` vào `Vec<usize>`.
+</details>
+
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
-fn find_roastable_tickets(tickets: &[ServiceTicket]) -> Vec<usize> {
+pub fn find_roastable_tickets(tickets: &[ServiceTicket]) -> Vec<usize> {
     tickets
         .iter()
         .enumerate()
@@ -1727,7 +2030,8 @@ fn find_roastable_tickets(tickets: &[ServiceTicket]) -> Vec<usize> {
         .collect()
 }
 
-fn main() {
+#[test]
+fn test_ex5_find_roastable_tickets() {
     let tickets = vec![
         build_service_ticket("HTTP/a.lab.local@LAB.LOCAL", "x", Etype::Rc4Hmac),
         build_service_ticket("HTTP/b.lab.local@LAB.LOCAL", "y", Etype::Aes256Cts),
@@ -1735,7 +2039,6 @@ fn main() {
     ];
     let indexes = find_roastable_tickets(&tickets);
     assert_eq!(indexes, vec![0, 2]);
-    println!("vé roastable: {indexes:?}");
 }
 ```
 
@@ -1743,14 +2046,20 @@ fn main() {
 
 </details>
 
-#### Bài 6 — Đồng bộ hoá giữa RC4-HMAC và AES-CTS
+#### Bài tập 6 — Đồng bộ hoá giữa RC4-HMAC và AES-CTS
 
 Chứng minh rằng `aes_cts_encrypt_raw` **không** nở rộng độ dài, còn `aes_cts_encrypt_kerberos` thì có (vì thêm confounder 16 byte). Viết test kiểm chứng cả hai tính chất, đồng thời kiểm tra rằng `aes_cts_decrypt` bỏ đúng confounder.
 
-<details><summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 6 — Gợi ý</b></summary>
+
+Thử nghiệm trên mảng `core` không chia hết cho 16 (ví dụ 19 byte): kiểm tra `raw.len() == core.len()`, `wrapped.len() == core.len() + 16`, và đối chiếu vector RFC 3962 `"I would like the "`.
+</details>
+
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
-fn main() {
+#[test]
+fn test_ex6_cts_length_and_confounder_invariants() {
     let key: Vec<u8> = (0u8..32).collect();
     let core = b"noi-dung-can-bao-ve";
 
@@ -1767,8 +2076,6 @@ fn main() {
     // Vector RFC 3962
     let rfc_cipher = aes_cts_encrypt_raw(b"chicken teriyaki", b"I would like the ");
     assert_eq!(to_hex(&rfc_cipher), "c6353568f2bf8cb4d8a580362da7ff7f97");
-
-    println!("tất cả bất biến CTS đều đúng");
 }
 ```
 
@@ -1791,23 +2098,23 @@ fn main() {
 
 Trước khi đóng sách, hãy tự trả lời (không xem lại tài liệu):
 
-1. Vì sao MD4 dùng lịch xoay **19** ở vòng 1 trong khi MD5 dùng **17**? Nếu bạn trả lời được cả hai lý do (lịch xoay *và* hằng số cộng thêm ở vòng 2/3), bạn đã đọc RFC 1320 đúng cách.
+1. Vì sao MD4 dùng lịch xoay **19** ở vòng 1 trong khi MD5 dùng **7, 12, 17, 22**? Nếu bạn trả lời được cả hai lý do (lịch xoay *và* hằng số cộng thêm ở vòng 2/3), bạn đã đọc RFC 1320 đúng cách.
 2. Nếu bạn bỏ hằng số `0x5A827999` khỏi vòng 2 của MD4, hậu quả là gì? (Gợi ý: nó **không** phải "thêm độ trễ" — nó là một phần của *định nghĩa thuật toán*.)
 3. HMAC-MD5 với khoá dài 100 byte xử lý khoá thế nào, và vì sao HMAC vẫn an toàn với khoá dài hơn khối băm?
 4. Vì sao `rc4_hmac_decrypt` trả về vector **rỗng** khi checksum sai thay vì trả về bản rõ sai?
 5. Trong CBC-CTS, tại sao chỉ cần $L_n$ byte bị "cướp" là giải mã được cả $P_{n-1}$? (Gợi ý: bước 5 trong quy trình giải mã.)
-6. Vì sao AS-REP Roasting **không** cần biết mật khẩu để bắt đầu, còn Kerberoast thì **cần** có vé dịch vụ trong tay?
+6. Vì sao AS-REP Roasting **không** cần biết mật khẩu để bắt đầu, còn Kerberoast thì **cần** có một tài khoản miền hoặc vé dịch vụ trong tay?
 7. Nếu miền của bạn bật pre-authentication, cuộc tấn công nào bị chặn? Vì sao cuộc tấn công kia **không** bị chặn?
 8. `hash_for` với `HashAlgorithm::Ntlmv2` dùng danh tính cố định `ADMIN`/`LAB.LOCAL`. Vì sao điều này **bắt buộc** để hàm còn giữ được tính tất định, và điều gì sẽ xảy ra nếu ta để nó phụ thuộc vào ngữ cảnh gọi?
 
-<details><summary>Gợi ý trả lời</summary>
+<details><summary><b>Gợi ý trả lời</b></summary>
 
-1. MD4 là thuật toán **khác** MD5, không phải bản rút gọn: lịch xoay vòng 1 là 3/7/11/19, vòng 2 cộng `0x5A827999`, vòng 3 cộng `0x6ED9EBA1`.
+1. MD4 là thuật toán **khác** MD5, không phải bản rút gọn: lịch xoay vòng 1 là 3/7/11/19, vòng 2 cộng `0x5A827999`, vòng 3 cộng `0x6ED9EBA1` (khác bảng 64 hằng số sin và lịch xoay 7/12/17/22 của MD5).
 2. Kết quả băm sẽ sai hoàn toàn — đó là một phần của định nghĩa, không phải tham số hiệu năng.
-3. Khoá được băm MD4/MD5 trước xuống còn 16 byte rồi đệm; vẫn an toàn vì khoá ngắn hơn bản băm gốc không làm mất entropy của khoá.
+3. Với HMAC-MD5, khoá dài hơn 64 byte được băm MD5 trước xuống còn 16 byte rồi đệm `0x00` cho đủ 64 byte; vẫn an toàn vì phép băm trước vẫn giữ nguyên độ khó không gian khoá đến mức entropy của đầu ra hàm băm.
 4. Vì hàm đóng vai trò **oracle**: vector rỗng = "mật khẩu sai", khác rỗng = "có thể đúng" (rồi kiểm tra chữ ký). Trả về bản rõ sai sẽ khiến bộ bẻ khoá phải tự phân tích cấu trúc.
 5. Vì $E_{n-1}$ được khôi phục lại nhờ $E_n = C_n \,\|\, X_n[L_n..16]$, mà $X_n$ suy ra từ $D_n = D(C_{n-1})$ mà ta có đủ.
-6. AS-REP chứa phần đã mã hoá bằng khoá **người dùng**, và KDC gửi nó **trước** khi nhận mật khẩu. Kerberoast cần vé dịch vụ — thứ chỉ có được khi đã xâm nhập được máy chủ hoặc đọc được log.
+6. AS-REP chứa phần đã mã hoá bằng khoá **người dùng**, và KDC gửi nó **trước** khi nhận mật khẩu nếu pre-auth bị tắt. Kerberoast cần một TGT hợp lệ để gửi `TGS-REQ` xin vé dịch vụ từ KDC (hoặc đọc vé từ log/máy chủ bị xâm nhập).
 7. Pre-authentication chặn AS-REP Roasting (KDC không gửi enc-part trước khi xác thực). Kerberoast **không** bị chặn, vì nó tấn công khối vé dịch vụ đã mã hoá bằng khoá tài khoản dịch vụ.
 8. Nếu `hash_for` phụ thuộc ngữ cảnh gọi, cùng một ứng viên sẽ cho ra nhiều giá trị băm khác nhau → bộ bẻ khoá không xác định được "mục tiêu" và phải thử lại toàn bộ từ điển theo mọi biến thể danh tính.
 
@@ -1845,3 +2152,11 @@ cargo test --manifest-path code/Cargo.toml -p ch101
 ```
 
 **50 bài kiểm thử** sẽ xác nhận rằng MD5, MD4, HMAC, SHA-256, PBKDF2, RC4, AES-256, CBC-CTS, ASN.1 DER và bốn loại thông điệp Kerberos đều đang hoạt động đúng — một cách chắc chắn hơn nhiều so với "copy đoạn code từ blog rồi hy vọng nó chạy".
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. N. G. de Bruijn — *A Combinatorial Problem* (Koninklijke Nederlandse Akademie van Wetenschappen, 1946) & Jon Erickson — *Hacking: The Art of Exploitation*, 2nd ed. (No Starch Press, 2008).
+2. IETF Standards — *RFC 1928/1929 (SOCKS5)*, *RFC 4120 (Kerberos V5)*, *RFC 4757 (RC4-HMAC)*, *RFC 4254 (SSH Connection Protocol)* & NIST *FIPS 197 (AES)*.
+3. Microsoft Open Specifications — *MS-NLMP (NT LAN Manager Authentication Protocol)* & OffSec *PEN-200 / OSCP Defensive/Offensive Lab Methodologies*.

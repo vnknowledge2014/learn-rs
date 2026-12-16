@@ -310,7 +310,9 @@ impl BpeTokenizer {
                     let len = special.len();
                     match earliest_special {
                         None => earliest_special = Some((pos, len, id)),
-                        Some((min_pos, _, _)) if pos < min_pos => {
+                        Some((min_pos, min_len, _))
+                            if pos < min_pos || (pos == min_pos && len > min_len) =>
+                        {
                             earliest_special = Some((pos, len, id));
                         }
                         _ => {}
@@ -931,8 +933,17 @@ impl AutogradTape {
         }
     }
 
-    /// Đưa một biến lá (trọng số hoặc đầu vào) vào băng vi phân
+    /// Đưa một biến lá (trọng số hoặc đầu vào) vào băng vi phân.
+    ///
+    /// Nếu tensor đầu vào đang có bước nhảy phi liên tục (từ `transpose` hoặc `slice_2d`),
+    /// chuẩn hóa về dạng liên tục một lần để mọi phép toán từng phần tử trong băng vi phân
+    /// ánh xạ đúng từng tọa độ.
     pub fn leaf(&mut self, value: Tensor) -> ValueId {
+        let value = if value.is_contiguous() {
+            value
+        } else {
+            value.to_contiguous()
+        };
         let id = ValueId {
             id: self.nodes.len(),
         };
@@ -2098,5 +2109,80 @@ mod tests {
             layernorm_forward_backward(&x, &gamma, &beta_minus, eps, &upstream);
         let num_dbeta0 = (y_bplus.iter().sum::<f64>() - y_bminus.iter().sum::<f64>()) / (2.0 * h);
         assert!((dbeta[0] - num_dbeta0).abs() < 1e-8);
+    }
+
+    #[test]
+    fn test_bpe_overlapping_special_tokens_deterministic_longest_match() {
+        let mut tokenizer = BpeTokenizer::train("học rust", 5);
+        let short_id = tokenizer.register_special_token("<tool>");
+        let long_id = tokenizer.register_special_token("<tool_call>");
+
+        let mut tokenizer_rev = BpeTokenizer::train("học rust", 5);
+        let long_id_rev = tokenizer_rev.register_special_token("<tool_call>");
+        let short_id_rev = tokenizer_rev.register_special_token("<tool>");
+
+        let ids1 = tokenizer.encode("<tool_call><tool>");
+        let ids2 = tokenizer_rev.encode("<tool_call><tool>");
+        assert_eq!(ids1[0], long_id);
+        assert_eq!(ids1[1], short_id);
+        assert_eq!(ids2[0], long_id_rev);
+        assert_eq!(ids2[1], short_id_rev);
+        assert_eq!(tokenizer.decode(&ids1).unwrap(), "<tool_call><tool>");
+    }
+
+    #[test]
+    fn test_autograd_rmsnorm_weight_grad_central_diff() {
+        let x_val = Tensor::new(vec![1.2, -0.7, 0.5, 2.1, -1.1, 0.4, 0.9, -0.3], vec![2, 4]);
+        let w_val = Tensor::new(vec![0.8, 1.1, 0.9, 1.0], vec![4]);
+
+        let mut tape = AutogradTape::new();
+        let x = tape.leaf(x_val.clone());
+        let w = tape.leaf(w_val.clone());
+        let y = tape.rmsnorm(x, w, 1e-5);
+        let s = tape.sum(y);
+        tape.backward(s);
+
+        let grad_w = tape.grad(w).unwrap().clone();
+        let f_w = |wt: &Tensor| -> f64 {
+            let mut tp = AutogradTape::new();
+            let xi = tp.leaf(x_val.clone());
+            let wi = tp.leaf(wt.clone());
+            let yi = tp.rmsnorm(xi, wi, 1e-5);
+            let si = tp.sum(yi);
+            tp.value(si).data[0]
+        };
+        assert!(check_grad_central_diff(f_w, &w_val, &grad_w, 1e-6, 1e-8).is_ok());
+    }
+
+    #[test]
+    fn test_autograd_transposed_leaf_and_full_pipeline_central_diff() {
+        let x_raw = Tensor::new(vec![0.4, 0.9, 0.3, 0.7], vec![2, 2]);
+        let x_t = x_raw.transpose(0, 1);
+        assert!(!x_t.is_contiguous());
+        let w_val = Tensor::new(vec![0.25, -0.15, 0.1, 0.35], vec![2, 2]);
+        let targets = vec![0i64, 1i64];
+
+        let mut tape = AutogradTape::new();
+        let x = tape.leaf(x_t.clone());
+        assert!(tape.value(x).is_contiguous());
+        let w = tape.leaf(w_val.clone());
+        let h = tape.matmul(x, w);
+        let a = tape.relu(h);
+        let lp = tape.log_softmax(a);
+        let loss = tape.cross_entropy(lp, targets.clone(), -100);
+        tape.backward(loss);
+
+        let grad_w = tape.grad(w).unwrap().clone();
+        let f_w = |wt: &Tensor| -> f64 {
+            let mut tp = AutogradTape::new();
+            let xi = tp.leaf(x_t.clone());
+            let wi = tp.leaf(wt.clone());
+            let hi = tp.matmul(xi, wi);
+            let ai = tp.relu(hi);
+            let lpi = tp.log_softmax(ai);
+            let li = tp.cross_entropy(lpi, targets.clone(), -100);
+            tp.value(li).data[0]
+        };
+        assert!(check_grad_central_diff(f_w, &w_val, &grad_w, 1e-6, 1e-8).is_ok());
     }
 }

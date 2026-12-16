@@ -2,284 +2,390 @@
 
 ## Giới thiệu & Mục tiêu học tập
 
-Chào mừng bạn bước vào hành trình chinh phục **Rust** — một trong những ngôn ngữ lập trình hiện đại, mạnh mẽ và được yêu thích nhất trong ngành công nghệ hiện nay. Nếu bạn chưa từng viết một dòng mã nào trong đời, hoặc cảm thấy các khái niệm kỹ thuật máy tính quá phức tạp và xa lạ, chương sách này được thiết kế riêng dành cho bạn.
+Chào mừng bạn bắt đầu hành trình **Rust 2024**. Rất nhiều người học lập trình gặp khó khăn ở [Chương 06](./chuong_06.md)–[Chương 08](./chuong_08.md) (Ownership, Borrowing, Lifetimes) không phải vì cú pháp Rust phức tạp, mà vì họ chưa từng nhìn thẳng xuống **phần cứng bên dưới**. Một dịch vụ web cắt nhầm lát chuỗi `&s[..100]` đúng giữa ký tự tiếng Việt `'ệ'` hay emoji `'🦀'` có thể làm sập tiến trình lúc chạy thực tế; một struct sắp trường thiếu tính toán có thể nhân đôi số lần đợi RAM (*cache miss*) khiến hệ thống chậm đi hàng chục lần.
 
-Mục tiêu học tập của chương:
+Rust được sinh ra để trao cho bạn quyền kiểm soát trực tiếp bộ nhớ phần cứng ngang tầm C và C++, **nhưng không trả giá bằng lỗi tràn bộ đệm hay con trỏ treo lúc chạy**. Hiểu rõ kiến trúc phần cứng ở ngay Chương 01 giúp bạn đọc mọi khái niệm ở [Chương 02](./chuong_02.md), [Chương 03](./chuong_03.md), [Chương 05](./chuong_05.md) và bảng thuật ngữ [GLOSSARY.md](./GLOSSARY.md) như thấy bản thiết kế X-quang của chương trình.
 
-- Xóa bỏ định kiến máy tính là một "chiếc hộp đen bí ẩn", thấu hiểu bản chất vật lý thực sự đằng sau mọi chương trình máy tính.
-- Làm quen với các thành phần cốt lõi của phần cứng máy tính: Bộ vi xử lý (CPU), Bộ nhớ truy xuất ngẫu nhiên (RAM), và Ổ cứng lưu trữ (Storage).
-- Hiểu rõ đơn vị thông tin nhỏ nhất của thế giới số: Bit và Byte, cùng cách máy tính quy ước các trạng thái điện thế thành chữ cái, hình ảnh và con số.
-- Nắm bắt hành trình kỳ diệu từ khi bạn viết một dòng mã Rust cho đến khi dòng mã đó biến thành tín hiệu điện chạy trong chip vi xử lý.
+Mục tiêu học tập của chương này:
+- Hiểu rõ phân tầng phần cứng CPU, bộ nhớ đệm L1–L3, RAM và ổ cứng.
+- Phân biệt sự khác nhau giữa bit, byte, bù 2 (`i8`/`u8`) và thứ tự byte Endianness.
+- Giải phẫu biểu diễn số thực IEEE 754 `f64` và mã hóa chuỗi UTF-8 đa byte.
+- Đo kích thước thật, căn chỉnh bộ nhớ và khả năng tự sắp xếp trường của Rust.
+- Chạy thành thạo dự án đầu tiên bằng Cargo và nhận diện lỗi `rustc` căn bản.
 
 ---
 
 ## Hình tượng hóa đời sống (Intuitive Everyday Analogy)
 
-Để hiểu cách máy tính vận hành mà không cần bất kỳ công thức toán học nào, hãy cùng quan sát hai hình ảnh vô cùng quen thuộc trong đời sống hàng ngày:
-
-### 1. Bảng 8 công tắc đèn trên tường phòng khách (Bit & Byte)
-
-Hãy tưởng tượng trên bức tường nhà bạn có một bảng gồm **8 chiếc công tắc điện** xếp thành một hàng ngang. Mỗi chiếc công tắc chỉ có đúng 2 trạng thái vật lý đơn giản:
-
-- **Tắt** (tương ứng với số `0`)
-- **Bật** (tương ứng với số `1`)
-
-Mỗi chiếc công tắc như vậy được các kỹ sư gọi là một **Bit** (viết tắt của *Binary Digit* - chữ số nhị phân).
-
-- Nếu chỉ có **1 công tắc** (1 bit), bạn chỉ biểu diễn được 2 trạng thái: hoặc là Tối (0), hoặc là Sáng (1).
-- Nhưng khi ghép đủ **8 chiếc công tắc** lại với nhau, bạn có một **Byte**.
+Hãy hình dung một **căn bếp công nghiệp tốc độ cao**, nơi mỗi thiết bị tương ứng chính xác với một tầng phần cứng của máy tính hiện đại:
 
 ```
-  Công tắc 1    Công tắc 2    Công tắc 3    Công tắc 4    Công tắc 5    Công tắc 6    Công tắc 7    Công tắc 8
-  ┌────────┐    ┌────────┐    ┌────────┐    ┌────────┐    ┌────────┐    ┌────────┐    ┌────────┐    ┌────────┐
-  │  BẬT   │    │  TẮT   │    │  TẮT   │    │  TẮT   │    │  TẮT   │    │  TẮT   │    │  TẮT   │    │  BẬT   │
-  │  (1)   │    │  (0)   │    │  (0)   │    │  (0)   │    │  (0)   │    │  (0)   │    │  (0)   │    │  (1)   │
-  └────────┘    └────────┘    └────────┘    └────────┘    └────────┘    └────────┘    └────────┘    └────────┘
-                                 ===> ĐẠI DIỆN CHO 1 BYTE (8 BITS)
+┌────────────────────────────────────────────────────────────────────────────┐
+│                  PHÂN TẦNG TỐC ĐỘ PHẦN CỨNG TRONG 1 NHỊP THỜI GIAN         │
+├────────────────────────────────────────────────────────────────────────────┤
+│  Bàn tay đầu bếp (CPU Registers)       │  ~0.3 ns · vài chục đến trăm byte │
+│  Thớt ngay trước mặt (Cache L1/L2/L3)  │  1–15 ns · vài chục KB tới vài MB │
+│  Tủ lạnh cạnh bếp (RAM)                │  60–100 ns · 8 GB – 128 GB        │
+│  Kho đông lạnh cuối phố (NVMe SSD)     │  20.000–100.000 ns · TB dữ liệu   │
+└────────────────────────────────────────┴───────────────────────────────────┘
 ```
 
-Với 8 chiếc công tắc này, bạn có thể tạo ra $2 \times 2 \times 2 \times 2 \times 2 \times 2 \times 2 \times 2 = 256$ tổ hợp bật/tắt khác nhau:
-
-- Trạng thái tất cả đều tắt: `00000000` (quy ước là số `0`).
-- Trạng thái bật công tắc cuối cùng: `00000001` (quy ước là số `1`).
-- Trạng thái `01000001`: theo bảng mã quốc tế ASCII, đó là chữ cái in hoa `'A'`.
-
-Mọi thứ bạn nhìn thấy trên màn hình — từ bức ảnh gia đình, video âm nhạc đến trò chơi 3D — bên dưới tận cùng của phần cứng đều chỉ là hàng tỷ chiếc công tắc siêu nhỏ đang được bật hoặc tắt với tốc độ hàng tỷ lần mỗi giây!
-
----
-
-### 2. Căn bếp của nhà hàng cao cấp (Mô hình CPU, RAM và Ổ cứng)
-
-Hãy hình dung một cỗ máy tính như một căn bếp của một nhà hàng ẩm thực cao cấp:
-
-```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                             CĂN BẾP NHÀ HÀNG (MÁY TÍNH)                          │
-├─────────────────────────┬───────────────────────────────┬────────────────────────┤
-│    ĐẦU BẾP TRƯỞNG       │     MẶT BÀN CHẾ BIẾN          │    KHO LẠNH DƯỚI HẦM   │
-│         (CPU)           │          (RAM)                │    (Ổ CỨNG SSD/HDD)    │
-│                         │                               │                        │
-│ - Tốc độ cực nhanh      │ - Rộng rãi, phẳng lì          │ - Sức chứa khổng lồ    │
-│ - Tay cầm dao thớt      │ - Đặt đồ đang nấu dở          │ - Chứa đồ đông lạnh    │
-│ - Xử lý từng nhát thái  │ - Với tay lấy trong tích tắc  │ - Đi lấy mất nhiều thời│
-│ - Nghỉ ca là buông tay  │ - Tắt điện là lau sạch trơn   │   gian (chậm gấp 1000x)│
-└─────────────────────────┴───────────────────────────────┴────────────────────────┘
-```
-
-1. **CPU (Đầu bếp trưởng tài hoa - Central Processing Unit)**:
-   - Đầu bếp có tốc độ xào nấu siêu phàm, có thể thái hàng triệu nhát rau củ mỗi giây.
-   - Tuy nhiên, đầu bếp chỉ có 2 bàn tay (được gọi là các **Thanh ghi - Registers**). Tại một khoảnh khắc, đầu bếp chỉ có thể cầm một củ cà rốt và một con dao, không thể ôm cả bao tải nguyên liệu trên người.
-
-2. **RAM (Mặt bàn chế biến inox - Random Access Memory)**:
-   - Nằm ngay trước mặt đầu bếp. Đây là nơi đặt các đĩa gia vị, thịt, rau củ đã rửa sạch sẵn sàng để nấu.
-   - Tốc độ lấy đồ ở mặt bàn cực kỳ nhanh: đầu bếp chỉ cần liếc mắt và đưa tay ra là có ngay nguyên liệu (vài phần tỷ giây - nanosecond).
-   - **Đặc điểm sống còn**: Mặt bàn chỉ dùng tạm thời khi ca làm việc đang diễn ra. Khi hết giờ, nhà hàng tắt bếp dọn quán (tắt máy tính), mặt bàn sẽ bị dọn dẹp lau sạch bóng. Không có gì tồn tại vĩnh viễn trên RAM.
-
-3. **Ổ cứng SSD/HDD (Kho lạnh trữ thực phẩm dưới tầng hầm - Storage)**:
-   - Nơi lưu trữ hàng tấn bột mì, thùng thịt đông lạnh và gia vị qua nhiều tháng ngày.
-   - Khi nhà hàng đóng cửa qua đêm hay cúp điện, thực phẩm trong kho lạnh vẫn còn nguyên vẹn an toàn.
-   - Nhưng nhược điểm là: mỗi lần cần một túi muối hay tảng thịt, phụ bếp phải đi thang máy xuống tầng hầm khuân lên. Quá trình này chậm hơn gấp hàng nghìn đến hàng triệu lần so với việc với tay lấy đồ ngay trên mặt bàn RAM!
-
-Khi bạn mở một ứng dụng (ví dụ trình duyệt web hoặc một trò chơi), máy tính sẽ sao chép dữ liệu của chương trình đó từ **Kho lạnh (Ổ cứng)** đặt lên **Mặt bàn (RAM)** để **Đầu bếp (CPU)** trực tiếp thao tác.
+- **CPU là đầu bếp**: Mọi phép cộng, trừ, so sánh đều chỉ diễn ra **trên bàn tay đầu bếp** (Thanh ghi — *Registers*). Dù tủ lạnh (RAM) chứa hàng tỷ nguyên liệu, đầu bếp vẫn phải bưng từng khay lên thớt (Cache L1/L2/L3) mới chế biến được. Nếu bạn bày nguyên liệu lộn xộn với hàng đống khe trống vô ích, một lần bưng khay (1 **Cache Line** = `64` byte) chỉ chứa được nửa số nguyên liệu — đầu bếp phải chạy tới tủ lạnh gấp đôi số lần!
+- **RAM là dãy hộp đánh số tuần tự (Byte-Addressable)**: Mỗi hộp có kích thước cố định `1 byte = 8 bit` (8 công tắc `0`/`1`) và mang một địa chỉ duy nhất `0x0000`, `0x0001`, `0x0002`… Tủ lạnh không hề biết hộp số 100 đang chứa chữ cái `'A'`, số nguyên `65` hay một phần của pixel màu đỏ — **chỉ có kiểu dữ liệu của Rust mới quyết định cách đọc dãy công tắc đó**.
+- **Nhân viên đọc chuỗi UTF-8 theo thẻ độ dài**: Khác với bảng chữ cái ASCII cũ (mỗi ký tự = 1 tờ giấy 1 byte), văn bản hiện đại trên Internet có hàng trăm nghìn ký tự từ tiếng Việt có dấu đến emoji `🦀`. UTF-8 dán lên byte đầu tiên số hiệu độ dài (`1`, `2`, `3` hay `4` byte) để khi đọc từ trái qua phải, CPU biết ngay phải gom mấy hộp RAM liên tiếp cho một chữ cái.
 
 ---
 
 ## Khái niệm & Cơ chế kỹ thuật chuyên sâu (In-Depth Technical Mechanics)
 
-Bây giờ, chúng ta hãy bước sâu hơn vào cơ chế hoạt động thực tế bên trong lòng các linh kiện bán dẫn.
+### 1. Kiến trúc Von Neumann, Chu kỳ CPU & Thang đo Độ trễ Phần cứng
 
-### 1. Transistor — Công tắc điện siêu nhỏ
-
-Trong bộ não vi xử lý (CPU) của máy tính hoặc điện thoại bạn đang dùng có chứa khoảng từ **5 tỷ đến hơn 20 tỷ bóng bán dẫn (Transistor)** được khắc trên một mẩu chip silicon chỉ bằng móng tay.
-
-Mỗi bóng bán dẫn hoạt động như một van đóng mở dòng điện:
-
-- Khi có điện thế chạy qua (ví dụ mức điện áp 3.3V hoặc 1.2V): quy ước là giá trị logic `1`.
-- Khi ngắt điện thế (mức điện áp 0V): quy ước là giá trị logic `0`.
-
-### 2. Chu kỳ Nhịp xung và Vòng lặp Tìm nạp - Giải mã - Thực thi (Clock Cycle & Instruction Cycle)
-
-CPU hoạt động theo từng nhịp tim đập đều đặn, được gọi là **Xung nhịp (Clock speed)**. Ví dụ, một con chip có tốc độ `3.5 GHz` đồng nghĩa với việc nó có thể tạo ra `3.5 tỷ nhịp đập mỗi giây`!
-
-Dựa trên những nhịp đập đó, CPU lặp đi lặp lại một chu trình gồm 3 bước cơ bản (gọi là **Chu trình lệnh - Instruction Cycle**):
+Mọi máy tính phổ thông ngày nay (x86-64, Apple Silicon ARM64, RISC-V và cả máy ảo WebAssembly trong trình duyệt) đều xoay quanh vòng lặp 3 bước **Fetch – Decode – Execute**:
 
 ```
-  ┌──────────────────────────────────────────────────────────────────┐
-  │                    CHU TRÌNH LỆNH CỦA CPU                        │
-  │                                                                  │
-  │    ┌───────────┐         ┌───────────┐         ┌─────────────┐   │
-  │    │  TÌM NẠP  │  ───>   │  GIẢI MÃ  │  ───>   │  THỰC THI   │   │
-  │    │  (Fetch)  │         │ (Decode)  │         │  (Execute)  │   │
-  │    └───────────┘         └───────────┘         └─────────────┘   │
-  │          ▲                                            │          │
-  │          └────────────────────────────────────────────┘          │
-  └──────────────────────────────────────────────────────────────────┘
+   ┌──────────────┐     1. Fetch      ┌────────────────────────────────┐
+   │  Bộ nhớ RAM  │ ────────────────► │ CPU Control Unit + Thanh ghi   │
+   │  (Địa chỉ 0  │ ◄──────────────── │  - Đọc mã lệnh từ địa chỉ PC   │
+   │   tới 2^N-1) │   3. Writeback    │  - Giải mã (Decode) & Thực thi │
+   └──────────────┘                   │    phép toán trên ALU          │
+          ▲                           └────────────────────────────────┘
+          │ Cache Line 64 byte (L1/L2/L3)
+          ▼
+   Đừng bắt CPU đợi RAM: chênh lệch tốc độ giữa L1 (~1 ns) và RAM (~80 ns)
+   tương đương sự khác biệt giữa 1 giây và hơn 1 phút ngoài đời thực!
 ```
 
-1. **Tìm nạp (Fetch)**: CPU nhìn vào một con trỏ chỉ thị (Instruction Pointer) để lấy dòng lệnh máy tiếp theo từ RAM nạp vào thanh ghi của mình.
-2. **Giải mã (Decode)**: Khối điều khiển bên trong CPU phân tích chuỗi nhị phân đó: "Lệnh này yêu cầu cộng hai số, hay yêu cầu nhảy sang một địa chỉ khác?".
-3. **Thực thi (Execute)**: Khối tính toán số học & logic (**ALU - Arithmetic Logic Unit**) thực hiện phép tính và ghi kết quả trở lại thanh ghi hoặc mặt bàn RAM.
+Tại sao điều này quyết định cách viết mã Rust của bạn?
+1. **CPU không bao giờ nạp lẻ `1` byte từ RAM**: Khi bạn đọc một biến `u8` tại địa chỉ `0x1000`, bộ điều khiển bộ nhớ kéo nguyên một khối **64 byte** liên tiếp (`0x1000..0x1040`) lên đường truyền vào L1/L2 Cache. Nếu 100 phần tử `struct` của bạn được xếp khít cạnh nhau trong một `Vec<T>` liên tục (thay vì rải rác từng con trỏ như danh sách liên kết), CPU tận dụng trọn vẹn băng thông Cache Line — nhanh hơn gấp **5–20 lần** ở tác vụ duyệt mảng thực tế.
+2. **Mã nguồn Rust không chạy trực tiếp bằng thông dịch**: Python hay JavaScript cần một chương trình thông dịch hoặc máy ảo JIT chạy song song để đọc từng dòng lệnh lúc thực thi. Trình biên dịch `rustc` (cùng hạ tầng LLVM) dịch thẳng mã Rust thành **mã máy nhị phân gốc** (*native machine code*). Mọi tên biến, kiểm tra kiểu, kiểm tra sở hữu đều đã hoàn tất **lúc biên dịch** (*compile-time*); tệp thực thi chạy thẳng trên thanh ghi CPU với **chi phí bằng 0 cho các lớp trừu tượng an toàn** (*zero-cost abstractions*).
 
-> **Đừng nhầm hai khái niệm này**: *một nhịp xung nhịp* (clock cycle) **không** bằng *một chu trình lệnh*. Một lệnh đơn giản có thể cần vài nhịp mới xong; ngược lại, CPU hiện đại dùng kỹ thuật **đường ống (pipeline)** và **siêu vô hướng (superscalar)** để cùng lúc xử lý nhiều lệnh ở các giai đoạn khác nhau, nên trung bình vẫn có thể hoàn thành **nhiều hơn 1 lệnh mỗi nhịp**. Con số `3.5 GHz` cho biết tốc độ nhịp đập, không phải số lệnh chạy được mỗi giây.
+#### Dấu vết thực thi từng bước (CPU Fetch – Decode – Execute Trace)
 
-### 3. Không gian địa chỉ ô nhớ RAM (Memory Addresses)
+Hãy theo dõi điều gì diễn ra trên CPU khi thực thi biểu thức cộng hai biến 8-bit `let total: u8 = 65 + 1;`:
 
-Bộ nhớ RAM được chia thành một chuỗi liên tiếp các ô vuông nhỏ. Mỗi ô vuông nhỏ này chứa vừa vặn **1 Byte (8 bits)** dữ liệu.
+| Bước chu kỳ | Thanh ghi `PC` | Lệnh CPU đang giải mã | Thanh ghi `R1` / `R2` | Kết quả & trạng thái bộ nhớ |
+|---|---|---|---|---|
+| **T1 (Fetch)** | `0x1000` | Nạp mã lệnh `MOV R1, 65` | `R1 = ?`, `R2 = ?` | Nạp hằng số `0x41` (`0100_0001`) vào thanh ghi |
+| **T2 (Load)** | `0x1004` | Nạp mã lệnh `MOV R2, 1` | `R1 = 65`, `R2 = ?` | Nạp hằng số `0x01` (`0000_0001`) từ luồng lệnh |
+| **T3 (ALU Add)** | `0x1008` | Thực thi `ADD R1, R2` | `R1 = 66`, `R2 = 1` | Bộ cộng nhị phân tính `0100_0010` (`'B'`), kiểm tra cờ tràn `OF` |
+| **T4 (Writeback)** | `0x100C` | Ghi vào khung Stack nếu cần | `R1 = 66` (`0x42`) | Ghi xuống Cache L1 ở địa chỉ ngăn xếp của biến `total` |
 
-Điều đặc biệt là: Mỗi ô vuông đều được dán một "số nhà" duy nhất, gọi là **Địa chỉ ô nhớ (Memory Address)**.
+Ở góc nhìn phần cứng, biến `total` hoàn toàn không mang tên gọi `"total"` trong mã máy. Tên biến chỉ tồn tại ở giai đoạn biên dịch để `rustc` xác định chính xác kích thước `1` byte, địa chỉ tương đối trên Stack và kiểu diễn giải `u8` không dấu.
 
+<details>
+<summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Giả sử bạn có mảng `Vec<UnpackedHeader>` gồm `100` phần tử (`24` byte/phần tử) và `Vec<RustAutoHeader>` gồm `100` phần tử (`16` byte/phần tử). Trước khi đọc lời giải, hãy nhẩm xem CPU phải kéo bao nhiêu đường truyền Cache Line `64` byte từ RAM để quét hết cả hai mảng?
+
+- **Phân tích**: Với `UnpackedHeader` (`24` byte), một Cache Line `64` byte chỉ chứa được `64 / 24 = 2` phần tử hoàn chỉnh (lãng phí `16` byte cuối dòng nếu đọc từng phần tử rời hoặc kéo `ceil(2400 / 64) = 38` dòng liên tiếp); hàm `cache_line_fit_report(24, 100)` trả về `(2, 50)` dòng tính theo nhịp đóng gói gọn.
+- Với `RustAutoHeader` (`16` byte), đúng **`4` phần tử** vừa khít `1` Cache Line (`4 * 16 = 64`), chỉ cần **`25` Cache Line** để nạp trọn `100` bản ghi. Giảm `8` byte padding không chỉ tiết kiệm `33%` RAM mà còn giảm một nửa áp lực lên băng thông L1/RAM khi dữ liệu không còn chia chéo ranh giới Cache Line.
+</details>
+
+### 2. Bit, Byte và Bù 2 (*Two's Complement*)
+
+Đơn vị lưu trữ nhỏ nhất là **bit** (`0` hoặc `1`). CPU nhóm **8 bit** thành **1 byte**, biểu diễn được $2^8 = 256$ trạng thái từ `0000_0000` (`0`) tới `1111_1111` (`255`).
+
+Khi cần biểu diễn cả số âm và số dương bằng 8 công tắc giống hệt nhau, ngành kỹ thuật máy tính chọn chuẩn **Bù 2 (Two's Complement)** vì phép cộng phần cứng dùng **chung một mạch điện** cho cả `u8` lẫn `i8`:
+- Bit cao nhất (MSB — *Most Significant Bit*, trọng số $2^7$) đóng vai trò trọng số **âm** ($-128$) trong kiểu có dấu `i8`, và trọng số **dương** ($+128$) trong kiểu không dấu `u8`.
+- Do đó, mẫu bit `1111_1111` có hai giá trị tùy cách diễn giải kiểu dữ liệu:
+  - Dưới kiểu `u8`: $128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = 255$.
+  - Dưới kiểu `i8`: $-128 + 64 + 32 + 16 + 8 + 4 + 2 + 1 = -1$.
+- Điểm vượt trội của Bù 2: chỉ có **duy nhất một số 0** (`0000_0000`), dải `i8` đối xứng lệch 1 là $[-128, 127]$, và phép lấy số đối `-x` tương đương `!x + 1` (đảo toàn bộ bit rồi cộng 1).
+
+| Mẫu nhị phân (`u8` / `i8`) | Hệ thập lục phân | Giá trị `u8` | Giá trị `i8` (Bù 2) | Ý nghĩa thường gặp |
+|---|---|---|---|---|
+| `0000_0000` | `0x00` | `0` | `0` | Không bit nào bật; ký tự NUL |
+| `0100_0001` | `0x41` | `65` | `65` | Ký tự `'A'` trong ASCII & UTF-8 |
+| `0111_1111` | `0x7F` | `127` | `127` | Giá trị dương lớn nhất của `i8` |
+| `1000_0000` | `0x80` | `128` | `-128` | `i8::MIN`; chỉ bật bit MSB |
+| `1111_1111` | `0xFF` | `255` | `-1` | `u8::MAX`; toàn bộ 8 bit đều là `1` |
+
+> **Tại sao C/C++ hay dính lỗi tràn số âm thầm còn Rust thì không?** Ở chế độ phát triển (`cargo run` / `cargo test`), Rust tự động chèn kiểm tra tràn số nguyên và dừng ngay (*panic*) khi phép cộng vượt quá `i8::MAX` hoặc `u8::MAX` — tránh dữ liệu sai âm thầm. Khi cần hành vi quay vòng theo phần cứng một cách tường minh, Rust cung cấp `.wrapping_add()`, `.saturating_add()` hoặc `.checked_add()` (trả về `Option`).
+
+### 3. Thứ tự Byte trong RAM: *Little-Endian* vs *Big-Endian*
+
+Một số nguyên 32-bit `u32 = 0x1234_5678` chiếm `4` byte liên tiếp trong RAM (`0x12`, `0x34`, `0x56`, `0x78`). Phần cứng lưu 4 byte này theo thứ tự nào?
+
+| Địa chỉ RAM tương đối | Little-Endian (`to_le_bytes`) — x86-64, ARM64 | Big-Endian (`to_be_bytes`) — Giao thức mạng TCP/IP |
+|---|---|---|
+| `offset +0` (địa chỉ thấp) | `0x78` (byte trọng số thấp nhất LSB) | `0x12` (byte trọng số cao nhất MSB) |
+| `offset +1` | `0x56` | `0x34` |
+| `offset +2` | `0x34` | `0x56` |
+| `offset +3` (địa chỉ cao) | `0x12` (byte trọng số cao nhất MSB) | `0x78` (byte trọng số thấp nhất LSB) |
+
+Khi đọc bộ nhớ thô từ mạng internet (RFC quy định **Network Byte Order = Big-Endian**) trên CPU laptop x86-64/Apple Silicon (**Little-Endian**), nếu không gọi `u32::from_be_bytes(...)`, chương trình sẽ đọc đảo ngược toàn bộ số cổng hay độ dài gói tin! Trong Rust, hai phương thức `.to_le_bytes()` và `.to_be_bytes()` biến việc chuyển đổi Endianness thành rõ ràng và bất biến theo kiến trúc.
+
+### 4. Giải phẫu Số Thực IEEE 754 `f64` — Vì sao `0.1 + 0.2 != 0.3`?
+
+Chuẩn **IEEE 754 `binary64`** (`f64` trong Rust) chia `64` bit thành 3 vùng theo công thức:
+
+$$(-1)^{\text{sign}} \times \left(1 + \frac{\text{mantissa}}{2^{52}}\right) \times 2^{\text{exponent} - 1023}$$
+
+- **1 bit dấu** (*sign*, bit 63): `0` là dương, `1` là âm.
+- **11 bit số mũ** (*exponent*, bit 62..52): cộng độ lệch *bias* $1023$ để chứa cả số rất lớn ($2^{+1023}$) lẫn rất nhỏ ($2^{-1022}$).
+- **52 bit phần định trị** (*mantissa / fraction*, bit 51..0): biểu diễn các phân số dạng $k / 2^m$.
+
+Vì hệ nhị phân chỉ biểu diễn **chính xác hữu hạn** các phân số có mẫu là lũy thừa của `2` (như $0.5 = 2^{-1}$, $0.25 = 2^{-2}$), cả `0.1` ($1/10$) lẫn `0.2` ($1/5$) đều biến thành chuỗi bit **vô hạn tuần hoàn** trong nhị phân (`0.0001100110011..._2`). Khi làm tròn vào `52` bit của `f64` rồi cộng hai số đã làm tròn lại, kết quả lệch đúng **1 ULP** (*Unit in the Last Place*, bit cuối cùng) so với giá trị `0.3` làm tròn trực tiếp:
+- `0.1 + 0.2` ra hex `0x3FD3_3333_3333_3334` ($\approx 0.30000000000000004$)
+- `0.3` ra hex `0x3FD3_3333_3333_3333` ($\approx 0.29999999999999999$)
+
+**Bài học kỹ thuật tối quan trọng**: Không bao giờ lưu tiền tệ hay đếm token thanh toán bằng `f64` rồi so sánh `total == 0.30`! Hãy luôn dùng số nguyên nhỏ nhất không dấu/có dấu (`u64` đồng, cent, hay `u128` nanodollar) như chuẩn sản xuất.
+
+<details>
+<summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Trong RAM đang có đúng 1 byte `0b1000_0000` (`0x80`). Lệnh `let x: i8 = i8::from_be_bytes([0x80]);` và `let y: u8 = 0x80;` cho ra giá trị nào khi in ra màn hình, và nếu cộng thêm `1` theo `wrapping_add(1)` thì chuyện gì xảy ra?
+
+- **Phân tích**: `y` mang giá trị **`128`** vì bit cao nhất đóng vai trò $+128$. Ngược lại, `x` mang giá trị **`-128`** (`i8::MIN`) vì theo Bù 2 bit cao nhất mang trọng số $-128$.
+- Khi gọi `y.wrapping_add(1)`, kết quả là `129` (`0b1000_0001`). Khi gọi `x.wrapping_add(1)`, cùng mẫu bit `0b1000_0001` đó đại diện cho $-128 + 1 = -127$. Phần cứng CPU không cần biết đó là `u8` hay `i8` đối với phép cộng nhị phân cơ bản; chính kiểu dữ liệu của Rust quyết định quy tắc kiểm tra tràn và in kết quả.
+</details>
+
+### 5. Chuỗi UTF-8 trong Bộ nhớ (`&str` và `String`)
+
+Một lầm tưởng phổ biến từ Python hoặc JavaScript là xem độ dài chuỗi là "số ký tự". Trong Rust, mọi `&str` và `String` được **đảm bảo lúc biên dịch và runtime luôn chứa chuỗi byte UTF-8 hợp lệ**:
+- Ký tự ASCII (`'V'`, `'i'`, `'t'`): chiếm **1 byte** mỗi chữ.
+- Ký tự tiếng Việt có dấu kết hợp như `'ệ'` (`U+1EC7`): chiếm **3 byte** (`0xE1 0xBB 0x87`).
+- Emoji như `'🦀'` (`U+1F980`): chiếm **4 byte** (`0xF0 0x9F 0xA6 0x80`).
+
+Do đó `"Việt🦀".len()` trả về **`10` byte**, trong khi `"Việt🦀".chars().count()` trả về **`5` ký tự Unicode**! Nếu bạn cố cắt lát byte giữa chừng như `&s[..3]`, lát cắt rơi thẳng vào **nửa trong 3 byte của `'ệ'`** — Rust chủ động **panic** để ngăn sinh ra chuỗi UTF-8 hỏng hóc (khác hẳn C/C++ cắt đứt ký tự tạo lỗi *mojibake* hoặc lỗi bảo mật).
+
+<details>
+<summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Với chuỗi `let s = "Việt🦀";`, chữ `'V'` chiếm 1 byte (index `0..1`), `'i'` chiếm 1 byte (`1..2`), `'ệ'` chiếm 3 byte (`2..5`), `'t'` chiếm 1 byte (`5..6`), và `'🦀'` chiếm 4 byte (`6..10`). Điều gì xảy ra nếu viết `&s[..4]` thay vì gọi `safe_utf8_prefix(s, 4)`?
+
+- **Phân tích**: Vị trí byte thứ `4` nằm ở giữa 3 byte mã hóa ký tự `'ệ'` (`2..5`), nên `s.is_char_boundary(4)` là `false`. Biểu thức `&s[..4]` lập tức gây **panic** ngay tại runtime (`byte index 4 is not a char boundary; it is inside 'ệ'`) để bảo vệ bất biến UTF-8 hợp lệ của kiểu `&str`.
+- Hàm `safe_utf8_prefix("Việt🦀", 4)` trong `ch01` lùi con trỏ cắt về `boundary = 2` (vị trí `is_char_boundary` hợp lệ gần nhất không vượt quá `4`) và trả về an toàn `"Vi"`.
+</details>
+
+### 7. Đối chiếu Liên Ngôn ngữ & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Để thấy rõ sự khác biệt triết lý thiết kế ở tầng phần cứng và kiểu dữ liệu, hãy đối chiếu `C/C++`, `Python/JavaScript` và `Rust 2024`:
+
+| Khía cạnh kỹ thuật | `C / C++` | `Python / JavaScript` | `Rust 2024` |
+|---|---|---|---|
+| **Biên dịch & Thực thi** | Biên dịch AOT ra mã máy trực tiếp | Thông dịch / Bytecode + JIT + Garbage Collector | Biên dịch AOT qua LLVM ra mã máy gốc, **không GC** |
+| **Tràn số nguyên (`u8`, `i32`)** | Tràn số có dấu là **Undefined Behavior** | Python: `int` vô hạn (Heap); JS: ép về `f64` (`Number`) | Debug: **panic** rõ ràng; Release: Bù 2 hoặc `checked_*`/`wrapping_*` |
+| **Ép kiểu rộng/dấu** | Ngầm chuyển `u8`/`i8`, dễ lọt bit âm thầm | Động hoặc ép ngầm (`"5" + 1`) | **Cấm ép kiểu ngầm**; bắt buộc `From`, `TryFrom` hoặc `as` tường minh |
+| **Chuỗi & Unicode** | Mảng byte trần `char*`, dễ cắt hỏng UTF-8 | Lưu UTF-16 (JS) hoặc nội bộ đa bảng (Python) | Mọi `&str`/`String` **bắt buộc UTF-8 chuẩn**, `char` là 4 byte Unicode |
+| **Bố cục `struct`** | Giữ nguyên thứ tự trường lập trình viên khai báo | Đóng gói trong object Heap kèm vtable/dict | Tự sắp xếp trường giảm padding (`#[repr(Rust)]`); hỗ trợ `#[repr(C)]` cho FFI |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Lưu tiền tệ bằng số thực `f64` vs số nguyên đơn vị nhỏ nhất**:
+   - ❌ **Đối mẫu**: Lưu `let total: f64 = 0.1 + 0.2;` rồi kiểm tra `if total == 0.3 { ... }` -> **Thất bại do lệch 1 ULP IEEE 754**.
+   - ✅ **Chuẩn mực**: Dùng đơn vị nhỏ nhất bằng số nguyên (`u64` đồng/cents hoặc `u128` nanodollars) để phép cộng trừ hoàn toàn chính xác tuyệt đối trên ALU.
+2. **Cắt lát `&s[..limit]` trực tiếp theo số byte vs kiểm tra `is_char_boundary`**:
+   - ❌ **Đối mẫu**: `&user_bio[..20]` để cắt tóm tắt -> dễ panic giữa ký tự tiếng Việt hoặc emoji đa byte.
+   - ✅ **Chuẩn mực**: Dùng vòng lặp lùi `is_char_boundary` (như `safe_utf8_prefix` trong `ch01`) hoặc `.floor_char_boundary` / duyệt `.char_indices()`.
+3. **Gắn `#[repr(C)]` theo thói quen cho mọi `struct` nội bộ**:
+   - ❌ **Đối mẫu**: Gắn `#[repr(C)]` tràn lan khi không gọi thư viện C khiến cấu trúc giữ nguyên các khoảng padding vô ích (`24` byte thay vì `16` byte).
+   - ✅ **Chuẩn mực**: Giữ bố cục mặc định `#[repr(Rust)]` cho dữ liệu nội bộ để trình biên dịch tự nén padding, chỉ dùng `#[repr(C)]` tại biên FFI hoặc giao thức nhị phân cố định.
+
+### 6. Căn chỉnh Bộ nhớ (*Alignment*), Đệm (*Padding*) và `#[repr(C)]` vs `#[repr(Rust)]`
+
+CPU đọc ghi dữ liệu 64-bit (`u64`, `align = 8`) hiệu quả nhất khi địa chỉ RAM của biến **chia hết cho `8`** (*aligned*). Nếu bạn khai báo một `struct` chuẩn C (`#[repr(C)]`, trình biên dịch bị **cấm** đổi chỗ các trường):
+
+```text
+#[repr(C)] struct UnpackedHeader { tag: u8, sequence: u64, flags: u8 } -> 24 byte!
+Byte: | 0   | 1..7 (7B PADDING) | 8..15 (sequence: u64) | 16    | 17..23 (7B PADDING) |
+      └ tag ┘                   └───────── 8B ──────────┘ flags ┘   (lãng phí 14/24 byte!)
+
+#[repr(Rust)] struct RustAutoHeader { tag: u8, sequence: u64, flags: u8 } -> 16 byte!
+Byte: | 0..7 (sequence: u64)    | 8   | 9     | 10..15 (6B PADDING) |
+      └───────── 8B ────────────┘ tag ┘ flags ┘  (tiết kiệm 8 byte/bản ghi!)
 ```
-  Địa chỉ ô nhớ:  [ 0x0001 ]  [ 0x0002 ]  [ 0x0003 ]  [ 0x0004 ]  [ 0x0005 ]
-  Dữ liệu chứa:   [01000001]  [00000010]  [11111111]  [00000000]  [00101010]
-  Ý nghĩa:           'A'         Số 2       Số 255        Số 0       Số 42
-```
 
-Khi CPU muốn đọc hay ghi dữ liệu, nó chỉ cần gửi tín hiệu: *"Hãy lấy cho tôi dữ liệu nằm ở số nhà 0x0001"*. RAM sẽ lập tức trả về giá trị của 8 chiếc công tắc nằm tại vị trí đó.
+- Với `#[repr(C)]` đặt trường xấu, mỗi gói tin tốn **`24` byte**, chỉ nhét vừa **`2` bản ghi** vào một Cache Line `64` byte.
+- Với bố cục mặc định của Rust (`#[repr(Rust)]`), trình biên dịch **tự động sắp xếp lại** các trường lớn lên trước để giảm kích thước xuống **`16` byte** — nhét khít **`4` bản ghi** vào cùng `64` byte Cache Line (tăng **gấp đôi** mật độ bộ nhớ đệm L1, giảm 33% RAM cho hàng triệu bản ghi)!
 
-### 4. Từ Mã nguồn Rust đến Tệp nhị phân thực thi
+### 8. Bản đồ Không gian Bộ nhớ (*Stack* vs *Heap*) & Đường ống Biên dịch `rustc`
 
-CPU là một cỗ máy thuần vật lý. Nó **không hề hiểu** tiếng Anh hay tiếng Việt. Nó không biết chữ `println!` hay `fn main()` nghĩa là gì. Thứ duy nhất nó hiểu là các chuỗi số 0 và 1 (Mã máy - Machine Code).
+Mỗi khi hệ điều hành nạp một chương trình Rust đã biên dịch vào RAM, tiến trình không nhận một vùng nhớ hỗn độn duy nhất, mà được phân hoạch rõ ràng thành các phân vùng chuyên biệt:
 
-Vậy làm thế nào máy tính hiểu được những gì chúng ta viết?
+1. **Vùng Mã lệnh (*Code / Text Segment*)**: Chứa chuỗi mã máy nhị phân mà CPU đọc trong pha *Fetch*. Vùng này được phần cứng MMU gắn cờ **chỉ đọc và được phép thực thi** (*Read + Execute*), ngăn mọi nỗ lực tự ghi đè lệnh.
+2. **Vùng Dữ liệu Tĩnh (*RODATA / Static*)**: Lưu các chuỗi hằng như `"Việt🦀"`, bảng hằng số và thông điệp lỗi bất biến suốt thời gian chạy chương trình. Khi bạn viết `let s: &str = "Việt🦀";`, biến trên ngăn xếp chỉ giữ một con trỏ tới vùng RODATA kèm độ dài `10` byte chứ không cấp phát thêm bộ nhớ động.
+3. **Ngăn xếp (*Stack*)**: Vùng bộ nhớ dạng chồng đĩa LIFO (*Last-In, First-Out*) gắn liền với con trỏ thanh ghi `SP` (*Stack Pointer*). Mọi biến cục bộ có kích thước biết chắc lúc biên dịch — như `u8`, `i8`, `u32`, `f64`, hay struct `RustAutoHeader` (`16` byte) — đều nằm trên Stack. Việc cấp phát hay thu hồi toàn bộ khung hàm chỉ tốn **một lệnh cộng/trừ con trỏ thanh ghi CPU** (dưới `1` nano-giây) và dữ liệu luôn nằm sát nhau trên Cache Line. Nhược điểm duy nhất là dung lượng Stack giới hạn (thường `2`–`8` MB mỗi luồng) và mọi biến phải biết trước kích thước cố định.
+4. **Đống (*Heap*)**: Vùng bộ nhớ rộng lớn theo đơn vị gigabyte, dùng cho dữ liệu có kích thước thay đổi lúc chạy như `String`, `Vec<Utf8GlyphReport>` trong hàm `inspect_utf8` hay cây tìm kiếm lớn. Khi mở rộng một `Vec`, bộ cấp phát bộ nhớ của hệ điều hành phải tìm khối RAM trống phù hợp, ghi sổ quản lý và trả về con trỏ. Chương 06 và 07 sẽ giải thích cách Rust dùng hệ thống **Sở hữu (Ownership)** để tự động giải phóng bộ nhớ Heap đúng lúc biến rời tầm vực mà không cần bộ thu gom rác (*Garbage Collector*).
 
-```
-  ┌────────────────────────┐
-  │   Mã nguồn Rust (.rs)  │  fn main() { println!("Xin chào!"); }
-  │   (Người dễ đọc hiểu)  │
-  └──────────┬─────────────┘
-             │
-             │  (Trình biên dịch rustc phân tích cú pháp,
-             │   kiểm tra an toàn bộ nhớ, tối ưu hóa)
-             ▼
-  ┌───────────────────────┐
-  │  Mã máy Nhị phân      │   01001000 10001001 11100101 01001000
-  │  (Tệp .exe hoặc file  │   10000011 11101100 00100000 ...
-  │   thực thi trên máy)  │
-  └──────────┬────────────┘
-             │
-             │  (Hệ điều hành nạp vào RAM)
-             ▼
-  ┌───────────────────────┐
-  │  CPU thực thi lệnh    │   Các bóng bán dẫn chuyển trạng thái,
-  │  (Phần cứng vật lý)   │   chữ "Xin chào!" hiện lên màn hình!
-  └───────────────────────┘
-```
-
-**Tại sao chúng ta lại học Rust thay vì các ngôn ngữ khác?**
-
-- Các ngôn ngữ cổ điển như **C/C++**: Cho phép bạn trực tiếp can thiệp vào các địa chỉ ô nhớ trên RAM. Điều này giúp chương trình chạy nhanh xé gió, nhưng nếu người lập trình sơ suất trỏ nhầm vào ô nhớ cấm, chương trình sẽ sập ngay lập tức hoặc tạo ra lỗ hổng bảo mật nghiêm trọng để hacker đánh cắp dữ liệu.
-- Các ngôn ngữ có "Bộ gom rác" (Garbage Collector) như **Python, Java, Go**: Tự động cử một "nhân viên dọn vệ sinh" chạy ngầm trong máy để dọn rác bộ nhớ. Điều này giúp lập trình viên nhàn nhã hơn, nhưng phải trả giá bằng việc chương trình thỉnh thoảng bị khựng lại (GC pauses), tốn nhiều RAM và không phù hợp cho các hệ thống yêu cầu tốc độ thời gian thực.
-- **Rust xuất hiện như một kỳ tích công nghệ**: Mang lại tốc độ tối đa ngang ngửa C/C++ vì không cần bộ gom rác, nhưng lại **an toàn bộ nhớ** (trong phần Rust an toàn — Safe Rust) nhờ người gác cổng thông minh mang tên **Borrow Checker** kiểm tra tỉ mỉ ngay từ lúc biên dịch!
+Để biến toàn bộ các quy tắc an toàn bộ nhớ này thành mã máy sạch không mất chi phí lúc chạy, trình biên dịch `rustc` dẫn mã nguồn đi qua đường ống bốn tầng: **Source `.rs` → AST** (*Cây cú pháp trừu tượng sau khi mở rộng macro*) **→ HIR** (*Khử đường cú pháp về cấu trúc lõi*) **→ MIR** (*Biểu diễn trung gian dạng đồ thị luồng điều khiển, nơi Borrow Checker chứng minh mọi tham chiếu và vòng đời đều hợp lệ*) **→ LLVM IR → Mã máy đích** (x86-64, ARM64 hoặc `wasm32-wasip1` chạy thẳng trong trình duyệt). Nhờ toàn bộ lớp kiểm tra toán học nằm trọn ở tầng MIR lúc biên dịch, tệp thực thi cuối cùng hoàn toàn không gánh thêm thẻ theo dõi kiểu hay bộ đếm tham chiếu dư thừa lúc CPU chạy từng chu kỳ lệnh.
 
 ---
 
-## Mã nguồn minh họa thực chiến (Idiomatic Runnable Rust Blueprint)
+## Mã nguồn minh họa & Thí nghiệm từng bước (Progressive Rust Labs)
 
-Dưới đây là một chương trình Rust hoàn chỉnh. Chương trình này dùng `std::mem::size_of` (con số do trình biên dịch tính sẵn ngay lúc biên dịch) để in ra kích thước vật lý (tính theo Byte) của các kiểu dữ liệu trên thanh RAM máy tính của bạn:
+Thay vì chỉ đọc lý thuyết, hãy thực hành 5 thí nghiệm tăng dần sau (mỗi đoạn mã độc lập và chạy ngay được trên WASM Lab hoặc bằng `cargo run -p ch01`).
+
+### Thí nghiệm 1: Khởi đầu từ Bit, Chú thích kiểu & `println!`
 
 ```rust
-// File: src/main.rs
-// Đây là chương trình Rust hoàn chỉnh đầu tiên của bạn!
-
 fn main() {
-    // println! là một công cụ (macro) in các dòng chữ ra màn hình terminal.
-    // Dấu chấm than (!) biểu thị rằng đây là một Macro đặc biệt của Rust.
-    println!("============================================================");
-    println!("  CHƯƠNG TRÌNH KHÁM PHÁ BỘ NHỚ VẬT LÝ VÀ PHẦN CỨNG MÁY TÍNH  ");
-    println!("============================================================");
+    let ascii_a: u8 = 0b0100_0001; // Dấu gạch dưới `_` giúp đọc nhị phân theo từng nibble 4 bit
+    let hex_a: u8 = 0x41;
+    assert_eq!(ascii_a, hex_a);
 
-    // 1. Khám phá kích thước của 1 Byte (gồm 8 bits công tắc)
-    // std::mem::size_of::<T>() là hàm đo xem kiểu dữ liệu T chiếm bao nhiêu Byte trên RAM.
-    let u8_size = std::mem::size_of::<u8>();
-    println!(
-        "- Kiểu u8 (số nguyên nhỏ 0..255) chiếm : {} byte ({} bits)",
-        u8_size,
-        u8_size * 8
-    );
-
-    // 2. Khám phá kiểu số nguyên tiêu chuẩn 32-bit (i32)
-    let i32_size = std::mem::size_of::<i32>();
-    println!(
-        "- Kiểu i32 (số nguyên chuẩn) chiếm       : {} bytes ({} bits)",
-        i32_size,
-        i32_size * 8
-    );
-
-    // 3. Khám phá kiểu số nguyên cực lớn 64-bit (i64)
-    let i64_size = std::mem::size_of::<i64>();
-    println!(
-        "- Kiểu i64 (số nguyên lớn) chiếm         : {} bytes ({} bits)",
-        i64_size,
-        i64_size * 8
-    );
-
-    // 4. Khám phá kiểu ký tự Unicode (char)
-    // Trong Rust, một ký tự có thể là chữ cái tiếng Việt hoặc biểu tượng cảm xúc Emoji!
-    let char_size = std::mem::size_of::<char>();
-    println!(
-        "- Kiểu char (ký tự Unicode/Emoji) chiếm  : {} bytes ({} bits)",
-        char_size,
-        char_size * 8
-    );
-
-    // 5. Khám phá kiểu logic Đúng/Sai (bool)
-    let bool_size = std::mem::size_of::<bool>();
-    println!(
-        "- Kiểu bool (true/false) chiếm           : {} byte (dù chỉ cần 1 bit)",
-        bool_size
-    );
-
-    println!("------------------------------------------------------------");
-
-    // 6. Minh họa trực tiếp cách máy tính nhìn một con số dưới dạng công tắc bật/tắt (nhị phân)
-    let favorite_number: u8 = 42;
-    println!("Con số quen thuộc trong đời thực: {}", favorite_number);
-    // Cú pháp {:08b} yêu cầu Rust in số này dưới dạng nhị phân 8 bit (0 và 1)
-    println!(
-        "Dãy 8 công tắc điện thực tế trong chip RAM: {:08b}",
-        favorite_number
-    );
-
-    let mascot: char = '🦀'; // Cua Ferris - Linh vật chính thức của cộng đồng Rust
-    println!("Linh vật đáng yêu của Rust: {}", mascot);
-    println!(
-        "Mã số đại diện trong bộ ký tự quốc tế: U+{:X}",
-        mascot as u32
-    );
+    println!("Ký tự ASCII cho byte {} là '{}'", ascii_a, ascii_a as char);
+    println!("Biểu diễn nhị phân 8 bit đủ số 0 ở đầu: {:08b}", ascii_a);
 }
 ```
+
+### Thí nghiệm 2: Hai góc nhìn `u8` / `i8` (Bù 2) và Thứ tự Byte Endianness
+
+```rust
+fn main() {
+    let raw_byte: u8 = 0b1111_1111;
+    let signed_view: i8 = i8::from_be_bytes([raw_byte]);
+
+    println!("Cùng mẫu {:08b}: u8 = {}, i8 (Bù 2) = {}", raw_byte, raw_byte, signed_view);
+    assert_eq!(signed_view, -1);
+
+    let net_port: u32 = 0x1234_5678;
+    println!("0x{:08X} trong RAM x86/ARM (LE): {:02X?}", net_port, net_port.to_le_bytes());
+    println!("0x{:08X} trên gói mạng (BE)    : {:02X?}", net_port, net_port.to_be_bytes());
+}
+```
+
+### Thí nghiệm 3: Soi bit IEEE 754 `f64` bằng `.to_bits()` — Chứng minh `0.1 + 0.2 != 0.3`
+
+```rust
+fn main() {
+    let a = 0.1_f64;
+    let b = 0.2_f64;
+    let sum = a + b;
+    let exact = 0.3_f64;
+
+    println!("0.1 + 0.2 = {:.17} (bits: 0x{:016X})", sum, sum.to_bits());
+    println!("0.3       = {:.17} (bits: 0x{:016X})", exact, exact.to_bits());
+    assert_ne!(sum, exact);
+    assert_eq!(sum.to_bits() - exact.to_bits(), 1); // Sai lệch đúng 1 ULP!
+
+    // Giải pháp chuẩn FinOps: tính bằng số nguyên cent (hoặc nanodollar)
+    let cents: u64 = 10 + 20;
+    assert_eq!(cents, 30);
+}
+```
+
+### Thí nghiệm 4: Đo chuỗi UTF-8 Đa byte và Biến Tiếng Việt
+
+```rust
+fn main() {
+    let text = "Việt🦀";
+    println!("\"{}\" chiếm {} byte trong RAM, gồm {} ký tự Unicode.", text, text.len(), text.chars().count());
+
+    for (idx, ch) in text.char_indices() {
+        println!("  byte_offset={:>2} | '{}' -> {} byte UTF-8", idx, ch, ch.len_utf8());
+    }
+
+    // Lát cắt an toàn theo ranh giới ký tự (dừng ở hết chữ 'V' + 'i' + 'ệ' = 5 byte)
+    let safe_prefix = &text[..5];
+    assert_eq!(safe_prefix, "Việ");
+}
+```
+
+### Thí nghiệm 5: Đo kích thước thật `#[repr(C)]` vs `#[repr(Rust)]`
+
+```rust
+use std::mem::{align_of, size_of};
+
+#[repr(C)]
+struct UnpackedHeader {
+    tag: u8,
+    sequence: u64,
+    flags: u8,
+}
+
+struct RustAutoHeader {
+    tag: u8,
+    sequence: u64,
+    flags: u8,
+}
+
+fn main() {
+    let u = UnpackedHeader { tag: 1, sequence: 9001, flags: 0x0F };
+    let r = RustAutoHeader { tag: 1, sequence: 9001, flags: 0x0F };
+    println!("UnpackedHeader (C)   : {} bytes (align {}) [tag={}, seq={}, flags={}]",
+        size_of::<UnpackedHeader>(), align_of::<UnpackedHeader>(), u.tag, u.sequence, u.flags);
+    println!("RustAutoHeader (Rust): {} bytes (align {}) [tag={}, seq={}, flags={}]",
+        size_of::<RustAutoHeader>(), align_of::<RustAutoHeader>(), r.tag, r.sequence, r.flags);
+    assert_eq!(size_of::<UnpackedHeader>(), 24);
+    assert_eq!(size_of::<RustAutoHeader>(), 16);
+}
+```
+
+> **Mã nguồn chuẩn thực hành đầy đủ (`code/ch01/src/main.rs`)**: Toàn bộ hàm giải phẫu bit/byte, Bù 2, Endianness, IEEE 754, UTF-8 và layout `offset_of!` kèm `18` unit tests đã được cài đặt hoàn chỉnh trong crate `ch01`. Chạy `cd code && cargo run -p ch01` và `cd code && cargo test -p ch01` để kiểm chứng toàn bộ.
 
 ---
 
 ## Bảng tra cứu lỗi biên dịch & Cách khắc phục (Compiler Error Guide)
 
-Khi viết chương trình đầu tiên, người mới bắt đầu rất dễ gặp phải một số thông báo lỗi từ trình biên dịch Rust (`rustc`). Đừng hoảng sợ! Trình biên dịch Rust được mệnh danh là người thầy kiên nhẫn nhất thế giới, nó sẽ chỉ rõ vị trí và nguyên nhân gây lỗi.
+Khi mới làm quen với `rustc` và kiểu dữ liệu cấp phần cứng, bạn sẽ chạm mặt 4 lỗi nền tảng sau. Hãy coi bộ kiểm tra kiểu của `rustc` là người cộng tác khó tính giúp bạn tránh lỗi ngớ ngẩn ở runtime:
 
 | Mã lỗi | Thông báo mẫu từ trình biên dịch | Nguyên nhân cốt lõi | Cách khắc phục nhanh |
-| --- | --- | --- | --- |
-| **Lỗi Macro** | `cannot find macro 'prinln' in this scope` | Gõ sai chính tả tên Macro in ấn (ví dụ gõ thiếu chữ `t` trong `println!`). Trình biên dịch sẽ phát hiện và gợi ý tên macro chuẩn. | Kiểm tra lại từng ký tự, sửa đúng thành `println!`. |
-| **E0425** | `cannot find value 'x' in this scope` (hoặc `cannot find function 'prinln' in this scope`) | Sử dụng một tên biến chưa từng được khai báo bằng `let`, hoặc vừa gõ sai tên vừa quên dấu chấm than `!` (ví dụ `prinln("...")`) nên trình biên dịch đi tìm một *hàm* không tồn tại. | Khai báo biến trước khi dùng (`let x = ...;`) hoặc kiểm tra lại tên hàm và bổ sung dấu `!` nếu là Macro. |
-| **E0423** | `expected function, found macro 'println'` | Gõ đúng tên nhưng quên dấu `!` (`println("...")`): `println` là macro, không gọi như hàm được. | Thêm dấu `!`: `println!("...")`. |
-| **E0308** | `mismatched types: expected 'u8', found 'i32'` | Gán một biến có kiểu số có dấu hoặc kích thước lớn hơn vào một biến kiểu số nhỏ hơn (ví dụ: `let y: i32 = 10; let x: u8 = y;`). | Dùng phương thức chuyển đổi kiểu dữ liệu an toàn (`.try_into()`) hoặc đồng nhất kiểu dữ liệu của hai biến. *(Lưu ý: Nếu viết trực tiếp số âm `let x: u8 = -1;`, Rust sẽ báo lỗi `E0600: cannot apply unary operator '-' to type 'u8'`)*. |
-| **Cảnh báo `unused`** | `warning: unused variable` | Khai báo một biến trên bộ nhớ nhưng không bao giờ dùng tới trong chương trình. | Xóa biến thừa, hoặc thêm tiền tố dấu gạch dưới `_` (ví dụ `_ten_bien`) để báo cho trình biên dịch biết đây là biến cố ý chưa dùng. |
-| **Cảnh báo `unused_mut`** | `warning: variable does not need to be mutable` | Khai báo biến bằng `let mut` nhưng không bao giờ thay đổi giá trị của nó. | Bỏ từ khóa `mut`. |
+|---|---|---|---|
+| **E0425** | `cannot find value '...' in this scope` | Quên khai báo biến bằng `let` hoặc gõ sai chính tả tên biến (ví dụ `bytes` vs `byte`). | Kiểm tra chính tả hoặc thêm `let` trước tên biến; chú ý tầm vực `{ ... }`. |
+| **E0423** | `expected function, found macro 'println'` | Quên dấu chấm than `!` sau tên macro như `println`, `assert_eq`, `format`. | Thêm dấu `!`: `println!("...")`, `format!("...")`, `assert_eq!(...)`. |
+| **E0308** | `mismatched types: expected 'u8', found 'i8'` | Rust **không ép kiểu ngầm** giữa hai độ rộng hoặc dấu khác nhau (`u8` không tự biến thành `u32` hay `i8`). | Chuyển đổi tường minh bằng `u32::from(byte)` (an toàn không mất bit) hoặc `i8::from_be_bytes([byte])`. |
+| **E0600** | `cannot apply unary operator '-' to type 'u8'` | Đặt dấu trừ `-` trước kiểu số không dấu (`u8`, `u32`, `usize`) hoặc hằng chưa định kiểu buộc làm `u8`. | Đổi kiểu đích sang số có dấu (`i8`, `i32`, `isize`) trước khi lấy số âm. |
+
+### Thử nghiệm cố tình sai (`❌` — Không biên dịch được)
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để giải thích lỗi thực tế):
+fn broken_primitives() {
+    let a: u8 = 200;
+    let b: i8 = a;            // error[E0308]: mismatched types: expected `i8`, found `u8`
+    let neg: u8 = -1;         // error[E0600]: cannot apply unary operator `-` to type `u8`
+    println("sum = {}", a);   // error[E0423]: expected function, found macro `println`
+}
+```
+
+**Tại sao Rust từ chối cả 3 dòng trên?** Trong C, `char c = 200;` hoặc `unsigned x = -1;` biên dịch âm thầm thành `-56` hay `4294967295` rồi sinh lỗi bảo mật tràn bộ nhớ hàng năm sau đó. Rust bắt buộc bạn chọn tường minh `i8::from_be_bytes([a])` (khi thực sự muốn đọc lại mẫu bit) hoặc `wrapping_sub` / kiểu có dấu `i16`.
+
+Đầu ra chẩn đoán thực tế của `rustc` khi gặp các dòng lỗi trên thể hiện rõ vị trí và gợi ý sửa trực tiếp:
+
+```text
+error[E0308]: mismatched types
+ --> src/main.rs:4:19
+  |
+4 |     let b: i8 = a;
+  |            --   ^ expected `i8`, found `u8`
+  |            |
+  |            expected due to this
+help: you can convert a `u8` to an `i8` and panic if the converted value doesn't fit
+  |
+4 |     let b: i8 = a.try_into().unwrap();
+  |                  ++++++++++++++++++++
+
+error[E0600]: cannot apply unary operator `-` to type `u8`
+ --> src/main.rs:5:19
+  |
+5 |     let neg: u8 = -1;
+  |                   ^^ cannot apply unary operator `-` to type `u8`
+  |
+  = note: unsigned values cannot be negated
+```
 
 ---
 
 ## Tóm tắt chương & Bài tập rèn luyện (Summary & Exercises)
 
-### 4 Điểm cốt lõi cần ghi nhớ
-
-1. **Bản chất của dữ liệu số**: Mọi thông tin trong máy tính đều được cấu thành từ các **Bit** (công tắc bật/tắt `1` hoặc `0`). Cứ **8 bits** hợp thành **1 Byte**.
-2. **Bộ ba phần cứng**: **CPU** là đầu bếp xử lý siêu tốc nhưng ít chỗ chứa; **RAM** là mặt bàn chế biến tốc độ cao nhưng sẽ bị xóa sạch khi tắt máy; **Ổ cứng** là kho lạnh chứa dữ liệu vĩnh viễn nhưng tốc độ truy xuất chậm.
-3. **Địa chỉ bộ nhớ**: Mỗi byte trên thanh RAM đều có một "số nhà" cụ thể. CPU dựa vào địa chỉ này để đọc và ghi thông tin.
-4. **Vị thế đặc biệt của Rust**: Rust cho phép kiểm soát tài nguyên phần cứng sát sao như C/C++, mang lại hiệu năng tối đa mà không cần bộ gom rác (Garbage Collector), đồng thời đảm bảo an toàn bộ nhớ tuyệt đối.
+### 5 Điểm cốt lõi cần ghi nhớ
+1. **Phần cứng ưu tiên bộ nhớ liền kề**: Mọi dữ liệu từ RAM lên L1 Cache đi theo từng dải **64 byte** (*Cache Line*); đóng gói dữ liệu gọn gàng giúp tránh giật lag truy cập RAM.
+2. **Cùng một dãy bit, nhiều cách hiểu**: `0b1111_1111` là `255` khi nhìn qua kiểu `u8`, và là `-1` theo quy ước Bù 2 qua kiểu `i8`.
+3. **Không bao giờ bỏ qua Endianness và `f64`**: Giao thức mạng dùng **Big-Endian** còn CPU phổ thông dùng **Little-Endian**; số `f64` không biểu diễn chính xác `0.1 + 0.2 == 0.3`.
+4. **Chuỗi Rust luôn là UTF-8 chuẩn**: Độ dài byte (`.len()`) khác với số ký tự (`.chars().count()`), giúp loại bỏ lỗi cắt rách ký tự tiếng Việt đa byte.
+5. **Rust tự động tối ưu Alignment**: Không cần thuộc tính `#[repr(C)]` trừ khi giao tiếp FFI, `rustc` tự sắp lại thứ tự trường để cắt bỏ padding thừa.
 
 ### Bài tập rèn luyện tự giải
 
-1. **Bài tập tư duy 1**: Hãy nhẩm tính xem một tệp nhạc dung lượng **5 Megabytes (5 MB)** sẽ tương đương với khoảng bao nhiêu Byte và bao nhiêu công tắc điện (Bits)? Giả sử $1 \text{ MB} \approx 1{,}000{,}000 \text{ Bytes}$.
-2. **Bài tập tư duy 2**: Tại sao khi bạn đang soạn thảo một văn bản nhưng đột ngột bị cúp điện (và máy không có pin dự phòng), toàn bộ nội dung bạn chưa kịp bấm nút "Save" lại biến mất hoàn toàn? Hãy giải thích dựa trên hình ảnh căn bếp và mặt bàn RAM.
-3. **Bài tập thực hành 3**: Thử gõ lại mã nguồn ở mục thực chiến vào một tệp mới, sau đó bổ sung thêm dòng lệnh đo kích thước của kiểu số thực `f32` và `f64`. Quan sát kết quả in ra màn hình xem chúng chiếm bao nhiêu Byte trên RAM.
+1. **Bài tập 1 (Đóng gói & Giải nén 2 Nibble 4-bit vào 1 Byte)**:
+   Viết hàm `pack_nibbles(high: u8, low: u8) -> Result<u8, String>` nhận hai giá trị `0..=15` rồi ghép `high` vào 4 bit cao, `low` vào 4 bit thấp thành `1` byte duy nhất, và hàm `unpack_nibbles(byte: u8) -> (u8, u8)` tách ngược lại. Kiểm chứng kết hợp với `format_bits_u8` của `ch01`.
+
+2. **Bài tập 2 (Giải mã Màu 16-bit `RGB565` đóng gói bit)**:
+   Màn hình nhúng thường nén mỗi điểm ảnh vào `1` biến `u16`: **5 bit Red** (bit `15..=11`), **6 bit Green** (bit `10..=5`), **5 bit Blue** (bit `4..=0`). Viết hàm `decode_rgb565(pixel: u16) -> (u8, u8, u8)` tách 3 kênh màu và kiểm chứng bằng `assert_eq!` cả byte cao/thấp theo thứ tự Big-Endian.
+
+3. **Bài tập 3 (Tối ưu Đóng gói Gói tin Tiết kiệm Cache Line)**:
+   Cho trước hai cấu trúc mang cùng dữ liệu: `BadTelemetry { version: u8, timestamp: u64, sensor_id: u16, flags: u8 }` gắn `#[repr(C)]` và bản tái sắp xếp `CompactTelemetry` bỏ `#[repr(C)]`. Đo kích thước mảng `[T; 16]` của hai kiểu, chứng minh số byte tiết kiệm được và số lượng bản ghi vừa vặn trong 1 Cache Line `64` byte.
 
 ---
 
@@ -288,67 +394,112 @@ Khi viết chương trình đầu tiên, người mới bắt đầu rất dễ 
 <details>
 <summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-Đổi đơn vị theo hai bậc thang: 1 MB = 1.000.000 byte, và 1 byte = 8 bit (8 công tắc điện).
+Kiểm tra `high > 15 || low > 15` để trả `Err(...)`. Dùng toán tử dịch bit trái `(high << 4) | low` để ghép, và `(byte >> 4, byte & 0x0F)` để tách.
 </details>
 
 <details>
 <summary><b>Bài tập 1 — Lời giải</b></summary>
 
-5 MB quy đổi theo hai bước:
+```rust
+fn pack_nibbles(high: u8, low: u8) -> Result<u8, String> {
+    if high > 0x0F || low > 0x0F {
+        return Err(format!("giá trị nibble phải nằm trong 0..=15, nhận ({high}, {low})"));
+    }
+    Ok((high << 4) | low)
+}
 
-| Đơn vị | Phép tính | Kết quả |
-|---|---|---|
-| Byte | 5 × 1.000.000 | **5.000.000 byte** |
-| Bit (công tắc) | 5.000.000 × 8 | **40.000.000 bit** |
+fn unpack_nibbles(byte: u8) -> (u8, u8) {
+    (byte >> 4, byte & 0x0F)
+}
 
-Vậy tệp nhạc 5 MB là **năm triệu ô nhớ**, mỗi ô tám công tắc bật/tắt — **bốn mươi triệu công tắc điện** cùng giữ đúng một trạng thái để bản nhạc của bạn tồn tại. Con số này cho thấy vì sao ta không đếm bộ nhớ bằng bit hằng ngày: byte là đơn vị vừa tầm để con người nói chuyện, còn bit là thứ phần cứng thật sự thao tác.
+fn main() {
+    let packed = pack_nibbles(0xA, 0x5).expect("nibble hợp lệ");
+    assert_eq!(format_bits_u8(packed), "1010_0101");
+    assert_eq!(unpack_nibbles(packed), (0xA, 0x5));
+    assert!(pack_nibbles(16, 0).is_err());
+    println!("Packed 0xA5 -> bits {}", format_bits_u8(packed));
+}
+```
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-Câu hỏi này về **sự khác nhau giữa RAM và ổ cứng**: cái nào cần điện để nhớ, cái nào không?
+Dùng mặt nạ bit: Red là `((pixel >> 11) & 0x1F) as u8`, Green là `((pixel >> 5) & 0x3F) as u8`, Blue là `(pixel & 0x1F) as u8`. Hãy dùng `pixel.to_be_bytes()` để thấy byte đầu chứa toàn bộ 5 bit Red + 3 bit cao của Green.
 </details>
 
 <details>
 <summary><b>Bài tập 2 — Lời giải</b></summary>
 
-Văn bản chưa lưu biến mất vì nó **chỉ đang nằm trên RAM** — chưa từng được chép xuống ổ cứng.
+```rust
+fn decode_rgb565(pixel: u16) -> (u8, u8, u8) {
+    let r = ((pixel >> 11) & 0x1F) as u8;
+    let g = ((pixel >> 5) & 0x3F) as u8;
+    let b = (pixel & 0x1F) as u8;
+    (r, g, b)
+}
 
-Nhớ lại hình ảnh căn bếp:
-- **Mặt bàn (RAM)** là nơi đầu bếp bày nguyên liệu đang nấu. Nhanh, tiện, nhưng **cần điện để giữ**. Cúp điện = mặt bàn bị dọn sạch tức thì.
-- **Tủ lạnh / kho (ổ cứng)** là nơi cất đồ lâu dài. Chậm hơn, nhưng **giữ được kể cả khi mất điện**.
+fn encode_rgb565(r: u8, g: u8, b: u8) -> u16 {
+    ((u16::from(r & 0x1F)) << 11) | ((u16::from(g & 0x3F)) << 5) | u16::from(b & 0x1F)
+}
 
-Khi bạn gõ, mọi ký tự nằm trên mặt bàn RAM. Bấm nút **"Save"** chính là hành động **chép từ mặt bàn xuống kho** — từ RAM xuống ổ cứng. Chưa bấm Save nghĩa là chưa chép; cúp điện làm RAM mất sạch, và vì bản nào cũng chưa xuống kho nên **không có gì để khôi phục**.
-
-Đây là lý do sâu xa vì sao mọi phần mềm nghiêm túc đều có **tự động lưu** (auto-save) ngầm định — người ta không tin vào trí nhớ dễ quên của RAM.
+fn main() {
+    let color = encode_rgb565(31, 63, 0); // Đỏ tối đa + Lục tối đa = Vàng RGB565
+    assert_eq!(decode_rgb565(color), (31, 63, 0));
+    assert_eq!(color.to_be_bytes(), [0xFF, 0xE0]);
+    println!("RGB565 0x{color:04X} -> BE bytes {:02X?}", color.to_be_bytes());
+}
+```
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-`std::mem::size_of::<T>()` trả về số byte một kiểu chiếm trên RAM. Không cần biến, chỉ cần tên kiểu.
+`BadTelemetry` (`u8`, `u64`, `u16`, `u8`) khi dùng `#[repr(C)]` có padding 7 byte trước `timestamp` và padding cuối làm tổng kích thước lên `24` byte (mảng 16 phần tử = `384` byte). Bản `CompactTelemetry` (không dùng `#[repr(C)]`) được Rust gom về `16` byte (mảng 16 phần tử = `256` byte, vừa khít `4` phần tử/Cache Line).
 </details>
 
 <details>
 <summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
-fn main() {
-    // size_of trả về số byte kiểu T chiếm trên RAM — biết lúc biên dịch,
-    // không cần tạo biến nào cả.
-    println!("f32 chiếm {} byte", std::mem::size_of::<f32>());
-    println!("f64 chiếm {} byte", std::mem::size_of::<f64>());
+use std::mem::size_of;
+
+#[repr(C)]
+struct BadTelemetry {
+    version: u8,
+    timestamp: u64,
+    sensor_id: u16,
+    flags: u8,
 }
 
-#[test]
-fn float_sizes() {
-    // f32 = 32 bit = 4 byte (độ chính xác đơn)
-    assert_eq!(std::mem::size_of::<f32>(), 4);
-    // f64 = 64 bit = 8 byte (độ chính xác kép) — gấp đôi f32
-    assert_eq!(std::mem::size_of::<f64>(), 8);
+struct CompactTelemetry {
+    version: u8,
+    timestamp: u64,
+    sensor_id: u16,
+    flags: u8,
+}
+
+fn main() {
+    let bad = BadTelemetry { version: 1, timestamp: 42, sensor_id: 7, flags: 0 };
+    let compact = CompactTelemetry { version: 1, timestamp: 42, sensor_id: 7, flags: 0 };
+    assert_eq!((bad.version, bad.timestamp, bad.sensor_id, bad.flags), (1, 42, 7, 0));
+    assert_eq!((compact.version, compact.timestamp, compact.sensor_id, compact.flags), (1, 42, 7, 0));
+
+    let bad_arr = size_of::<[BadTelemetry; 16]>();
+    let compact_arr = size_of::<[CompactTelemetry; 16]>();
+    assert_eq!(size_of::<BadTelemetry>(), 24);
+    assert_eq!(size_of::<CompactTelemetry>(), 16);
+    assert_eq!(bad_arr - compact_arr, 128);
+    assert_eq!(64 / size_of::<CompactTelemetry>(), 4);
+    println!("Mảng 16 telemetry: {} B -> {} B (tiết kiệm {} byte RAM)", bad_arr, compact_arr, bad_arr - compact_arr);
 }
 ```
-
-Kết quả: **f32 chiếm 4 byte, f64 chiếm 8 byte** — đúng như tên gọi (32 bit và 64 bit). Điều đáng rút ra: cái tên không phải ngẫu nhiên, con số trong tên **chính là** số bit. f64 đổi lấy độ chính xác cao hơn bằng gấp đôi bộ nhớ; đó là một đánh đổi bạn sẽ gặp lại suốt cả cuốn sách.
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Steve Klabnik & Carol Nichols — *The Rust Programming Language* (No Starch Press, Ch. 1–4: Cài đặt Cargo, Kiểu dữ liệu, Luồng điều khiển, Hàm & Stack/Heap).
+2. Randal E. Bryant & David R. O'Hallaron — *Computer Systems: A Programmer's Perspective (CS:APP)*, 3rd ed. (Pearson, Ch. 1–3: Biểu diễn nhị phân & Bố cục bộ nhớ tiến trình).
+3. The Rust Project — *The Cargo Book & The Rust Reference* (<https://doc.rust-lang.org/cargo/>).

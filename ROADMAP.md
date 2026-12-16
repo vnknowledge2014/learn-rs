@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 124 chương · 31 chủ đề · 129 crate · 2.642 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 133 chương · 33 chủ đề · 141 crate · 4.362 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–124 | Mười lĩnh vực Rust có lợi thế không thể thay thế |
+| **III — Chuyên sâu** | 70–133 | Mười hai lĩnh vực Rust, Khoa học Máy tính & Giao thức Agent GAP v1.4.0 |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -24,7 +24,7 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
 ```
                     ┌─────────────────────────────┐
                     │  CHẶNG I — NỀN TẢNG 01–30   │
-                    │  tuần tự, không nhảy cóc     │
+                    │  tuần tự, không nhảy cóc    │
                     └──────────────┬──────────────┘
                                    │
       ┌──────────┬─────────────┬───┴────────┬─────────────┬──────────────┐
@@ -37,19 +37,19 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
        │         │            │                          │
        │         │            │  ┌───────────────────────┘
        │         ▼            │  │
-       │   ┌──────────┐       │  │
+       │   ┌──────────────────┐  │
        │   │ Blockchain       │  │
-       │   │ 70–73    │◄──────┘  │
-       │   └────┬─────┘          │
+       │   │ 70–73            │◄─┘
+       │   └────┬─────────────┘
        │        │                │
        ▼        ▼                ▼
   ┌─────────────────────────────────────────────┐
   │  HFT 74–78  ──►  Phần cứng 79–81            │
-  │      │                  │                    │
-  │      └────────┬─────────┘                    │
-  │               ▼                              │
-  │      Định lượng 82–84                        │
-  │               ▼                              │
+  │      │                  │                   │
+  │      └────────┬─────────┘                   │
+  │               ▼                             │
+  │      Định lượng 82–84                       │
+  │               ▼                             │
   │      ★ 85: HỆ SINH THÁI TÍCH HỢP ★          │
   │      (yêu cầu ĐỦ 74–78; nên đọc sau 70–73)  │
   └─────────────────────────────────────────────┘
@@ -105,11 +105,11 @@ Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành c
                           └───────────────────┬───────────────────┘
                                               │
                                               ▼
-                          ┌───────────────────────────────────────┐
-                          │ 110: POST-EXPLOITATION & PERSISTENCE  │
-                          │ Snapshot Diff · Lateral DFS · Telemetry│
-                          │ MockPostExploit, cleanup lũy đẳng     │
-                          └───────────────────┬───────────────────┘
+                          ┌─────────────────────────────────────────┐
+                          │ 110: POST-EXPLOITATION & PERSISTENCE    │
+                          │ Snapshot Diff · Lateral DFS · Telemetry │
+                          │ MockPostExploit, cleanup lũy đẳng       │
+                          └───────────────────┬─────────────────────┘
                                               │
                                               ▼
                           ┌───────────────────────────────────────┐
@@ -160,11 +160,11 @@ ch13–20 (FP & Laws) + ch62–63 + ch86, 89
 ch13–20 (FP & Laws) + ch30 + ch88
                           │
                           ▼
-                          ┌───────────────────────────────────────┐
-                          │ 118: OPENSEO (0-DOM AUDIT & GEO)      │
-                          │ SafePublicUrl · Streaming Fold · Graph│
-                          │ AuditReport Monoid · NullableSum SoV  │
-                          └───────────────────────────────────────┘
+                          ┌────────────────────────────────────────┐
+                          │ 118: OPENSEO (0-DOM AUDIT & GEO)       │
+                          │ SafePublicUrl · Streaming Fold · Graph │
+                          │ AuditReport Monoid · NullableSum SoV   │
+                          └────────────────────────────────────────┘
 
 ch13–20 (FP & Laws) + ch62–63, 68
                           │
@@ -183,11 +183,11 @@ ch13–20 (FP & Laws) + ch62–63, 68
                           └───────────────────┬───────────────────┘
                                               │
                                               ▼
-                          ┌───────────────────────────────────────┐
-                          │ CHỦ ĐỀ 31: AGENT HARNESS COURSE 121–123│
-                          │ M00–11: Loop/Tools · Context · Memory │
-                          │ Typestate Plan · Semaphore · HITL/MCP │
-                          └───────────────────┬───────────────────┘
+                          ┌─────────────────────────────────────────┐
+                          │ CHỦ ĐỀ 31: AGENT HARNESS COURSE 121–123 │
+                          │ M00–11: Loop/Tools · Context · Memory   │
+                          │ Typestate Plan · Semaphore · HITL/MCP   │
+                          └───────────────────┬─────────────────────┘
                                               │
                                               ▼
                           ┌───────────────────────────────────────┐
@@ -195,6 +195,25 @@ ch13–20 (FP & Laws) + ch62–63, 68
                           │ PromptReg · MicroUsd · FNV-1a Cache   │
                           │ Pure-std MCP JSON-RPC · 7-Point Audit │
                           └───────────────────────────────────────┘
+
+ch01–36 + ch48–54 + ch74–80 (tự chủ độc lập từng chương sau Ch 30)
+                          │
+                          ▼
+                          ┌─────────────────────────────────────────┐
+                          │ CHỦ ĐỀ 32: CS & SYSTEMS CORE (125–129)  │
+                          │ 125 Atomics/LockFree · 126 Adv DSA      │
+                          │ 127 Compiler/VM/GC · 128 SQL/CBO/ARIES  │
+                          │ 129 Modern Crypto & TLS 1.3 (RFC exact) │
+                          └───────────────────┬─────────────────────┘
+                                              │
+                                              ▼
+                          ┌─────────────────────────────────────────┐
+                          │ CHỦ ĐỀ 33: GAP v1.4.0 / M17 (130–133)   │
+                          │ 130 Progressive/System-1 (0 tok)        │
+                          │ 131 Zero-Trust Cedar/SSRF/TOFU/Receipts │
+                          │ 132 Safe-Rust LMAX Disruptor & Diamond  │
+                          │ ★ 133: CAPSTONE V GAPB 10B & FAST-PATH  │
+                          └─────────────────────────────────────────┘
 ```
 
 **Điều kiện tiên quyết thực sự**, không phải gợi ý:
@@ -239,6 +258,15 @@ ch13–20 (FP & Laws) + ch62–63, 68
 | 122 | **121, 20, 87** | Chuyển thể M04–M07: `ContextManager` ghim `System + Goal`, `InMemoryStore`/`JsonFileStore` ghi nguyên tử, Typestate `PlanSession<Draft \| Executing \| Done>` kèm Kahn DAG & `ReflectionRunner` |
 | 123 | **122, 48–50, 88–90** | Chuyển thể M08–M11: `Semaphore` từ `Mutex + Condvar` + `PermitGuard` RAII, `GuardrailEngine` + HITL `ApprovalGate`, `Tracer` JSONL + ASCII timeline & `SubAgentOrchestrator` cô lập ngữ cảnh |
 | **124** | **121, 122, 123** | **Capstone IV (M12–M14)**: hợp nhất `PromptRegistry` versioning/rollback, `CostTracker` số nguyên `MicroUsd(u64)`, `RequestCache` FNV-1a, giao thức **MCP JSON-RPC 2.0 thuần `std`** (`inspect_tools` 0 token LLM) & kiểm toán 7 tiêu chí `ProductionReadinessReport` |
+| 125 | **01–30, 49–50, 74, 80** | Đồng thời tầng thấp: `SpinLock` TTAS, `OneShotSlot` `Drop`, `MiniArc` `Release`/`Acquire`, `TaggedTreiberStack`, `SeqSnapshot`, `SelfRefBuffer` (`Pin` + `!Unpin`) |
+| 126 | **01–30 (25–30)** | DSA nâng cao: AVL, LLRB Red-Black, Lazy Segment Tree, Aho-Corasick, Bellman-Ford, Tarjan SCC, A\*, Dinic Max-Flow & Min-Cut |
+| 127 | **01–30** | Trình biên dịch & Máy ảo bytecode: zero-copy `Lexer`, Pratt Parser, `TypeChecker`, `Compiler` backpatching, Stack `Vm` & Mark-Sweep `GcHeap` |
+| 128 | **01–30, 31–36** | Động cơ SQL & Phục hồi sự cố: `parse_sql`, CBO (Pushdown, Pruning, Join-Order), Volcano vs Vectorized 64-Row `ColumnBatch`, ARIES 3 pha kèm `CLR` |
+| 129 | **01–30, 70, 101** | Mật mã học ứng dụng chuẩn RFC: `ct_eq`/`ct_cswap`, SHA-256, HMAC, HKDF, ChaCha20-Poly1305 AEAD, X25519 & TLS 1.3 Key Schedule |
+| 130 | **01–30, 86, 121** | Unified GAP Gateway (`GAP v1.4.0`), `SnapshotRegistry`, Progressive Discovery `651` token + `ADR-017` crossover, `DataLoaderBatcher`, `confluent_tree_fold` & System-1 (`output_tokens == 0`) |
+| 131 | **130, 57, 70, 129** | Zero-Trust GAP Governance: Cedar `Forbid > Permit > DefaultDeny`, cô lập tenant (`INV-04/09`), `<gap:untrusted>` Spotlighting, `Redactor`, SSRF IPv4/IPv6 CIDR, `AntiHarvest`, PQC LAN TOFU & `ReceiptLedger` |
+| 132 | **130, 74, 125** | Safe-Rust LMAX Disruptor (`RUN-100..105`, `ADR-051`): `CachePadded<64B>`, SPSC/MPSC/SPMC rings, Diamond 3-Lane WAL, Cancel-on-Drop (`INV-12`) & `MicroBatchCoalescer` |
+| **133** | **130, 131, 132** | **Capstone V (`GAP v1.4.0`)**: Khung nhị phân `GAPB v1` 10-byte big-endian, Auto-Negotiate NDJSON/GAPB, Two-Tier Fast-Path Cache (`RUN-106..108`, `35.15x`), `0–3` Hot-Toggle Transports & `GapGatewayV14` |
 
 ---
 
@@ -247,7 +275,7 @@ ch13–20 (FP & Laws) + ch62–63, 68
 Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng đọc song song tám nhánh.
 
 ### Nhánh A — Kỹ sư hệ thống / backend
-`01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng)
+`01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng) → **`125–133`** (đồng thời tầng thấp, DSA nâng cao, trình biên dịch/VM, SQL CBO/ARIES, mật mã học hiện đại & Giao thức Agent Hiệu năng cao GAP v1.4.0)
 
 ### Nhánh B — Giao dịch định lượng & HFT
 `01–30` → `26` → `69` (sổ lệnh nhập môn) → `74–78` → **`85`** → `82–84` (định lượng) → `79–81` (khi cần chạm trần hiệu năng)
@@ -258,10 +286,10 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 `01–30` → `65` (mạng) → `70` (blockchain từ số không) → `71` (P2P) → `72` (CosmWasm/Solana) → `73` (Ethereum) → `78` (thị trường DeFi) → `85` (nếu muốn nối với thị trường truyền thống)
 
 ### Nhánh D — Hiệu năng & phần cứng
-`01–30` → `74` (bố cục bộ nhớ) → `80` (CPU sâu) → `81` (GPU) → `66–67` (nhúng, phần cứng số) → `79` (FPGA cho giao dịch)
+`01–30` → `74` (bố cục bộ nhớ) → `80` (CPU sâu) → `81` (GPU) → `66–67` (nhúng, phần cứng số) → `79` (FPGA cho giao dịch) → `132` (Safe-Rust LMAX Disruptor & Cache Padding 64B)
 
 ### Nhánh E — Kỹ sư Tác tử AI, Bộ khung & Hệ tự hành
-`01–30` → `34–35` (CSDL/WAL/MVCC) → `48–50, 54` (hệ phân tán/Actor/lũy đẳng) → `55–57, 59` (kiểm thử/bảo mật web/mở rộng) → `70, 76–77` (mã hóa/đồng hồ ảo/quản trị rủi ro) → `86–90` → **`91` ★** → `121–123` (chuyển thể M00–M11 Agent Harness thuần `std`: JSON/Tools, Context Pinning, Typestate DAG, Semaphore, HITL, JSONL Tracer, SubAgents) → **`124` ★** (Capstone IV M12–M14: `PromptRegistry`, `MicroUsd`, Cache FNV-1a, MCP JSON-RPC 2.0 thuần `std` & Kiểm toán Sản xuất 7 điểm)
+`01–30` → `34–35` (CSDL/WAL/MVCC) → `48–50, 54` (hệ phân tán/Actor/lũy đẳng) → `55–57, 59` (kiểm thử/bảo mật web/mở rộng) → `70, 76–77` (mã hóa/đồng hồ ảo/quản trị rủi ro) → `86–90` → **`91` ★** → `121–123` (chuyển thể M00–M11 Agent Harness thuần `std`: JSON/Tools, Context Pinning, Typestate DAG, Semaphore, HITL, JSONL Tracer, SubAgents) → **`124` ★** (Capstone IV M12–M14: `PromptRegistry`, `MicroUsd`, Cache FNV-1a, MCP JSON-RPC 2.0 thuần `std` & Kiểm toán Sản xuất 7 điểm) → `130–132` (GAP v1.4.0 Progressive Discovery, Zero-Trust Cedar/SSRF & LMAX Disruptor) → **`133` ★** (Capstone V: `GAPB v1` 10-byte Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports)
 
 > Nhánh chuyên sâu về kỹ nghệ harness, quản lý ngân sách KV-cache, chuẩn hóa SKILL.md, đồ thị kép, độ bền WAL/Saga, điều phối đa tác tử cấp sản xuất và lộ trình thực chiến M00–M14 từ số không (`jiminelee/agent-harness-course`, MIT) bằng Rust 2024 thuần `std`. Chương 91 và Chương 124 lần lượt khép lại hai giai đoạn xây dựng bộ khung tác tử lập trình tự hành và đóng gói khai thác sản xuất.
 
@@ -271,7 +299,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 > Nhánh xây dựng toàn bộ mô hình ngôn ngữ lớn từ con số 0 bằng thuần Rust std: từ Byte-BPE, autograd ngược, Transformer hiện đại (RMSNorm, RoPE/YaRN, SwiGLU, GQA, MLA, MoE) tới động cơ phục vụ (Muon, Paged/RadixAttention, speculative decoding), căn chỉnh SFT/LoRA/DPO và học tăng cường RLVR (GRPO).
 
 ### Nhánh G — Kỹ sư Bảo mật Tấn công & Tác tử Pentest Tự hành
-`01–30` → `37–42` (bộ nhớ ảo, buffer overflow, `unsafe`, tư duy OSCP) → `57` (SQLi/XSS/SSRF/path traversal) → `65` (TCP/IP, DNS) → `70` (SHA-256, xử lý byte) → `98` (khai thác nhị phân) → `99` (bộ công cụ mạng) → `100` (khai thác web & bảo mật LLM) → `101` (Kerberos & bẻ khoá băm) → `102` (leo thang đặc quyền) → `103` (xoay chiều & C2) → **`104`** ★ → **`105`** ★ *(đọc nối với `86–90` để có StateGraph, HITL và Hiến pháp)* → `106` (wireless/OSWP trên capture tổng hợp) → `107` (AD/LDAP/Kerberos/GPO/ACL trên snapshot tổng hợp) → `108` (AD attack preconditions/detection trên `MockADAttacks`) → `109` (Agentic OSINT & evidence graph trên `MockOSINTAgent`) → `110` (Post-exploitation audit, persistence, lateral DFS, telemetry gap & cleanup lũy đẳng trên `MockPostExploit`) → `111` (Methodology, Rules of Engagement, Scope/3P/stop-condition gates, EvidenceChain tự che secret/PII, CVSS 3.1 chuẩn FIRST.org, BusinessPriority, khử trùng lặp độc lập hoán vị, Retest & báo cáo JSON/Markdown tất định trên `MockReportingLab`) → **`112`** ★ (Red Team Capstone II: trait `PentestModule` cho 6 adapter, `ModuleRegistry`, preflight chặn trước module 1, `OrchestratorCheckpoint`/`resume`, đối kháng Red-vs-Blue, RL penalty dương trừ trong công thức & `CapstoneEvaluator` trên `MockCapstoneLab`)
+`01–30` → `37–42` (bộ nhớ ảo, buffer overflow, `unsafe`, tư duy OSCP) → `57` (SQLi/XSS/SSRF/path traversal) → `65` (TCP/IP, DNS) → `70` (SHA-256, xử lý byte) → `98` (khai thác nhị phân) → `99` (bộ công cụ mạng) → `100` (khai thác web & bảo mật LLM) → `101` (Kerberos & bẻ khoá băm) → `102` (leo thang đặc quyền) → `103` (xoay chiều & C2) → **`104`** ★ → **`105`** ★ *(đọc nối với `86–90` để có StateGraph, HITL và Hiến pháp)* → `106` (wireless/OSWP trên capture tổng hợp) → `107` (AD/LDAP/Kerberos/GPO/ACL trên snapshot tổng hợp) → `108` (AD attack preconditions/detection trên `MockADAttacks`) → `109` (Agentic OSINT & evidence graph trên `MockOSINTAgent`) → `110` (Post-exploitation audit, persistence, lateral DFS, telemetry gap & cleanup lũy đẳng trên `MockPostExploit`) → `111` (Methodology, Rules of Engagement, Scope/3P/stop-condition gates, EvidenceChain tự che secret/PII, CVSS 3.1 chuẩn FIRST.org, BusinessPriority, khử trùng lặp độc lập hoán vị, Retest & báo cáo JSON/Markdown tất định trên `MockReportingLab`) → **`112`** ★ (Red Team Capstone II: trait `PentestModule` cho 6 adapter, `ModuleRegistry`, preflight chặn trước module 1, `OrchestratorCheckpoint`/`resume`, đối kháng Red-vs-Blue, RL penalty dương trừ trong công thức & `CapstoneEvaluator` trên `MockCapstoneLab`) → `129, 131` (Mật mã RFC & Zero-Trust Agent Governance: Cedar RBAC, Rule-of-Two, SSRF IPv4/IPv6 CIDR & `ReceiptLedger`)
 
 > Nhánh dựng bộ công cụ tấn công **thật** bằng Rust thuần `std` — không phụ thuộc ngoài: proxy SOCKS5, chuyển tiếp cổng, nhận dạng dịch vụ, giả mạo ARP/DNS, SQLi mù với máy phân tích SQL thật, bẻ khoá MD4/MD5/NTLM/Kerberos, leo thang đặc quyền có **kiểm chứng sự thật nền**, đường hầm SSH, C2 mã hoá ChaCha20 + X25519. Hai chương 104–105 khép vòng nhóm OSCP đầu tiên: Ch 104 bắt buộc mọi phát hiện phải có **PoC khai thác chạy được** (tỷ lệ báo động giả = 0), Ch 105 ghép tất cả vào một tác tử pentest tự hành đa tác tử có phần thưởng RL, đối kháng red-vs-blue và hiến pháp 10 điều. Ch 106 mở Phần II với RF/802.11, WPA2/WPA3, handshake/PMKID và đánh giá evil twin trên `MockWiFiLab`. Ch 107 dựng nền Active Directory với DN/LDAP filter, Kerberos AS/TGS, group/GPO/trust/ACL và typed graph có provenance trên `MockADMapper`; không có collector hay network call thật. Ch 108 kiểm tra precondition cho roasting, delegation, ACL, DCSync và PtH/OPtH trên `MockADAttacks`, gắn từng finding với typed telemetry, remediation và retest; ACL mutation luôn rollback, không credential hay replication RPC thật. Ch 109 triển khai tác tử OSINT thụ động qua ReAct harness, 6 nguồn mock, hợp nhất `SameAs`, bảo toàn mâu thuẫn `Contradicts`, phục hồi bằng `Checkpoint` và báo cáo tách bạch `Fact`/`Inference`/`Conflict`/`Unknown` trên `MockOSINTAgent`; chỉ dùng `.example`, RFC1918 và role contact tổ chức, không query hay PII thật. Ch 110 kiểm kê trạng thái hậu khai thác chỉ đọc trên snapshot ảo `virtual://`, so sánh baseline 6 hạng mục, phân tích lateral DFS chống chu trình, phát hiện `TelemetryGap` do sửa chính sách, phân loại `DataFlow` exfil-risk metadata và chạy `CleanupPlan` lũy đẳng cô lập trên `MockPostExploit`; tuyệt đối không thu thập credential hay chạm hệ điều hành thật. Ch 111 hoàn chỉnh khung pháp lý và xuất báo cáo chuyên nghiệp trên `MockReportingLab`: thực thi cổng `RulesOfEngagement`/`Scope` (Deny > 3P > Allow), phê duyệt HITL và `StopConditionTrigger` trước khi chạy module, `EvidenceChain` SHA-256 tự che secret/PII, cấm nâng khống `Draft`/`FalsePositive` thành đã khai thác, khử trùng lặp độc lập hoán vị giữ nguyên mọi `EvidenceRef`, tính CVSS 3.1 kèm `Roundup` Appendix A tách khỏi `BusinessPriority`, và xuất JSON/Markdown tất định có kiểm tra toàn vẹn. **Ch 112 khép toàn bộ Phần II** trên `MockCapstoneLab`: thống nhất 6 adapter qua trait `PentestModule` và `ModuleInput`/`ModuleOutput` định kiểu, chặn out-of-scope/thiếu phê duyệt/prohibited (kể cả Cloud ngoài phạm vi) trước khi gọi module đầu tiên, phục hồi từ `OrchestratorCheckpoint` không chạy lại pha đã commit và không nhân đôi bằng chứng, chặn hành động Red vi phạm chính sách Blue Team kèm bảng penalty RL độ lớn dương trừ trong công thức, và xác nhận replay/resume khớp từng byte qua `CapstoneEvaluator`.
 
@@ -307,6 +335,36 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 | **Modules 04–07** (`context`, `memory`, `planning`, `error_recovery`) | **Ch 122** | `ContextManager` ghim `System + Goal`, `InMemoryStore` / `JsonFileStore` ghi nguyên tử, Typestate `PlanSession<Draft \| Executing \| Done>` + Kahn DAG & `ReflectionRunner` (`ErrorClass`) |
 | **Modules 08–11** (`parallel`, `guardrails`, `observability`, `multi_agent`) | **Ch 123** | `Semaphore` (`Mutex + Condvar`) + RAII `PermitGuard`, `execute_parallel_bounded` / `simulate_bounded_makespan`, `GuardrailEngine` + HITL `ApprovalGate` + `AuditLog`, `Tracer` JSONL/ASCII & `SubAgentOrchestrator` |
 | **Modules 12–14** (`agent_harness/`, `mcp_tools`, `production_roadmap`) | **Ch 124 ★** | **Capstone IV**: `PromptRegistry` versioning/rollback, `CostTracker` số nguyên `MicroUsd(u64)`, `RequestCache` FNV-1a, **MCP JSON-RPC 2.0 thuần `std`** (`inspect_tools` 0 token LLM), `AgentHarness` & `ProductionReadinessReport` (7 tiêu chí) |
+
+---
+
+## 3.3 Ma trận Chọn Lộ Trình Agentic AI (Không đọc trùng lặp)
+
+Giáo trình có 6 cụm chương về AI / Tác tử phục vụ 6 mục tiêu hoàn toàn khác nhau — chọn đúng lộ trình để không phải đọc lặp lại khái niệm nền:
+
+| Cụm chương | Trọng tâm kỹ thuật & Sản phẩm đầu ra | Đọc khi nào |
+|---|---|---|
+| **Ch 43–47** *(Vibe Coding)* | Quy trình làm việc với AI IDE (`AGENTS.md`, Spec-Driven Development, TDD, `rustc` làm trọng tài, CLI `clap` + `thiserror`) | Mới bắt đầu hợp tác với trợ lý AI viết mã Rust hàng ngày |
+| **Ch 56** *(Kỹ nghệ Tác tử)* | Toàn cảnh nhập môn: context budget, công cụ định kiểu, vòng lặp có phanh, đồ thị tri thức nhập môn | Muốn nắm bức tranh tổng thể 4 trụ cột chỉ trong 1 chương |
+| **Ch 86–91** *(Agent SOTA Sản xuất)* | Mẫu sản xuất chuyên sâu: SSE streaming, kinh tế KV-cache, nén 2 tầng, InfoGraph/PlanDag + HITL StateGraph, WAL/Saga, LoopDrill & Coding-Agent ★ | Cần xây dựng nền tảng điều phối tác tử quy mô sản xuất với độ tin cậy cao |
+| **Ch 113–120** *(Tái cấu trúc CLI AI Thuần hàm)* | Giải phẫu 7 công cụ thật (`opencode`, `oh-my-openagent`, `rune`, `pi`, `oh-my-pi`, `open-seo`, `open-design`) theo **Lõi Thuần Hàm / Vỏ Mệnh Lệnh** & Capstone III ★ | Cần thiết kế IDE/CLI AI thuần hàm tái lập từng bit, CQRS, Policy đại số, CoW/Zipper |
+| **Ch 121–124** *(Agent Harness Thuần `std`)* | Chuyển thể trực tiếp 15 mô-đun `agent-harness-course` từ single LLM call (`--ollama` tùy chọn) → Typestate Plan → Semaphore + HITL → JSON-RPC MCP & Capstone IV ★ | Cần lộ trình thực hành gọn nhẹ từ số 0 tới Harness & MCP hoàn chỉnh chỉ bằng Rust `std` |
+| **Ch 130–133** *(GAP v1.4.0 Agent Protocol)* | Chuyển thể clean-room `vnknowledge2014/GraphProtocol` (`GAP v1.4.0`/M17): Progressive Discovery `651` token + `ADR-017`, System-1 (`output_tokens == 0`), Cedar RBAC/SSRF/TOFU/`ReceiptLedger`, Safe-Rust LMAX Disruptor & Capstone V `GAPB v1` + Two-Tier Cache ★ | Cần thiết kế Gateway đa công cụ hiệu năng cực cao, Zero-Trust đa tenant và giao thức nhị phân tốc độ micro-giây |
+
+---
+
+## 3.4 Bản đồ phủ `vnknowledge2014/GraphProtocol` (`GAP v1.4.0` / Milestone M17, Apache-2.0)
+
+| Thành phần `GraphProtocol` | Chương | Thành phần Rust 2024 thuần `std` (`#![forbid(unsafe_code)]`) |
+|---|---|---|
+| Unified Gateway, `ADR-017` Discovery, `DataLoader` (`INV-18`), Tree-Fold (`FLOW-013`), `Query.gap.decide` (`INV-17`) | **Ch 130** | `SchemaCatalog`, `SnapshotRegistry`, `ProgressiveDirectory` (`651` tokens + `measure_crossover`), `DataLoaderBatcher`, `confluent_tree_fold`, `System1Router` |
+| Cedar RBAC (`INV-04/09`), `<gap:untrusted>` Spotlighting, `Redactor`, `EgressGuard`, `AntiHarvest`, TOFU (`ADR-049`), `ReceiptLedger` (`REC-005`) | **Ch 131** | `PolicyEngine` (`Forbid > Permit > DefaultDeny`), `spotlight_untrusted`, `enforce_rule_of_two`, `EgressGuard` IPv4/IPv6 CIDR + `::ffff:...`, `AntiHarvestGuard`, `TofuPairingStore`, `ReceiptLedger` |
+| Safe-Rust LMAX Disruptor (`RUN-100..105`, `ADR-051`) & `MicroBatchCoalescer` | **Ch 132** | `CachePadded<64B>`, `WaitStrategy`, `SequenceBarrier`, `SpscRing`, `MpscRing`, `SpmcBroadcastRing`, `NonBlockingAuditSequencer`, `DisruptorSubscriptionHub` (`INV-12`), `MicroBatchCoalescer` |
+| `GAPB v1` Binary Wire (`crates/gap-proto/src/wire.rs`), Two-Tier Cache (`RUN-106..108`), `0–3` Transports & `GapGatewayV14` | **Ch 133 ★** | **Capstone V**: `GAPB_MAGIC`/`GAPB_HEADER_LEN = 10`, `auto_negotiate_framing`, `PipelinedStreamTracker`, `TwoTierFastPathCache` (`ResponseCache` + `OperationCache`), `TransportModes`, `RuntimeProfile::{WorkStealing, ThreadPerCore}` |
+
+**Hai đường đọc gợi ý (không chồng chéo):**
+- **Fast-Track Thực chiến (9 chương):** `Ch 43–47` *(hoặc bỏ qua nếu đã thạo quy trình AI IDE)* → `Ch 56` → **`Ch 121–124`** (tự dựng toàn bộ Harness + MCP + kiểm toán 7 tiêu chí từ đầu).
+- **Deep-Track Kiến trúc sư (18 chương):** `Ch 56` → **`Ch 86–91`** *(kiến trúc sản xuất & độ bền)* → **`Ch 113–120`** *(tái cấu trúc sạch công cụ AI mã nguồn mở theo FP Core / Shell)*.
 
 ---
 
@@ -451,6 +509,15 @@ cargo run -p ch121               # Agent Harness M00-03: Baseline vs Vòng lặp
 cargo run -p ch122               # Agent Harness M04-07: Ghim ngữ cảnh, Trí nhớ bền vững, Typestate DAG & Tự phản biện
 cargo run -p ch123               # Agent Harness M08-11: Semaphore song song, HITL guardrails, Tracer JSONL/ASCII & Đa tác tử
 cargo run -p ch124               # Capstone IV (M12-14): PromptRegistry, MicroUsd, Cache FNV-1a, MCP JSON-RPC & Kiểm toán 7 điểm
+cargo run -p ch125               # Đồng thời tầng thấp: SpinLock, OneShot, MiniArc, TaggedTreiberStack, SeqSnapshot & Pin
+cargo run -p ch126               # DSA nâng cao: AVL, LLRB Red-Black, LazySegTree, Aho-Corasick, Bellman-Ford, Tarjan SCC, A* & Dinic
+cargo run -p ch127               # Trình biên dịch & Bytecode VM: Lexer<'src>, Pratt Parser, TypeChecker, Stack VM & Mark-Sweep GcHeap
+cargo run -p ch128               # Động cơ SQL, CBO, Vectorized 64-Row ColumnBatch & Phục hồi sự cố ARIES 3 pha
+cargo run -p ch129               # Mật mã học hiện đại: Constant-Time, ChaCha20-Poly1305, HKDF, X25519 & TLS 1.3 khớp RFC
+cargo run -p ch130               # Unified GAP Gateway: Progressive Discovery (651 tokens), ADR-017 crossover & System-1 (0 tokens)
+cargo run -p ch131               # Zero-Trust GAP Governance: Cedar RBAC, Rule-of-Two, SSRF IPv4/IPv6 CIDR & Chained ReceiptLedger
+cargo run -p ch132               # Safe-Rust LMAX Disruptor: CachePadded<64B>, SPSC/MPSC/SPMC, Diamond 3-Lane WAL & MicroBatchCoalescer
+cargo run -p ch133               # Capstone V (GAP v1.4.0): GAPB 10-byte Binary Wire, Two-Tier Fast-Path Cache & Hot-Toggle Transports
 ```
 
 Nếu một con số trong sách không khớp với thứ máy bạn in ra, hãy tin cái máy bạn in ra và mở một issue.

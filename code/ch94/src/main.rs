@@ -18,6 +18,8 @@
 //! - `speculative_generate`: Giải mã suy đoán chính xác không chệch phân phối.
 //! - `Int8Linear`: Tầng tuyến tính lượng tử hóa số nguyên 8-bit đối xứng.
 
+#![forbid(unsafe_code)]
+
 use std::collections::{BTreeMap, HashMap};
 
 // ============================================================================
@@ -571,7 +573,14 @@ impl KvCache {
             head_dim,
             rope_base,
         } = cfg;
+        assert!(
+            num_kv_heads > 0 && num_heads % num_kv_heads == 0,
+            "num_heads phải chia hết cho num_kv_heads"
+        );
         let kv_stride = num_kv_heads * head_dim;
+        assert_eq!(q.len(), num_heads * head_dim);
+        assert_eq!(k.len(), kv_stride);
+        assert_eq!(v.len(), kv_stride);
         let pos = self.seq_len;
         let grp = num_heads / num_kv_heads;
 
@@ -1134,7 +1143,7 @@ impl TokenSampler {
 
         let mut indexed: Vec<(f64, usize)> =
             probs.into_iter().enumerate().map(|(i, p)| (p, i)).collect();
-        indexed.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+        indexed.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
 
         // 3. Lọc Min-p: Loại bỏ mọi token có xác suất p < min_p * p_max
         let p_max = indexed[0].0;
@@ -1652,8 +1661,40 @@ fn main() {
         pool.free_blocks_count()
     );
 
-    // 4. Trình diễn lượng tử hóa Int8Linear
-    println!("\n4. Lượng tử hóa đối xứng Int8Linear (Per-Channel):");
+    // 4. Trình diễn cây tiền tố RadixPrefixTree và giải mã suy đoán
+    println!("\n4. Cây tiền tố RadixPrefixTree & Giải mã suy đoán:");
+    let mut radix = RadixPrefixTree::new();
+    let sys_prompt = [9001, 9002, 9003, 9004];
+    radix.insert(&sys_prompt, &[10, 11]);
+    let (matched_len, matched_blocks) = radix.match_prefix(&[9001, 9002, 9003, 9004, 42]);
+    println!(
+        "   Radix prefix hit: {} tokens, tái sử dụng blocks {:?}",
+        matched_len, matched_blocks
+    );
+
+    let mut draft_rng = SplitMix64::new(111);
+    let mut verify_rng = SplitMix64::new(222);
+    let target_dist = vec![0.85, 0.15];
+    let draft_dist = vec![0.80, 0.20];
+    let spec = speculative_decode_step(
+        &[],
+        3,
+        |_seq| {
+            (
+                sample_from_distribution(&draft_dist, &mut draft_rng),
+                draft_dist.clone(),
+            )
+        },
+        |_seq| target_dist.clone(),
+        &mut verify_rng,
+    );
+    println!(
+        "   Speculative decoding (K=3): chấp nhận {}/3 nháp, tổng phát {} token (bonus: {})",
+        spec.num_draft_accepted, spec.total_emitted, spec.bonus_token_generated
+    );
+
+    // 5. Trình diễn lượng tử hóa Int8Linear
+    println!("\n5. Lượng tử hóa đối xứng Int8Linear (Per-Channel):");
     let weights: Vec<f64> = (0..64).map(|_| rng.next_signed(1.5)).collect();
     let int8_layer = Int8Linear::quantize(&weights, 8, 8, None);
     let sim = int8_layer.cosine_similarity_with_float(&weights);
@@ -1895,16 +1936,66 @@ mod tests {
         let mut rng = SplitMix64::new(999);
         let mut cache = KvCache::new();
 
-        let mut outputs = Vec::new();
-        for _ in 0..4 {
+        let seq_len = 4;
+        let mut qs = Vec::with_capacity(seq_len);
+        let mut ks = Vec::with_capacity(seq_len);
+        let mut vs = Vec::with_capacity(seq_len);
+        let mut outputs = Vec::with_capacity(seq_len);
+
+        for _ in 0..seq_len {
             let q: Vec<f64> = (0..16).map(|_| rng.next_signed(1.0)).collect();
             let k: Vec<f64> = (0..8).map(|_| rng.next_signed(1.0)).collect();
             let v: Vec<f64> = (0..8).map(|_| rng.next_signed(1.0)).collect();
             let out = cache.step_decode(cfg, &q, &k, &v);
             assert_eq!(out.len(), 16);
+            qs.push(q);
+            ks.push(k);
+            vs.push(v);
             outputs.push(out);
         }
-        assert_eq!(cache.seq_len, 4);
+        assert_eq!(cache.seq_len, seq_len);
+
+        // Đối chiếu từng bước với phép tính Prefill GQA nhân quả đầy đủ
+        let grp = cfg.num_heads / cfg.num_kv_heads;
+        let scale = 1.0 / (cfg.head_dim as f64).sqrt();
+        let mut q_rot = qs.clone();
+        let mut k_rot = ks.clone();
+        for pos in 0..seq_len {
+            for ch in q_rot[pos].chunks_exact_mut(cfg.head_dim) {
+                rope_rotate(ch, pos, cfg.rope_base);
+            }
+            for ch in k_rot[pos].chunks_exact_mut(cfg.head_dim) {
+                rope_rotate(ch, pos, cfg.rope_base);
+            }
+        }
+
+        for (t, step_out) in outputs.iter().enumerate() {
+            for h in 0..cfg.num_heads {
+                let kv_h = h / grp;
+                let qv = &q_rot[t][h * cfg.head_dim..(h + 1) * cfg.head_dim];
+                let mut scores: Vec<f64> = (0..=t)
+                    .map(|s| {
+                        let ks_h = &k_rot[s][kv_h * cfg.head_dim..(kv_h + 1) * cfg.head_dim];
+                        dot_product(qv, ks_h) * scale
+                    })
+                    .collect();
+                let max_s = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+                let mut sum_exp = 0.0;
+                for s in &mut scores {
+                    *s = (*s - max_s).exp();
+                    sum_exp += *s;
+                }
+                for d_idx in 0..cfg.head_dim {
+                    let expected: f64 = (0..=t)
+                        .map(|s| (scores[s] / sum_exp) * vs[s][kv_h * cfg.head_dim + d_idx])
+                        .sum();
+                    assert!(
+                        (step_out[h * cfg.head_dim + d_idx] - expected).abs() < 1e-12,
+                        "Sai khác step_decode vs prefill tại t={t}, h={h}, d={d_idx}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -2277,7 +2368,7 @@ mod tests {
         );
 
         let mut loss = loss_init;
-        for step in 0..30 {
+        for _ in 0..30 {
             let (curr_loss, grads) = model.forward_loss_and_grads(&tokens);
             loss = curr_loss;
 
@@ -2326,8 +2417,6 @@ mod tests {
                 &grads.d_lm_head,
                 None,
             );
-
-            let _ = step;
         }
 
         assert!(

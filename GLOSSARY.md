@@ -1,6 +1,6 @@
 # Bảng thuật ngữ Việt–Anh (Vietnamese–English Glossary)
 
-Tài liệu này chốt cách dịch thuật ngữ được dùng **nhất quán trong toàn bộ 120 chương**. Mục đích không chỉ là tra cứu: nó còn là **chiếc cầu bắc sang tài liệu tiếng Anh**. Khi bạn đọc xong giáo trình này và mở tài liệu chính thức của Rust hay một cuốn sách quốc tế, những từ bên cột phải sẽ không còn xa lạ.
+Tài liệu này chốt cách dịch thuật ngữ được dùng **nhất quán trong toàn bộ 124 chương**. Mục đích không chỉ là tra cứu: nó còn là **chiếc cầu bắc sang tài liệu tiếng Anh**. Khi bạn đọc xong giáo trình này và mở tài liệu chính thức của Rust hay một cuốn sách quốc tế, những từ bên cột phải sẽ không còn xa lạ.
 
 ## Quy ước xử lý thuật ngữ kỹ thuật
 
@@ -24,18 +24,18 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
-| Bóng bán dẫn | Transistor | |
+| Bóng bán dẫn | Transistor | Công tắc bán dẫn cơ bản biểu diễn bit `0` / `1` trong CPU |
 | Nhịp xung nhịp | Clock cycle | Khác với *chu trình lệnh* (instruction cycle) |
-| Chu trình Tìm nạp – Giải mã – Thực thi | Fetch–Decode–Execute cycle | |
-| Địa chỉ ô nhớ | Memory address | |
+| Chu trình Tìm nạp – Giải mã – Thực thi | Fetch–Decode–Execute cycle | Vòng lặp phần cứng đọc lệnh, giải mã opcode và thực thi trong CPU |
+| Địa chỉ ô nhớ | Memory address | Chỉ số nguyên xác định từng byte trong không gian bộ nhớ |
 | Bộ nhớ ngăn xếp | Stack | Cấp phát tự động, LIFO |
 | Vùng nhớ tự do | Heap | Cấp phát động |
-| Khung ngăn xếp | Stack frame | |
+| Khung ngăn xếp | Stack frame | Vùng nhớ trên stack lưu biến cục bộ, thanh ghi và địa chỉ trả về cho một lần gọi hàm |
 | Trình biên dịch | Compiler | `rustc` |
 | Biểu thức / Câu lệnh | Expression / Statement | Biểu thức sinh giá trị, câu lệnh thì không |
 | Trả về ngầm định | Implicit return | Dòng cuối không có `;` |
-| Bất biến / Khả biến | Immutable / Mutable | |
-| Con trỏ | Pointer | |
+| Bất biến / Khả biến | Immutable / Mutable | Mặc định trong Rust là bất biến; cần `mut` mới cho phép thay đổi |
+| Con trỏ | Pointer | Biến lưu trực tiếp địa chỉ bộ nhớ của dữ liệu khác |
 | Con trỏ béo | Fat pointer | 16 byte: địa chỉ + độ dài |
 | Lát cắt | Slice | `&[T]`, `&str` |
 
@@ -43,17 +43,17 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
-| Quyền sở hữu | Ownership | |
+| Quyền sở hữu | Ownership | Mỗi giá trị chỉ có duy nhất một chủ sở hữu tại một thời điểm để giải phóng xác định |
 | Di chuyển | Move | Chuyển quyền sở hữu |
 | Sao chép | Copy / Clone | `Copy` ngầm, `Clone` tường minh |
 | Vay mượn | Borrow | `&T`, `&mut T` |
-| Trình kiểm tra mượn | Borrow checker | |
+| Trình kiểm tra mượn | Borrow checker | Pha phân tích tĩnh bảo đảm quy tắc tham chiếu ngay lúc biên dịch |
 | Độc quyền truy cập | Aliasing XOR Mutability | Nhiều `&T` HOẶC một `&mut T` |
 | Thời gian sống / Vòng đời | Lifetime | Ký hiệu `'a` |
-| Vòng đời không từ vựng | Non-Lexical Lifetimes (NLL) | |
-| Quy tắc suy luận ngầm vòng đời | Lifetime elision rules | |
+| Vòng đời không từ vựng | Non-Lexical Lifetimes (NLL) | Tham chiếu hết vòng đời ở lần dùng cuối, không đợi tới dấu `}` |
+| Quy tắc suy luận ngầm vòng đời | Lifetime elision rules | Ba quy tắc giúp trình biên dịch tự điền `'a` ở chữ ký hàm phổ biến |
 | Giải phóng hai lần | Double free | Lỗi kinh điển của C/C++ |
-| Con trỏ lơ lửng | Dangling pointer | |
+| Con trỏ lơ lửng | Dangling pointer | Tham chiếu hoặc con trỏ trỏ tới vùng nhớ đã bị giải phóng |
 | Con trỏ thông minh | Smart pointer | `Box`, `Rc`, `Arc` |
 | Khả biến nội tại | Interior mutability | `Cell`, `RefCell` |
 | Kiểu dữ liệu đại số | Algebraic Data Type (ADT) | `struct` + `enum` |
@@ -62,7 +62,7 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Tối ưu hóa con trỏ rỗng | Null Pointer Optimization (NPO) | `Option<&T>` = 8 byte |
 | Xổ cuộn ngăn xếp | Stack unwinding | Sau `panic!` |
 | Lan truyền lỗi | Error propagation | Toán tử `?` |
-| Giao ước hành vi | Trait | |
+| Giao ước hành vi | Trait | Khai báo tập phương thức chung, tương tự interface nhưng không kế thừa lớp |
 | Siêu trait | Supertrait | `ViNhom: NuaNhom` |
 | Ràng buộc trait | Trait bound | `T: Display + Clone` |
 | Đơn hình hóa | Monomorphization | Nguồn gốc của zero-cost |
@@ -70,80 +70,80 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Phân phối tĩnh / động | Static / Dynamic dispatch | `impl Trait` vs `Box<dyn Trait>` |
 | Kiểu liên kết | Associated type | `type Item` |
 | Quy tắc mồ côi | Orphan rule | Lý do tồn tại của kiểu bọc |
-| Tính nhất quán cài đặt | Coherence | |
+| Tính nhất quán cài đặt | Coherence | Bảo đảm mọi cặp `(Trait, Type)` chỉ có tối đa một `impl` duy nhất |
 
 ## 3. Lập trình hàm (Chương 13–20)
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
-| Lập trình hàm | Functional Programming (FP) | |
-| Lập trình mệnh lệnh / khai báo | Imperative / Declarative | |
+| Lập trình hàm | Functional Programming (FP) | Phong cách lập trình xây dựng bằng ghép hàm thuần túy và dữ liệu bất biến |
+| Lập trình mệnh lệnh / khai báo | Imperative / Declarative | Mệnh lệnh nêu *làm thế nào* từng bước; khai báo nêu *kết quả là gì* |
 | Hàm thuần túy | Pure function | Tất định + không tác dụng phụ |
-| Tác dụng phụ | Side effect | |
+| Tác dụng phụ | Side effect | Thay đổi trạng thái bên ngoài hàm như ghi tệp, mạng hoặc biến toàn cục |
 | **Minh bạch tham chiếu** | **Referential transparency** | Trụ cột 1 của FP |
-| Suy luận bằng đẳng thức | Equational reasoning | |
+| Suy luận bằng đẳng thức | Equational reasoning | Thay thế biểu thức bằng kết quả của nó mà không đổi nghĩa chương trình |
 | **Hàm toàn phần / Hàm bộ phận** | **Total / Partial function** | `.unwrap()` biến toàn phần thành bộ phận |
-| Ngôi (số tham số) | Arity | |
+| Ngôi (số tham số) | Arity | Số lượng tham số một hàm nhận vào |
 | Tính lũy đẳng | Idempotence | `f(f(x)) = f(x)` |
 | Vị từ | Predicate | Hàm trả `bool` |
 | **Phép ghép hàm** | **Function composition** | Trụ cột 2 của FP |
-| Curry hóa | Currying | |
+| Curry hóa | Currying | Biến hàm nhiều tham số thành chuỗi hàm một tham số |
 | Áp dụng từng phần | Partial application | Nền tảng của tiêm phụ thuộc |
 | Lối viết không nêu tham số | Point-free style | `.map(str::trim)` |
 | Bộ kết hợp | Combinator | `identity`, `flip`, `const` |
-| Phép tiếp nối | Continuation (CPS) | |
+| Phép tiếp nối | Continuation (CPS) | Truyền hàm xử lý phần tính toán còn lại làm tham số |
 | Hàm ẩn danh / Closure | Closure | Cú pháp `\|x\| x + 1` |
 | Bắt giữ môi trường | Environment capturing | `Fn`, `FnMut`, `FnOnce` |
-| Hàm bậc cao | Higher-order function (HOF) | |
+| Hàm bậc cao | Higher-order function (HOF) | Hàm nhận hàm làm tham số hoặc trả về hàm |
 | Đánh giá lười biếng | Lazy evaluation | Iterator, `Future` |
-| Bộ lặp / Bộ điều hợp / Hàm tiêu thụ | Iterator / Adapter / Consumer | |
-| Gấp trái / Gấp phải | fold / rfold | |
+| Bộ lặp / Bộ điều hợp / Hàm tiêu thụ | Iterator / Adapter / Consumer | `Iterator` lười, adapter biến đổi chuỗi, consumer kích hoạt thực thi |
+| Gấp trái / Gấp phải | fold / rfold | Gom dãy giá trị thành một kết quả từ đầu về cuối (`fold`) hoặc ngược lại |
 | Tính kết hợp | Associativity | Cho phép song song hóa |
 | Tính giao hoán | Commutativity | Cho phép đảo thứ tự |
 | Magma | Magma | Phép toán hai ngôi đóng kín |
 | **Nửa nhóm** | **Semigroup** | Magma + kết hợp |
 | **Vị nhóm** | **Monoid** | Nửa nhóm + phần tử đơn vị |
-| Nhóm / Nhóm giao hoán | Group / Abelian group | |
-| Nửa vành / Vành | Semiring / Ring | |
+| Nhóm / Nhóm giao hoán | Group / Abelian group | Vị nhóm có thêm phần tử nghịch đảo (giao hoán khi `a * b = b * a`) |
+| Nửa vành / Vành | Semiring / Ring | Cấu trúc đại số có hai phép toán cộng và nhân tổng quát hóa đường đi/xác suất |
 | Phần tử đơn vị | Identity element | `0` cho cộng, `1` cho nhân, `""` cho chuỗi |
 | Kiểu có quan hệ bằng | Setoid | Trong Rust: `PartialEq` / `Eq` |
 | Luật | Law | Đẳng thức mà một trừu tượng phải luôn thỏa |
-| Kiểm thử theo tính chất | Property-based testing | `proptest`, `quickcheck` |
+| Kiểm thử theo tính chất | Property-based testing | Kiểm chứng luật trên hàng nghìn đầu vào sinh tự động (`proptest`, `quickcheck`) |
 | **Hàm tử** | **Functor** | Có `map`, tuân 2 luật |
 | Hàm tử hai ngôi | Bifunctor | `Result`: `map` + `map_err` |
-| Hàm tử nghịch biến | Contravariant functor | |
-| Profunctor | Profunctor | |
+| Hàm tử nghịch biến | Contravariant functor | Biến đổi đầu vào ngược chiều qua `contramap` (như hàm so sánh hoặc vị từ) |
+| Profunctor | Profunctor | Hàm tử nghịch biến ở đầu vào và đồng biến ở đầu ra (`dimap`) |
 | **Hàm tử áp dụng** | **Applicative functor** | Gộp ngữ cảnh độc lập, tích lũy lỗi |
 | **Đơn nguyên** | **Monad** | `and_then` chính là `bind` |
 | Phép buộc | bind / chain / flatMap | Trong Rust: `and_then` |
-| Phép làm phẳng | join / flatten | |
-| Phép ghép Kleisli | Kleisli composition | |
-| Đối đơn nguyên | Comonad | |
+| Phép làm phẳng | join / flatten | Rút gọn hai lớp ngữ cảnh lồng nhau `M<M<A>>` thành `M<A>` |
+| Phép ghép Kleisli | Kleisli composition | Nối trực tiếp hai hàm trả về ngữ cảnh hiệu ứng `A -> M<B>` và `B -> M<C>` |
+| Đối đơn nguyên | Comonad | Đối ngẫu của Monad với `extract` và `extend` để tính theo ngữ cảnh cục bộ |
 | Kiểu duyệt được | Traversable | `collect::<Result<Vec<_>,E>>()` |
 | Phép đảo ngữ cảnh | sequence / traverse | `Vec<Result>` → `Result<Vec>` |
-| Kiểu gấp được | Foldable | |
+| Kiểu gấp được | Foldable | Cấu trúc chứa dữ liệu có thể thu gọn thành một giá trị qua `fold` |
 | Kiểu có lựa chọn thay thế | Alternative | `Option::or` |
 | Kiểu bậc cao | Higher-Kinded Type (HKT) | Rust chưa hỗ trợ trực tiếp |
-| Đẳng cấu / Đồng cấu | Isomorphism / Homomorphism | |
-| Phép gấp / Phép mở | Catamorphism / Anamorphism | |
-| Phạm trù | Category | |
+| Đẳng cấu / Đồng cấu | Isomorphism / Homomorphism | Đẳng cấu có phép nghịch đảo không mất thông tin; đồng cấu bảo toàn phép toán |
+| Phép gấp / Phép mở | Catamorphism / Anamorphism | Phép gấp thu gọn cấu trúc đệ quy; phép mở sinh cấu trúc từ hạt giống |
+| Phạm trù | Category | Đối tượng và mũi tên kèm phép ghép kết hợp và mũi tên đơn vị |
 | Kiểu tích / Kiểu tổng | Product type / Sum type | `struct` / `enum` |
 | Lực lượng của kiểu | Cardinality | Số trạng thái biểu diễn được |
 | **Kiểu bọc** | **Newtype** | `struct Email(String)` |
 | **Hàm khởi tạo có kiểm chứng** | **Smart constructor** | `Email::phan_tich` |
-| Phân tích, đừng xác thực | Parse, don't validate | |
-| Biến trạng thái sai thành không biểu diễn được | Make illegal states unrepresentable | |
-| Trạng thái ghi trong kiểu | Typestate | `DonHang<DaThanhToan>` |
-| Lập trình hai đường ray | Railway-Oriented Programming (ROP) | |
-| Lõi thuần túy – vỏ mệnh lệnh | Functional core, imperative shell | |
+| Phân tích, đừng xác thực | Parse, don't validate | Biến dữ liệu thô thành kiểu miền hợp lệ ngay tại biên thay vì kiểm đi kiểm lại |
+| Biến trạng thái sai thành không biểu diễn được | Make illegal states unrepresentable | Thiết kế kiểu dữ liệu sao cho cấu hình lỗi không thể biên dịch |
+| Trạng thái ghi trong kiểu | Typestate | Trạng thái nằm trong tham số kiểu, chi phí lúc chạy bằng không (`DonHang<DaThanhToan>`) |
+| Lập trình hai đường ray | Railway-Oriented Programming (ROP) | Kết nối chuỗi hàm `Result` rẽ nhánh thành công/lỗi qua `and_then` và `map_err` |
+| Lõi thuần túy – vỏ mệnh lệnh | Functional core, imperative shell | Giữ logic thuần túy không I/O ở lõi và đẩy mọi I/O ra vỏ ngoài |
 | Kiểu truyền tải | Data Transfer Object (DTO) | Khác kiểu miền |
 | Tiêm phụ thuộc | Dependency Injection | Trong FP: áp dụng từng phần |
 | Đệ quy đuôi | Tail recursion | Rust **không** bảo đảm tối ưu hóa |
-| Ghi nhớ kết quả | Memoization | |
+| Ghi nhớ kết quả | Memoization | Lưu bảng cache kết quả hàm thuần túy theo đầu vào để tránh tính lại |
 | Sao chép khi ghi | Copy-on-write | `Cow<'_, str>` |
 | Cấu trúc dữ liệu bền vững | Persistent data structure | crate `im`, `rpds` |
 | Chia sẻ cấu trúc | Structural sharing | Nhờ `Rc` / `Arc` |
-| Thấu kính | Lens / Optics | |
+| Thấu kính | Lens / Optics | Truy cập và cập nhật bất biến trường lồng sâu trong cấu trúc dữ liệu |
 
 ## 4. Siêu lập trình (Chương 21–24)
 
@@ -173,7 +173,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Cây suy biến | Degenerate tree |
 | Duyệt trung / tiền / hậu thứ tự | In-order / Pre-order / Post-order traversal |
 | Bảng băm | Hash table |
-| Trượt bộ nhớ đệm | Cache miss |
 | Danh sách kề | Adjacency list |
 
 ## 6. Cơ sở dữ liệu (Chương 31–36)
@@ -204,7 +203,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Tiếng Việt | English |
 |---|---|
 | Không gian địa chỉ ảo | Virtual address space |
-| Tràn bộ đệm | Buffer overflow |
 | Dùng sau khi giải phóng | Use-After-Free (UAF) |
 | Lỗ hổng chuỗi định dạng | Format string vulnerability |
 | Ngẫu nhiên hóa bố cục địa chỉ | ASLR |
@@ -212,7 +210,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Kim tuyến ngăn xếp | Stack canary |
 | Hành vi bất định | Undefined Behavior (UB) |
 | Tấn công kênh kề theo thời gian | Timing attack |
-| So sánh thời gian bất biến | Constant-time comparison |
 | Mô hình hóa mối đe dọa | Threat modeling (STRIDE) |
 
 ## 8. Lập trình cùng AI (Chương 43–47)
@@ -221,10 +218,8 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 |---|---|
 | Cửa sổ ngữ cảnh | Context window |
 | Đơn vị token | Token |
-| Bị lãng quên ở giữa | Lost in the middle |
 | Phát triển dựa trên đặc tả | Spec-Driven Development (SDD) |
 | Vòng lặp tự sửa lỗi | Self-correction loop |
-| Phát triển hướng kiểm thử | Test-Driven Development (TDD) |
 
 ## 9. Hệ phân tán (Chương 48–54)
 
@@ -250,7 +245,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Đồng thuận | Consensus |
 | Nhiệm kỳ / Sao chép nhật ký | Term / Log replication |
 | Đa số phiếu | Quorum |
-| Nhật ký sự kiện | Event sourcing |
 | Máy trạng thái hữu hạn | Finite State Machine (FSM) |
 
 ---
@@ -266,7 +260,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Kiểm thử đầu-cuối | End-to-End (E2E) test | Chậm và giòn — dùng ít, chọn kỹ |
 | Kiểm thử trong tài liệu | Doctest | Ví dụ trong `///` được `cargo test` chạy thật |
 | Đóng thế kiểm thử | Test double | Nhóm chung của stub, spy, mock, fake |
-| Kiểm thử theo tính chất | Property-based testing | Kiểm chứng luật trên hàng nghìn đầu vào sinh tự động |
 | Kiểm thử mờ | Fuzzing | Ném dữ liệu hỗn loạn để tìm panic |
 | Kỹ nghệ ngữ cảnh | Context engineering | Ngân sách ngữ cảnh như bài toán cái túi |
 | Lạc giữa dòng | Lost in the middle | Mô hình nhớ đầu và cuối tốt hơn giữa |
@@ -344,7 +337,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Thanh ghi ánh xạ bộ nhớ | Memory-mapped register (MMIO) | Ghi vào địa chỉ = điều khiển phần cứng thật |
 | Dễ biến động | Volatile | Cấm trình tối ưu hóa gộp hoặc xóa lệnh truy cập |
 | Đọc-Sửa-Ghi | Read-Modify-Write | Không nguyên tử — dễ hỏng nếu ngắt xen vào |
-| Trạng thái trong kiểu | Typestate | Trạng thái nằm trong kiểu, chi phí lúc chạy bằng không |
 | Kiểu rỗng / nhãn kiểu | Zero-sized type, marker type | `PhantomData` không chiếm byte nào |
 | Chống rung phím | Debounce | Lọc nhiễu cơ khí của nút bấm |
 | Số dấu phẩy tĩnh | Fixed-point arithmetic | Q16.16 — thay dấu phẩy động khi chip không có FPU |
@@ -352,7 +344,7 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Một-sản-xuất-một-tiêu-thụ | SPSC queue | Không cần khóa nếu mỗi con trỏ chỉ một bên ghi |
 | Điện trở kéo lên / kéo xuống | Pull-up / pull-down resistor | Chân thả nổi cho giá trị đọc ngẫu nhiên |
 | Bảng tra | Look-Up Table (LUT) | Khối logic vạn năng của FPGA |
-| Mạch tổ hợp | Combinational logic | Đầu ra chỉ phụ thuộc đầu vào hiện tại |
+| Mạch tổ hợp | Combinational logic | Đầu ra chỉ phụ thuộc đầu vào hiện tại, không có trạng thái |
 | Mạch tuần tự | Sequential logic | Có trí nhớ, cập nhật theo xung nhịp |
 | Cổng phổ dụng | Universal gate | NAND — dựng được mọi hàm logic |
 | Giá trị điều khiển | Controlling value | 0 với AND, 1 với OR; XOR không có |
@@ -361,13 +353,13 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Sinh nhớ / truyền nhớ | Generate / Propagate | Hai tín hiệu nền của carry-lookahead |
 | Sườn lên | Rising edge | Khoảnh khắc flip-flop chốt giá trị |
 | Thanh ghi dịch | Shift register | Nền của SPI, UART, CRC |
-| Đường ống | Pipeline | Tăng thông lượng, **không** giảm độ trễ |
+| Đường ống | Pipeline | Tăng thông lượng theo tầng xử lý, đánh đổi độ trễ ↔ thông lượng |
 | Độ trễ | Latency | Thời gian cho **một** phần tử đi hết |
 | Thông lượng | Throughput | Số phần tử hoàn thành mỗi đơn vị thời gian |
 | Danh sách nối | Netlist | Mô tả mạch dưới dạng đồ thị các cổng |
 | Đường tới hạn | Critical path | Chuỗi cổng dài nhất — quyết định tần số tối đa |
 | Vòng lặp tổ hợp | Combinational loop | Mạch không bao giờ ổn định — lỗi thiết kế |
-| Tổng hợp mạch | Synthesis | Biên dịch HDL thành netlist |
+| Tổng hợp mạch | Synthesis | Biên dịch HDL thành netlist; mất hàng giờ — đừng đặt logic hay sửa lên FPGA |
 
 ---
 
@@ -400,9 +392,9 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Khớp toàn bộ hoặc hủy | Fill-or-Kill (FOK) | Không khớp đủ thì không khớp gì |
 | Trượt giá | Slippage | Luôn mua đắt hơn, bán rẻ hơn giá lý thuyết |
 | Kiểm định trên quá khứ | Backtesting | Chỉ đáng tin khi không nhìn trộm tương lai |
-| Nhìn trộm tương lai | Look-ahead bias | Lỗi khiến mọi chiến lược trông như in tiền |
+| Nhìn trộm tương lai | Look-ahead bias | Lỗi khiến mọi chiến lược trông như in tiền; bỏ qua độ trễ là dạng tinh vi nhất |
 | Sụt giảm tối đa | Maximum drawdown | Quan trọng hơn lợi nhuận: quyết định bạn có trụ nổi không |
-| Khớp quá mức | Overfitting | Tối ưu vào nhiễu của một bộ dữ liệu cụ thể |
+| Khớp quá mức | Overfitting | Tối ưu vào nhiễu của một bộ dữ liệu cụ thể — là toán học chứ không phải xui xẻo |
 | Nguồn sự kiện | Event sourcing | Nhật ký là chân lý; trạng thái chỉ là kết quả phát lại |
 
 ---
@@ -413,39 +405,39 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 |---|---|---|
 | Hàm băm mật mã | Cryptographic hash function | SHA-256, Keccak-256 |
 | Đệm (thông điệp) | Padding | Quy tắc FIPS 180-4 |
-| Cây Merkle | Merkle tree | |
+| Cây Merkle | Merkle tree | Cây nhị phân hàm băm cho phép kiểm tra dữ liệu lớn chỉ với bằng chứng `O(log n)` |
 | Gốc Merkle | Merkle root | Nằm trong phần đầu khối |
 | Bằng chứng gộp | Inclusion proof / Merkle proof | Chỉ cần log₂(n) giá trị băm |
 | Đầu ra chưa tiêu | UTXO — Unspent Transaction Output | Mô hình của Bitcoin |
-| Bằng chứng công việc | Proof of Work | |
+| Bằng chứng công việc | Proof of Work | Cơ chế đồng thuận đòi tìm `nonce` sao cho hàm băm khối nhỏ hơn ngưỡng mục tiêu |
 | Độ khó | Difficulty | Số bit 0 dẫn đầu |
-| Số dùng một lần | Nonce | |
+| Số dùng một lần | Nonce | Biến đếm thử sai trong băm khối hoặc số thứ tự chống phát lại giao dịch |
 | Tái tổ chức chuỗi | Chain reorganization / reorg | Chọn theo **tổng công việc**, không theo chiều dài |
-| Tiêu hai lần | Double spend | |
+| Tiêu hai lần | Double spend | Lỗi chi tiêu cùng một UTXO hai lần bị nút mạng loại bỏ qua sổ cái nhất quán |
 | Ví nhẹ | Light client / SPV wallet | Chỉ tải phần đầu khối |
 | Khoảng cách XOR | XOR metric | Nền của Kademlia |
 | Thùng k | k-bucket | Ưu tiên giữ nút cũ |
-| Lan truyền tin đồn | Gossip protocol | |
+| Lan truyền tin đồn | Gossip protocol | Giao thức phát tán bản tin ngẫu nhiên sang nút lân cận không cần điều phối trung tâm |
 | Hệ số phát tán | Fanout | Đánh đổi độ trễ ↔ băng thông |
 | Chống entropy | Anti-entropy | Bảo đảm hội tụ chắc chắn |
 | Lỗi Byzantine | Byzantine fault | Nút nói dối, không chỉ nút chết |
 | Ngưỡng quorum | Quorum threshold | Đúng: `⌊(n+f)/2⌋+1`, **không** phải `2f+1` |
 | Tính an toàn / tính sống | Safety / Liveness | Hai điều kiện phải kiểm cùng lúc |
 | Nói đôi mặt | Equivocation | Bằng chứng tự chứng minh, nền của phạt cắt cọc |
-| Phạt cắt cọc | Slashing | |
-| Hợp đồng thông minh | Smart contract | |
+| Phạt cắt cọc | Slashing | Tịch thu tài sản thế chấp khi người xác thực ký hai nhánh xung đột nhau |
+| Hợp đồng thông minh | Smart contract | Chương trình tất định triển khai và thực thi trạng thái ngay trên chuỗi khối |
 | Địa chỉ suy ra từ chương trình | PDA — Program Derived Address | Nằm **ngoài** đường cong ed25519 |
 | Bump chuẩn | Canonical bump | Luôn dùng bump lớn nhất hợp lệ |
 | Nhầm lẫn kiểu tài khoản | Account type confusion | Chữa bằng byte định danh |
 | Định danh | Discriminator | Anchor thêm 8 byte |
 | Kiểm tra – tác động – tương tác | Checks-Effects-Interactions | Mẫu chống tái nhập |
-| Tái nhập | Reentrancy | |
+| Tái nhập | Reentrancy | Lỗ hổng hợp đồng bị gọi lồng ngược trước khi kịp cập nhật số dư trạng thái |
 | Mã hoá ABI | ABI encoding | Mọi thứ là từ 32 byte |
 | Chữ ký hàm | Function selector | 4 byte đầu của `keccak(chữ_ký)` |
 | Tiền tố độ dài đệ quy | RLP — Recursive Length Prefix | Đòi mã hoá tối giản |
 | Phí cơ sở | Base fee | Bị **đốt**, không về tay người xác thực |
-| Tiền bo | Priority fee / tip | |
-| Hàng đợi giao dịch | Mempool | |
+| Tiền bo | Priority fee / tip | Khoản thưởng thêm trả trực tiếp cho người đề xuất khối nhằm ưu tiên giao dịch |
+| Hàng đợi giao dịch | Mempool | Bộ đệm tạm lưu các giao dịch hợp lệ đang chờ được đưa vào khối mới |
 | Địa chỉ có mã kiểm | Checksummed address | EIP-55 |
 
 ---
@@ -454,14 +446,14 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
-| Giao dịch tần suất cao | HFT — High-Frequency Trading | |
+| Giao dịch tần suất cao | HFT — High-Frequency Trading | Giao dịch thuật toán độ trễ cỡ nano giây–micro giây cạnh tranh vị trí hàng đợi |
 | Độ trễ dây tới lệnh | Tick-to-trade latency | Thước đo trung tâm |
 | Phân vị | Percentile | p50, p99, p99.9 — **không** dùng trung bình |
 | Độ trễ đuôi | Tail latency | Thứ thực sự giết chiến lược |
 | Biểu đồ phân vị | Latency histogram | Kiểu HDR, thùng logarit |
 | Chia sẻ giả | False sharing | Chậm 5–10× mà không tranh chấp logic |
 | Dòng cache | Cache line | 64 byte |
-| Đệm theo dòng cache | Cache-line padding | |
+| Đệm theo dòng cache | Cache-line padding | Chèn padding căn lề `#[repr(align(64))]` để tách dữ liệu giữa các lõi CPU |
 | Vòng Disruptor | Disruptor ring buffer | SPSC, không khoá, không cấp phát |
 | Bể đối tượng | Object pool | Cấp phát trước, tái dùng |
 | Đường nóng | Hot path | Nơi cấm mọi cấp phát |
@@ -471,31 +463,27 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Thứ tự byte mạng | Network byte order | Big-endian |
 | Phát hiện khe | Gap detection | Yêu cầu phát lại **đúng một lần** |
 | Đang chờ khôi phục | Pending recovery | Trạng thái chống bão yêu cầu |
-| Sổ lệnh | Order book | |
+| Sổ lệnh | Order book | Sổ lưu toàn bộ lệnh mua/bán đang mở theo từng mức giá và thứ tự thời gian |
 | Mức L2 / L3 | Level 2 / Level 3 | L3 cho biết vị trí xếp hàng |
 | Vị trí xếp hàng | Queue position | Quyết định lãi lỗ nhà tạo lập |
-| Ưu tiên giá–thời gian | Price-time priority | |
 | Chọn lọc bất lợi | Adverse selection | Được khớp đúng lúc không nên khớp |
-| Ghi phiên & phát lại | Capture & replay | |
+| Ghi phiên & phát lại | Capture & replay | Ghi toàn bộ luồng gói thị trường kèm dấu thời gian để phát lại tất định |
 | Đồng hồ ảo | Virtual clock | Nguồn thời gian **duy nhất** |
 | Đẩy tốc độ phát | Replay speed scaling | ×1, ×1000, vô hạn |
 | Mô hình độ trễ | Latency model | Có cả jitter, không chỉ hằng số |
-| Nhìn trộm tương lai | Look-ahead bias | Bỏ qua độ trễ là dạng tinh vi nhất |
 | Tính tất định | Determinism | `BTreeMap`, không `HashMap` |
 | Tác động thị trường | Market impact | Quy luật căn bậc hai |
 | Cổng rủi ro trước lệnh | Pre-trade risk gate | Không được có đường vòng |
-| Công tắc ngắt | Kill switch | |
+| Công tắc ngắt | Kill switch | Ngắt khẩn cấp toàn bộ lệnh đang hoạt động và khóa phát lệnh mới khi vượt ngưỡng |
 | Giá vốn trung bình | Average cost basis | Phải xử lý riêng ca đảo chiều |
-| Mất cân bằng sổ lệnh | Order book imbalance | |
+| Mất cân bằng sổ lệnh | Order book imbalance | Chênh lệch khối lượng mua/bán ở đỉnh sổ giúp dự đoán hướng giá ngắn hạn |
 | Vi giá | Micro-price | Trọng số **ngược** với khối lượng |
 | Công thức Kelly | Kelly criterion | Thực tế dùng ¼–½ Kelly |
-| Sụt giảm tối đa | Maximum drawdown | Quan trọng hơn lợi nhuận |
 | Tỉ số Sharpe | Sharpe ratio | Phạt cả biến động tăng |
-| Nhà tạo lập thị trường | Market maker | |
+| Nhà tạo lập thị trường | Market maker | Chủ thể niêm yết đồng thời hai chiều mua–bán để cung cấp thanh khoản liên tục |
 | Tạo lập tự động | AMM — Automated Market Maker | `x·y = k` |
-| Trượt giá | Slippage | |
 | Tổn thất tạm thời | Impermanent loss | `2√r/(1+r) − 1` |
-| Giá trị moi được tối đa | MEV — Maximal Extractable Value | |
+| Giá trị moi được tối đa | MEV — Maximal Extractable Value | Lợi nhuận trích từ quyền sắp xếp, chèn hoặc kẹp giao dịch trong khối |
 | Kẹp lệnh | Sandwich attack | Chống bằng số nhận tối thiểu chặt |
 | Số nhận tối thiểu | Minimum amount out | Phòng vệ **duy nhất** có hiệu lực |
 | Đấu giá theo lô | Batch auction | CoW Swap — mọi lệnh cùng giá |
@@ -508,19 +496,15 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
-| Mảng cổng lập trình được | FPGA | |
+| Mảng cổng lập trình được | FPGA | Phần cứng khả trình cho phép triển khai đường ống xử lý với độ trễ xác định |
 | Bảng tra cứu | LUT — Look-Up Table | LUT-6 = 64 bit SRAM |
 | Bộ nhớ lật | Flip-flop | Một bit trạng thái |
 | Bộ chọn | Multiplexer | `if` trên FPGA trở thành cái này |
-| Logic tổ hợp | Combinational logic | Không có trạng thái |
 | Độ sâu tổ hợp | Combinational depth | Quyết định tần số tối đa |
-| Đường tới hạn | Critical path | |
 | Cây rút gọn | Reduction tree | Độ sâu `log₂(n)` |
-| Đường ống | Pipeline | Đánh đổi độ trễ ↔ thông lượng |
 | Thời gian hằng số | Constant-time | Không dự đoán sai, không xả ống |
-| Tổng hợp | Synthesis | Mất hàng giờ — đừng đặt logic hay sửa lên FPGA |
 | Phân cấp bộ nhớ | Memory hierarchy | L1 ~4, RAM ~300 chu kỳ |
-| Trượt cache | Cache miss | |
+| Trượt cache | Cache miss | Truy cập không tìm thấy trong tầng cache, phải nạp từ tầng chậm hơn |
 | Tính cục bộ | Locality | Không gian và thời gian |
 | Cache tập hợp liên kết | Set-associative cache | Nguồn của **trượt do xung đột** |
 | Trượt do xung đột | Conflict miss | Chữa bằng đệm một phần tử |
@@ -528,7 +512,7 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Dự đoán rẽ nhánh | Branch prediction | 2-bit bão hoà |
 | Dự đoán sai | Branch misprediction | ~15 chu kỳ |
 | Mã không rẽ nhánh | Branchless code | Thắng với dữ liệu ngẫu nhiên |
-| Song song mức lệnh | ILP — Instruction-Level Parallelism | |
+| Song song mức lệnh | ILP — Instruction-Level Parallelism | Thực thi đồng thời nhiều lệnh độc lập trên cùng một nhân CPU |
 | Chuỗi phụ thuộc | Dependency chain | Kẻ thù của ILP |
 | Nhiều biến tích luỹ | Multiple accumulators | Phá chuỗi phụ thuộc |
 | Bộ nạp trước | Prefetcher | Có thể làm hỏng phép đo |
@@ -541,7 +525,7 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Giao dịch bộ nhớ | Memory transaction | 128 byte |
 | Ngân hàng bộ nhớ | Memory bank | 32 ngân hàng ở bộ nhớ chia sẻ |
 | Xung đột ngân hàng | Bank conflict | Chữa bằng mẹo đệm `+1` |
-| Bộ nhớ chia sẻ | Shared memory | |
+| Bộ nhớ chia sẻ | Shared memory | Bộ nhớ trên chip tốc độ cao dùng chung giữa các luồng trong cùng khối GPU |
 | Rào chắn đồng bộ | Synchronization barrier | `__syncthreads()` |
 | Trao đổi trong bó | Warp shuffle | Không cần rào chắn |
 | Rút gọn song song | Parallel reduction | Cây, không phải vòng lặp |
@@ -556,7 +540,7 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
 | Nến | Candlestick | Mở, cao, thấp, đóng |
-| Thân nến / bóng nến | Body / Wick (shadow) | |
+| Thân nến / bóng nến | Body / Wick (shadow) | Thân nối giá mở–đóng; bóng vươn tới đỉnh cao nhất và đáy thấp nhất trong phiên |
 | Trung bình trượt giản đơn | SMA — Simple Moving Average | Trọng số phẳng |
 | Trung bình trượt luỹ thừa | EMA — Exponential Moving Average | Cách khởi tạo **đổi kết quả** |
 | Chỉ số sức mạnh tương đối | RSI | "Quá mua" ≠ "nên bán" |
@@ -564,13 +548,13 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Dải Bollinger | Bollinger Bands | Giả định phân phối chuẩn mà lợi suất thì không |
 | Khoảng thật | True Range | Ba vế vì có khoảng nhảy giá |
 | Khoảng thật trung bình | ATR — Average True Range | Tốt nhất để định cỡ dừng lỗ |
-| Khoảng nhảy giá | Gap | |
+| Khoảng nhảy giá | Gap | Khoảng chênh giữa giá mở phiên sau và giá đóng phiên trước khi không có giao dịch |
 | Giá bình quân theo khối lượng | VWAP | Chuẩn đánh giá thực thi |
 | Phân kỳ | Divergence | Xác nhận muộn `lookback` phiên |
 | Đuôi béo | Fat tail | Cực đoan xảy ra thường hơn mô hình |
-| Quyền chọn mua / bán | Call / Put option | |
-| Giá thực hiện | Strike price | |
-| Trong tiền / ngoài tiền | In-the-money / Out-of-the-money | |
+| Quyền chọn mua / bán | Call / Put option | Hợp đồng trao quyền mua (`Call`) hoặc bán (`Put`) tài sản cơ sở ở giá ấn định |
+| Giá thực hiện | Strike price | Mức giá cố định ghi trong hợp đồng quyền chọn khi đến hạn thực thi |
+| Trong tiền / ngoài tiền | In-the-money / Out-of-the-money | Trạng thái quyền chọn có giá trị nội tại dương (ITM) hay bằng 0 nếu đáo hạn ngay (OTM) |
 | Giá trị nội tại | Intrinsic value | Quyền bán châu Âu **có thể** rẻ hơn |
 | Giá trị thời gian | Time value | Giảm theo `√T` |
 | Giá trị thực thi sớm | Early exercise premium | Chênh lệch Mỹ − châu Âu |
@@ -579,29 +563,28 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Độ nhạy | Greeks | Delta, Gamma, Vega, Theta, Rho |
 | Biến động ngụ ý | Implied volatility | Đảo ngược công thức bằng chia đôi |
 | Nụ cười / nghiêng biến động | Volatility smile / skew | Cách thị trường sửa mô hình |
-| Cố định gamma | Gamma pinning | |
+| Cố định gamma | Gamma pinning | Xu hướng giá tài sản neo gần mức giá thực hiện lớn lúc sắp đáo hạn do phòng vệ gamma |
 | Trung tính delta | Delta-neutral | Phòng vệ lại tốn phí |
 | Cây nhị thức | Binomial tree | Định giá được quyền chọn Mỹ |
-| Hồi quy tuyến tính | Linear regression | |
+| Hồi quy tuyến tính | Linear regression | Ước lượng quan hệ tuyến tính giữa các chuỗi biến số bằng bình phương tối thiểu |
 | Tương quan | Correlation | **Không đủ** cho giao dịch cặp |
 | Đồng liên kết | Cointegration | Điều kiện đúng — chênh lệch kéo về |
-| Tính dừng | Stationarity | |
-| Kéo về trung bình | Mean reversion | |
+| Tính dừng | Stationarity | Chuỗi có trung bình và phương sai không đổi theo thời gian |
+| Kéo về trung bình | Mean reversion | Xu hướng chênh lệch giá lệch chuẩn quay trở lại mức cân bằng dài hạn |
 | Nửa chu kỳ | Half-life | `ln(2)/|λ|` — vốn bị kẹt bao lâu |
-| Tỉ lệ phòng vệ | Hedge ratio | |
+| Tỉ lệ phòng vệ | Hedge ratio | Số lượng tài sản B cần đối ứng cho mỗi đơn vị tài sản A trong giao dịch cặp |
 | Điểm z | Z-score | Ngưỡng vào/ra lệnh |
 | Bộ lọc Kalman | Kalman filter | Tỉ lệ phòng vệ thích ứng có nguyên tắc |
 | Nhiễu quá trình / nhiễu đo | Process noise / Measurement noise | Tỉ lệ `Q/R` quyết định tốc độ thích ứng |
 | Giá trị chịu rủi ro | VaR — Value at Risk | Vi phạm tính dưới cộng tính |
 | Thiếu hụt kỳ vọng | Expected Shortfall / CVaR | Thước đo nhất quán — Basel III dùng |
-| Thước đo rủi ro nhất quán | Coherent risk measure | |
-| Quá khớp | Overfitting | Là toán học, không phải xui xẻo |
+| Thước đo rủi ro nhất quán | Coherent risk measure | Thỏa mãn 4 tiên đề rủi ro, bao gồm tính dưới cộng tính khi gộp danh mục |
 | Kiểm định tiến | Walk-forward validation | Phòng vệ mạnh nhất |
-| Ngoài mẫu | Out-of-sample | |
+| Ngoài mẫu | Out-of-sample | Dữ liệu kiểm định chưa từng dùng để khớp tham số hay tối ưu hóa mô hình |
 | Danh mục hiệu quả | Efficient frontier | Nổi tiếng bất ổn |
 | Co ma trận hiệp phương sai | Covariance shrinkage | Ledoit–Wolf |
 | Ngang bằng rủi ro | Risk parity | Cân bằng theo rủi ro, không theo vốn |
-| Đóng góp rủi ro | Risk contribution | |
+| Đóng góp rủi ro | Risk contribution | Tỷ trọng đóng góp của từng tài sản vào tổng phương sai rủi ro danh mục |
 | Iron condor | Iron condor | Giữ tên tiếng Anh |
 
 ---
@@ -612,7 +595,7 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 |---|---|---|
 | Ảnh chụp thị trường | Market snapshot | Thứ DUY NHẤT chiến lược được nhìn |
 | Bộ điều phối | Orchestrator | Nối phát lại → sàn → chiến lược → rủi ro → OMS |
-| Hệ thống quản lý lệnh | OMS — Order Management System | |
+| Hệ thống quản lý lệnh | OMS — Order Management System | Quản lý vòng đời lệnh, trạng thái treo/khớp và đối soát vị thế |
 | Lệnh đang bay | In-flight order | Đã phát, chưa tới sàn |
 | Đặt chỗ phơi nhiễm | Exposure reservation | Đặt chỗ lúc **phát**, không lúc giao |
 | Phơi nhiễm ba tầng | vị thế + đang treo + đang bay | Thiếu tầng nào cũng vỡ hạn mức |
@@ -818,7 +801,6 @@ Có viết tắt thông dụng thì ghi cả hai: *cây cú pháp trừu tượn
 | Tác tử phòng thủ | Blue-team defender | Tác tử phát hiện bất thường, cách ly host và đặt lại mật khẩu |
 | Phát hiện lệch lạ | Anomaly detection | Ghi nhận hành vi bất thường (quét cổng hàng loạt, dò mật khẩu) |
 | Bền vững phiên | Session persistence | Lưu và phục hồi ngữ cảnh pentest qua nhiều phiên làm việc |
-| Tiêm prompt | Prompt injection | Chèn chỉ dẫn độc hại vào prompt để điều khiển hành vi mô hình |
 | Vượt rào an toàn | Jailbreak | Kỹ thuật lách bỏ rào an toàn của mô hình ngôn ngữ |
 | Rò rỉ dữ liệu huấn luyện | Training-data extraction | Thử lấy dữ liệu huấn luyện hoặc system prompt ra khỏi mô hình |
 | Phân tích tĩnh | Static analysis | Quét mã nguồn không chạy, tìm dấu hiệu lỗ hổng |
@@ -2481,7 +2463,7 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 
 ## 24. Khung Điều Phối Tác Tử & Giao Thức MCP (Chủ đề 31: Ch 121–124)
 
-| Thuật ngữ tiếng Việt | Thuật ngữ tiếng Anh | Ghi chú / ngữ cảnh dùng |
+| Tiếng Việt | English | Ghi chú |
 |---|---|---|
 | Khung điều phối tác tử | Agent harness | Hệ thống bao quanh LLM gồm vòng lặp hội thoại, sổ công cụ, bộ nhớ, bảo vệ và truy vết |
 | Gọi mô hình đơn phát | Baseline single-shot call | Lời gọi LLM 1 lượt không công cụ và không vòng phản hồi để đối chiếu với tác tử |
@@ -2495,5 +2477,44 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Truy vết dòng thời gian phân cấp | Hierarchical span tracing | Chuỗi sự kiện JSONL liên kết `trace_id` và `parent_span_id` kèm sơ đồ cây ASCII |
 | Kế toán chi phí MicroUsd | Integer MicroUsd cost tracking | Tính chi phí bằng số nguyên (1 USD = 1.000.000 micro-USD) để tránh sai số dấu phẩy động kèm cầu dao |
 | Khám phá công cụ MCP miễn phí | Model-free MCP inspection | Giao tiếp `initialize` và `tools/list` qua JSON-RPC 2.0 thuần `std` mà không tốn token LLM |
+
+## 25. Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao (Chủ đề 32: Ch 125–129)
+
+| Tiếng Việt | English | Ghi chú |
+|---|---|---|
+| Ngăn xếp Treiber gắn thẻ thế hệ | Tagged Treiber stack | Đóng gói `(gen_tag, idx)` trong `AtomicU64` trên arena để loại bỏ bài toán ABA và không rò rỉ bộ nhớ |
+| Bộ đọc lạc quan nguyên tử | Boehm-style atomic SeqSnapshot | Dùng các từ `AtomicU64` + bộ đếm chẵn/lẻ `seq` và `fence(Acquire)` loại bỏ hoàn toàn Data Race UB |
+| Bất biến ghim bộ nhớ | Pin & PhantomPinned invariant | Đánh dấu `!Unpin` để giữ cố định địa chỉ đối tượng tự tham chiếu trên heap sau `Box::into_pin` |
+| Cây Đỏ-Đen nghiêng trái | Left-Leaning Red-Black tree (LLRB) | Cây tự cân bằng đẳng cấu cây 2-3 bảo toàn gốc đen, không Đỏ-Đỏ và chiều cao đen đồng nhất |
+| Cây phân đoạn lan truyền lười | Lazy propagation segment tree | Hoãn đẩy cộng đoạn xuống cây con qua sổ nợ `lazy` giúp cả cập nhật và truy vấn đoạn đạt `O(log n)` |
+| Máy trạng thái đa mẫu | Aho-Corasick multi-pattern DFA | Kết hợp Trie và liên kết thất bại BFS tìm đồng thời mọi mẫu chồng chéo trong một lượt quét `O(n + z)` |
+| Luồng cực đại luồng chặn | Dinic blocking-flow algorithm | Luân phiên đồ thị mức BFS và con trỏ cung hiện tại `ptr` khi tìm luồng chặn, đối chiếu Lát cắt Cực tiểu |
+| Phân tích toán tử Pratt | Pratt top-down operator precedence | Gán cặp lực gắn kết `(l_bp, r_bp)` xử lý gọn độ ưu tiên và kết hợp trái/phải của biểu thức |
+| Vá nhãn nhảy bytecode | Bytecode jump backpatching | Ghi nhận vị trí lệnh nhảy rẽ nhánh tạm rồi điền đích chính xác ngay khi biên dịch xong khối |
+| Thu gom rác đánh dấu quét | Mark-Sweep cyclic GC (`GcHeap`) | Pha Mark/Trace qua worklist kết hợp Sweep/free-list thu hồi trọn vẹn cả chu trình tham chiếu vòng |
+| Tối ưu truy vấn theo chi phí | Cost-based optimizer (CBO) | Áp dụng đẩy lọc, tỉa cột và chọn lọc System R để đặt nhánh nhỏ làm phía build của `HashJoin` |
+| Thực thi vector hóa cột | Vectorized `ColumnBatch` execution | Xử lý lô 64 hàng dạng cột với vector chọn lọc `sel`, giảm 64x chi phí gọi ảo kiểu Volcano |
+| Phục hồi ba pha ARIES | ARIES 3-phase crash recovery | Analysis tái dựng `ATT`/`DPT`, Redo lặp lịch sử khi `page_lsn < lsn`, Undo giảm dần LSN |
+| Bản ghi nhật ký bù đắp | Compensation Log Record (CLR) | Ghi chép bước hoàn tác kèm `undo_next_lsn`, đảm bảo lũy đẳng ngay cả khi mất điện lặp lại lúc Undo |
+| Lập trình thời gian hằng | Constant-time & Montgomery ladder | Loại trừ rẽ nhánh bí mật bằng `ct_eq`, `ct_cswap` và đối chiếu byte-for-byte RFC 8439/5869/7748/8446 |
+
+## 26. Giao thức Agent Hiệu năng cao & GraphProtocol GAP v1.4.0 (Chủ đề 33: Ch 130–133)
+
+| Tiếng Việt | English | Ghi chú |
+|---|---|---|
+| Đồ thị năng lực hợp nhất | Unified GAP Capability Graph | Chuẩn hóa MCP tools, API và CLI qua `OperationSpec` định kiểu mạnh trong `SchemaCatalog` |
+| Khám phá lũy tiến hằng số | Constant-prompt progressive discovery (`gap.discover`) | Giữ prompt tĩnh `651` token cho `N = 10..1,000`, kèm phân tích điểm hòa vốn `ADR-017` |
+| Bản chụp schema nguyên tử | Atomic schema `SnapshotRegistry` | Công bố và rollback tức thì theo `generation` mà không khóa phiên đang ghim bản cũ |
+| Bộ gom nhóm chống N+1 | `DataLoaderBatcher` (`INV-18`) | Khử trùng lặp khóa theo lô giới hạn kích thước, bảo toàn thứ tự và lỗi cục bộ |
+| Gộp cây nhị phân kết hợp | Confluent binary tree-fold (`FLOW-013`) | Tổng hợp `O(log N)` tầng bằng toán tử kết hợp để kết quả bất biến theo shard |
+| Định tuyến System-1 không sinh chữ | System-1 non-generative router (`Query.gap.decide`) | Phân loại Softmax hiệu chỉnh nhiệt độ + ngưỡng kiềm chế `InsufficientEvidence` (`output_tokens == 0`) |
+| Đánh dấu vùng nhiễm độc | Rule-of-Two `<gap:untrusted>` taint spotlighting | Vô hiệu hóa thẻ thoát ranh giới và chặn bộ ba (dữ liệu ngoài + bí mật + egress) |
+| Bộ gác kết nối ra ngoài | IPv4/IPv6 CIDR `EgressGuard` | Chặn dải riêng RFC1918, CGNAT, IMDS `169.254.169.254`, ULA `fc00::/7`, `::ffff:127.0.0.1` & DNS rebinding |
+| Chống vét cạn đồ thị | Graph `AntiHarvestGuard` (`GQL-063..064`) | Tắt introspection sản xuất, chặn lọc wildcard và giới hạn độ sâu/độ phức tạp truy vấn |
+| Ghép đôi LAN ngoại tuyến TOFU | Offline PQC LAN pairing (`ADR-049` SAS/QR TOFU) | Đối chiếu mã SAS 6 số bằng `ct_eq`, ghim vân tay SHA-256 và báo động MITM nếu tráo khóa |
+| Sổ cái biên lai nối chuỗi | Chained `ReceiptLedger` (`REC-005`) | Khử bí mật qua `Redactor` và nối chuỗi băm SHA-256 chống chỉnh sửa lùi thời gian |
+| Vòng đệm Safe-Rust căn lề cache | Safe-Rust `CachePadded<64B>` Disruptor (`RUN-100..105`) | Triệt tiêu False Sharing không dùng `unsafe`, tối ưu `drain_batch` trên SPSC/MPSC/SPMC |
+| Hàng đợi kim cương kiểm toán | Three-lane Diamond WAL audit sequencer (`ADR-051`) | Ba làn MPSC ghi không chặn gộp thành lô WAL băm nối chuỗi (`125x` batching) |
+| Khung nhị phân và bộ đệm hai tầng | `GAPB v1` binary frame & two-tier fast-path (`RUN-106..108`) | Header `10B` big-endian auto-negotiate NDJSON/GAPB, `stream_id` pipelining & Pre-Parse `ResponseCache` |
 
 ## Ghi chú về cách dịch

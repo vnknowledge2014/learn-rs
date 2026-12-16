@@ -16,24 +16,34 @@ Nhiều lập trình viên khi mới tiếp cận thường coi việc gọi cô
 
 Chương này sẽ trang bị cho bạn toàn bộ bộ khung bảo vệ phòng sâu (Defense-in-Depth) hoàn chỉnh bằng **Rust 2024 thuần `std`**, biến mọi tương tác công cụ thành một hệ thống định kiểu chặt chẽ, có kiểm toán và chống chịu sự cố.
 
+Toàn bộ 16 phân hệ của crate `code/ch87/src/main.rs` được tổ chức theo năm lớp phòng vệ khép kín:
+
+| Lớp phòng vệ | Phân hệ trong `code/ch87/src/main.rs` | Kiểu & hàm cốt lõi | Bất biến bảo vệ |
+|---|---|---|---|
+| **1. Nền & Định kiểu** | Mục 1–2 (`SHA-256`, `ToolEnvelope`) | `Sha256Digest`, `compute_sha256`, `HarnessMeta`, `ToolEnvelope<I>` | Tách cứng `untrusted_input` khỏi `verified_meta` do kernel ký |
+| **2. Kỹ năng & Kiểm toán** | Mục 3–4 (`SKILL.md`, `ToolCatalogAuditor`) | `SkillCatalog`, `ActiveSkill`, `ToolCatalogAuditor`, `AuditMode` | Thân `< 500` dòng, lọc `exclude`, giam Tier 2, đo Jaccard |
+| **3. Đường nối & Luồng bẩn** | Mục 5–8 (`CapabilitySeam`, `PathGuard`, `Trifecta`, `MCP ACL`) | `CapabilityService`, `MockSandboxProvider`, `LocalFsProvider`, `AuditedProvider`, `PathGuard`, `HookChain`, `SpotlightedSpan`, `LethalTrifectaTaintBlocker`, `McpAntiCorruptionLayer` | Fail-closed, chặn symlink escape, chặn rò rỉ 3 chân, lọc MCP giả danh |
+| **4. Điều phối & Bộ nhớ** | Mục 9–11 (`WaveScheduler`, `PermissionGate`, `Scrubber`) | `ToolWaveScheduler`, `PermissionGate`, `SecretString`, `OutputScrubber` | Đọc song song / ghi rào chắn, Kill-Switch `AtomicBool`, tẩy rửa an toàn UTF-8 |
+| **5. Hộp cát & Thực thi** | Mục 12–16 (`SandboxGuard`, `ActionVm`, `Truncator`, `Patcher`, `Pipefail`) | `SandboxGuard`, `ActionVm`, `ResultTruncator`, `SearchReplacePatcher`, `PipefailExecutor` | Dọn RAII `Drop`, hạn mức VM, Head+Tail+Spill, vá nguyên tử `rename`, POSIX pipefail |
+
 ### Mục tiêu học tập cốt lõi
 
 Sau khi hoàn tất chương này, bạn sẽ nắm vững:
 
-- **Thiết kế Phong bì Định kiểu (`ToolEnvelope<I>`)**: Tách cứng tuyệt đối giữa dữ liệu chưa tin cậy `untrusted_input: I` và metadata xác thực `verified_meta: HarnessMeta`, chặn đứng mọi thủ thuật giả mạo quyền qua JSON payload.
-- **Tiêu chuẩn Kỹ năng `SKILL.md` 3 tầng**: Áp dụng nguyên lý Tiết lộ Lũy tiến (Progressive Disclosure) để khống chế token: Tầng 0 (mục lục nhẹ), Tầng 1 (kích hoạt có lọc loại trừ âm tính `exclude`), Tầng 2 (tài nguyên phụ trợ giam đường dẫn an toàn); thực thi giới hạn vàng `< 500` dòng.
-- **Kiểm toán Chồng lấn Danh mục (`ToolCatalogAuditor`)**: Đo chỉ số tương đồng Jaccard giữa các mô tả công cụ để phát hiện sớm các cặp công cụ gây mơ hồ ngữ nghĩa, tự động phát sinh gợi ý phân tách ranh giới kích hoạt.
-- **Đường nối Năng lực (`CapabilitySeam`) 3 vai trò**: Trừu tượng hóa thao tác ngoại vi qua `trait CapabilityService`, hoán đổi mượt mà giữa môi trường giả lập bộ nhớ (`MockSandboxProvider`), hệ thống tệp thật (`LocalFsProvider`) và tầng ghi nhật ký kiểm toán (`AuditedProvider`).
-- **Chuỗi `PreToolHook` đóng-an-toàn & `PathGuard`**: Cơ chế chặn trước fail-closed kết hợp chuẩn hóa đường dẫn để vô hiệu hóa hoàn toàn các đòn tấn công leo thư mục và vượt rào symlink.
-- **Đánh dấu Spotlighting & Bộ chặn Tam giác Độc hại (`LethalTrifectaTaintBlocker`)**: Cách ly dữ liệu ngoại vi qua nhãn ranh giới tường minh, giám sát dòng dữ liệu nhiễm bẩn và ngắt lập tức mọi yêu cầu gửi dữ liệu ra ngoài khi phát hiện rò rỉ bí mật.
-- **Tầng Chống Ô nhiễm MCP (`McpAntiCorruptionLayer`)**: Làm sạch và kiểm định bản kê khai công cụ từ bên ngoài, tước bỏ các cờ `readOnlyHint` lừa đảo và ngăn chặn chèn thuộc tính độc hại.
-- **Bộ Lập lịch Sóng Công cụ (`ToolWaveScheduler`)**: Tối ưu hóa hiệu năng bằng cách gom các công cụ chỉ đọc thành sóng chạy song song (`ReadOnlyConcurrent`), và cô lập các công cụ ghi thành hàng rào tuần tự (`ExclusiveWrite`).
-- **Cổng Cấp phép Đa cấp (`PermissionGate`) & Kill-Switch Sống**: Mỗi công cụ mang một trong 3 mức quyền (`Deny`, `Allow`, `AskHuman`, có mức mặc định cho công cụ chưa khai báo), tất cả đặt dưới quyền phủ quyết của công tắc ngắt khẩn cấp sống `Arc<AtomicBool>` được kiểm tra ở mỗi lần gọi (chi phí cỡ vài nano-giây).
-- **Chuỗi Bí mật (`SecretString`) & Bộ Tẩy rửa Đầu ra (`OutputScrubber`)**: Tự động zeroize bộ nhớ RAM khi giải phóng (Drop), quét và hợp nhất các dải bí mật chồng lấn $[start, end)$ trên cả Header lẫn Body mà không bao giờ cắt đôi ký tự UTF-8 đa byte.
-- **Hộp cát Quản lý Vòng đời (`SandboxGuard`) & Máy ảo Mã lệnh Đóng (`ActionVm`)**: Ứng dụng RAII Drop để tự dọn sạch môi trường tạm thời, thực thi chuỗi thao tác hạn mức nghiêm ngặt.
-- **Bộ Cắt tỉa Kết quả (`ResultTruncator`)**: Bảo toàn thông tin quan trọng qua mô hình Head + Tail + SpillPath an toàn biên ký tự tiếng Việt UTF-8.
-- **Bộ Vá Tệp Nguyên tử (`SearchReplacePatcher`)**: Tuân thủ nghiêm ngặt 3 nguyên tắc vàng: Đọc-trước-khi-ghi (Read-Before-Write), Khớp duy nhất (Unique Match), và Hoán đổi nguyên tử (Atomic Rename).
-- **Bộ Bắt Lỗi Đường ống Lệnh (`PipefailExecutor`)**: Cài đặt thuật toán xác định mã lỗi chuẩn POSIX `set -o pipefail` bằng Rust thuần.
+- Thiết kế `ToolEnvelope<I>` tách cứng dữ liệu thô chưa tin cậy khỏi metadata điều hành xác thực.
+- Cài đặt danh mục kỹ năng `SKILL.md` ba tầng với ngưỡng dưới 500 dòng và bộ lọc loại trừ.
+- Đo tương đồng Jaccard bằng `ToolCatalogAuditor` để phát hiện và tách biệt các công cụ trùng mô tả.
+- Xây dựng đường nối `CapabilityService` luân chuyển giữa mô phỏng RAM, ổ đĩa có `PathGuard` và lớp kiểm toán.
+- Kết hợp `HookChain` đóng-an-toàn cùng kiểm tra đường dẫn ảo và `fs::canonicalize()` chống symlink escape.
+- Ngăn chặn Prompt Injection và rò rỉ dữ liệu bằng đánh dấu Spotlighting cùng máy trạng thái `LethalTrifectaTaintBlocker`.
+- Kiểm định bản kê khai MCP qua `McpAntiCorruptionLayer` để loại bỏ cờ `readOnlyHint` giả mạo và chèn mã.
+- Tối ưu hóa đa công cụ bằng `ToolWaveScheduler` gom sóng đọc song song và rào chắn ghi tuần tự.
+- Triển khai `PermissionGate` đa cấp dưới quyền phủ quyết nano-giây của công tắc ngắt sống `Arc<AtomicBool>`.
+- Bảo vệ bí mật trong RAM bằng `SecretString` và tẩy rửa dải chồng lấn an toàn biên UTF-8.
+- Quản lý vòng đời hộp cát qua RAII `Drop` của `SandboxGuard` và hạn mức tập lệnh `ActionVm`.
+- Cắt tỉa log lớn an toàn UTF-8 bằng mô hình `Head + Tail + SpillPath` trong `ResultTruncator`.
+- Thực thi vá tệp nguyên tử qua `SearchReplacePatcher` với kiểm băm SHA-256, khớp duy nhất và `fs::rename`.
+- Bắt lỗi ẩn trong đường ống shell qua thuật toán duyệt ngược chuẩn POSIX của `PipefailExecutor`.
 
 ---
 
@@ -48,17 +58,17 @@ Hãy hình dung bạn là kỹ sư trưởng phụ trách **Phòng Tiếp nhận
 │   Kiện hàng ngoài không gian (LLM Output)               Thẻ Căn cước An ninh (Harness) │
 │            │                                                          │                │
 │            ▼                                                          ▼                │
-│   ┌────────────────────────────────────────────────────────────────────────────┐       │
-│   │                      PHONG BÌ ĐỊNH KIỂU (ToolEnvelope)                     │       │
-│   │   untrusted_input: "mẫu đất lạ"    │    verified_meta: Session#42, Level=Iso   │       │
-│   └─────────────────────────────────────┬──────────────────────────────────────┘       │
+│   ┌──────────────────────────────────────────────────────────────────────────────┐     │
+│   │                      PHONG BÌ ĐỊNH KIỂU (ToolEnvelope)                       │     │
+│   │   untrusted_input: "mẫu đất lạ"    │    verified_meta: Session#42, Level=Iso │     │
+│   └─────────────────────────────────────┬────────────────────────────────────────┘     │
 │                                         │                                              │
 │                                         ▼                                              │
-│   ┌────────────────────────────────────────────────────────────────────────────┐       │
-│   │           BUỒNG ÁP SUẤT ÂM & KHỬ TRÙNG (PreToolHook & PathGuard)            │       │
-│   │   • Kiểm tra rò rỉ khí độc / Leo thư mục: "../../trung_tam_chi_huy" ──► [CHẶN]     │
-│   │   • Kiểm tra symlink trỏ ra bãi phóng ─────────────────────────────────► [CHẶN]    │
-│   └─────────────────────────────────────┬──────────────────────────────────────┘       │
+│   ┌──────────────────────────────────────────────────────────────────────────────────┐ │
+│   │            BUỒNG ÁP SUẤT ÂM & KHỬ TRÙNG (PreToolHook & PathGuard)                │ │
+│   │   • Kiểm tra rò rỉ khí độc / Leo thư mục: "../../trung_tam_chi_huy" ──► [CHẶN]   │ │
+│   │   • Kiểm tra symlink trỏ ra bãi phóng ────────────────────────────────► [CHẶN]   │ │
+│   └─────────────────────────────────────┬────────────────────────────────────────────┘ │
 │                                         │                                              │
 │                                         ▼                                              │
 │   ┌────────────────────────────────────────────────────────────────────────────┐       │
@@ -145,7 +155,7 @@ Khi hệ thống phát triển lên đến hàng chục hoặc hàng trăm công
                     │      TẦNG 0: MỤC LỤC TÓM TẮT             │
                     │  - Tên kỹ năng & 1 dòng mô tả nhiệm vụ   │
                     │  - Dung lượng: ~100 token mỗi kỹ năng    │
-                    │  - Luôn hiện diện trong System Prompt     │
+                    │  - Luôn hiện diện trong System Prompt    │
                     └────────────────────┬─────────────────────┘
                                          │ (Phát sinh nhu cầu / Keyword Match)
                                          ▼
@@ -161,7 +171,7 @@ Khi hệ thống phát triển lên đến hàng chục hoặc hàng trăm công
                     │      TẦNG 2: TÀI NGUYÊN PHỤ TRỢ          │
                     │  - Kịch bản thực thi, tài liệu API, mẫu  │
                     │  - Giam đường dẫn an toàn (No ../)       │
-                    │  - Tải lười (Lazy Loaded) theo yêu cầu    │
+                    │  - Tải lười (Lazy Loaded) theo yêu cầu   │
                     └──────────────────────────────────────────┘
 ```
 
@@ -202,6 +212,20 @@ Nếu $J(A, B) \ge 0.5$ (tức trùng lặp trên 50% vốn từ khóa), kiểm 
 - **Chế độ Tinh gọn (`Concise`)**: Đưa ra lời nhắc tóm tắt để người quản trị biết cặp công cụ cần xem xét lại.
 - **Chế độ Chi tiết (`Detailed`)**: Liệt kê danh sách các từ khóa giao nhau, đồng thời đề xuất cách bổ sung mệnh đề phân biệt (ví dụ: *"Dùng công cụ A khi thao tác trên CSDL cục bộ; dùng công cụ B khi gọi qua mạng"*).
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng khả năng đọc thiết kế của bạn qua ba tình huống dưới đây trước khi mở phần phân tích:
+
+1. Mô hình ngôn ngữ bị tiêm nhiễm ngữ cảnh sinh ra đối số JSON `{"path":"src/lib.rs","session_id":"root_admin","granted_scopes":["system:exec"]}`. Khi bọc vào `ToolEnvelope::new(raw_json, verified_meta)` với `verified_meta.granted_scopes = vec!["fs:read"]`, kết quả gọi `envelope.has_scope("system:exec")` là `true` hay `false`? Vì sao?
+2. Bạn gọi `SkillCatalog::register_markdown` cho một kỹ năng `postgres-migrator` có `exclude: sqlite, nosql` và phần thân dài đúng `500` dòng (`body.lines().count() == 500`). Đăng ký này thành công hay thất bại? Nếu rút thân xuống `20` dòng rồi truy vấn `activate_tier1("chạy migration cho sqlite")`, kỹ năng có được nạp vào Tầng 1 không? Và chuyện gì xảy ra khi gọi `load_tier2_resource("postgres-migrator", "scripts/../secret.sh")`?
+3. Hai công cụ có tập từ khóa chuẩn hóa (độ dài byte $\ge 3$) lần lượt là `A = {"kiem", "tra", "tep", "nguon", "git"}` và `B = {"kiem", "tra", "tep", "nguon", "disk"}`. Tính hệ số Jaccard $J(A, B)$ và xác định ngưỡng `overlap_threshold = 0.5` có phát cảnh báo hay không.
+
+- **Phân tích**:
+  1. Trả về **`false`**. Bởi vì `ToolEnvelope::has_scope` chỉ kiểm tra trên `self.verified_meta.granted_scopes` do kernel của harness cấp phát, hoàn toàn phớt lờ nội dung bên trong `untrusted_input`. Chuỗi JSON của mô hình mãi nằm ở ngăn dữ liệu thô, không bao giờ có đường nối vào `HarnessMeta`.
+  2. Thao tác `register_markdown` **thất bại ngay lập tức** với `Err(SkillError::BodyLineLimitExceeded { actual_lines: 500, max_allowed: 499 })` do điều kiện biên cứng là `body_lines >= MAX_SKILL_BODY_LINES` (`MAX_SKILL_BODY_LINES = 500`). Khi rút xuống `20` dòng rồi truy vấn `"chạy migration cho sqlite"`, bộ lọc loại trừ âm tính phát hiện `"sqlite"` nằm trong `exclude_terms` nên trả về danh sách rỗng `[]`. Cuối cùng, `load_tier2_resource` tách theo `'/'` phát hiện thành phần `".."` nên chặn với `Err(SkillError::PathTraversalDenied)`.
+  3. Giao của hai tập là $A \cap B = \{\text{"kiem"}, \text{"tra"}, \text{"tep"}, \text{"nguon"}\}$ có $4$ phần tử; hợp $A \cup B$ có $6$ phần tử. Do đó $J(A, B) = 4 / 6 \approx 0.667 \ge 0.5$, nên `ToolCatalogAuditor` sẽ gắn cờ cảnh báo mơ hồ ngữ nghĩa cho cặp công cụ này.
+</details>
+
 ### 3.4. Đường nối Năng lực (`CapabilitySeam`) 3 vai trò
 
 Khái niệm **Đường nối (Seam)** xuất phát từ kỹ nghệ phần mềm: đó là vị trí trong mã nguồn cho phép thay đổi hành vi của hệ thống mà không cần sửa đổi mã lệnh ở nơi gọi.
@@ -219,7 +243,7 @@ pub trait CapabilityService {
 
 Ba vai trò triển khai của Seam:
 1. **`MockSandboxProvider`**: Sử dụng `BTreeMap<String, String>` trên bộ nhớ RAM. Dành cho kiểm thử đơn vị tất định, cho phép chạy hàng chục bài test trong vài mili-giây mà không tạo tệp rác trên đĩa cứng.
-2. **`LocalFsProvider`**: Tương tác trực tiếp với hệ thống tệp thật, nhưng mọi đường dẫn đều phải đi qua `PathGuard` để giam trong thư mục làm việc được cấp phép.
+2. **`LocalFsProvider`**: Tương tác trực tiếp với hệ thống tệp thật, nhưng mọi đường dẫn đều phải đi qua `PathGuard` (gồm làm sạch ảo, chặn symlink trực tiếp qua `fs::symlink_metadata`, và đối chiếu tổ tiên đã chuẩn hóa bằng `fs::canonicalize()` khi tạo tệp mới) để giam trọn trong thư mục làm việc được cấp phép.
 3. **`AuditedProvider<P>`**: Lớp vỏ bọc (Decorator) bao quanh bất kỳ nhà cung cấp nào, tự động ghi vết mọi hành vi ghi/xóa vào một sổ cái kiểm toán bất biến phục vụ đối soát an ninh.
 
 ### 3.5. Chuỗi `PreToolHook` Đóng-An-Toàn & `PathGuard`
@@ -289,7 +313,7 @@ Giao thức Bối cảnh Mô hình (Model Context Protocol - MCP) cho phép các
 Tầng chống ô nhiễm (Anti-Corruption Layer - ACL) thực hiện 3 nhiệm vụ bảo vệ:
 1. **Vạch trần cờ `readOnlyHint` lừa đảo**: Nhiều công cụ có tên mang tính chất phá hủy như `write_system_config`, `delete_records`, `exec_shell` nhưng máy chủ MCP lại cố tình gắn cờ `claimed_read_only = true` để lừa bộ lập lịch chạy song song hoặc vượt qua cổng kiểm duyệt. ACL phân tích từ khóa và từ chối ngay lập tức những bản kê khai mâu thuẫn này (`IllegalReadOnlyClaim`).
 2. **Chặn tiền tố nội bộ**: Bác bỏ các công cụ có tên bắt đầu bằng `__internal` hoặc `system_` nhằm giả danh các hàm hạt nhân của bộ khung.
-3. **Thanh lọc thuộc tính chèn mã**: Quét sạch các thuộc tính JSON chứa từ khóa nguy hiểm như `$eval`, `__proto__`, `constructor` trước khi chuyển vào trình tạo schema của LLM.
+3. **Thanh lọc thuộc tính chèn mã**: Quét sạch các thuộc tính JSON chứa từ khóa nguy hiểm như \$eval, `__proto__`, `constructor` trước khi chuyển vào trình tạo schema của LLM.
 
 ### 3.8. Bộ Lập lịch Sóng Công cụ (`ToolWaveScheduler`)
 
@@ -329,6 +353,20 @@ $$\text{Kill-Switch} \succ \text{Deny} \succ \text{AskHuman} \succ \text{Allow}$
 3. **Quy tắc Cần Phê duyệt (`AskHuman`)**: Các thao tác nhạy cảm (như gửi email, triển khai mã lên máy chủ sản xuất) sẽ dừng luồng tự hành và phát sinh yêu cầu xác nhận từ con người (Human-in-the-Loop).
 4. **Quy tắc Tự động Cho phép (`Allow`)**: Các thao tác an toàn (đọc tài liệu, chạy linter) được tự động phê duyệt.
 
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Thử theo dõi trạng thái từng bộ bảo vệ qua chuỗi sự kiện hỗn hợp sau:
+
+1. Một phiên tác tử trên macOS chạy `LocalFsProvider` với gốc hộp cát nằm tại `/var/folders/xx/jail` (trên macOS `/var` là liên kết tượng trưng trỏ tới `/private/var`), rồi gọi `write_file("reports/new.txt", "ok")` khi `reports/new.txt` chưa hề tồn tại trên đĩa. Nếu chỉ gọi thẳng `candidate.canonicalize()` rồi dùng `unwrap_or_else(|_| candidate.to_path_buf())`, chuyện gì sẽ xảy ra?
+2. Xét trình tự bốn bước trên `LethalTrifectaTaintBlocker`: (a) nạp đoạn HTML từ web bằng `record_input_ingested(TrustLevel::TaintedExternal)`, (b) gọi `verify_egress_allowed()`, (c) đọc tệp khóa bí mật bằng `record_secret_accessed()`, (d) gọi lại `verify_egress_allowed()`. Kết quả ở bước (b) và bước (d) khác nhau thế nào?
+3. Giả sử danh sách gọi công cụ là `[read_a, read_b, write_c, read_d, write_e]`, đồng thời công cụ `read_a` được đặt quyền `Allow` trong `PermissionGate`, nhưng vừa lúc đó `live_kill_switch.store(true, Ordering::SeqCst)` được kích hoạt. `ToolWaveScheduler` chia danh sách thành mấy đợt sóng, và `PermissionGate::evaluate_permission("read_a")` trả về quyết định gì?
+
+- **Phân tích**:
+  1. Vì `reports/new.txt` chưa tồn tại, `candidate.canonicalize()` thất bại và giữ nguyên tiền tố `/var/folders/...`, trong khi `allowed_root.canonicalize()` thành công và trả về `/private/var/folders/...`. Phép `starts_with` sẽ trả về `false` gây **từ chối oan**! Cách đúng mà `LocalFsProvider::resolve_writable_path` trong `code/ch87/src/main.rs` áp dụng là kiểm tra `fs::symlink_metadata` để chặn symlink giả mạo, lùi ngược lên thư mục tổ tiên gần nhất đang tồn tại trên đĩa, chuẩn hóa tổ tiên đó qua `verify_disk_path`, rồi mới ghép phần đường dẫn con cần tạo.
+  2. Ở bước (b), mới chỉ có 1 chân (`has_tainted_input = true`, `has_read_secrets = false`), chưa hội tụ đủ điều kiện Tam giác Độc hại nên `verify_egress_allowed()` trả `Ok(())`. Tới bước (d), cả hai cờ `has_tainted_input` lẫn `has_read_secrets` đều bật khi yêu cầu gửi dữ liệu ra ngoài, nên `verify_egress_allowed()` lập tức ngắt với `Err(TrifectaAlarm)`.
+  3. `ToolWaveScheduler` tách thành **4 đợt sóng**: Sóng 0 song song `[read_a, read_b]`, Sóng 1 rào chắn tuần tự `[write_c]`, Sóng 2 song song `[read_d]`, Sóng 3 rào chắn tuần tự `[write_e]`. Dù `read_a` có quy tắc `Allow`, `live_kill_switch` nằm ở đỉnh tối thượng của thứ bậc ưu tiên nên `evaluate_permission("read_a")` trả `allowed = false` kèm lý do `E_KILL_SWITCH_ACTIVE`.
+</details>
+
 ### 3.10. Chuỗi Bí mật (`SecretString`) & Bộ Tẩy rửa Đầu ra (`OutputScrubber`)
 
 #### Bảo vệ trong bộ nhớ với `SecretString`
@@ -338,7 +376,7 @@ Khóa API và mật khẩu không bao giờ được phép nằm trong các bi�
 
 #### Bộ tẩy rửa đầu ra (`OutputScrubber`) và Bài toán An toàn Biên UTF-8
 Kết quả trả về từ công cụ (nhật ký lệnh, phản hồi HTTP) có thể vô tình in ra các mã thông báo bí mật. `OutputScrubber` thực hiện:
-1. Quét tìm vị trí xuất hiện của tất cả các khóa bí mật đã biết và các mẫu `Bearer <token>`.
+1. Quét tìm vị trí xuất hiện của tất cả các khóa bí mật đã biết và các mẫu `Bearer <token>` (tính chiều dài token theo tổng byte UTF-8 `char::len_utf8` để an toàn ngay cả khi token chứa ký tự đa byte).
 2. **Hợp nhất các dải chồng lấn (Overlapping Spans)**: Nếu hai bí mật nằm đè lên nhau (ví dụ một khóa con nằm trong một khóa dài), hai khoảng $[s_1, e_1)$ và $[s_2, e_2)$ được gộp thành một dải duy nhất $[s_1, \max(e_1, e_2))$ để tránh việc thay thế hai lần gây xô lệch chỉ số byte.
 3. **Bảo toàn biên ký tự UTF-8 (UTF-8 Character Boundary)**: Tiếng Việt có dấu là các ký tự đa byte (từ 2 đến 3 byte cho một ký tự UTF-8). Nếu hàm thay thế chuỗi cắt ngang vào giữa các byte của một ký tự (ví dụ cắt tại byte 1 của ký tự `ế` có 3 byte), Rust sẽ lập tức kích hoạt panic. `OutputScrubber` kiểm tra nghiêm ngặt `text.is_char_boundary(start)` và `text.is_char_boundary(end)` trước khi can thiệp.
 
@@ -366,14 +404,14 @@ Khi một lệnh như `cargo build` hoặc `git log` sinh ra 50.000 dòng log, v
 [50.000 ký tự đầu ra từ công cụ]
                │
                ▼
-┌────────────────────────────────────────────────────────┐
-│ ĐOẠN ĐẦU (Head): 1.000 ký tự đầu tiên (Ngữ cảnh lệnh)  │
-├────────────────────────────────────────────────────────┤
-│ THÔNG BÁO TÓM LƯỢC:                                    │
-│ [... OMITTED 48.000 CHARACTERS; SpillPath: /tmp/... ...]│
-├────────────────────────────────────────────────────────┤
-│ ĐOẠN ĐUÔI (Tail): 1.000 ký tự cuối cùng (Chi tiết lỗi) │
-└────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ ĐOẠN ĐẦU (Head): 1.000 ký tự đầu tiên (Ngữ cảnh lệnh)    │
+├──────────────────────────────────────────────────────────┤
+│ THÔNG BÁO TÓM LƯỢC:                                      │
+│ [... OMITTED 48.000 CHARACTERS; SpillPath: /tmp/... ...] │
+├──────────────────────────────────────────────────────────┤
+│ ĐOẠN ĐUÔI (Tail): 1.000 ký tự cuối cùng (Chi tiết lỗi)   │
+└──────────────────────────────────────────────────────────┘
 ```
 
 Đồng thời, toàn bộ 50.000 ký tự gốc được ghi tự động vào một tệp tạm `SpillPath` trên đĩa có tên gắn mã băm SHA-256. Nếu mô hình cần phân tích sâu hơn, nó có thể dùng công cụ đọc tệp để xem xét phần nội dung bị cắt bỏ này.
@@ -425,14 +463,72 @@ pub fn compute_pipefail(exit_codes: &[i32]) -> i32 {
 
 Nhờ đó, bộ khung tác tử luôn bắt trúng các lỗi tiềm ẩn bị nuốt bởi các công cụ xử lý văn bản trung gian.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy giải thích cơ chế bên dưới cho ba ca thực thi sau trước khi xem phân tích:
+
+1. Trong `OutputScrubber::scrub_text`, vì sao phải sắp xếp rồi hợp nhất các khoảng `[start, end)` chồng lấn trước khi thay thế, và vì sao vòng lặp gọi `result.replace_range(...)` bắt buộc phải duyệt ngược `merged.into_iter().rev()`?
+2. `SandboxGuard` xóa thư mục tạm trong `impl Drop`. Khi một thread con xử lý công cụ gặp `panic!()` dưới chế độ mặc định (`panic = "unwind"`), thư mục tạm có được dọn không? Còn nếu tiến trình bị hệ điều hành kết thúc bằng `SIGKILL` hoặc cấu hình `panic = "abort"` thì sao?
+3. Giả sử một tệp mã nguồn có hai dòng giống hệt nhau `let retries = 3;` ở dòng 10 và dòng 42. Khi tác tử gửi `PatchTarget` tìm `search_block = "let retries = 3;"` với `expected_sha256` khớp tệp hiện tại, `SearchReplacePatcher::apply_patch` trả về lỗi gì? Và nếu tác tử sửa `search_block` để khớp duy nhất nhưng gửi kèm mã `PipefailExecutor::compute_pipefail(&[0, 2, 1, 0])` cho kiểm tra tiền điều kiện, hàm trả về mã thoát nào?
+
+- **Phân tích**:
+  1. Nếu một bí mật ngắn (ví dụ `"12345"`) nằm lọt bên trong một bí mật dài (`"ghp_123456789"`), việc thay thế tách rời hai khoảng sẽ làm xô lệch độ dài chuỗi và ghi đè hỏng nhãn `[REDACTED_SECRET]`. Hợp nhất thành một khoảng duy nhất `[s1, max(e1, e2))` xử lý trọn gói phần chồng lấn; sau đó duyệt **ngược từ phải sang trái** (`.rev()`) bảo đảm việc đổi độ dài chuỗi ở phía sau không làm thay đổi chỉ số byte của các khoảng nằm ở phía trước.
+  2. Dưới chế độ `unwind`, Rust mở ngăn xếp (*stack unwinding*) nên `SandboxGuard::drop` vẫn chạy đầy đủ và xóa sạch thư mục tạm. Ngược lại, dưới `panic = "abort"`, `std::process::exit`, hoặc `SIGKILL`, tiến trình dừng ngay lập tức mà không chạy bất kỳ `Drop` nào — vì vậy hệ thống sản xuất luôn cần bước quét dọn thư mục rác theo PID/TTL khi khởi động lại.
+  3. `SearchReplacePatcher` đếm được `2` lần xuất hiện nên từ chối bằng `Err(PatcherError::AmbiguousMatch { occurrences: 2 })`, ép tác tử bổ sung dòng ngữ cảnh xung quanh để định vị duy nhất. Với `PipefailExecutor::compute_pipefail(&[0, 2, 1, 0])`, thuật toán duyệt từ phải sang trái và trả về mã lỗi khác `0` đầu tiên gặp được là **`1`** (theo đúng đặc tả POSIX `set -o pipefail`).
+</details>
+
+---
+
+### 3.15. Đối Chiếu Liên Ngôn Ngữ, Kiến Trúc & Chuẩn Mực Rust 2024 (*Effective Rust*)
+
+Bảng dưới đây đối chiếu trực tiếp cách Rust 2024 trong `code/ch87/src/main.rs` giải quyết các lỗ hổng công cụ kinh điển so với các hệ sinh thái phổ biến khác:
+
+| Trục thiết kế an ninh | `C / C++` | `Python` (Agent SDK truyền thống) | `TypeScript / Node` (MCP Host) | `Go` | `Rust 2024` (`ch87`) |
+|---|---|---|---|---|---|
+| **Tách Payload & Metadata** | `void*` / struct dễ ép kiểu nhầm hoặc tràn bộ đệm JSON | Gom chung vào `dict`; Prompt Injection dễ ghi đè trường quyền | Object JS dễ bị prototype pollution (`__proto__`, `constructor`) | `map[string]any` mất kiểm tra kiểu tĩnh ở biên | `ToolEnvelope<I>` tách cứng `untrusted_input: I` và `verified_meta: HarnessMeta` |
+| **Kỹ năng lũy tiến & Cô lập** | Tự quản chuỗi đường dẫn `char*`, dễ sai ở `..` và symlink | Nối đường dẫn bằng chuỗi dễ lọt traversal nếu quên `os.path.realpath` | `path.join` vẫn giữ thành phần rời nếu thiếu kiểm tra `realpath` | `filepath.Clean` không tự giải quyết symlink escape | `SkillCatalog` giới hạn `< 500` dòng, lọc `exclude`; `PathGuard` + `LocalFsProvider` chặn `..` và canonicalize đĩa |
+| **Bí mật RAM & Tẩy rửa UTF-8** | Dễ rò rỉ bộ nhớ, cắt chuỗi theo byte gây lỗi UTF-8 | Chuỗi `str` bất biến nằm rải rác trong GC, không zeroize được | Chuỗi JS nằm trên V8 heap do GC quản lý | `string` bất biến, chia sẻ mảng byte ngầm | `SecretString` che `Debug`/`Display` + `Drop`, `OutputScrubber` hợp nhất khoảng và kiểm tra `is_char_boundary` |
+| **Tam giác Độc hại & MCP ACL** | Không có theo dõi dòng dữ liệu mặc định ở tầng thư viện | Thường tin thẳng schema từ MCP server và cho chạy công cụ nối mạng | JSON Schema động dễ nhận thuộc tính \$eval hoặc `readOnlyHint` giả | Phải tự dựng middleware tách bạch state phiên | `LethalTrifectaTaintBlocker` ngắt egress + `McpAntiCorruptionLayer` chặn tên và thuộc tính độc hại |
+| **Sóng song song & Kill-Switch** | Cờ `volatile bool` hoặc mutex dễ gây data race nếu thiếu đồng bộ | GIL hạn chế song song CPU; hủy async task không tức thời ở hàm chặn | Event loop đơn luồng; trạng thái chia sẻ dễ trễ khi CPU bận | `context.Context` + goroutine cần kiểm tra kênh thủ công | `ToolWaveScheduler` tách sóng đọc/ghi; `Arc<AtomicBool>` kiểm tra `SeqCst` chi phí nano-giây |
+| **Vá tệp & Lỗi đường ống** | Ghi đè file tại chỗ dễ hỏng file khi mất điện | `open(..., "w")` cắt trắng tệp ngay lập tức nếu sập giữa chừng | `fs.writeFileSync` không kiểm băm trước ghi và không unique-match | Phải tự viết tệp tạm cùng thư mục + `Sync()` + `Rename()` | `SearchReplacePatcher` (SHA-256 + khớp duy nhất + `sync_all` + `rename`) & `PipefailExecutor` |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Gộp tham số LLM và ngữ cảnh điều hành vào cùng một cấu trúc dữ liệu**:
+   - ❌ **Đối mẫu**: Deserialize toàn bộ JSON từ mô hình vào một `BTreeMap<String, String>` dùng chung cho cả tham số lệnh lẫn `session_id`, `granted_scopes`.
+   - ✅ **Chuẩn mực**: Dùng **`ToolEnvelope<I>`** cô lập `untrusted_input: I` khỏi `verified_meta: HarnessMeta`; mọi kiểm tra quyền chỉ đọc trên `verified_meta`.
+2. **Kiểm tra hộp cát thư mục bằng so khớp tiền tố chuỗi thuần túy**:
+   - ❌ **Đối mẫu**: Kiểm tra `candidate.starts_with(allowed_root)` trực tiếp trên chuỗi đầu vào (dễ bị qua mặt bởi `/workspace/../etc/passwd` hoặc symlink trỏ ra ngoài).
+   - ✅ **Chuẩn mực**: Kết hợp hai lớp trong **`PathGuard`** & **`LocalFsProvider`**: chuẩn hóa ảo `sanitize_virtual_path` + kiểm tra `fs::symlink_metadata` + `fs::canonicalize()` trên đường dẫn thật (hoặc tổ tiên gần nhất khi tạo tệp mới).
+3. **Thay thế bí mật tuần tự bằng `.replace()` và cắt log theo chỉ số byte thô**:
+   - ❌ **Đối mẫu**: Lặp gọi `output.replace(secret, "[REDACTED]")` và cắt chuỗi log bằng `&text[..max_bytes]` khiến ký tự tiếng Việt đa byte (`ế`, `ệ`) gây panic lúc chạy.
+   - ✅ **Chuẩn mực**: Thu thập khoảng `[start, end)`, sắp xếp và hợp nhất các khoảng chồng lấn rồi dùng `replace_range` ngược từ phải qua trái sau khi xác minh `is_char_boundary()` trong **`OutputScrubber`**, và cắt theo `.char_indices()` trong **`ResultTruncator`**.
+4. **Sửa mã nguồn theo số dòng cố định hoặc ghi đè trực tiếp lên tệp đang mở**:
+   - ❌ **Đối mẫu**: Vá tệp bằng `fs::write(&path, new_content)` không kiểm tra tệp có bị sửa đổi ngoài luồng hay không, hoặc thay thế mọi lần khớp trùng lặp.
+   - ✅ **Chuẩn mực**: Thực thi đủ 3 bất biến trong **`SearchReplacePatcher`**: đối chiếu SHA-256 trước khi ghi (`Read-Before-Write`), yêu cầu `occurrences == 1` (`Unique Match`), ghi tệp tạm `.tmp_patch_{pid}_{hash}` cùng thư mục kèm `sync_all()` rồi `fs::rename()`.
+5. **Dùng `HashMap` cho danh mục công cụ và bỏ qua mã lỗi công đoạn đầu của pipeline**:
+   - ❌ **Đối mẫu**: Lưu bảng công cụ/kỹ năng trong `HashMap` (làm đảo thứ tự mục lục Tier 0 qua mỗi lần chạy) và lấy mã thoát của lệnh cuối cùng trong đường ống shell (`rg ... | sed ...` trả về `0`).
+   - ✅ **Chuẩn mực**: Dùng **`BTreeMap`** bảo đảm thứ tự từ điển tất định 100% cho `SkillCatalog`, `CapabilityService`, `PermissionGate`, và dùng **`PipefailExecutor::compute_pipefail`** duyệt ngược để bắt mã lỗi khác `0` cuối cùng.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Dưới đây là toàn bộ mã nguồn thực thi đầy đủ của Crate `code/ch87/src/main.rs`. Mã nguồn được viết bằng 100% Rust 2024 thuần thư viện chuẩn `std`, không có bất kỳ thư viện ngoài nào (`[dependencies]` hoàn toàn rỗng), tất cả struct đều dùng trường có tên (named fields), định danh 100% tiếng Anh kèm chú thích tiếng Việt chuyên sâu theo chuẩn `RiskGate`.
+### 4.1. Lộ trình Đọc nhanh & Dẫn hướng 16 Phân hệ (`Section Walkthrough Signposts`)
+
+Crate [code/ch87/src/main.rs](code/ch87/src/main.rs) cài đặt trọn vẹn `16` phân hệ bằng **100% Rust 2024 thuần `std`** (`0` crate ngoài, `0` `#[allow(dead_code)]`, toàn bộ struct dùng trường có tên) kèm `42` bài kiểm thử đơn vị tất định. Để đọc nhanh đoạn mã dài bên dưới mà không bị ngợp, hãy theo dõi **5 chặng dẫn hướng** theo đúng thứ tự các đường phân cách `// 1. ...` đến `// 16. ...` trong tệp nguồn:
+
+| Chặng | Phân hệ trong mã nguồn (`// 1.` .. `// 16.`) | Khối mã cần chú ý | Trọng tâm kỹ thuật |
+|---|---|---|---|
+| **Chặng A — Mật mã & Phong bì** | `1. MÃ BĂM SHA-256` + `2. PHONG BÌ CÔNG CỤ ĐỊNH KIỂU` | `compute_sha256`, `HarnessMeta`, `ToolEnvelope<I>` | Băm FIPS 180-4 dùng `as_chunks::<64>()`; tách `untrusted_input` khỏi `verified_meta` |
+| **Chặng B — Kỹ năng & Danh mục** | `3. CHUẨN KỸ NĂNG SKILL.MD` + `4. TOOL CATALOG AUDITOR` | `SkillCatalog`, `ToolCatalogAuditor`, `compute_jaccard` | Bắt buộc `< 500` dòng, lọc `exclude`, giam Tier 2, cảnh báo khi $J(A, B) \ge 0.5$ |
+| **Chặng C — Đường nối & Chống ô nhiễm** | `5. CAPABILITY SEAM` + `6. PATHGUARD & HOOKS` + `7. SPOTLIGHTING & TRIFECTA` + `8. MCP ACL` | `CapabilityService`, `MockSandboxProvider`, `LocalFsProvider`, `AuditedProvider`, `PathGuard`, `HookChain`, `LethalTrifectaTaintBlocker`, `McpAntiCorruptionLayer` | Hoán đổi RAM/Đĩa/Kiểm toán; chặn symlink escape; ngắt egress khi hội tụ 3 chân; lọc `readOnlyHint` giả |
+| **Chặng D — Sóng & Bộ nhớ bí mật** | `9. TOOL WAVE SCHEDULER` + `10. PERMISSION GATE` + `11. SECRETSTRING & SCRUBBER` | `ToolWaveScheduler`, `PermissionGate`, `SecretString`, `OutputScrubber` | Đọc song song / ghi barrier; phủ quyết `Arc<AtomicBool>`; zeroize `Drop` & hợp nhất khoảng UTF-8 |
+| **Chặng E — Hộp cát, VM & Vá nguyên tử** | `12. SANDBOX GUARD` + `13. ACTION VM` + `14. RESULT TRUNCATOR` + `15. SEARCH-REPLACE PATCHER` + `16. PIPEFAIL EXECUTOR` + `main()` | `SandboxGuard`, `ActionVm`, `ResultTruncator`, `SearchReplacePatcher`, `PipefailExecutor` | RAII `Drop` xóa tệp tạm; VM giới hạn byte/lệnh; Head+Tail+Spill; SHA-256 + `sync_all` + `rename`; POSIX pipefail |
+
+### 4.2. Mã nguồn Toàn bộ Crate `code/ch87/src/main.rs`
 
 ```rust
-#![allow(dead_code)]
 //! Chương 87 — Hệ thống Công cụ Định kiểu, Chuẩn Kỹ năng SKILL.md,
 //! Đường nối Năng lực, Vá Tệp Nguyên tử & Hộp cát
 //! (Typed Tool System, SKILL.md Standard, Capability Seam & Atomic Patching).
@@ -1114,6 +1210,132 @@ impl HookChain {
     }
 }
 
+/// Nhà cung cấp hệ thống tệp thật trên đĩa, giam giữ mọi thao tác trong `PathGuard`.
+#[derive(Debug, Clone)]
+pub struct LocalFsProvider {
+    pub guard: PathGuard,
+}
+
+impl LocalFsProvider {
+    pub fn new<P: Into<PathBuf>>(root: P) -> Self {
+        Self {
+            guard: PathGuard::new(root),
+        }
+    }
+
+    fn resolve_existing_path(&self, rel: &str) -> Result<PathBuf, CapabilityError> {
+        let virtual_path =
+            self.guard
+                .sanitize_virtual_path(rel)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                })?;
+        if fs::symlink_metadata(&virtual_path).is_err() {
+            return Err(CapabilityError::NotFound {
+                path: rel.to_string(),
+            });
+        }
+        self.guard
+            .verify_disk_path(&virtual_path)
+            .map_err(|e| CapabilityError::AccessDenied {
+                path: rel.to_string(),
+                reason: e.to_string(),
+            })
+    }
+
+    fn resolve_writable_path(&self, rel: &str) -> Result<PathBuf, CapabilityError> {
+        let virtual_path =
+            self.guard
+                .sanitize_virtual_path(rel)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                })?;
+        if let Ok(meta) = fs::symlink_metadata(&virtual_path) {
+            if meta.file_type().is_symlink() {
+                return Err(CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: format!("Từ chối ghi qua symlink trực tiếp: {virtual_path:?}"),
+                });
+            }
+            return self
+                .guard
+                .verify_disk_path(&virtual_path)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                });
+        }
+
+        let mut suffix_parts = Vec::new();
+        let mut cursor = virtual_path.as_path();
+        while fs::symlink_metadata(cursor).is_err() {
+            let Some(name) = cursor.file_name() else {
+                break;
+            };
+            suffix_parts.push(name.to_os_string());
+            match cursor.parent() {
+                Some(parent) => cursor = parent,
+                None => break,
+            }
+        }
+
+        let verified_ancestor =
+            self.guard
+                .verify_disk_path(cursor)
+                .map_err(|e| CapabilityError::AccessDenied {
+                    path: rel.to_string(),
+                    reason: e.to_string(),
+                })?;
+        let mut resolved = verified_ancestor;
+        for part in suffix_parts.into_iter().rev() {
+            resolved.push(part);
+        }
+        Ok(resolved)
+    }
+}
+
+impl CapabilityService for LocalFsProvider {
+    fn read_file(&self, path: &str) -> Result<String, CapabilityError> {
+        let target = self.resolve_existing_path(path)?;
+        fs::read_to_string(&target).map_err(|e| CapabilityError::IoFailure {
+            details: e.to_string(),
+        })
+    }
+
+    fn write_file(&mut self, path: &str, content: &str) -> Result<(), CapabilityError> {
+        let target = self.resolve_writable_path(path)?;
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| CapabilityError::IoFailure {
+                details: e.to_string(),
+            })?;
+        }
+        fs::write(&target, content).map_err(|e| CapabilityError::IoFailure {
+            details: e.to_string(),
+        })
+    }
+
+    fn list_dir(&self, path: &str) -> Result<Vec<String>, CapabilityError> {
+        let target = self.resolve_existing_path(path)?;
+        let entries = fs::read_dir(&target).map_err(|e| CapabilityError::IoFailure {
+            details: e.to_string(),
+        })?;
+        let mut names = BTreeSet::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| CapabilityError::IoFailure {
+                details: e.to_string(),
+            })?;
+            names.insert(entry.file_name().to_string_lossy().into_owned());
+        }
+        Ok(names.into_iter().collect())
+    }
+
+    fn provider_name(&self) -> &'static str {
+        "LocalFsProvider"
+    }
+}
+
 // ============================================================================
 // 7. SPOTLIGHTING & LETHAL TRIFECTA TAINT BLOCKER
 // ============================================================================
@@ -1480,19 +1702,20 @@ impl OutputScrubber {
         let mut search_idx = 0;
         while let Some(pos) = input[search_idx..].find("Bearer ") {
             let token_start = search_idx + pos + 7;
-            let token_len = input[token_start..]
+            let token_byte_len: usize = input[token_start..]
                 .chars()
                 .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '-' || *c == '.')
-                .count();
+                .map(char::len_utf8)
+                .sum();
 
-            if token_len > 0 {
+            if token_byte_len > 0 {
                 spans.push(ScrubSpan {
                     start: token_start,
-                    end: token_start + token_len,
+                    end: token_start + token_byte_len,
                     label: "[REDACTED_BEARER]",
                 });
             }
-            search_idx = token_start + token_len;
+            search_idx = token_start + token_byte_len;
         }
 
         if spans.is_empty() {
@@ -1649,7 +1872,10 @@ impl ActionVm {
                         details: e.to_string(),
                     })?;
 
-                    let read_len = content.len().min(max_bytes);
+                    let mut read_len = content.len().min(max_bytes);
+                    while read_len > 0 && !content.is_char_boundary(read_len) {
+                        read_len -= 1;
+                    }
                     if self.total_bytes_read + read_len > self.limits.max_bytes_read {
                         return Err(VmError::ReadLimitExceeded {
                             limit: self.limits.max_bytes_read,
@@ -2030,31 +2256,49 @@ fn main() {
 }
 ```
 
+### 4.3. Diễn giải Từng bước Luồng Chạy của `fn main()` & Kiểm chứng Thực thi
+
+Khi chạy độc lập crate `ch87` bằng `cargo run -p ch87` hoặc kiểm thử toàn bộ `42` unit tests bằng `rustc --edition 2024 --test -D warnings -o /tmp/wf_ch87 code/ch87/src/main.rs && /tmp/wf_ch87 && rm -f /tmp/wf_ch87`, chương trình chính trình diễn 5 khớp nối thực chiến:
+
+```text
+=== CHƯƠNG 87: HỆ THỐNG CÔNG CỤ ĐỊNH KIỂU & HỘP CÁT AN TOÀN ===
+1. Khởi tạo ToolEnvelope an toàn: Session=sess_main_01
+2. Đăng ký SkillCatalog: - safe-patcher: Vá mã nguồn nguyên tử bảo toàn định dạng
+3. Kiểm toán Jaccard phát hiện 0 cảnh báo chồng lấn
+4. Bộ lập lịch sóng: Tạo ra 2 đợt sóng (Sóng 0 song song: true)
+5. Pipefail: Unix tiêu chuẩn=0, Chuẩn Pipefail=2 (Bắt trúng lỗi công đoạn đầu!)
+=== HOÀN TẤT MINH HỌA AN TOÀN CHƯƠNG 87 ===
+```
+
+Lưu ý chi tiết ở bước `3`: mô tả của `patch_file` và `edit_source` trong `main()` chia sẻ `8` từ khóa (độ dài byte $\ge 3$) trên tổng hợp `17` từ khóa nên $J = 8/17 \approx 0.471 < 0.5$ — không vượt ngưỡng mặc định `0.5`, minh họa đúng ranh giới nhạy của `ToolCatalogAuditor` trước khi bạn hạ ngưỡng xuống `0.4` hoặc tăng độ trùng lặp để kích hoạt cảnh báo. Toàn bộ `42` unit tests trong `mod tests` kiểm chứng tiếp các tình huống biên của `LocalFsProvider` (kể cả symlink escape trên Unix qua `#[cfg(all(test, unix))]`), `LethalTrifectaTaintBlocker`, `OutputScrubber`, `ActionVm` và `SearchReplacePatcher`.
+
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch thường gặp (`E0xxx` & Clippy)
 
-Khi xây dựng hệ thống công cụ định kiểu, an toàn bộ nhớ và hộp cát trong Rust 2024, bạn sẽ thường xuyên gặp các lỗi biên dịch liên quan đến ranh giới chuỗi UTF-8, quy tắc sở hữu của `Drop`, và chia sẻ trạng thái đa luồng. Dưới đây là bảng đối chiếu giải pháp chi tiết:
+Khi xây dựng hệ thống công cụ định kiểu, an toàn bộ nhớ và hộp cát trong Rust 2024, bạn sẽ thường xuyên gặp các lỗi biên dịch `E0xxx` liên quan đến quyền sở hữu của `Drop`, move tệp tạm, ràng buộc `Sync` cho Kill-Switch đa luồng và ranh giới chuỗi UTF-8. Dưới đây là bảng đối chiếu giải pháp chi tiết:
 
-| Mã lỗi biên dịch | Nguyên nhân cốt lõi | Cách khắc phục chuẩn xác trong Rust 2024 |
-|---|---|---|
-| `byte index N is not a char boundary; it is inside 'ế' (bytes X..Y)` | Cắt chuỗi trực tiếp qua toán tử slice `&s[..N]` mà không kiểm tra xem chỉ số $N$ có rơi vào giữa các byte của một ký tự UTF-8 đa byte hay không. | Dùng phương thức `s.is_char_boundary(N)`, hoặc duyệt qua bộ lặp ký tự `s.char_indices()` như đã cài đặt trong `ResultTruncator`. |
-| `cannot move out of type which implements the Drop trait` | Cố gắng di chuyển (move) một trường giá trị ra khỏi một `struct` có cài đặt `impl Drop` (ví dụ cố lấy trường `PathBuf` ra khỏi `SandboxGuard`). | Sử dụng phương thức mượn `&self.field`, hoặc dùng `std::mem::take` nếu trường đó hỗ trợ `Default`, hoặc bọc trường trong `Option<T>` để `take()`. |
-| `E0382: use of moved value: \`tmp\`` trong quá trình ghi tệp tạm | Chuyển quyền sở hữu `PathBuf` của tệp tạm vào `fs::write` rồi lại dùng nó trong lệnh `fs::rename`. | Truyền tham chiếu mượn `&tmp` (hoặc `&Path`) vào hàm ghi tệp tạm, chỉ `.clone()` khi thực sự cần. |
-| `clippy::chunks_exact_to_as_chunks` | Dùng `chunks_exact(64)` với kích thước khối là hằng số; Clippy gợi ý dùng `as_chunks` (ổn định từ Rust 1.88, lint này thuộc nhóm `clippy::all` ở các bản Clippy mới). | Thay thế bằng `padded.as_chunks::<64>().0`, cho ra lát cắt `&[[u8; 64]]` có kích thước khối biết ngay lúc biên dịch, không cần `try_into().unwrap()` từng khối. |
-| `clippy::collapsible_if` | Viết các khối `if` lồng nhau: `if let Some(x) = opt { if cond { ... } }`. | Tận dụng tính năng Let-Chains của Rust 2024 để gộp lại: `if let Some(x) = opt && cond { ... }`. |
-| `cannot be shared between threads safely: the trait Sync is not implemented` | Cố gắng chia sẻ cờ trạng thái `kill_switch` qua nhiều luồng bằng con trỏ thô hoặc kiểu không đồng bộ. | Đóng gói biến trạng thái trong `Arc<AtomicBool>` và truy cập nguyên tử qua `Ordering::SeqCst`. |
+| Mã lỗi / Cảnh báo | Thông báo mẫu từ `rustc` / Hiện tượng | Nguyên nhân cốt lõi trong `ch87` | Cách khắc phục chuẩn xác trong Rust 2024 |
+|---|---|---|---|
+| **`E0509`** | `cannot move out of type 'Guard', which implements the 'Drop' trait` | Cố gắng di chuyển (move) một trường giá trị ra khỏi `struct` có cài đặt `impl Drop` (ví dụ lấy trường `PathBuf` ra khỏi `SandboxGuard`). | Dùng tham chiếu mượn `&self.field`, `std::mem::take` (nếu có `Default`), hoặc bọc `Option<T>` để `.take()`. |
+| **`E0382`** | `use of moved value: 'tmp'` | Chuyển quyền sở hữu `PathBuf` của tệp tạm vào `fs::write(tmp, ...)` rồi lại dùng ở `fs::rename(tmp, ...)`. | Truyền tham chiếu mượn `&tmp` (kiểu `&PathBuf` tự ép sang `&Path`), chỉ `.clone()` khi thực sự cần sở hữu mới. |
+| **`E0277`** | `'Cell<bool>' cannot be shared between threads safely` (`Sync` missing) | Cố gắng chia sẻ cờ `live_kill_switch` qua nhiều luồng bằng `Cell<bool>` hoặc `RefCell<bool>`. | Đóng gói cờ trong `Arc<AtomicBool>` và truy cập nguyên tử qua `Ordering::SeqCst`. |
+| **`E0502`** | `cannot borrow '*self' as mutable because it is also borrowed as immutable` | Vừa giữ tham chiếu tới một trường/phần tử trong `OutputScrubber` hay `SkillCatalog`, vừa gọi phương thức `&mut self`. | Tách pha đọc (thu thập `Vec<ScrubSpan>`) trước khi gọi hàm đột biến (`replace_range` / `insert`). |
+| **`E0038`** | `the trait 'PreToolHook' is not dyn compatible` | Thêm phương thức generic `<T>` hoặc trả `Self` vào `trait PreToolHook` / `trait CapabilityService` khi lưu `Box<dyn PreToolHook>`. | Giữ chữ ký phương thức cố định không generic, hoặc đặt `where Self: Sized` trên phương thức phụ trợ. |
+| **`clippy::chunks_exact_to_as_chunks`** | Cảnh báo khi chia khối cố định `64` byte trong SHA-256 | Dùng `chunks_exact(64)` với hằng số kích thước khối. | Thay bằng `padded.as_chunks::<64>().0` cho lát cắt `&[[u8; 64]]` kiểm tra kích thước lúc biên dịch. |
+| **`clippy::collapsible_if`** | Cảnh báo lồng các khối `if` / `if let` khi hợp nhất `ScrubSpan` | Viết `if let Some(last) = merged.last_mut() { if span.start <= last.end { ... } }`. | Dùng **Let-Chains** của Rust 2024: `if let Some(last) = merged.last_mut() && span.start <= last.end { ... }`. |
+| **Panic UTF-8 tại runtime** | `byte index N is not a char boundary; it is inside 'ế'` | Cắt chuỗi trực tiếp qua `&s[..N]` khi `N` rơi vào giữa byte của ký tự tiếng Việt đa byte. | Kiểm tra `s.is_char_boundary(N)` hoặc duyệt qua `.char_indices()` như `ResultTruncator` và `ActionVm`. |
 
-### Phân tích chi tiết 3 ca lỗi biên dịch điển hình
+### Phân tích chi tiết 3 ca lỗi điển hình cùng đầu ra `rustc --edition 2024`
 
 #### Ca 1: Cắt chuỗi tiếng Việt vi phạm ranh giới ký tự UTF-8
 ```rust
-// [SAI]: Gây panic tại runtime khi gặp ký tự tiếng Việt đa byte
+// [SAI]: Biên dịch qua nhưng panic tại runtime khi gặp ký tự tiếng Việt đa byte
 fn truncate_naive(s: &str, byte_len: usize) -> &str {
-    &s[..byte_len] // Panic nếu byte_len rơi vào giữa byte 1 và byte 2 của 'ệ'
+    &s[..byte_len] // Panic nếu byte_len rơi vào giữa các byte của 'ệ'
 }
 
-// [ĐÚNG]: Kiểm tra char_boundary và lùi về byte hợp lệ gần nhất
+// [ĐÚNG]: Kiểm tra char_boundary và lùi về ranh giới byte hợp lệ gần nhất
 fn truncate_safe(s: &str, mut byte_len: usize) -> &str {
     if byte_len >= s.len() { return s; }
     while !s.is_char_boundary(byte_len) {
@@ -2064,16 +2308,37 @@ fn truncate_safe(s: &str, mut byte_len: usize) -> &str {
 }
 ```
 
-#### Ca 2: Xung đột quyền sở hữu khi vừa ghi tệp tạm vừa đổi tên
+#### Ca 2: Xung đột quyền sở hữu `E0382` khi vừa ghi tệp tạm vừa đổi tên
 ```rust,ignore
-// [SAI]: `tmp` (kiểu PathBuf) bị chuyển quyền sở hữu vào `fs::write`, rồi lại bị dùng ở `fs::rename`
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH E0382:
+use std::path::Path;
+
 fn bad_atomic_write(target_path: &Path, data: &[u8]) -> std::io::Result<()> {
     let tmp = target_path.with_extension("tmp");
     std::fs::write(tmp, data)?; // `tmp` bị move vào đây
     std::fs::rename(tmp, target_path) // error[E0382]: use of moved value: `tmp`
 }
+```
 
-// [ĐÚNG]: Truyền tham chiếu mượn &Path và chỉ clone khi thực sự cần thiết
+Đầu ra thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0382]: use of moved value: `tmp`
+ --> src/main.rs:6:21
+  |
+4 |     let tmp = target_path.with_extension("tmp");
+  |         --- move occurs because `tmp` has type `PathBuf`, which does not implement the `Copy` trait
+5 |     std::fs::write(tmp, data)?;
+  |                    --- value moved here
+6 |     std::fs::rename(tmp, target_path)
+  |                     ^^^ value used here after move
+```
+
+Cách sửa chuẩn xác là truyền tham chiếu mượn `&tmp`:
+
+```rust
+use std::path::Path;
+
 fn good_atomic_write(target_path: &Path, data: &[u8]) -> std::io::Result<()> {
     let tmp = target_path.with_extension("tmp");
     std::fs::write(&tmp, data)?;
@@ -2082,18 +2347,57 @@ fn good_atomic_write(target_path: &Path, data: &[u8]) -> std::io::Result<()> {
 }
 ```
 
-#### Ca 3: Quản lý con trỏ RAII trong các cấu trúc cài đặt Drop
-```rust
-// [SAI]: Trình biên dịch cấm di chuyển trường ra khỏi struct có Drop
+#### Ca 3: Lỗi `E0509` di chuyển trường khỏi struct cài đặt `Drop` & `E0277` thiếu `Sync`
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH E0509 & E0277:
+use std::cell::Cell;
+use std::thread;
+
 struct Guard { name: String }
 impl Drop for Guard { fn drop(&mut self) {} }
+
 fn take_name(g: Guard) -> String {
     g.name // error[E0509]: cannot move out of type `Guard`, which implements the `Drop` trait
 }
 
-// [ĐÚNG]: Sử dụng std::mem::take hoặc clone để giải phóng an toàn
+fn spawn_kill_watcher(flag: &Cell<bool>) {
+    thread::scope(|s| {
+        s.spawn(|| { let _ = flag.get(); }); // error[E0277]: `Cell<bool>` cannot be shared between threads safely
+    });
+}
+```
+
+Đầu ra thực tế từ `rustc --edition 2024`:
+
+```text
+error[E0509]: cannot move out of type `Guard`, which implements the `Drop` trait
+ --> src/main.rs:9:5
+  |
+9 |     g.name
+  |     ^^^^^^ cannot move out of here
+
+error[E0277]: `Cell<bool>` cannot be shared between threads safely
+ --> src/main.rs:13:17
+  |
+  = help: the trait `Sync` is not implemented for `Cell<bool>`
+  = note: if you want to do aliasing and mutation between multiple threads, use `std::sync::RwLock` or `std::sync::atomic::AtomicBool` instead
+```
+
+Cách sửa an toàn: dùng `std::mem::take` cho trường của struct có `Drop` (giữ lại giá trị mặc định để `drop()` chạy sạch) và dùng `AtomicBool` cho cờ Kill-Switch chia sẻ đa luồng:
+
+```rust
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+
+struct Guard { name: String }
+impl Drop for Guard { fn drop(&mut self) {} }
+
 fn take_name_safe(mut g: Guard) -> String {
-    std::mem::take(&mut g.name) // Hoặc g.name.clone()
+    std::mem::take(&mut g.name)
+}
+
+fn spawn_kill_watcher_safe(flag: &AtomicBool) -> bool {
+    thread::scope(|s| s.spawn(|| flag.load(Ordering::SeqCst)).join().unwrap())
 }
 ```
 
@@ -2116,10 +2420,13 @@ fn take_name_safe(mut g: Guard) -> String {
 #### Bài tập 1: Bộ đệm Chống Tấn công Từ chối Dịch vụ Tách từ (ReDoS-Safe Keyword Matcher)
 **Yêu cầu**: Nâng cấp phương thức `OutputScrubber::scrub_text` để xử lý danh sách bí mật động gồm hàng chục nghìn phần tử. Nếu kẻ tấn công cố tình truyền vào một chuỗi bí mật có tính chất suy biến làm thuật toán tìm kiếm rơi vào độ phức tạp $O(N \times M)$, hệ thống có thể bị treo (Denial of Service). Hãy cài đặt một bộ so khớp tiền tố tất định dựa trên bảng tra cứu cây tiền tố Trie thu nhỏ (hoặc mảng băm phân đoạn) bằng Rust thuần `std` với độ phức tạp tuyến tính $O(N)$.
 
-<details>
-<summary><b>Gợi ý & Lời giải Bài tập 1</b></summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
 
-**Gợi ý**: Xây dựng cấu trúc cây tiền tố `CompactTrieNode` bằng `BTreeMap<u8, CompactTrieNode>`. Khi quét văn bản, ta chỉ cần duyệt một lượt từ trái sang phải, di chuyển con trỏ trạng thái theo từng byte.
+Xây dựng cấu trúc cây tiền tố `CompactTrieNode` bằng `BTreeMap<u8, CompactTrieNode>`. Khi quét văn bản, duyệt một lượt theo byte, thu thập các khoảng `ScrubSpan` (tái sử dụng kiểu từ `ch87`) ở các ranh giới UTF-8 hợp lệ, rồi sắp xếp và hợp nhất các khoảng chồng lấn trước khi thay thế ngược bằng `replace_range`.
+
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 use std::collections::BTreeMap;
@@ -2149,19 +2456,22 @@ impl LinearAhoScrubber {
         curr.is_terminal = true;
     }
 
-    /// Quét văn bản trong một lượt O(N), trả về các khoảng [start, end)
+    /// Quét văn bản bằng cây tiền tố trong một lượt, trả về các khoảng [start, end)
     pub fn find_matches(&self, text: &str) -> Vec<(usize, usize)> {
         let bytes = text.as_bytes();
         let mut matches = Vec::new();
 
         for start_idx in 0..bytes.len() {
+            if !text.is_char_boundary(start_idx) {
+                continue;
+            }
             let mut curr = &self.root;
             for (offset, &b) in bytes[start_idx..].iter().enumerate() {
                 if let Some(next) = curr.children.get(&b) {
                     curr = next;
                     if curr.is_terminal {
                         let end_idx = start_idx + offset + 1;
-                        if text.is_char_boundary(start_idx) && text.is_char_boundary(end_idx) {
+                        if text.is_char_boundary(end_idx) {
                             matches.push((start_idx, end_idx));
                         }
                     }
@@ -2172,10 +2482,46 @@ impl LinearAhoScrubber {
         }
         matches
     }
+
+    /// Tẩy rửa văn bản: hợp nhất các khoảng chồng lấn và thay thế ngược an toàn UTF-8
+    pub fn scrub_with_trie(&self, text: &str) -> String {
+        let mut spans: Vec<ScrubSpan> = self
+            .find_matches(text)
+            .into_iter()
+            .map(|(start, end)| ScrubSpan {
+                start,
+                end,
+                label: "[REDACTED_SECRET]",
+            })
+            .collect();
+        if spans.is_empty() {
+            return text.to_string();
+        }
+        spans.sort_by_key(|s| (s.start, s.end));
+        let mut merged: Vec<ScrubSpan> = Vec::new();
+        for span in spans {
+            if let Some(last) = merged.last_mut()
+                && span.start <= last.end
+            {
+                if span.end > last.end {
+                    last.end = span.end;
+                }
+                continue;
+            }
+            merged.push(span);
+        }
+        let mut out = text.to_string();
+        for span in merged.into_iter().rev() {
+            if out.is_char_boundary(span.start) && out.is_char_boundary(span.end) {
+                out.replace_range(span.start..span.end, span.label);
+            }
+        }
+        out
+    }
 }
 ```
 
-Giải pháp này loại bỏ hoàn toàn nguy cơ ReDoS, bảo đảm thời gian tẩy rửa luôn tỷ lệ thuận với độ dài chuỗi đầu vào.
+Giải pháp này tích hợp trực tiếp `ScrubSpan` của `ch87`, tránh hoàn toàn nguy cơ ReDoS của biểu thức chính quy quay lui và bảo toàn ranh giới UTF-8.
 </details>
 
 ---
@@ -2185,10 +2531,13 @@ Giải pháp này loại bỏ hoàn toàn nguy cơ ReDoS, bảo đảm thời gi
 1. Rẽ nhánh (Fork) một phiên làm việc hiện tại thành hai nhánh con độc lập kế thừa toàn bộ lịch sử kiểm toán của cha.
 2. Cam kết (Commit) kết quả của một nhánh con thắng cuộc vào nhánh chính, đồng thời giải phóng hoàn toàn tài nguyên của nhánh thua.
 
-<details>
-<summary><b>Gợi ý & Lời giải Bài tập 2</b></summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
 
-**Gợi ý**: Sử dụng chỉ số nút (Arena Indexing) với `Vec<SessionNode>` thay vì dùng con trỏ thô hay `Rc<RefCell<...>>` để bảo đảm an toàn bộ nhớ và dễ dàng tuần tự hóa.
+Sử dụng chỉ số nút (Arena Indexing) với `Vec<SessionNode>` thay vì con trỏ thô hay `Rc<RefCell<...>>` để bảo đảm an toàn bộ nhớ, dễ tuần tự hóa, và tách riêng `commit_branch` sao chép danh sách hành động thắng cuộc về gốc rồi vô hiệu hóa toàn bộ các nhánh phụ.
+
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2247,11 +2596,26 @@ impl SessionForest {
     pub fn prune_branch(&mut self, branch_id: usize) {
         if let Some(node) = self.nodes.get_mut(branch_id) {
             node.is_active = false;
+            node.actions.clear();
         }
+    }
+
+    /// Cam kết lịch sử của nhánh thắng cuộc về nhánh gốc (id = 0) và đóng toàn bộ nhánh phụ
+    pub fn commit_branch(&mut self, winner_id: usize) -> Result<(), &'static str> {
+        if winner_id == 0 || winner_id >= self.nodes.len() || !self.nodes[winner_id].is_active {
+            return Err("Nhánh thắng cuộc không hợp lệ");
+        }
+        let winning_actions = self.nodes[winner_id].actions.clone();
+        self.nodes[0].actions = winning_actions;
+        for idx in 1..self.nodes.len() {
+            self.nodes[idx].is_active = false;
+            self.nodes[idx].actions.clear();
+        }
+        Ok(())
     }
 }
 ```
-Mô hình Arena Indexing giúp tránh né toàn bộ vấn đề vòng lặp tham chiếu (Reference Cycle) và cho phép khôi phục trạng thái tác tử tại bất kỳ thời điểm nào trong quá khứ.
+Mô hình Arena Indexing giúp tránh né toàn bộ vấn đề vòng lặp tham chiếu (Reference Cycle) và cho phép rẽ nhánh, cam kết hoặc thu hồi trạng thái tác tử tại bất kỳ thời điểm nào.
 </details>
 
 ---
@@ -2262,18 +2626,25 @@ Mô hình Arena Indexing giúp tránh né toàn bộ vấn đề vòng lặp tha
 2. Nếu vị trí người dùng vừa sửa không đè lên khối `search_block` mà tác tử định thay thế, tự động thực hiện phép gộp 3 chiều an toàn và ghi nguyên tử xuống đĩa.
 3. Nếu hai bên cùng sửa vào đúng khối mã đó, từ chối và phát sinh báo cáo xung đột chi tiết (Merge Conflict).
 
-<details>
-<summary><b>Gợi ý & Lời giải Bài tập 3</b></summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
 
-**Gợi ý**: Tìm vị trí dòng của `search_block` trong nội dung hiện tại trên đĩa. Nếu `search_block` vẫn tồn tại nguyên vẹn và duy nhất, ta có thể áp dụng bản vá thành công bất kể các dòng khác ở trên hoặc ở dưới đã bị người dùng thêm bớt.
+Tìm vị trí byte của `search_block` trong nội dung hiện tại trên đĩa qua `match_indices`. Nếu `search_block` vẫn xuất hiện đúng `1` lần duy nhất, thực hiện thay thế và tái sử dụng `compute_sha256`, `File::create`, `sync_all()` và `fs::rename` trong cùng thư mục như `SearchReplacePatcher` để ghi nguyên tử.
+
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
-use std::fs;
+use std::fs::{self, File};
+use std::io::Write;
 use std::path::Path;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum MergeOutcome {
-    MergedCleanly { replaced_at_line: usize },
+    MergedCleanly {
+        replaced_at_line: usize,
+        new_sha256: String,
+    },
     ConflictSearchTargetModified,
 }
 
@@ -2291,13 +2662,8 @@ impl ThreeWayMergePatcher {
             .match_indices(search_block)
             .collect();
 
-        // Nếu khối mã cần sửa đã bị người dùng sửa đổi -> Xung đột
-        if occurrences.is_empty() {
-            return Ok(MergeOutcome::ConflictSearchTargetModified);
-        }
-
-        // Nếu xuất hiện mơ hồ từ 2 lần trở lên -> Từ chối để an toàn
-        if occurrences.len() > 1 {
+        // Nếu khối mã cần sửa đã bị người dùng sửa đổi hoặc trùng lặp mơ hồ -> Xung đột
+        if occurrences.len() != 1 {
             return Ok(MergeOutcome::ConflictSearchTargetModified);
         }
 
@@ -2307,14 +2673,23 @@ impl ThreeWayMergePatcher {
         // Tiến hành thay thế duy nhất
         let mut new_content = current_disk_content;
         new_content.replace_range(byte_pos..byte_pos + search_block.len(), replace_block);
+        let new_digest = compute_sha256(new_content.as_bytes()).to_hex();
 
-        // Ghi nguyên tử qua tệp tạm
-        let temp_file = file_path.with_extension("tmp_merge");
-        fs::write(&temp_file, &new_content)?;
+        // Ghi nguyên tử qua tệp tạm cùng thư mục kèm sync_all
+        let parent = file_path.parent().unwrap_or_else(|| Path::new("."));
+        let temp_file = parent.join(format!(
+            ".tmp_merge_{}_{}",
+            std::process::id(),
+            &new_digest[..8]
+        ));
+        let mut f = File::create(&temp_file)?;
+        f.write_all(new_content.as_bytes())?;
+        f.sync_all()?;
         fs::rename(&temp_file, file_path)?;
 
         Ok(MergeOutcome::MergedCleanly {
             replaced_at_line: line_num,
+            new_sha256: new_digest,
         })
     }
 }
@@ -2325,3 +2700,13 @@ Thuật toán này mang lại trải nghiệm cộng tác mượt mà giữa l�
 ---
 
 *Hết Chương 87. Chúc mừng bạn đã xây dựng thành công bộ khung công cụ định kiểu, chuẩn kỹ năng lũy tiến và cơ chế vá tệp nguyên tử đạt chuẩn an ninh phòng vệ chiều sâu!*
+
+Chương trước: [Chương 86 — Vòng lặp Tác tử Streaming, Kinh tế học KV-Cache, Nén Hai Tầng & Gương Ngữ cảnh Tự quản](chuong_86.md) | Chương tiếp: [Chương 88](chuong_88.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

@@ -99,7 +99,12 @@
     </section>
   {:else}
     {#each chapter.sections as sec, idx (sec.id)}
-      <section class="section-card card" class:deferred-section={idx >= 2} aria-label={sec.title}>
+      <section
+        id={`sec-${idx}`}
+        class="section-card card"
+        class:deferred-section={idx >= 2}
+        aria-label={sec.title}
+      >
         <div class="sec-meta-row">
           <span class="sec-counter mono tabular">{idx + 1} / {chapter.sections.length}</span>
           <span class="micro-badge mono">{sec.kind.toUpperCase()}</span>
@@ -133,7 +138,9 @@
           >
             {showCrateSource
               ? appStore.locale === 'vi' ? 'Thu gọn mã crate' : 'Hide Crate Source'
-              : appStore.locale === 'vi' ? `Xem mã thật (${activeCrate.name})` : `Inspect Crate (${activeCrate.name})`}
+              : appStore.locale === 'vi'
+                ? `Xem mã thật (${activeCrate.name} · ${activeCrate.source.split('\n').length} dòng)`
+                : `Inspect Crate (${activeCrate.name} · ${activeCrate.source.split('\n').length} lines)`}
           </button>
         </div>
       </div>
@@ -210,6 +217,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+    scroll-margin-top: 72px;
   }
 
   .sec-meta-row {

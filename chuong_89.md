@@ -1,44 +1,40 @@
 # Chương 89: Độ bền Phục hồi Sự cố — Cổng Mô hình, Nhật ký WAL, Cây Phiên, Outbox, Saga & Giao thức MCP + A2A + ANP (Crash-Resilient Durability, Session Tree, Saga & Agent Protocols)
 
-## 1. Giới thiệu & Mục tiêu
+## Giới thiệu & Mục tiêu học tập
 
 Khi lập trình các ứng dụng web hoặc hệ thống backend truyền thống theo kiến trúc hướng dịch vụ, chúng ta thường dựa vào các giả định rất tiện lợi: các vi dịch vụ (microservices) phần lớn là phi trạng thái (stateless), cơ sở dữ liệu quan hệ bảo đảm đặc tính ACID mạnh mẽ qua các giao dịch hai pha hoặc khóa bi quan, và nếu một tiến trình gặp sự cố (crash), bộ điều phối container như Kubernetes chỉ việc khởi động lại một bản sao mới (replica) và định tuyến lại yêu cầu HTTP.
 
-Tuy nhiên, trong thế giới của **Tác tử Tự hành (Autonomous AI Agents)**, bức tranh hoàn toàn đảo lộn:
+Tuy nhiên, trong thế giới của **Tác tử Tự hành (Autonomous AI Agents)**, bức tranh hoàn toàn đảo lộn với ba thách thức sống còn:
 
-1. **Agent là những thực thể mang trạng thái sâu sắc (Stateful Entities)**: Một phiên làm việc của Agent lập trình tự hành có thể kéo dài hàng giờ đồng hồ, trải qua hàng chục lượt suy luận (turns), tích lũy hàng triệu token ngữ cảnh, ghi nhận các suy nghĩ nội tâm (chain-of-thought), và lưu giữ bộ nhớ tiến trình (working memory). Việc mất toàn bộ ngữ cảnh này khi tiến trình bị sập đột ngột (OOM, đứt kết nối mạng, máy ảo khởi động lại) không chỉ làm lãng phí một khoản chi phí API khổng lồ mà còn phá hủy hoàn toàn tiến trình giải quyết bài toán đang dang dở.
-2. **Hiệu ứng phụ thế giới thực không thể tự động Rollback**: Khi một backend CRUD gặp lỗi, câu lệnh `ROLLBACK` sẽ hoàn tác các dòng dữ liệu trong bảng. Nhưng khi Agent gọi một công cụ (Tool Call) ra thế giới thực — như đặt lệnh mua tài sản trên sàn chứng khoán, kích hoạt một đường ống CI/CD, gửi email thông báo cho khách hàng, hay tạo tài nguyên hạ tầng đám mây — những hành động này **không thể tự động rút lại**. Nếu Agent gặp sự cố ngay sau khi vừa gửi lệnh nhưng chưa kịp lưu kết quả, và khi khởi động lại nó vô tình thực thi lại lệnh đó, thảm họa **nhân đôi hiệu ứng phụ (duplicate side-effects)** sẽ xảy ra.
-3. **Mạng lưới nhà cung cấp LLM là môi trường bất ổn định**: API của các nhà cung cấp mô hình trí tuệ nhân tạo thường xuyên đối mặt với tình trạng biến động độ trễ (latency spikes), chạm trần hạn ngạch (429 Too Many Requests), lỗi máy chủ nội bộ (500/502/503), hoặc thậm chí là lỗi cú pháp/lược đồ yêu cầu (400 Bad Request). Một kiến trúc non nớt nếu coi mọi lỗi đều giống nhau và kích hoạt vòng lặp thử lại điên cuồng sẽ nhanh chóng kích hoạt hiện tượng "sấm sét bầy đàn" (Thundering Herd Problem), làm cạn kiệt ngân sách tài chính (FinOps Budget) chỉ trong vài phút, hoặc làm sập toàn bộ các rào chắn bảo vệ của hệ thống.
+**Thách thức 1 — Agent là những thực thể mang trạng thái sâu sắc (Stateful Entities)**: Một phiên làm việc của Agent lập trình tự hành có thể kéo dài hàng giờ đồng hồ, trải qua hàng chục lượt suy luận (turns), tích lũy hàng triệu token ngữ cảnh, ghi nhận các suy nghĩ nội tâm (chain-of-thought), và lưu giữ bộ nhớ tiến trình (working memory). Việc mất toàn bộ ngữ cảnh này khi tiến trình bị sập đột ngột (OOM, đứt kết nối mạng, máy ảo khởi động lại) không chỉ làm lãng phí một khoản chi phí API khổng lồ mà còn phá hủy hoàn toàn tiến trình giải quyết bài toán đang dang dở.
 
-Để giải quyết tận gốc các thách thức sống còn trên, Chương 89 xây dựng một nền tảng độ bền phục hồi sự cố toàn diện, được hiện thực hóa **100% bằng ngôn ngữ Rust 2024 thuần thư viện chuẩn `std`** (không phụ thuộc bất kỳ crate bên ngoài nào), với các mục tiêu kỹ thuật cốt lõi:
+**Thách thức 2 — Hiệu ứng phụ thế giới thực không thể tự động Rollback**: Khi một backend CRUD gặp lỗi, câu lệnh `ROLLBACK` sẽ hoàn tác các dòng dữ liệu trong bảng. Nhưng khi Agent gọi một công cụ (Tool Call) ra thế giới thực — như đặt lệnh mua tài sản trên sàn chứng khoán, kích hoạt một đường ống CI/CD, gửi email thông báo cho khách hàng, hay tạo tài nguyên hạ tầng đám mây — những hành động này **không thể tự động rút lại**. Nếu Agent gặp sự cố ngay sau khi vừa gửi lệnh nhưng chưa kịp lưu kết quả, và khi khởi động lại nó vô tình thực thi lại lệnh đó, thảm họa **nhân đôi hiệu ứng phụ (duplicate side-effects)** sẽ xảy ra.
 
-- **Cổng Mô hình Thông minh (`LlmGateway`)**:
-  - Phân loại lỗi mạng và nhà cung cấp thành 4 nhóm riêng biệt: `Fatal4xx` (lỗi nghiệp vụ/schema, cấm tuyệt đối retry và không bao giờ mở cầu dao), `RateLimit429` (thử lại có kiểm soát), `Transient5xx` (lỗi máy chủ tạm thời, tích lũy mở cầu dao), và `ContextOverflow` (tràn cửa sổ ngữ cảnh).
-  - Cầu dao ngắt mạch thông minh (`CircuitBreaker`) với 3 trạng thái `Closed`, `Open`, `HalfOpen`, kiên quyết không ngắt mạch oan vì lỗi client.
-  - Thuật toán giật lùi độ trễ phi tương quan (`DecorrelatedJitterBackoff`) kết hợp bộ sinh số ngẫu nhiên giả tất định `SplitMix64`.
-  - Quản trị ngân sách tài chính FinOps với cơ chế phân bổ tải linh hoạt `stable_fraction` giữa các bậc mô hình (Primary, Secondary, LocalFallback).
-- **Nhật ký Ghi trước cho Agent (`TurnWal`)**:
-  - Cưỡng chế nghiêm ngặt bất biến cốt lõi: **`"Model-visible means logged"`** — Bất kỳ token, văn bản hay dữ liệu ngữ cảnh nào được đưa vào cửa sổ tầm nhìn của mô hình đều BẮT BUỘC phải được ghi nhận vào nhật ký trước khi truyền đi.
-  - Đóng gói khung nhị phân toàn vẹn với mã băm mật mã SHA-256 (chuẩn FIPS 180-4 tự cài đặt thuần `std`).
-  - Cơ chế tự gọt đuôi rách (Torn-tail truncation) khi phục hồi sau sự cố sập nguồn đột ngột.
-- **Cây Phiên Hội thoại Rẽ nhánh (`SessionTree`)**:
-  - Hỗ trợ câu lệnh `/tree` phân nhánh lịch sử hội thoại mà không bao giờ ghi đè hay làm mất dữ liệu của các nhánh cũ.
-  - Tái tạo tuyến tính nguyên vẹn từng byte từ nút gốc tới bất kỳ nút lá nào qua con trỏ tổ tiên (`parent_id`).
-- **Kho Lũy đẳng Hai pha (`IdempotencyStore`)**:
-  - Chuyển trạng thái giao dịch từ `Pending { lease_until }` sang `Committed { output_hash }`.
-  - Chống xung đột tương tranh và hỗ trợ thu hồi an toàn các hợp đồng thuê (lease) đã quá hạn khi tiến trình trước bị sập.
-- **Hộp thư ra Giao dịch (`TransactionalOutbox`)**:
-  - Đảm bảo tính nhất quán giữa trạng thái nội bộ của Agent và các sự kiện phát tán ra bên ngoài theo nguyên lý "at-least-once".
-- **Điều phối Bù trừ Ngược (`OrchestratedSaga`)**:
-  - Quản lý giao dịch phân tán giữa các bước thực thi công cụ.
-  - Tự động hoàn tác ngược chiều $k \to k-1 \to \dots \to 1$ khi xảy ra sự cố, và bảo đảm tính bền bỉ tiếp tục hoàn tác kể cả khi một bước đơn lẻ gặp lỗi.
-- **Kiểm soát Tương tranh Lạc quan & Thẻ Rào chắn (`OptimisticFileVersion` & `FencingToken`)**:
-  - Cơ chế CAS hai lớp `(version: u64, sha256: [u8; 32])` chống ghi đè tệp mã nguồn.
-  - Thẻ rào chắn đơn điệu epoch chặn đứng hoàn toàn tác tử cũ (Zombie Agent) can thiệp vào tài nguyên.
-- **Ngăn xếp 3 Giao thức Tác tử Hiện đại (`MCP` + `A2A` + `ANP`)**:
-  - `McpJsonRpcRouter`: Định tuyến công cụ chuẩn Model Context Protocol qua JSON-RPC 2.0.
-  - `A2aAgentNode`: Giao tiếp Agent-to-Agent với thẻ năng lực `AgentCard` và máy trạng thái tác vụ.
-  - `AnpDiscoveryRegistry`: Sổ đăng bạ khám phá mạng lưới tác tử và định tuyến cân bằng tải thông minh (Least-Loaded Routing).
+**Thách thức 3 — Mạng lưới nhà cung cấp LLM là môi trường bất ổn định**: API của các nhà cung cấp mô hình trí tuệ nhân tạo thường xuyên đối mặt với tình trạng biến động độ trễ (latency spikes), chạm trần hạn ngạch (429 Too Many Requests), lỗi máy chủ nội bộ (500/502/503), hoặc lỗi cú pháp/lược đồ yêu cầu (400 Bad Request). Một kiến trúc non nớt nếu coi mọi lỗi đều giống nhau và kích hoạt vòng lặp thử lại điên cuồng sẽ nhanh chóng kích hoạt hiện tượng "sấm sét bầy đàn" (Thundering Herd Problem), làm cạn kiệt ngân sách tài chính (FinOps Budget) chỉ trong vài phút, hoặc làm sập toàn bộ các rào chắn bảo vệ của hệ thống.
+
+Chương 89 kế thừa nền tảng vay mượn tách trường và xử lý lỗi bằng `Result` từ [Chương 08](./chuong_08.md) và [Chương 11](./chuong_11.md), nguyên lý băm SHA-256 chuẩn FIPS 180-4 ở [Chương 70](./chuong_70.md), gắn trực tiếp vào vòng lặp streaming và kinh tế học KV-Cache của [Chương 86](./chuong_86.md), hệ thống công cụ định kiểu và vá tệp nguyên tử của [Chương 87](./chuong_87.md), đồ thị suy luận HITL tại [Chương 88](./chuong_88.md), đồng thời tạo bệ phóng trực tiếp cho tầng điều phối đa tác tử ở [Chương 90](./chuong_90.md) và đại dự án hợp nhất ở [Chương 91](./chuong_91.md) (mọi thuật ngữ đối chiếu Việt–Anh xem tại [Bảng thuật ngữ](./GLOSSARY.md)).
+
+Toàn bộ kiến trúc chịu lỗi của crate [code/ch89/src/main.rs](./code/ch89/src/main.rs) được hiện thực hóa **100% bằng Rust 2024 thuần thư viện chuẩn `std`** (`#![forbid(unsafe_code)]`, 0 phụ thuộc ngoài, 39 bài kiểm thử tất định) chia thành chín phân khu khép kín:
+
+| Phân khu | Thành phần cốt lõi trong `code/ch89/src/main.rs` | Cơ chế & Bất biến bảo vệ |
+|---|---|---|
+| **0. Hạ tầng Mật mã & Tất định** | `Sha256Digest`, `PureSha256`, `SplitMix64` | Cài đặt chuẩn FIPS 180-4 và PRNG 64-bit tất định thuần `std`, bảo toàn kiểm thử tái lập. |
+| **1. Cổng Mô hình & FinOps** | `ErrorClass`, `CircuitBreaker`, `DecorrelatedJitterBackoff`, `ModelTier`, `LlmGateway` | Phân tách 4 nhóm lỗi; `Fatal4xx` không retry và không mở cầu dao; chuyển bậc dự phòng và kiểm soát ngân sách `stable_fraction`. |
+| **2. Nhật ký Ghi trước WAL** | `WalPayloadKind`, `WalFrame`, `TurnWal` | Cưỡng chế bất biến `"Model-visible means logged"`; đóng gói khung nhị phân SHA-256 và tự gọt đuôi rách khi sập nguồn. |
+| **3. Cây Phiên Rẽ nhánh** | `SessionRole`, `SessionNode`, `SessionTree` | Hỗ trợ lệnh `/tree` phân nhánh bất biến theo con trỏ tổ tiên `parent_id`, phát lại tuyến tính từng byte mà không ghi đè nhánh cũ. |
+| **4. Kho Lũy đẳng Hai pha** | `IdempotencyPhase`, `IdempotencyAction`, `IdempotencyStore` | Chuyển pha `Pending { lease_until_tick } -> Committed { output_hash }`, chống xung đột tương tranh và thu hồi lease quá hạn. |
+| **5. Hộp thư ra Giao dịch** | `OutboxStatus`, `OutboxEvent`, `TransactionalOutbox` | Xóa bỏ lỗi ghi kép (dual-write) bằng trạng thái `Staged` nguyên tử trước khi quét phát tán `Dispatched` chuẩn at-least-once. |
+| **6. Điều phối Saga Ngược** | `SagaStepStatus`, `SagaStepDef`, `OrchestratedSaga` | Hoàn tác ngược chiều $k \to k-1 \to \dots \to 1$ khi bước giữa chừng lỗi, tiếp tục bù trừ các bước còn lại ngay cả khi một bước bù trừ thất bại. |
+| **7. Khóa CAS & Thẻ Rào chắn** | `OptimisticFileVersion`, `FencingToken`, `FencingController` | Khóa lạc quan hai lớp `(version, sha256)` chống bài toán ABA và thẻ epoch đơn điệu chặn đứng Zombie Agent. |
+| **8. Ngăn xếp Giao thức Tác tử** | `McpJsonRpcRouter`, `AgentCard`, `A2aAgentNode`, `AnpDiscoveryRegistry` | Kết nối ba tầng chuẩn hóa công cụ MCP JSON-RPC 2.0, vòng đời ủy quyền A2A và định tuyến ANP tải ít nhất tất định. |
+
+Mục tiêu học tập của chương:
+- Phân loại lỗi LLM thành bốn nhóm để bảo vệ cầu dao khỏi lỗi phía khách.
+- Cài đặt thuật toán giật lùi phi tương quan và phân bổ ngân sách theo tầng mô hình.
+- Cưỡng chế bất biến ghi nhật ký nhị phân SHA-256 trước khi mô hình nhìn thấy dữ liệu.
+- Thiết kế cây phiên rẽ nhánh bất biến và kho lũy đẳng hai pha chống lặp hiệu ứng.
+- Điều phối hộp thư ra giao dịch, bù trừ ngược Saga, khóa CAS và thẻ rào chắn epoch.
+- Kết nối ngăn xếp giao thức tác tử MCP, A2A và định tuyến ANP tải ít nhất.
 
 ---
 
@@ -68,9 +64,9 @@ Hãy tưởng tượng một chiếc máy bay cứu hộ chuyên dụng bay vào
                         │ (Đã flush xuống đĩa bền vững)
                         ▼
             PHI CÔNG / MÔ HÌNH LLM
-   ┌──────────────────────────────────────────┐
-   │  Đọc thông tin -> Quyết định hạ cánh khẩn│
-   └──────────────────────────────────────────┘
+   ┌───────────────────────────────────────────┐
+   │  Đọc thông tin -> Quyết định hạ cánh khẩn │
+   └───────────────────────────────────────────┘
 ```
 
 Trong ngành hàng không vũ trụ, có một quy tắc an toàn bất khả xâm phạm: **Không một thông tin hay cảnh báo nào được phép hiển thị lên màn hình của phi công trước khi tín hiệu đó được ghi nhận và đồng bộ an toàn vào bộ nhớ của hộp đen**. 
@@ -109,6 +105,12 @@ HOÀN TÁC BÙ TRỪ NGƯỢC (REVERSE COMPENSATION):
 ```
 
 Quan trọng hơn nữa: Nếu trong quá trình bay ngược từ Dubai về Bangkok (Bù trừ bước 2), hệ thống đặt vé của Hãng B gặp trục trặc kỹ thuật, trạm điều phối trung tâm **không được phép buông xuôi và bỏ mặc hành khách tại Dubai**. Nó phải ghi nhận lỗi của bước 2 vào nhật ký đặc biệt để nhân viên hỗ trợ thủ công, đồng thời **vẫn phải tiếp tục tiến hành các bước bù trừ còn lại (bước 1)** để bảo đảm giảm thiểu tối đa thiệt hại. Đây chính là nguyên lý vận hành của `OrchestratedSaga` trong crate `ch89`.
+
+### 2.3. Thẻ lên tàu đánh số kỷ nguyên và quầy check-in lũy đẳng
+
+Tại cùng sân bay đó, hãy xét thêm hai sự cố kinh điển khi nhiều quầy làm thủ tục cùng phục vụ một hành khách:
+- **Quầy check-in có biên nhận lũy đẳng (`IdempotencyStore`)**: Nếu mạng quầy vé chập chờn khiến nhân viên bấm nút "Xuất vé" hai lần với cùng mã đặt chỗ `TX-999`, máy chủ không được phát hành hai ghế ngồi hay trừ tiền thẻ hai lần. Khi giao dịch đầu đang chạy (`Pending { lease_until_tick }`), yêu cầu thứ hai nhận báo bận; khi giao dịch đầu đã xong (`Committed`), máy chủ chỉ trả lại bản sao cuống vé đã lưu đệm; chỉ khi máy tính quầy 1 bị treo quá thời gian giữ chỗ (`lease_until_tick`), quầy 2 mới được thu hồi quyền xử lý.
+- **Thẻ lên tàu đánh số kỷ nguyên (`FencingToken`)**: Giả sử hành khách A giữ thẻ lên tàu `epoch = 1`, nhưng bị kẹt ở cửa kiểm tra an ninh quá lâu nên hãng hàng không tuyên bố hết hạn giữ ghế và cấp ghế đó cho hành khách B kèm thẻ `epoch = 2`. Nếu sau đó hành khách A chạy tới cửa ra máy bay và quét thẻ `epoch = 1`, cổng từ chỉ cần kiểm tra `1 < 2` để chặn đứng vị khách "trễ hạn" (Zombie Agent) không cho ghi đè lên chỗ ngồi đã thuộc về kỷ nguyên mới.
 
 ---
 
@@ -174,6 +176,34 @@ $$\text{sleep}_{i+1} = \min\left(\text{max\_delay}, \text{Uniform}(\text{base\_d
 
 So với hàm mũ cố định ($2^i \times \text{base}$), độ trễ phi tương quan phân tán hoàn toàn các nhịp phát yêu cầu của các tiến trình độc lập, triệt tiêu nguy cơ cộng hưởng xung đột tại cổng API.
 
+Đồng thời, `LlmGateway` tổ chức các mô hình thành ba bậc dự phòng nghiêm ngặt theo enum `ModelTier` (`Primary < Secondary < LocalFallback`), điều tiết tỷ lệ định tuyến vào mô hình chính qua ngưỡng `stable_fraction` (`0..=100`) và bảo vệ trần chi tiêu `total_budget_cents`. Khi `spent_cents >= total_budget_cents`, cổng từ chối ngay lập tức trước khi sinh thêm bất kỳ gói tin API nào.
+
+Dưới đây là dấu vết chuyển trạng thái máy hữu hạn của `CircuitBreaker` và luồng định tuyến dự phòng `LlmGateway::execute` khi đụng cả hai loại lỗi client và server:
+
+```text
+DẤU VẾT THỰC THI `CircuitBreaker` & `LlmGateway::execute` (failure_threshold=3, cooldown=50)
+──────────────────────────────────────────────────────────────────────────────────────────
+  [tick=10] Lỗi Fatal4xx(400) trên Primary:
+     ├─ `LlmGateway`: nhận Err(Fatal4xx) ──► THOÁT SỚM NGAY (KHÔNG retry, KHÔNG fallback!)
+     └─ `CircuitBreaker`: giữ nguyên Closed { consecutive_failures: 0 }
+
+  [tick=10..12] Ba lỗi Transient5xx(503) liên tiếp trên Primary:
+     ├─ tick=10: Closed { consecutive_failures: 0 -> 1 } (can_execute = true)
+     ├─ tick=11: Closed { consecutive_failures: 1 -> 2 } (can_execute = true)
+     └─ tick=12: Closed { consecutive_failures: 2 -> 3 == threshold }
+                 ──► CHUYỂN TRẠNG THÁI: Open { opened_at_tick: 12, cooldown_ticks: 50 }
+
+  [tick=20] Yêu cầu mới (20 < 12 + 50):
+     ├─ `can_execute(20)` == false (chặn tại chỗ, 0 request gửi Primary!)
+     └─ Nếu `allow_fallback == true`: hạ bậc gọi `Secondary` -> `LocalFallback`
+
+  [tick=65] Hết thời gian làm nguội (65 >= 12 + 50 = 62):
+     ├─ `can_execute(65)` ──► chuyển HalfOpen { probe_active: true } (trả về true cho 1 probe)
+     ├─ Yêu cầu đồng thời thứ 2 tại tick=65 ──► `probe_active == true` nên bị chặn (`false`)!
+     ├─ Nếu probe thành công (`record_success`) ──► Closed { consecutive_failures: 0 }
+     └─ Nếu probe lỗi Transient5xx (`record_failure`) ──► quay lại Open { opened_at_tick: 65 }
+```
+
 ---
 
 ### 3.2. Bất biến "Model-visible means logged" & Khung nhị phân `TurnWal`
@@ -204,6 +234,44 @@ Mỗi khung nhị phân trong `TurnWal` được cấu trúc như sau:
 | `checksum` | 32 bytes | Mã băm SHA-256 tính trên `[seq || sess || payload]` |
 
 **Cơ chế Tự gọt đuôi rách (Torn-tail Truncation)**: Khi máy chủ bị mất điện đột ngột trong lúc hệ điều hành đang ghi một phần của khung nhị phân (ví dụ mới ghi được tiêu đề nhưng chưa ghi xong payload hoặc checksum), tệp nhật ký trên đĩa sẽ có một đoạn dữ liệu dở dang ở cuối (torn tail). Hàm `TurnWal::recover_from_bytes` quét tuần tự từng khung, tính lại mã băm SHA-256 và đối chiếu với 32 byte cuối khung. Nếu phát hiện khung bị cắt ngang hoặc mã băm không khớp, bộ phục hồi lập tức **cắt bỏ phần đuôi hỏng này**, giữ lại 100% các khung toàn vẹn phía trước và đưa hệ thống về trạng thái sẵn sàng tiếp tục phiên mà không gây crash hoảng loạn.
+
+Quan sát bố cục byte và dấu vết kiểm chứng toàn vẹn của `TurnWal::recover_from_bytes` trên một tệp nhật ký gồm hai khung (khung 2 bị rách đuôi hoặc bị hỏng `payload_len`):
+
+```text
+BỐ CỤC NHỊ PHÂN & DẤU VẾT GỌT ĐUÔI RÁCH (`TurnWal::recover_from_bytes`)
+──────────────────────────────────────────────────────────────────────────────────────────
+  [Offset 0..60] KHUNG #1 TOÀN VẸN:
+    [seq=1 (8B)][kind=0 (1B)][sess_len=4 (2B)]["s-01" (4B)][len=13 (4B)]["System Init" (13B)? -> 11B][SHA-256 (32B)]
+    ├─ Kiểm tra độ dài tối thiểu >= 47B: ĐẠT
+    ├─ Tính `PureSha256::digest([seq || sess_id || payload])` == 32B cuối khung: KHỚP!
+    └─ Nạp Khung #1 vào `wal.frames`, đặt `wal.next_seq = 2`, dịch `offset` sang 60.
+
+  [Offset 60..75] KHUNG #2 BỊ RÁCH HOẶC HỎNG ĐỘ DÀI (Crash giữa chừng / Lỗi bit):
+    Trường hợp A (Cắt ngang 15 byte cuối): `offset + 47 > bytes.len()` ──► DỪNG SẠCH (`break`).
+    Trường hợp B (Bit-flip làm `payload_len = u32::MAX`): `after_sess.checked_add(4)`
+        rồi `.checked_add(payload_len)` trả `None` (chống tràn `usize` trên `wasm32`) ──► DỪNG SẠCH.
+    Trường hợp C (Hỏng 1 byte trong payload): `computed_checksum != expected_checksum` ──► DỪNG SẠCH.
+
+  Kết quả: Trả về `(wal, recovered_count = 1)`, bảo toàn 100% khung trước điểm gãy!
+```
+
+Chú ý hai chi tiết an toàn bộ nhớ quan trọng trong cài đặt Rust 2024 ở `code/ch89/src/main.rs`:
+- **Phép cộng có kiểm tra tràn (`checked_add`)**: Trên kiến trúc 32-bit như `wasm32-wasip1`, kiểu `usize` chỉ rộng 32 bit. Nếu một khung hỏng mang `payload_len = u32::MAX`, phép cộng thô `after_sess + 4 + payload_len` sẽ tràn số và gây `panic!`. Dùng `.checked_add(4)` và `.checked_add(payload_len)` biến mọi khung bịa đặt kích thước thành điểm dừng cắt đuôi rách an toàn.
+- **Bảo vệ lát cắt rỗng trong `verify_model_visible_logged`**: Phương thức `.windows(n)` trên slice Rust quy định bất biến $n \ge 1$ và sẽ **hoảng loạn (`panic!`) nếu truyền `n == 0`**. Do đó, hàm kiểm tra sớm `if expected_content.is_empty()` trước khi gọi `.windows(expected_content.len())`.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Giả sử một tiến trình Agent đang chạy `LlmGateway` với `CircuitBreaker::new(3, 50)` và ghi nhật ký qua `TurnWal`. Hãy dự đoán kết quả cho ba tình huống sau trước khi mở phần phân tích:
+
+1. Lần lượt xảy ra 4 lỗi `Fatal4xx(400)` và 2 lỗi `RateLimit429`, sau đó mới xảy ra 2 lỗi `Transient5xx(503)` tại `tick = 20` và `tick = 21`. Cầu dao đang ở trạng thái nào và `consecutive_failures` bằng bao nhiêu?
+2. Bạn ghi 2 khung hợp lệ vào `TurnWal` (`seq = 1` và `seq = 2`), tuần tự hóa ra `bytes`, rồi đảo 1 bit ở byte nằm ngay trong `payload_bytes` của khung 2 (trước phần checksum 32 byte). Hàm `TurnWal::recover_from_bytes(&bytes)` trả về `recovered_count` bằng mấy và `next_seq` bằng mấy?
+3. Nếu một lời gọi kiểm tra truyền `expected_content = b""` vào `verify_model_visible_logged("s1", b"")` khi khung đã lưu là `b"hello"`, điều gì xảy ra nếu thiếu nhánh kiểm tra rỗng trước `.windows(...)`?
+
+- **Phân tích**:
+  1. Cầu dao vẫn ở trạng thái **`Closed { consecutive_failures: 2 }`** (chưa mở vì `2 < 3`). Cả 4 lỗi `Fatal4xx` và 2 lỗi `RateLimit429` đều bị câu lệnh `if !matches!(error, ErrorClass::Transient5xx { .. }) { return false; }` bỏ qua ngay đầu `record_failure`, không làm tăng bộ đếm mở mạch.
+  2. Trả về **`recovered_count = 1`** và **`next_seq = 2`**. Khung 1 vượt qua kiểm tra SHA-256 nên được nạp đầy đủ (`next_seq` tăng lên `2`). Sang khung 2, mã băm tính lại từ `[seq || sess_id || payload]` sai khác với 32 byte checksum ghi kèm nên vòng lặp dừng tại chỗ, gọt bỏ hoàn toàn khung 2 bị biến chất.
+  3. Nếu không có nhánh `if expected_content.is_empty()` bảo vệ, biểu thức `f.payload_bytes.windows(0)` sẽ kích hoạt **`panic!("window size must be non-zero")`** vì thư viện chuẩn Rust cấm kích thước cửa sổ bằng `0`.
+</details>
 
 ---
 
@@ -236,6 +304,27 @@ Nếu cấu trúc dữ liệu lưu trữ phiên là một mảng phẳng `Vec<Me
 ```
 
 Khi Agent cần ngữ cảnh để gửi tới LLM tại nhánh A (tại nút ID=4), hàm `SessionTree::replay_path(4)` lần ngược theo các con trỏ `parent_id`: $4 \to 3 \to 2 \to 1$, sau đó đảo ngược danh sách để tạo thành chuỗi tuyến tính hoàn chỉnh: $[1, 2, 3, 4]$. Nhánh B tại nút ID=5 hoàn toàn độc lập với nhánh A và không hề bị ảnh hưởng. Dữ liệu lịch sử là bất biến (immutable append-only).
+
+Sơ đồ bố cục bộ nhớ Stack/Heap theo chuẩn Aquascope và bất biến chống chu trình của `SessionTree` được thể hiện dưới đây:
+
+```text
+BỐ CỤC BỘ NHỚ & QUYỀN SỞ HỮU [R W O] KHI GỌI `SessionTree::replay_path(4)`
+──────────────────────────────────────────────────────────────────────────────────────────
+  STACK                                      HEAP (`nodes: HashMap<u64, SessionNode>`)
+  ┌──────────────────────────────┐           ┌───────────────────────────────────────────┐
+  │ &self (mượn bất biến [R - -])│──────────►│ 1: { parent: None,    content: "System" } │
+  │ current_id: Option<u64>      │           │ 2: { parent: Some(1), content: "User X" } │
+  │ path: Vec<SessionNode>       │           │ 3: { parent: Some(2), content: "Asst A" } │
+  │   { ptr | len=4 | cap=4 }    │──┐        │ 4: { parent: Some(3), content: "User A" } │
+  └──────────────────────────────┘  │        │ 5: { parent: Some(2), content: "Asst B" } │
+                                    ▼        └───────────────────────────────────────────┘
+  Vùng đệm Heap của `path`:
+    Lần ngược:  [ Node#4 | Node#3 | Node#2 | Node#1 ]  (Mỗi nút được `.clone()` độc lập)
+    `.reverse()`:[ Node#1 | Node#2 | Node#3 | Node#4 ]  (Trả quyền sở hữu Vec<SessionNode>)
+
+  Bất biến chống chu trình: `fork_branch` luôn cấp `id = next_node_id > parent_id`,
+  nên mọi bước nhảy `current_id = node.parent_id` luôn giảm chặt `id` và chắc chắn dừng tại `None`!
+```
 
 ---
 
@@ -272,6 +361,40 @@ Khi Agent vừa cập nhật trạng thái nội bộ trong cơ sở dữ liệu
 2. Một tiến trình nền độc lập (`Outbox Sweeper`) liên tục quét các sự kiện `Staged`, bắn chúng ra hệ thống ngoài, và chỉ khi nhận được xác nhận thành công (ACK), nó mới đánh dấu sự kiện là `Dispatched`.
 3. Nếu tiến trình sập giữa chừng, khi khởi động lại nó quét lại các sự kiện `Staged` và gửi lại. Hệ thống bên ngoài chỉ cần áp dụng cơ chế khử trùng lặp (Deduplication) dựa vào `event_id`.
 
+Quan sát dấu vết phối hợp giữa `IdempotencyStore` và `TransactionalOutbox` khi Worker 1 sập giữa lúc đang giữ lease và Worker 2 đứng ra tiếp quản:
+
+```text
+DẤU VẾT KHÔI PHỤC TƯƠNG TRANH: `IdempotencyStore` + `TransactionalOutbox`
+──────────────────────────────────────────────────────────────────────────────────────────
+  [tick=10] Worker 1 gọi `begin_execution("pay-77", req_hash, 10, 50)`:
+     ├─ Chưa có khóa -> chèn `Pending { lease_until_tick: 60 }`, trả về `ExecuteNew`.
+     └─ Worker 1 bắt đầu gọi cổng thanh toán rồi sập nguồn tại tick=18 (chưa kịp commit!).
+
+  [tick=20] Worker 2 thử gọi `begin_execution("pay-77", req_hash, 20, 50)`:
+     └─ `20 < 60` (chưa hết hạn lease) ──► `InFlightConflict` (chặn chạy song song!).
+
+  [tick=70] Worker 2 thử lại (`70 >= 60`, quá hạn lease):
+     ├─ Cập nhật `lease_until_tick = 70 + 50 = 120`, trả về `ReclaimExpiredLease`.
+     ├─ Hoàn tất gọi cổng thanh toán -> ghi `commit_execution("pay-77", payload)` (`Committed`)
+     └─ Đồng thời gọi `outbox.stage_event("payments", payload, 70)` (`Staged`, chưa bắn mạng).
+
+  [tick=75] Outbox Sweeper gọi `sweep_pending(10)` -> bắn event #1 -> nhận ACK -> `mark_dispatched(1, 75)`.
+```
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm tra khả năng đọc dấu vết cây phiên, khóa lũy đẳng và hộp thư ra qua ba câu hỏi sau:
+
+1. Trong `SessionTree`, sau khi tạo nút gốc `1` (System), nút `2` (User), rồi rẽ hai nhánh `3` (Assistant A, con của `2`), `5` (Assistant B, con của `2`), và nối tiếp `4` (User A, con của `3`), kết quả của `replay_path(4)` là gì? Lệnh `fork_branch(2, ...)` tạo nút `5` có làm thay đổi `replay_path(4)` hay không?
+2. Nếu Worker 1 đã gọi `commit_execution("tx-999", b"PAID")`, sau đó tiến trình khởi động lại và gọi lại `begin_execution("tx-999", new_hash, 999, 50)`, kết quả trả về là `ExecuteNew`, `ReclaimExpiredLease` hay `ReturnCached`?
+3. Giả sử `Outbox Sweeper` đã gửi thành công sự kiện `event_id = 1` tới Kafka và nhận ACK, nhưng máy chủ sập điện đúng 1 micro-giây **trước** khi kịp gọi `mark_dispatched(1, 75)`. Điều gì xảy ra khi hệ thống khởi động lại?
+
+- **Phân tích**:
+  1. `replay_path(4)` trả về chuỗi `[Node(1), Node(2), Node(3), Node(4)]`. Nhánh `5` chỉ được gắn vào `children[2]` và giữ `parent_id = Some(2)`; nó hoàn toàn không chạm vào chuỗi tổ tiên của `4`, nên lịch sử nhánh A bất biến 100%.
+  2. Trả về **`IdempotencyAction::ReturnCached { response_payload: b"PAID" }`** vì bản ghi đã ở trạng thái `Committed` — kho lũy đẳng tuyệt đối không thực thi lại công cụ có hiệu ứng phụ một khi đã cam kết kết quả.
+  3. Khi khởi động lại, sự kiện `1` vẫn còn trạng thái `Staged`, nên `sweep_pending` sẽ quét lại và **gửi lại lần thứ hai** (bảo đảm ngữ nghĩa *at-least-once*, không mất sự kiện). Bên tiêu thụ Kafka/webhook chỉ cần khử trùng lặp theo `event_id = 1` (hoặc bọc bởi `IdempotencyStore` ở đầu nhận) để giữ hiệu ứng chính xác một lần đầu–cuối.
+</details>
+
 ---
 
 ### 3.6. Điều phối bù trừ ngược `OrchestratedSaga`
@@ -283,6 +406,18 @@ Mô hình Saga điều phối trung tâm (`OrchestratedSaga`) giải quyết v�
 - **Hành động bù trừ (Compensating Action)**: Hoàn tác lại kết quả của hành động tiến nếu bước sau đó gặp sự cố.
 
 Khi bước $k$ thất bại, bộ điều phối kích hoạt vòng lặp hoàn tác ngược từ bước $k-1$ về bước 1. Đặc biệt, bộ điều phối của `ch89` bảo đảm tính chất phục hồi cao nhất: **Nếu hành động bù trừ của bước $j$ gặp lỗi, hệ thống không được dừng vòng lặp, mà phải ghi nhận lỗi chẩn đoán và tiếp tục bù trừ các bước $j-1, \dots, 1$**.
+
+```text
+DẤU VẾT HOÀN TÁC SAGA KHI CÓ LỖI CỤC BỘ (`OrchestratedSaga::run`)
+──────────────────────────────────────────────────────────────────────────────────────────
+  Bước xuôi:   [1: OK] ──► [2: OK] ──► [3: LỖI!]
+               executed_indices = [0, 1]
+  Duyệt ngược: `executed_indices.iter().rev()` (idx = 1 -> 0):
+     ├─ `comp_2`: trả Err("Timeout") ──► ghi `SagaStepStatus::CompensationFailed`, ĐẨY VÀO `comp_errors`,
+     │                                   KHÔNG `return Err` sớm — VẪN TIẾP TỤC vòng lặp!
+     └─ `comp_1`: trả Ok(())          ──► ghi `SagaStepStatus::CompensatedSuccessfully`
+  Kết quả: Trả về `Err(comp_errors)` chứa đầy đủ lỗi bước 3 + lỗi bù trừ bước 2, nhưng tài nguyên bước 1 ĐÃ ĐƯỢC GIẢI PHÓNG!
+```
 
 ---
 
@@ -300,7 +435,7 @@ Trong môi trường có nhiều Agent hoặc tiến trình chạy song song:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ TẦNG 3: ANP (Agent Network Protocol Discovery & Routing)   │
+│ TẦNG 3: ANP (Agent Network Protocol Discovery & Routing)    │
 │ Khám phá mạng lưới, công bố năng lực, định tuyến tải ít nhất│
 └──────────────────────────────┬──────────────────────────────┘
                                │
@@ -309,21 +444,323 @@ Trong môi trường có nhiều Agent hoặc tiến trình chạy song song:
 │ Trao đổi ủy quyền tác vụ ngang hàng: Submitted->Working->...│
 └──────────────────────────────┬──────────────────────────────┘
                                │
-┌──────────────────────────────▼──────────────────────────────┐
-│ TẦNG 1: MCP (Model Context Protocol qua JSON-RPC 2.0 Router)│
+┌──────────────────────────────▼───────────────────────────────┐
+│ TẦNG 1: MCP (Model Context Protocol qua JSON-RPC 2.0 Router) │
 │ Chuẩn hóa công cụ nội bộ: tools/list, tools/call, ping       │
-└─────────────────────────────────────────────────────────────┘
+└──────────────────────────────────────────────────────────────┘
 ```
 
 1. **MCP (Model Context Protocol)**: Giao thức mở do Anthropic khởi xướng, chuẩn hóa việc mô hình LLM tương tác với máy chủ công cụ cục bộ qua JSON-RPC 2.0. Router trong crate hỗ trợ các phương thức tiêu chuẩn: `tools/list` để mô hình tự khám phá các công cụ hiện có, `tools/call` để truyền tham số thực thi, và `ping` để kiểm tra độ trễ liveness.
 2. **A2A (Agent-to-Agent)**: Giao thức trao đổi công việc giữa các Agent độc lập. Mỗi Agent sở hữu một thẻ định danh năng lực `AgentCard` (chứa danh sách capabilities và chi phí `cost_tier`). Tác vụ được quản lý qua máy trạng thái nghiêm ngặt: `Submitted` $\to$ `Working` $\to$ `Completed` hoặc `Failed`.
 3. **ANP (Agent Network Protocol)**: Giao thức khám phá và định tuyến phân tán trong mạng lưới nhiều Agent. Sổ đăng bạ `AnpDiscoveryRegistry` theo dõi tải thực tế đang xử lý (`in_flight_load`) và cấp bậc chi phí của từng Agent, từ đó định tuyến các yêu cầu mới tới Agent có tải nhỏ nhất và chi phí kinh tế nhất (Least-Loaded Routing).
 
+```text
+LUỒNG BẮT TAY ĐẦU–CUỐI ANP -> A2A -> MCP & CHỐNG NGẪU NHIÊN `HashMap`
+──────────────────────────────────────────────────────────────────────────────────────────
+  [1] ANP Discovery (`AnpDiscoveryRegistry::route_least_loaded("audit")`):
+      • Lọc `reg.is_healthy == true` và `capabilities.contains("audit")`
+      • So sánh bộ ba tất định: `(in_flight_load, cost_tier, &agent_id)`
+        (Thêm `&agent_id` phá vỡ thế hòa hoàn toàn tất định, không phụ thuộc thứ tự ngẫu nhiên của `HashMap`!)
+  [2] A2A Delegation (`A2aAgentNode`):
+      • `submit_task(prompt)` -> `Submitted` -> `start_working(id)` -> `Working` -> `complete_task(id, res)` -> `Completed`
+  [3] MCP Tool Execution (`McpJsonRpcRouter::handle_request`):
+      • Kiểm tra `jsonrpc == "2.0"`, sắp xếp kết quả `tools/list` (`tools_summary.sort()`), định tuyến `tools/call`.
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Kiểm chứng ba tình huống phối hợp giữa Saga, Khóa tương tranh và Giao thức tác tử:
+
+1. Một tiến trình A đọc tệp ở `version = 1`, `hash = H1`. Trong lúc A suy nghĩ, tiến trình B sửa tệp nhưng rồi ai đó khôi phục nhầm số `version` về lại `1` với nội dung khác (`hash = H2 != H1`). Nếu `OptimisticFileVersion::compare_and_swap` chỉ kiểm tra `self.version == expected_version`, điều gì xảy ra? Tại sao cặp `(version, content_hash)` giải quyết được?
+2. Trong `AnpDiscoveryRegistry`, nếu hai nút khỏe mạnh `worker-z` và `worker-a` đều có `in_flight_load = 0` và `cost_tier = 2`, tại sao chỉ dùng `.min_by_key(|reg| (reg.in_flight_load, reg.card.cost_tier))` trên `self.agents.values()` lại nguy hiểm cho kiểm thử tất định?
+3. Trong `OrchestratedSaga::run`, nếu dùng toán tử `?` ngay bên trong nhánh bù trừ `runner(&comp_step.compensation_action, true)?`, bất biến phục hồi nào bị vi phạm?
+
+- **Phân tích**:
+  1. Nếu chỉ kiểm tra `version == 1`, hệ thống sẽ mắc **bài toán ABA** và cho phép A ghi đè mất dữ liệu mới! Vì `OptimisticFileVersion::compare_and_swap` kiểm tra cả `self.version == expected_version` LẪN `self.content_hash == expected_hash`, sự sai lệch `H2 != H1` lập tức kích hoạt lỗi `"Xung đột nội dung CAS"`, bảo vệ toàn vẹn tệp mã nguồn.
+  2. Vì `self.agents` là `HashMap<String, AnpAgentRegistration>`, Rust gieo hạt băm ngẫu nhiên (`RandomState`) ở mỗi lần chạy tiến trình. Nếu không đưa `&reg.card.agent_id` vào khóa so sánh `.min_by(...)`, hàm có thể chọn `worker-z` ở lần chạy này nhưng lại chọn `worker-a` ở lần chạy sau!
+  3. Toán tử `?` sẽ thoát sớm khỏi vòng lặp `for &rev_idx in executed_indices.iter().rev()`, bỏ mặc toàn bộ các bước trước đó (`j-1, ..., 1`) trong trạng thái rò rỉ tài nguyên chưa được hoàn tác.
+</details>
+
 ---
 
-## 4. Mã nguồn minh họa thực chiến
+### 3.9. Đối chiếu Liên ngôn ngữ, Kiến trúc & Chuẩn mực Rust 2024 (*Effective Rust*)
 
-Toàn bộ mã nguồn dưới đây được lưu trữ tại `code/ch89/src/main.rs`. Mã nguồn tuân thủ 100% chuẩn Rust 2024 (`edition = "2024"`), sử dụng cấu trúc struct có trường định danh có tên (`named fields`), không phụ thuộc bất kỳ thư viện ngoài nào trong `Cargo.toml`, vượt qua toàn bộ các cờ biên dịch khắt khe `-D warnings -F non-ascii-idents` và `cargo clippy --all-targets -- -D warnings`, kèm 32 bài kiểm thử tự động toàn diện.
+Bảng đối chiếu dưới đây lý giải vì sao thiết kế thuần `std` trong `ch89` loại bỏ được cả lớp lỗi phân tán và mất nhất quán vốn phổ biến khi xây dựng hạ tầng bền vững trên `Python`, `Go` hay `TypeScript/Node`:
+
+| Khía cạnh thiết kế | `Python` (`LangChain` / `Celery`) | `Go` (`goroutine` + `map`) | `TypeScript / Node` | `Rust 2024` (`ch89` thuần `std`) |
+|---|---|---|---|---|
+| **Phân loại lỗi & Cầu dao** | Dễ bắt ngoại lệ `Exception` chung chung; retry mù quáng cả `400 Bad Request` | Trả `(resp, err)` rời rạc; hay dùng chuỗi lỗi thiếu kiểm tra đầy đủ nhánh | `try/catch (e: unknown)` không ép kiểm tra đủ nhánh khi biên dịch | `enum ErrorClass` cưỡng chế phân tách `Fatal4xx` vs `Transient5xx` ngay lúc biên dịch |
+| **WAL & Tự gọt đuôi rách** | Ghi file JSONL thường không có checksum; đứt dòng UTF-8 gây `JSONDecodeError` | Cần thư viện ngoài hoặc tự quản `[]byte` nhưng dễ tràn slice nếu thiếu guard | Khó thao tác khung byte nhị phân hiệu quả, hay rơi vào bất đồng bộ không `fsync` | `TurnWal` đóng khung nhị phân `[seq, kind, sess, payload, sha256]` với `checked_add` chống tràn |
+| **Cây phiên `/tree` & Con trỏ** | Mảng `list[dict]` hay bị `.pop()` hoặc ghi đè tại chỗ khi quay lui | Slice chia sẻ ngầm bộ nhớ nền (`backing array`) dễ gây aliasing khi rẽ nhánh | Tham chiếu object lồng nhau dễ đột biến nhầm lịch sử nhánh cha | `SessionTree` append-only theo `parent_id`; Borrow Checker cấm đột biến khi đang đọc |
+| **Lũy đẳng & Saga hoàn tác** | Phụ thuộc Redis/Celery ngoài; ngoại lệ trong `finally`/compensate dễ làm dừng chuỗi | Cần kiểm soát thủ công hủy bỏ `context.Context` và dọn sạch `defer` | `Promise.all` hủy nhanh khi một nhánh lỗi, dễ bỏ sót bù trừ ngược | `IdempotencyPhase` hai pha + `OrchestratedSaga` ghi lỗi bù trừ và chạy hết tới bước `1` |
+| **Tất định & Giao thức Tác tử** | Thứ tự `dict` giữ nguyên nhưng phụ thuộc SDK nặng (`pydantic`, `httpx`) | Duyệt `map[string]T` **xáo trộn ngẫu nhiên**, dễ phá hỏng định tuyến ANP | Phụ thuộc chuỗi `node_modules` lớn, khó nhúng vào sandbox tối giản | `tools_summary.sort()`, tie-break `&agent_id`, `#![forbid(unsafe_code)]`, 0 crate ngoài |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Gộp mọi lỗi HTTP vào một nhánh retry chung**:
+   - ❌ **Đối mẫu**: Thử lại mọi lỗi mạng trong vòng `for`, làm tăng bộ đếm mở `CircuitBreaker` cả khi nhận `400 Bad Request` hay `401 Unauthorized` — vô tình chặn luôn mọi request hợp lệ khác.
+   - ✅ **Chuẩn mực**: Dùng `enum ErrorClass` tách cứng `Fatal4xx` (dừng ngay, `return false` trong `record_failure`) khỏi `Transient5xx` (mới được phép đếm mở mạch).
+2. **Trì hoãn ghi log sau khi gọi LLM hoặc kiểm tra độ dài không guard**:
+   - ❌ **Đối mẫu**: Truyền ngữ cảnh vào API LLM trước rồi mới ghi nhật ký bất đồng bộ, hoặc giải mã `payload_len` từ đĩa bằng phép cộng thô `after_sess + 4 + payload_len` dễ tràn trên `wasm32`.
+   - ✅ **Chuẩn mực**: Cưỡng chế `"Model-visible means logged"` qua `TurnWal::append` trước khi gửi và dùng `checked_add` + `PureSha256` để cắt đuôi rách an toàn.
+3. **Thoát sớm khi một bước bù trừ Saga gặp lỗi**:
+   - ❌ **Đối mẫu**: Viết `runner(&comp_step.compensation_action, true)?;` bên trong vòng lặp hoàn tác ngược, làm toàn bộ tài nguyên ở các bước trước đó bị treo vĩnh viễn.
+   - ✅ **Chuẩn mực**: Lưu `SagaStepStatus::CompensationFailed { error }` vào nhật ký `execution_log`, tích lũy vào `Vec<String>` và **tiếp tục vòng lặp** hoàn tác về tới bước đầu tiên.
+4. **Duyệt `HashMap` không sắp xếp trong định tuyến hoặc MCP `tools/list`**:
+   - ❌ **Đối mẫu**: Trả về kết quả trực tiếp từ `HashMap::iter()` hoặc dùng `min_by_key(|r| (r.in_flight_load, r.card.cost_tier))` khiến đầu ra thay đổi ngẫu nhiên giữa các lần chạy.
+   - ✅ **Chuẩn mực**: Gọi `.sort()` cho danh sách MCP và bổ sung `&agent_id` vào khóa so sánh `.min_by(...)` của `AnpDiscoveryRegistry` để bảo toàn tính tất định.
+5. **Giữ nguyên tham chiếu `&SessionNode` khi vừa đọc vừa sửa `SessionTree`**:
+   - ❌ **Đối mẫu**: Giữ tham chiếu bất biến vào `self.nodes` rồi gọi `self.nodes.insert(...)` trong cùng phạm vi, kích hoạt lỗi `E0502` từ Borrow Checker.
+   - ✅ **Chuẩn mực**: Chỉ lưu giá trị `SessionNodeId` (`u64` có `Copy`) hoặc tách pha thu thập `.clone()` xong rồi mới thao tác tiếp.
+
+---
+
+## 4. Thí nghiệm từng bước & Mã nguồn minh họa thực chiến
+
+Trước khi đọc toàn bộ crate tích hợp dài hơn `1.500` dòng, hãy tự chạy lần lượt **4 thí nghiệm độc lập** dưới đây (mỗi đoạn biên dịch và chạy ngay với `rustc --edition 2024`) để kiểm chứng từng cơ chế cốt lõi ở quy mô tối giản.
+
+### Thí nghiệm 1: Cầu dao `CircuitBreaker` phân tách `Fatal4xx` vs `Transient5xx`
+
+Thí nghiệm này chứng minh hai lỗi client (`400`, `401`) không làm nhích bộ đếm mở mạch, trong khi hai lỗi server `503` chạm ngưỡng mở cầu dao và chỉ đóng lại sau khi thăm dò `HalfOpen` thành công.
+
+```rust
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum MiniError {
+    Fatal4xx(u16),
+    Transient5xx(u16),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum MiniState {
+    Closed(u32),
+    Open(u64),
+    HalfOpen,
+}
+
+struct MiniBreaker {
+    threshold: u32,
+    cooldown: u64,
+    state: MiniState,
+}
+
+impl MiniBreaker {
+    fn can_run(&mut self, tick: u64) -> bool {
+        match self.state {
+            MiniState::Closed(_) => true,
+            MiniState::Open(opened_at) if tick >= opened_at + self.cooldown => {
+                self.state = MiniState::HalfOpen;
+                true
+            }
+            MiniState::Open(_) => false,
+            MiniState::HalfOpen => true,
+        }
+    }
+
+    fn on_err(&mut self, err: &MiniError, tick: u64) {
+        if !matches!(err, MiniError::Transient5xx(_)) {
+            return;
+        }
+        match self.state {
+            MiniState::Closed(n) if n + 1 >= self.threshold => {
+                self.state = MiniState::Open(tick);
+            }
+            MiniState::Closed(n) => self.state = MiniState::Closed(n + 1),
+            MiniState::HalfOpen => self.state = MiniState::Open(tick),
+            MiniState::Open(_) => {}
+        }
+    }
+
+    fn on_ok(&mut self) {
+        self.state = MiniState::Closed(0);
+    }
+}
+
+fn main() {
+    let mut cb = MiniBreaker { threshold: 2, cooldown: 30, state: MiniState::Closed(0) };
+    cb.on_err(&MiniError::Fatal4xx(400), 1);
+    cb.on_err(&MiniError::Fatal4xx(401), 2);
+    assert_eq!(cb.state, MiniState::Closed(0));
+
+    cb.on_err(&MiniError::Transient5xx(503), 3);
+    cb.on_err(&MiniError::Transient5xx(503), 4);
+    assert_eq!(cb.state, MiniState::Open(4));
+    assert!(!cb.can_run(20));
+    assert!(cb.can_run(34));
+    cb.on_ok();
+    assert_eq!(cb.state, MiniState::Closed(0));
+    println!("Thí nghiệm 1 OK: 4xx giữ nguyên Closed(0), 5xx mở mạch và phục hồi sạch!");
+}
+```
+
+### Thí nghiệm 2: Khung nhị phân WAL & Tự gọt đuôi rách (`Torn-Tail Truncation`)
+
+Đoạn mã dưới đây đóng gói khung `[seq: u64][len: u32][payload][tag: u32]` (rút gọn của khung SHA-256 trong `TurnWal`), chèn thêm byte rác mô phỏng sập nguồn và chứng minh bộ phục hồi dùng `checked_add` cắt sạch phần đuôi hỏng.
+
+```rust
+fn encode_frame(seq: u64, payload: &[u8]) -> Vec<u8> {
+    let tag = payload.iter().fold(seq as u32, |acc, &b| acc.wrapping_mul(31).wrapping_add(b as u32));
+    let mut out = Vec::new();
+    out.extend_from_slice(&seq.to_be_bytes());
+    out.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+    out.extend_from_slice(payload);
+    out.extend_from_slice(&tag.to_be_bytes());
+    out
+}
+
+fn recover_frames(bytes: &[u8]) -> Vec<(u64, Vec<u8>)> {
+    let mut frames = Vec::new();
+    let mut off = 0usize;
+    while off + 16 <= bytes.len() {
+        let seq = u64::from_be_bytes(bytes[off..off + 8].try_into().unwrap());
+        let len = u32::from_be_bytes(bytes[off + 8..off + 12].try_into().unwrap()) as usize;
+        let Some(end_payload) = off.checked_add(12).and_then(|v| v.checked_add(len)) else {
+            break;
+        };
+        if end_payload.checked_add(4).is_none_or(|e| e > bytes.len()) {
+            break;
+        }
+        let payload = &bytes[off + 12..end_payload];
+        let tag = u32::from_be_bytes(bytes[end_payload..end_payload + 4].try_into().unwrap());
+        let expect = payload.iter().fold(seq as u32, |acc, &b| acc.wrapping_mul(31).wrapping_add(b as u32));
+        if tag != expect {
+            break;
+        }
+        frames.push((seq, payload.to_vec()));
+        off = end_payload + 4;
+    }
+    frames
+}
+
+fn main() {
+    let mut disk = encode_frame(1, b"Turn 1 OK");
+    disk.extend_from_slice(&encode_frame(2, b"Turn 2 OK"));
+    // Mô phỏng mất điện khi đang ghi dở khung #3 với payload_len bị hỏng thành u32::MAX
+    disk.extend_from_slice(&3u64.to_be_bytes());
+    disk.extend_from_slice(&u32::MAX.to_be_bytes());
+    disk.extend_from_slice(b"partial");
+
+    let recovered = recover_frames(&disk);
+    assert_eq!(recovered.len(), 2);
+    assert_eq!(recovered[1], (2, b"Turn 2 OK".to_vec()));
+    println!("Thí nghiệm 2 OK: Phục hồi nguyên vẹn {} khung, gọt sạch đuôi rách!", recovered.len());
+}
+```
+
+### Thí nghiệm 3: Thu hồi lease quá hạn & Saga bù trừ kiên cường khi có lỗi
+
+Thí nghiệm kết hợp kiểm soát lease trong `IdempotencyStore` và cơ chế hoàn tác ngược của `OrchestratedSaga` khi một bước hoàn tác trung gian bị lỗi.
+
+```rust
+use std::collections::HashMap;
+
+#[derive(Debug, PartialEq, Eq)]
+enum LeaseState { Pending(u64), Committed(&'static str) }
+
+fn acquire(store: &mut HashMap<&'static str, LeaseState>, key: &'static str, now: u64, ttl: u64) -> &'static str {
+    match store.get_mut(key) {
+        Some(LeaseState::Committed(_)) => "ReturnCached",
+        Some(LeaseState::Pending(until)) if now < *until => "InFlightConflict",
+        Some(LeaseState::Pending(until)) => { *until = now + ttl; "ReclaimExpiredLease" }
+        None => { store.insert(key, LeaseState::Pending(now + ttl)); "ExecuteNew" }
+    }
+}
+
+fn run_saga(fail_step: usize, fail_comp: usize) -> (Vec<String>, Vec<String>) {
+    let mut executed = Vec::new();
+    let mut log = Vec::new();
+    let mut errs = Vec::new();
+    for s in 1..=3 {
+        if s == fail_step {
+            errs.push(format!("fwd_{s}_err"));
+            for &prev in executed.iter().rev() {
+                if prev == fail_comp {
+                    errs.push(format!("comp_{prev}_err"));
+                } else {
+                    log.push(format!("comp_{prev}_ok"));
+                }
+            }
+            return (log, errs);
+        }
+        executed.push(s);
+    }
+    (log, errs)
+}
+
+fn main() {
+    let mut store = HashMap::new();
+    assert_eq!(acquire(&mut store, "tx-1", 10, 40), "ExecuteNew");
+    assert_eq!(acquire(&mut store, "tx-1", 25, 40), "InFlightConflict");
+    assert_eq!(acquire(&mut store, "tx-1", 55, 40), "ReclaimExpiredLease");
+    store.insert("tx-1", LeaseState::Committed("PAID"));
+    assert_eq!(acquire(&mut store, "tx-1", 60, 40), "ReturnCached");
+
+    let (comp_ok, errs) = run_saga(3, 2);
+    assert_eq!(comp_ok, vec!["comp_1_ok"]);
+    assert_eq!(errs, vec!["fwd_3_err", "comp_2_err"]);
+    println!("Thí nghiệm 3 OK: Thu hồi lease và hoàn tất comp_1 dù comp_2 lỗi!");
+}
+```
+
+### Thí nghiệm 4: Thẻ rào chắn `FencingToken` & Định tuyến ANP phá vỡ thế hòa tất định
+
+Thí nghiệm cuối kiểm chứng thẻ kỷ nguyên đơn điệu chặn đứng Zombie Agent và bộ định tuyến ANP sử dụng bộ ba `(in_flight_load, cost_tier, &agent_id)` để không bị ảnh hưởng bởi thứ tự băm ngẫu nhiên của `HashMap`.
+
+```rust
+use std::collections::HashMap;
+
+struct Node { id: &'static str, load: usize, tier: u8, healthy: bool }
+
+fn route_anp(nodes: &HashMap<&'static str, Node>) -> Option<&'static str> {
+    nodes.values()
+        .filter(|n| n.healthy)
+        .min_by(|a, b| (a.load, a.tier, a.id).cmp(&(b.load, b.tier, b.id)))
+        .map(|n| n.id)
+}
+
+fn main() {
+    let mut current_epoch = 0u64;
+    current_epoch += 1;
+    let zombie_epoch = current_epoch;
+    current_epoch += 1;
+    let active_epoch = current_epoch;
+    assert!(zombie_epoch < current_epoch);
+    assert!(active_epoch == current_epoch);
+
+    let mut nodes = HashMap::new();
+    nodes.insert("z", Node { id: "worker-z", load: 1, tier: 1, healthy: true });
+    nodes.insert("a", Node { id: "worker-a", load: 1, tier: 1, healthy: true });
+    nodes.insert("bad", Node { id: "worker-0", load: 0, tier: 0, healthy: false });
+
+    assert_eq!(route_anp(&nodes), Some("worker-a"));
+    println!("Thí nghiệm 4 OK: Zombie epoch={zombie_epoch} bị chặn; ANP chọn worker-a tất định!");
+}
+```
+
+---
+
+### Hướng dẫn từng phân khu trong crate `code/ch89/src/main.rs` (Walkthrough Signposts)
+
+Toàn bộ crate sản xuất tại [code/ch89/src/main.rs](./code/ch89/src/main.rs) dài **`2.653` dòng** (trong đó phần mã lõi dài `1.596` dòng và phần `mod tests` gồm **`39` bài kiểm thử đơn vị tất định**), tuân thủ `#![forbid(unsafe_code)]`, `edition = "2024"`, không dùng `#[allow(dead_code)]`, và không phụ thuộc crate ngoài. Để đọc khối mã lớn một cách có hệ thống, hãy theo dõi bản đồ chín phân khu dưới đây:
+
+| Phân khu trong khối mã | Các kiểu & hàm trọng tâm | Vai trò kiến trúc & Bất biến cần chú ý |
+|---|---|---|
+| **Phân khu 0: Mật mã & PRNG** | `Sha256Digest`, `PureSha256`, `SplitMix64` | Tự cài đặt SHA-256 chuẩn FIPS 180-4 (`K`, `process_block`) và PRNG 64-bit theo seed cố định; phục vụ băm khung WAL, CAS nội dung tệp và jitter backoff. |
+| **Phân khu 1: Cổng Mô hình LLM** | `ErrorClass`, `CircuitBreaker`, `DecorrelatedJitterBackoff`, `ModelTier`, `LlmGateway` | Phân tách cứng `Fatal4xx` khỏi `Transient5xx`; chỉ `Transient5xx` mở mạch; phân phối lưu lượng theo `stable_fraction` và cắt chi tiêu khi chạm `total_budget_cents`. |
+| **Phân khu 2: Nhật ký TurnWal** | `WalPayloadKind`, `WalFrame`, `TurnWal` | Cưỡng chế bất biến `"Model-visible means logged"`; đóng gói khung nhị phân có SHA-256, bảo vệ lát cắt rỗng và tự gọt đuôi rách bằng `checked_add`. |
+| **Phân khu 3: Cây Phiên Rẽ nhánh** | `SessionRole`, `SessionNode`, `SessionTree` | Lưu hội thoại dạng cây bất biến với con trỏ `parent_id`; `fork_branch` giữ nguyên mọi nhánh anh em, `replay_path` dựng tuyến tính từ gốc tới lá. |
+| **Phân khu 4: Kho Lũy đẳng** | `IdempotencyPhase`, `IdempotencyAction`, `IdempotencyStore` | Máy trạng thái `Pending -> Committed`; chặn chạy song song khi còn hạn lease (`InFlightConflict`) và thu hồi hợp đồng thuê quá hạn (`ReclaimExpiredLease`). |
+| **Phân khu 5: Hộp thư ra Outbox** | `OutboxStatus`, `OutboxEvent`, `TransactionalOutbox` | Tách bước ghi nhận sự kiện nội bộ (`stage_event` -> `Staged`) khỏi bước quét phát tán (`sweep_pending`, `mark_dispatched`) để xóa bỏ lỗi ghi kép. |
+| **Phân khu 6: Điều phối Saga** | `SagaStepStatus`, `SagaStepDef`, `SagaLogEntry`, `OrchestratedSaga` | Duyệt xuôi và hoàn tác ngược theo `executed_indices.iter().rev()`; ghi nhận `CompensationFailed` nhưng vẫn chạy tiếp tới bước đầu tiên. |
+| **Phân khu 7: CAS & Thẻ Rào chắn** | `OptimisticFileVersion`, `FencingToken`, `FencingController` | Bảo vệ tệp đồng thời bằng `(version, content_hash)` chống ABA và phát thẻ epoch đơn điệu tăng chặn đứng Zombie Agent quá hạn. |
+| **Phân khu 8: Ngăn xếp MCP/A2A/ANP** | `McpJsonRpcRouter`, `AgentCard`, `A2aAgentNode`, `AnpDiscoveryRegistry` | Router JSON-RPC 2.0 (`tools/list` đã `.sort()`, `tools/call`, `ping`), máy trạng thái A2A (`Submitted -> Working -> Completed`) và định tuyến ANP phá hòa tất định. |
+| **Điểm vào & Kiểm thử** | `fn main()`, `mod tests` (`39` unit tests) | Trình diễn end-to-end 4 kịch bản thực tế và xác minh toàn bộ bất biến qua `39` test (bao gồm 3 bài tập mở rộng ở cuối file crate). |
+
+**Cách đọc luồng dữ liệu qua chín phân khu**:
+1. **Lớp bảo vệ trước khi gọi mô hình (Phân khu 0 → 1 → 2)**: Mọi prompt đều đi qua `TurnWal::append` (ký SHA-256) trước khi `LlmGateway::execute` dùng `SplitMix64` định tuyến theo `stable_fraction`, kiểm tra `CircuitBreaker::can_execute` và chuẩn bị chuỗi dự phòng `Primary -> Secondary -> LocalFallback`.
+2. **Lớp lưu giữ trạng thái & hiệu ứng phụ (Phân khu 3 → 4 → 5 → 6)**: Các nhánh suy nghĩ được lưu bất biến trong `SessionTree`; mỗi lệnh gọi công cụ ra ngoài lấy khóa từ `IdempotencyStore`, xếp thông báo vào `TransactionalOutbox` và bọc chuỗi nhiều bước dưới sự điều phối hoàn tác ngược của `OrchestratedSaga`.
+3. **Lớp tương tranh & liên mạng tác tử (Phân khu 7 → 8)**: Trước khi sửa tệp hoặc chạm tài nguyên chia sẻ, tác tử phải vượt qua `FencingController::validate_and_fence` và `OptimisticFileVersion::compare_and_swap`; ở tầng liên kết, `AnpDiscoveryRegistry` chọn nút tối ưu, `A2aAgentNode` quản lý vòng đời tác vụ và `McpJsonRpcRouter` gọi công cụ chuẩn hóa.
+
+### Mã nguồn đầy đủ phần lõi (`code/ch89/src/main.rs`)
 
 ```rust
 //! # Chương 89: Độ bền Phục hồi Sự cố — Cổng Mô hình, Nhật ký WAL, Cây Phiên, Outbox, Saga & Giao thức MCP + A2A + ANP
@@ -345,6 +782,8 @@ Toàn bộ mã nguồn dưới đây được lưu trữ tại `code/ch89/src/ma
 //! 8. Ngăn xếp 3 giao thức kết nối: `McpJsonRpcRouter` (Model Context Protocol) +
 //!    `A2aAgentNode` (Agent-to-Agent với `AgentCard` & `A2aTaskState`) +
 //!    `AnpDiscoveryRegistry` (Agent Network Protocol định tuyến cân bằng tải).
+
+#![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -557,6 +996,55 @@ impl SplitMix64 {
 // 1. CỔNG MÔ HÌNH (LLM GATEWAY, ERROR CLASSIFICATION, CIRCUIT BREAKER & FINOPS)
 // ============================================================================
 
+/// Phân loại lỗi mạng và nhà cung cấp LLM.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ErrorClass {
+    /// Lỗi client chết người: 400 Bad Request, 401 Unauthorized, 403 Forbidden.
+    /// Tuyệt đối KHÔNG thử lại và KHÔNG mở CircuitBreaker.
+    Fatal4xx { status_code: u16, message: String },
+    /// Vượt ngưỡng tần suất gọi 429 Too Many Requests. Cần thử lại theo backoff.
+    RateLimit429 { retry_after_ms: u64 },
+    /// Lỗi máy chủ tạm thời: 500 Internal Error, 502 Bad Gateway, 503 Service Unavailable.
+    /// Thử lại có giới hạn và tích lũy mở CircuitBreaker.
+    Transient5xx { status_code: u16, message: String },
+    /// Tràn cửa sổ ngữ cảnh context window của mô hình (cần cắt tỉa hoặc fallback mô hình cửa sổ lớn).
+    ContextOverflow {
+        max_tokens: usize,
+        requested_tokens: usize,
+    },
+}
+
+impl fmt::Display for ErrorClass {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Fatal4xx {
+                status_code,
+                message,
+            } => {
+                write!(f, "Fatal4xx({status_code}): {message}")
+            }
+            Self::RateLimit429 { retry_after_ms } => {
+                write!(f, "RateLimit429: thử lại sau {retry_after_ms}ms")
+            }
+            Self::Transient5xx {
+                status_code,
+                message,
+            } => {
+                write!(f, "Transient5xx({status_code}): {message}")
+            }
+            Self::ContextOverflow {
+                max_tokens,
+                requested_tokens,
+            } => {
+                write!(
+                    f,
+                    "ContextOverflow: yêu cầu {requested_tokens} vượt trần {max_tokens}"
+                )
+            }
+        }
+    }
+}
+
 /// Trạng thái cầu dao ngắt mạch (Circuit Breaker).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CircuitBreakerState {
@@ -598,10 +1086,8 @@ impl CircuitBreaker {
                 opened_at_tick,
                 cooldown_ticks,
             } => {
-                if current_tick >= *opened_at_tick + *cooldown_ticks {
-                    self.state = CircuitBreakerState::HalfOpen {
-                        probe_active: true,
-                    };
+                if current_tick >= opened_at_tick.saturating_add(*cooldown_ticks) {
+                    self.state = CircuitBreakerState::HalfOpen { probe_active: true };
                     true
                 } else {
                     false
@@ -686,6 +1172,17 @@ impl DecorrelatedJitterBackoff {
         let randomized = self.rng.range_u64(self.base_delay_ms, ceiling);
         randomized.min(self.max_delay_ms)
     }
+}
+
+/// Bậc mô hình ngôn ngữ trong cấu hình chuyển dự phòng (Fallback Hierarchy).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ModelTier {
+    /// Mô hình chính: trí tuệ cao nhất, chi phí cao nhất (ví dụ: Opus / Pro).
+    Primary,
+    /// Mô hình phụ: tốc độ nhanh hơn, chi phí thấp hơn (ví dụ: Sonnet / Flash).
+    Secondary,
+    /// Mô hình cứu trợ cục bộ: luôn sẵn sàng kể cả khi mất Internet.
+    LocalFallback,
 }
 
 /// Yêu cầu gửi tới Cổng mô hình LLM.
@@ -872,6 +1369,12 @@ impl TurnWal {
     }
 
     pub fn verify_model_visible_logged(&self, session_id: &str, expected_content: &[u8]) -> bool {
+        if expected_content.is_empty() {
+            return self
+                .frames
+                .iter()
+                .any(|f| f.session_id == session_id && f.payload_bytes.is_empty());
+        }
         self.frames.iter().any(|f| {
             f.session_id == session_id
                 && (f.payload_bytes == expected_content
@@ -947,8 +1450,16 @@ impl TurnWal {
                     .try_into()
                     .expect("đọc u32 payload_len"),
             ) as usize;
-            let after_payload = after_sess + 4 + payload_len;
-            if after_payload + 32 > bytes.len() {
+            let Some(after_payload) = after_sess
+                .checked_add(4)
+                .and_then(|v| v.checked_add(payload_len))
+            else {
+                break;
+            };
+            if after_payload
+                .checked_add(32)
+                .is_none_or(|end| end > bytes.len())
+            {
                 break;
             }
 
@@ -1684,7 +2195,13 @@ impl AnpDiscoveryRegistry {
                         .iter()
                         .any(|c| c == required_capability)
             })
-            .min_by_key(|reg| (reg.in_flight_load, reg.card.cost_tier))
+            .min_by(|a, b| {
+                (a.in_flight_load, a.card.cost_tier, &a.card.agent_id).cmp(&(
+                    b.in_flight_load,
+                    b.card.cost_tier,
+                    &b.card.agent_id,
+                ))
+            })
             .map(|reg| reg.card.agent_id.clone())
     }
 }
@@ -1752,20 +2269,129 @@ fn main() {
 }
 ```
 
+### Thực hành chạy & kiểm chứng `ch89`
+
+Chạy minh họa end-to-end và toàn bộ `39` bài kiểm thử đơn vị từ thư mục `code/`:
+
+```bash
+cd code
+cargo run -p ch89
+cargo test -p ch89
+```
+
+Hoặc kiểm chứng độc lập không cần Cargo bằng `rustc` (Edition 2024, mọi cảnh báo coi là lỗi):
+
+```bash
+rustc --edition 2024 --test -D warnings -o /tmp/wf_ch89 code/ch89/src/main.rs && /tmp/wf_ch89 && rm -f /tmp/wf_ch89
+```
+
+Kết quả thực thi quan sát trực tiếp khi chạy chương trình minh họa:
+
+```text
+=== CHƯƠNG 89: ĐỘ BỀN PHỤC HỒI SỰ CỐ & GIAO THỨC TÁC TỬ (MCP + A2A + ANP) ===
+1. Bất biến 'Model-visible means logged': ĐẠT (PASSED)
+2. SessionTree: Đã rẽ nhánh độc lập A (ID=2) và B (ID=3) từ gốc (ID=1)
+3. FencingToken: Tiến trình cũ với epoch 1 ghi đè -> true
+   Tiến trình mới với epoch 2 ghi đè -> true
+4. ANP Routing: Tác tử chi phí tối ưu nhất cho 'refactor' là: agent-code-refactor
+=== HOÀN TẤT MINH HỌA HỆ THỐNG ĐỘ BỀN ===
+```
+
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch & Chẩn đoán `rustc`
 
-Khi xây dựng các hệ thống phục hồi sự cố, con trỏ đồ thị cây và điều phối giao dịch phân tán bằng Rust, lập trình viên thường xuyên đối mặt với các lỗi biên dịch đặc thù của Borrow Checker và hệ thống kiểu. Dưới đây là bảng tra cứu chi tiết:
+Khi xây dựng các hệ thống phục hồi sự cố, con trỏ đồ thị cây và điều phối giao dịch phân tán bằng Rust 2024, lập trình viên thường xuyên đối mặt với các lỗi đặc thù của Borrow Checker và hệ thống kiểu. Dưới đây là bảng tra cứu chi tiết:
 
-| Mã lỗi / Cảnh báo | Tình huống phát sinh | Nguyên nhân cốt lõi | Cách khắc phục chuẩn chỉ |
+| Mã lỗi / Cảnh báo | Thông báo mẫu từ `rustc` | Nguyên nhân cốt lõi trong `ch89` | Cách khắc phục chuẩn mực |
 |---|---|---|---|
-| `E0502: cannot borrow ... as mutable because it is also borrowed as immutable` | Lần ngược cây `SessionTree::replay_path` trong khi đang giữ tham chiếu `&node` | Đang giữ tham chiếu bất biến vào nút trong `HashMap` nhưng lại gọi một hàm làm thay đổi cấu trúc bảng | Lưu trữ danh sách khóa định danh `SessionNodeId` (kiểu `u64` Copy), giải phóng tham chiếu mượn, sau đó truy vấn nút hoặc clone dữ liệu nút cần thiết. |
-| `E0382: use of moved value` | Duyệt ngược hoàn tác trong `OrchestratedSaga::run` | Biến `comp_step` hoặc `runner` bị di chuyển quyền sở hữu vào trong closure | Mượn tham chiếu `&comp_step` hoặc sử dụng closure mượn biến bằng `FnMut(&str, bool) -> Result<(), String>` thay vì `FnOnce`. |
-| `E0308: mismatched types: expected [u8; 32], found &[u8]` | Tính mã băm `PureSha256::digest` trả về `Sha256Digest` nhưng hàm lưu trữ yêu cầu slice hoặc mảng | Sai lệch giữa kiểu struct bao bọc `Sha256Digest` và mảng thô `[u8; 32]` | Dùng trường công khai `digest.bytes` hoặc cài đặt trait `AsRef<[u8]>` để chuyển đổi zero-cost. |
-| `E0499: cannot borrow *self as mutable more than once at a time` | Gọi `circuit_breaker.record_failure` bên trong phương thức `LlmGateway::execute` | Trường `circuit_breaker` và `provider` đều thuộc `self`, borrow checker phát hiện xung đột mượn toàn bộ struct `self` | Tách rời các trường mutable độc lập hoặc truyền tham chiếu tường minh từng trường con vào hàm helper thay vì truyền toàn bộ `&mut self`. |
-| `E0277: the trait Copy is not implemented for String` | Sao chép `session_id` trong khung nhị phân `WalFrame` | Chuỗi `String` quản lý bộ nhớ heap, không thể tự động Copy | Dùng `.clone()`, hoặc tái cấu trúc thành `&str` nếu khung nhị phân chỉ tồn tại tạm thời trong vòng đời hàm quét. |
-| `clippy::needless_range_loop` | Dùng `for i in 0..64` để gán giá trị mảng `w[i]` trong khối SHA-256 | Lặp theo chỉ số gây kiểm tra biên thừa thãi tại runtime (bounds check overhead) | Chuyển sang `for (i, w_item) in w.iter_mut().enumerate()` để trình biên dịch vector hóa và loại bỏ hoàn toàn bounds check. |
+| **`E0502`** | `cannot borrow 'self.nodes' as mutable because it is also borrowed as immutable` | Đang giữ tham chiếu bất biến `&SessionNode` từ `self.nodes.get(...)` nhưng lại gọi `self.nodes.insert(...)` hay sửa cấu trúc bảng | Lưu danh sách khóa định danh `SessionNodeId` (kiểu `u64` có `Copy`), kết thúc phạm vi mượn rồi mới sửa hoặc thu thập bản sao `.clone()` trước. |
+| **`E0499`** | `cannot borrow '*self' as mutable more than once at a time` | Giữ đồng thời hai tham chiếu mượn trả về từ hai phương thức `&mut self` (ví dụ `breaker_mut()` và `budget_mut()`) trong `LlmGateway` | Truy cập thẳng hai trường tách rời `&mut self.circuit_breaker` và `&mut self.spent_cents` để Borrow Checker tách trường, hoặc truyền từng trường vào helper. |
+| **`E0382`** | `use of moved value` | Di chuyển quyền sở hữu biến `comp_step` hoặc closure trong vòng lặp hoàn tác `OrchestratedSaga::run` | Mượn tham chiếu `&comp_step` và ràng buộc closure là `FnMut(&str, bool) -> Result<(), String>` thay vì `FnOnce`. |
+| **`E0308`** | `mismatched types: expected '[u8; 32]', found '&[u8]'` | Truyền slice hoặc `Sha256Digest` vào vị trí kỳ vọng mảng `[u8; 32]` hay ngược lại | Truy cập trường công khai `digest.bytes` hoặc chuyển đổi rõ ràng khi đối chiếu checksum 32 byte trong `TurnWal`. |
+| **`E0277`** | `the trait bound 'String: Copy' is not satisfied` | Cố sao chép `session_id: String` trực tiếp trong `WalFrame` hoặc tách biến từ tham chiếu mượn | Dùng `.clone()` có chủ đích hoặc giữ lát cắt `&str` tạm thời trong vòng đời hàm quét khung nhị phân. |
+| **`clippy::needless_range_loop`** | `the loop variable 'i' is only used to index 'w'` | Dùng `for i in 0..64` để gán mảng `w[i]` trong khối `PureSha256::process_block` | Đổi sang `for (i, w_item) in w.iter_mut().take(16).enumerate()` để trình biên dịch loại bỏ kiểm tra biên thừa. |
+
+### Chẩn đoán Thực tế từ `rustc --edition 2024` (`E0502` & `E0499`)
+
+Đoạn mã dưới đây tái hiện chính xác hai lỗi kinh điển khi vừa duyệt cây phiên vừa rẽ nhánh (`E0502`) và vừa giữ tay cầm cầu dao vừa trừ ngân sách (`E0499`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh hoạ):
+use std::collections::HashMap;
+
+struct Node {
+    id: u64,
+    content: String,
+}
+
+struct MiniTree {
+    nodes: HashMap<u64, Node>,
+}
+
+impl MiniTree {
+    fn fork_while_reading(&mut self, parent_id: u64) {
+        if let Some(parent) = self.nodes.get(&parent_id) {
+            self.nodes.insert(
+                parent.id + 1,
+                Node { id: parent.id + 1, content: String::from("fork") },
+            );
+            println!("parent content = {}", parent.content);
+        }
+    }
+}
+
+struct MiniBreaker { failures: u32 }
+impl MiniBreaker {
+    fn record_5xx(&mut self) { self.failures += 1; }
+}
+struct MiniGateway {
+    breaker: MiniBreaker,
+    budget: u64,
+}
+impl MiniGateway {
+    fn breaker_mut(&mut self) -> &mut MiniBreaker { &mut self.breaker }
+    fn budget_mut(&mut self) -> &mut u64 { &mut self.budget }
+    fn step(&mut self) {
+        let brk = self.breaker_mut();
+        let bud = self.budget_mut();
+        *bud = bud.saturating_sub(5);
+        brk.record_5xx();
+    }
+}
+```
+
+Đầu ra chẩn đoán thu được trực tiếp từ `rustc --edition 2024`:
+
+```text
+error[E0502]: cannot borrow `self.nodes` as mutable because it is also borrowed as immutable
+  --> src/main.rs:15:13
+   |
+14 |           if let Some(parent) = self.nodes.get(&parent_id) {
+   |                                 ---------- immutable borrow occurs here
+15 | /             self.nodes.insert(
+16 | |                 parent.id + 1,
+17 | |                 Node { id: parent.id + 1, content: String::from("fork")...
+18 | |             );
+   | |_____________^ mutable borrow occurs here
+19 |               println!("parent content = {}", parent.content);
+   |                                               -------------- immutable borrow later used here
+
+error[E0499]: cannot borrow `*self` as mutable more than once at a time
+  --> src/main.rs:37:19
+   |
+36 |         let brk = self.breaker_mut();
+   |                   ---- first mutable borrow occurs here
+37 |         let bud = self.budget_mut();
+   |                   ^^^^ second mutable borrow occurs here
+38 |         *bud = bud.saturating_sub(5);
+39 |         brk.record_5xx();
+   |         --- first borrow later used here
+```
+
+Cách khắc phục rất rõ ràng:
+- Với **`E0502`**: Đọc và sao chép `let parent_text = parent.content.clone();` hoặc chỉ giữ `let new_id = parent.id + 1;` trước khi gọi `self.nodes.insert(...)`, nhờ quy tắc *Non-Lexical Lifetimes* (NLL) mà tham chiếu bất biến `parent` kết thúc trước lúc chèn nút mới.
+- Với **`E0499`**: Thay vì gói sau hai phương thức `&mut self`, truy cập trực tiếp hai trường tách rời `self.breaker.record_5xx()` và `self.budget = self.budget.saturating_sub(5)` (giống cách `LlmGateway::execute` mượn rời rạc `&mut self.circuit_breaker` và `self.spent_cents`).
 
 ---
 
@@ -1790,8 +2416,12 @@ Khi một phiên làm việc kéo dài hàng nghìn lượt hội thoại, tệp
 - Cứ sau mỗi $K$ khung (ví dụ: $K=100$), ghi một ảnh chụp trạng thái tổng hợp (Snapshot).
 - Khi phục hồi, hệ thống nhảy ngay tới Checkpoint gần nhất và chỉ cần phát lại (replay) các khung từ sau Checkpoint đó.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 1</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Lưu trường `latest_checkpoint: Option<WalCheckpoint>` và kiểm tra `current_seq.is_multiple_of(self.checkpoint_interval)` ngay sau mỗi lần gọi `self.wal.append(...)`. Khi khớp chu kỳ, chụp trạng thái tổng hợp vào `session_states` để khi phục hồi chỉ cần quét từ `cp.last_seq + 1`.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 use std::collections::HashMap;
@@ -1862,8 +2492,12 @@ fn test_checkpointed_wal_fast_recovery() {
 #### Bài tập 2: Cửa sổ trượt tính tỷ lệ lỗi (Sliding Window Rate Counter) cho `CircuitBreaker`
 Hiện tại, `CircuitBreaker` đếm số lỗi liên tiếp (`consecutive_failures`). Trong thực tế, các hệ thống phân tán lớn thường dùng tỷ lệ phần trăm lỗi trong một cửa sổ trượt (ví dụ: mở mạch nếu trong 100 yêu cầu gần nhất có hơn 50% bị lỗi 5xx). Hãy thiết kế `SlidingWindowCircuitBreaker` thuần `std`.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 2</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Dùng `VecDeque<bool>` giữ tối đa `window_size` mẫu gần nhất (xóa phần tử đầu khi đầy). Chỉ tính tỷ lệ `failures / samples.len()` khi đã thu thập tối thiểu `window_size / 2` mẫu để tránh mở mạch giả do nhiễu ở vài yêu cầu đầu tiên.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 use std::collections::VecDeque;
@@ -1927,8 +2561,12 @@ fn test_sliding_window_circuit_breaker() {
 #### Bài tập 3: Hàng đợi ưu tiên chống đói tài nguyên trong `A2aAgentNode`
 Khi nhiều Agent gửi tác vụ tới cùng một nút làm việc, các tác vụ có độ ưu tiên cao (VIP / Critical) cần được xử lý trước. Tuy nhiên, nếu liên tục có tác vụ VIP tràn vào, các tác vụ thường sẽ bị "chết đói" (Starvation). Hãy mở rộng `A2aAgentNode` để quản lý hàng đợi ưu tiên có cơ chế tăng tuổi (Aging / Anti-Starvation).
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 3</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Tính độ ưu tiên hiệu dụng `effective_priority(current_tick) = base_priority + (current_tick - submitted_tick) / 10`, sau đó cài `Ord` và `PartialOrd` trên cấu trúc bọc `HeapItem` để `BinaryHeap` tự động đưa tác vụ thường chờ lâu vượt lên trên tác vụ mới.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 use std::collections::BinaryHeap;
@@ -2002,3 +2640,15 @@ fn test_aging_priority_queue_anti_starvation() {
 }
 ```
 </details>
+
+---
+
+Chương trước: [Chương 88 — Suy luận Có Cấu trúc, Kỹ nghệ Đồ thị Kép, Máy Trạng thái HITL & Truy xuất Lai BM25 + RRF](./chuong_88.md) | Chương tiếp: [Chương 90 — Điều phối Đa Tác tử, Cổng Kỷ luật Bàn thợ, Hiến pháp, Bánh cóc Tự tiến hóa & Diễn tập LoopDrill](./chuong_90.md). Tham khảo thêm [ROADMAP](./ROADMAP.md) và [Bảng thuật ngữ](./GLOSSARY.md).
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Anthropic Engineering — *Building Effective Agents* (2024) & *Effective Context Engineering for AI Agents* (2025).
+2. Gordon V. Cormack, Charles L. A. Clarke & Stefan Büttcher — *Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods* (ACM SIGIR, 2009 — RRF).
+3. Hector Garcia-Molina & Kenneth Salem — *Sagas* (ACM SIGMOD, 1987), *Model Context Protocol (MCP)* & *Agent2Agent (A2A) Open Specifications*.

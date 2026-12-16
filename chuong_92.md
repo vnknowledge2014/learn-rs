@@ -1,8 +1,10 @@
 # Chương 92: Bộ tách từ Byte-Level BPE Tăng tốc Heap, Tensor Bước nhảy & Động cơ Vi phân ngược Autograd (Byte-Level Heap BPE, Strided Tensor & Reverse-Mode Autograd)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch92` chạy thuật toán BPE và động cơ Autograd `f64` đơn luồng **thuần `std`** ở kích thước vi mô để kiểm chứng gradient từng phần tử (`< 1e-8`); huấn luyện quy mô lớn dùng tensor GPU (`Burn`/`Candle`/`tch-rs`) và nạp trọng số `safetensors`/GGUF.
+
 ---
 
-## 1. Giới thiệu & Mục tiêu
+## Giới thiệu & Mục tiêu học tập
 
 Chào mừng bạn đến với **Chủ đề 27** — chặng chuyên sâu cuối cùng và cũng là đỉnh cao công nghệ của giáo trình `learn-rs`: **Kiến trúc, Suy luận & Hậu huấn luyện Mô hình Ngôn ngữ Lớn (LLM) Từ số không Bằng Rust Thuần `std`**.
 
@@ -13,18 +15,18 @@ Tuy nhiên, trong toàn bộ các chương đó, mô hình ngôn ngữ vẫn là
 Chương 92 này là nền móng đầu tiên của toàn bộ Chủ đề 27. Để một mô hình ngôn ngữ có thể hoạt động, chúng ta bắt buộc phải giải quyết ba bài toán cơ bản:
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        BA TRỤ CỘT CỦA CHƯƠNG 92                        │
-├─────────────────────────┬────────────────────────┬─────────────────────┤
-│ 1. BIỂU DIỄN VĂN BẢN    │ 2. CẤU TRÚC ĐẠI SỐ     │ 3. ĐỘNG CƠ HỌC TẬP  │
-│    (Tokenization)       │    (Linear Algebra)    │    (Optimization)   │
-├─────────────────────────┼────────────────────────┼─────────────────────┤
-│ • Byte-Level BPE        │ • Strided Tensor       │ • Reverse Autograd  │
-│ • 256 byte UTF-8 cơ sở  │ • Zero-copy transpose  │ • Topo-sort DAG     │
-│ • BinaryHeap phá hòa    │ • LogSoftmax chống tràn│ • Chain Rule        │
-│ • Token đặc biệt thẻ    │ • CrossEntropy có mask │ • Kiểm chứng sai phân│
-│ • Decoder Mask cú pháp  │ • MatMul tối ưu cache  │   hữu hạn < 1e-8    │
-└─────────────────────────┴────────────────────────┴─────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                        BA TRỤ CỘT CỦA CHƯƠNG 92                           │
+├───────────────────────────────────────────────────────────────────────────┤
+│ 1. BIỂU DIỄN VĂN BẢN    │ 2. CẤU TRÚC ĐẠI SỐ      │ 3. ĐỘNG CƠ HỌC TẬP    │
+│    (Tokenization)       │    (Linear Algebra)     │    (Optimization)     │
+├─────────────────────────┼─────────────────────────┼───────────────────────┤
+│ • Byte-Level BPE        │ • Strided Tensor        │ • Reverse Autograd    │
+│ • 256 byte UTF-8 cơ sở  │ • Zero-copy transpose   │ • Topo-sort DAG       │
+│ • BinaryHeap phá hòa    │ • LogSoftmax chống tràn │ • Chain Rule          │
+│ • Token đặc biệt thẻ    │ • CrossEntropy có mask  │ • Kiểm chứng sai phân │
+│ • Decoder Mask cú pháp  │ • MatMul tối ưu cache   │   hữu hạn < 1e-8      │
+└─────────────────────────┴─────────────────────────┴───────────────────────┘
 ```
 
 ### Bảng Mục tiêu Học tập & Kỹ năng Đạt được
@@ -36,6 +38,16 @@ Chương 92 này là nền móng đầu tiên của toàn bộ Chủ đề 27. �
 | **Tensor vùng nhớ phẳng có bước nhảy (`Strided Tensor`)** | Hiểu bản chất vật lý của bộ nhớ liên tục; cho phép chuyển vị ma trận có chi phí logic $O(1)$ (chỉ đổi `shape`/`strides`, không xáo trộn dữ liệu) | `transpose` chỉ hoán đổi `shape` và `strides`, dữ liệu 1D giữ nguyên vẹn |
 | **Hàm `log_softmax` & `cross_entropy_masked`** | Tránh lỗi tràn số dấu phẩy động ($e^{1000} \to \infty$) và hỗ trợ bỏ qua nhãn đệm (`ignore_index = -100`) trong huấn luyện SFT | Logit lớn $\pm 1000.0$ vẫn cho xác suất hợp lệ; vị trí đệm có gradient bằng đúng $0.0$ |
 | **Động cơ vi phân ngược (`AutogradTape`)** | Nền tảng của thuật toán lan truyền ngược (Backpropagation); hiểu chính xác dòng chảy gradient trong mạng nơ-ron | Mọi đạo hàm giải tích khớp với sai phân hữu hạn trung tâm với sai số tuyệt đối $< 10^{-8}$ |
+
+Chương 92 kế thừa trực tiếp quy tắc sở hữu và mượn tách trường từ [Chương 05](./chuong_05.md)–[Chương 08](./chuong_08.md), cấu trúc `BinaryHeap` và `HashMap` tất định từ [Chương 29](./chuong_29.md)–[Chương 30](./chuong_30.md), kỷ luật kiểm thử bất biến tại [Chương 55](./chuong_55.md) và đóng vai trò nền móng đại số cho Chủ đề 26 ([Chương 86](./chuong_86.md)–[Chương 91](./chuong_91.md)). Từ bộ khung của [`code/ch92/src/main.rs`](./code/ch92/src/main.rs), các chương kế tiếp sẽ dựng thẳng kiến trúc bộ giải mã Transformer hiện đại tại [Chương 93](./chuong_93.md) và khép kín đường ống Micro-LLM RLVR ở [Chương 97](./chuong_97.md) (mọi thuật ngữ Việt–Anh đối chiếu tại [GLOSSARY.md](./GLOSSARY.md)).
+
+Mục tiêu học tập của chương:
+- Cài đặt tiền tách từ UTF-8 bảo toàn toàn vẹn chuỗi không mất bất kỳ byte nào.
+- Huấn luyện từ điển Byte-Level BPE tất định bằng hàng đợi ưu tiên `BinaryHeap`.
+- Bảo vệ nguyên khối token đặc biệt và áp dụng mặt nạ giải mã máy trạng thái.
+- Thiết kế Tensor bước nhảy hỗ trợ chuyển vị $O(1)$ theo cặp `shape` và `strides`.
+- Tính `log_softmax` chống tràn bằng trừ cực đại và `cross_entropy_masked` hỗ trợ `ignore_index`.
+- Xây dựng `AutogradTape` vi phân ngược theo thứ tự tô-pô và kiểm chứng sai phân $< 10^{-8}$.
 
 ---
 
@@ -49,14 +61,14 @@ Hãy tưởng tượng chuỗi văn bản của bạn là một sợi chuỗi si
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│                  HÌNH TƯỢNG: CẮT GHÉP ADN BẰNG ĐỐNG CỰC ĐẠI                 │
+│                  HÌNH TƯỢNG: CẮT GHÉP ADN BẰNG ĐỐNG CỰC ĐẠI                  │
 │                                                                              │
 │  Sợi ADN ban đầu (các byte đơn lẻ):                                          │
 │   [ h ] ── [ ọ ] ── [ c ] ── [ _ ] ── [ h ] ── [ ọ ] ── [ c ]                │
 │                                                                              │
-│  Enzyme quét tần suất (Counting Phase):                                       │
-│   Cặp (h, ọ) xuất hiện 2 lần!                                               │
-│   Cặp (ọ, c) xuất hiện 2 lần!                                               │
+│  Enzyme quét tần suất (Counting Phase):                                      │
+│   Cặp (h, ọ) xuất hiện 2 lần!                                                │
+│   Cặp (ọ, c) xuất hiện 2 lần!                                                │
 │                                                                              │
 │  Phá hòa tất định bằng BinaryHeap (Tie-Breaking):                            │
 │   Nếu tần suất bằng nhau: cặp có mã số byte nhỏ hơn được ghép trước!         │
@@ -85,45 +97,47 @@ Hãy tưởng tượng chuỗi văn bản của bạn là một sợi chuỗi si
 Bây giờ, hãy nhìn vào cách máy tính lưu trữ và tính đạo hàm cho các ma trận số thực:
 
 ```
-┌──────────────────────────────────────────────────────────────────────────────┐
-│             HÌNH TƯỢNG: LĂNG KÍNH QUANG HỌC VÀ CUỘN PHIM 1D                 │
-│                                                                              │
-│  Vùng nhớ RAM vật lý là một sợi phim thẳng 1D duy nhất:                      │
-│   Địa chỉ:  0      1      2      3      4      5                             │
-│   Giá trị: [ 1.0 ][ 2.0 ][ 3.0 ][ 4.0 ][ 5.0 ][ 6.0 ]                        │
-│                                                                              │
-│  Góc nhìn Ma trận A (2 hàng, 3 cột):                                         │
-│   Bước nhảy hàng = 3, Bước nhảy cột = 1                                      │
-│   Hàng 0: [ 1.0 ]  [ 2.0 ]  [ 3.0 ]    (nhảy 1 ô sang cột tiếp)             │
-│   Hàng 1: [ 4.0 ]  [ 5.0 ]  [ 6.0 ]    (nhảy 3 ô sang hàng tiếp)             │
-│                                                                              │
-│  Phép chuyển vị Zero-Copy Transpose (Quay lăng kính 90 độ):                  │
-│   Không copy bất kỳ số nào trên cuộn phim!                                   │
-│   Chỉ tráo đổi: Shape mới = [3, 2], Bước nhảy mới = [1, 3]!                  │
-│   Hàng 0: [ 1.0 ]  [ 4.0 ]             (nhảy 3 ô sang cột tiếp!)            │
-│   Hàng 1: [ 2.0 ]  [ 5.0 ]                                                   │
-│   Hàng 2: [ 3.0 ]  [ 6.0 ]             Chi phí: O(1) tức thời!              │
-│                                                                              │
-│──────────────────────────────────────────────────────────────────────────────│
-│             HÌNH TƯỢNG: DÒNG NĂNG LƯỢNG NGƯỢC CỦA AUTOGRAD                   │
-│                                                                              │
-│  Pha xuôi (Forward): Chùm photon đi từ biến lá tới tổn thất                  │
-│   [ Trọng số W ] ───► ( Nhân Ma Trận ) ───► ( ReLU ) ───► ( Loss L )         │
-│   [ Đầu vào X  ] ───────┘                                                    │
-│                                                                              │
-│  Pha ngược (Backward): Bắn tia laser ngược từ Loss                           │
-│   [ Trọng số W ] ◄─── ( Phân tách dL/dW ) ◄── ( dL/dAct ) ◄── [ Năng lượng 1.0]
-│   [ Đầu vào X  ] ◄───────┘                                                   │
-│                                                                              │
-│   Mỗi trạm quang học chia dòng năng lượng ngược theo đúng đạo hàm giải tích!  │
-│   Tích lũy gradient vào các nút lá để chuẩn bị bước cập nhật trọng số.       │
-└──────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│             HÌNH TƯỢNG: LĂNG KÍNH QUANG HỌC VÀ CUỘN PHIM 1D                     │
+│                                                                                 │
+│  Vùng nhớ RAM vật lý là một sợi phim thẳng 1D duy nhất:                         │
+│   Địa chỉ:  0      1      2      3      4      5                                │
+│   Giá trị: [ 1.0 ][ 2.0 ][ 3.0 ][ 4.0 ][ 5.0 ][ 6.0 ]                           │
+│                                                                                 │
+│  Góc nhìn Ma trận A (2 hàng, 3 cột):                                            │
+│   Bước nhảy hàng = 3, Bước nhảy cột = 1                                         │
+│   Hàng 0: [ 1.0 ]  [ 2.0 ]  [ 3.0 ]    (nhảy 1 ô sang cột tiếp)                 │
+│   Hàng 1: [ 4.0 ]  [ 5.0 ]  [ 6.0 ]    (nhảy 3 ô sang hàng tiếp)                │
+│                                                                                 │
+│  Phép chuyển vị Zero-Copy Transpose (Quay lăng kính 90 độ):                     │
+│   Không copy bất kỳ số nào trên cuộn phim!                                      │
+│   Chỉ tráo đổi: Shape mới = [3, 2], Bước nhảy mới = [1, 3]!                     │
+│   Hàng 0: [ 1.0 ]  [ 4.0 ]             (nhảy 3 ô sang cột tiếp!)                │
+│   Hàng 1: [ 2.0 ]  [ 5.0 ]                                                      │
+│   Hàng 2: [ 3.0 ]  [ 6.0 ]             Chi phí: O(1) tức thời!                  │
+│                                                                                 │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│             HÌNH TƯỢNG: DÒNG NĂNG LƯỢNG NGƯỢC CỦA AUTOGRAD                      │
+│                                                                                 │
+│  Pha xuôi (Forward): Chùm photon đi từ biến lá tới tổn thất                     │
+│   [ Trọng số W ] ───► ( Nhân Ma Trận ) ───► ( ReLU ) ───► ( Loss L )            │
+│   [ Đầu vào X  ] ───────┘                                                       │
+│                                                                                 │
+│  Pha ngược (Backward): Bắn tia laser ngược từ Loss                              │
+│   [ Trọng số W ] ◄─── ( Phân tách dL/dW ) ◄── ( dL/dAct ) ◄── [ Năng lượng 1.0] │
+│   [ Đầu vào X  ] ◄───────┘                                                      │
+│                                                                                 │
+│   Mỗi trạm quang học chia dòng năng lượng ngược theo đúng đạo hàm giải tích!    │
+│   Tích lũy gradient vào các nút lá để chuẩn bị bước cập nhật trọng số.          │
+└─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 Trong một tensor phẳng có bước nhảy (`Strided Tensor`), bộ nhớ liên tục là một mảng 1D. Để biểu diễn ma trận $M \times N$, ta không tạo mảng của mảng `Vec<Vec<f64>>` (vốn gây phân mảnh heap và phá hủy bộ nhớ đệm CPU L1/L2/L3). Ta dùng công thức định vị tọa độ:
 $$\text{Index}(i, j) = \text{offset} + i \times S_0 + j \times S_1$$
 
 Khi chuyển vị ma trận $A^T$, ta chỉ việc hoán đổi bước nhảy $S_0 \leftrightarrow S_1$ và chiều $M \leftrightarrow N$. Không một byte dữ liệu nào bị di chuyển trên thanh RAM. Đó là lý do Rust có thể thực hiện các phép toán đại số tuyến tính với tốc độ chạm tới giới hạn vật lý của phần cứng.
+
+Khi kết nối cả hai hình tượng lại thành một đường ống duy nhất, văn bản thô từ bàn phím đi qua dây chuyền cắt ghép Byte-Level BPE để biến thành dãy số nguyên `u16` bất khả mất mát; dãy token đó sau khi đi qua tầng chiếu tuyến tính trên `Tensor` bước nhảy trở thành biểu diễn liên tục, rồi chảy qua lăng kính `AutogradTape` để mỗi trọng số nhận về chính xác phần đạo hàm giải tích của riêng mình.
 
 ---
 
@@ -214,6 +228,20 @@ Tại mỗi bước giải mã, hàm `apply_mask(logits)` sẽ can thiệp trự
 $$\text{logit}_i = \begin{cases} \text{logit}_i & \text{nếu } i \in \text{allowed\_tokens} \\ -\infty & \text{nếu } i \notin \text{allowed\_tokens} \end{cases}$$
 Khi $\text{logit}_i = -\infty$, xác suất $e^{-\infty} = 0$, đảm bảo 100% token vi phạm ngữ pháp sẽ không bao giờ được sinh ra.
 
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hiểu biết về tách từ Byte-Level BPE và mặt nạ giải mã có ràng buộc qua ba câu hỏi sau:
+
+1. Vì sao trong `BpeTokenizer::train`, ta không duyệt trực tiếp `counts: HashMap<TokenPair, usize>` để lấy cặp có tần suất lớn nhất bằng `.max_by_key()`, mà phải đẩy vào `BinaryHeap<(usize, Reverse<TokenPair>)>`?
+2. Điều gì xảy ra nếu tập huấn luyện chỉ toàn chữ cái ASCII (`"abc def"`) nhưng lúc suy luận người dùng nhập chuỗi tiếng Việt có dấu hoặc emoji (`"🦀 ốc sên"`)? Hàm `encode` và `decode` có phát sinh `<unk>` hay lỗi không?
+3. Trong `ConstrainedDecoderMask::step`, nếu mô hình đang ở trạng thái `InThinking` và gặp một chuỗi chữ thường `"answer"`, tại sao chuỗi đó vẫn đi qua được mà không chuyển nhầm sang trạng thái `InAnswer`?
+
+- **Phân tích**:
+  1. `HashMap` trong Rust sử dụng bộ sinh hạt ngẫu nhiên `RandomState` riêng cho mỗi tiến trình nhằm chống tấn công HashDoS. Khi có hai cặp cùng tần suất lớn nhất (hòa điểm), `.max_by_key()` sẽ chọn cặp phụ thuộc vào thứ tự duyệt ngẫu nhiên của bảng băm, khiến cùng một ngữ liệu lại sinh ra hai bộ từ vựng khác nhau giữa hai lần chạy. Đẩy vào `BinaryHeap` với `Reverse<TokenPair>` ép cặp có giá trị `(first, second)` nhỏ hơn về mặt từ điển luôn thắng cuộc, bảo đảm tính tất định tuyệt đối.
+  2. Không phát sinh `<unk>` và không mất byte nào. Vì 256 byte cơ sở (`0..=255`) luôn chiếm 256 mục đầu tiên của `vocab`, mọi ký tự UTF-8 đa byte chưa từng thấy đều tự động tách thành chuỗi 1–4 byte hợp lệ trong `0..=255`, rồi `decode` ghép lại thành vector byte gốc và khôi phục chuẩn xác qua `String::from_utf8`.
+  3. `ConstrainedDecoderMask` theo dõi **token ID đặc biệt nguyên khối** (`<think>`, `</think>`, `<answer>`, `</answer>`), không khớp chuỗi con bên trong văn bản thường. Chuỗi `"answer"` được mã hóa thành các byte/subword thông thường (nằm trong nhóm từ điển thường được phép khi ở `InThinking`), chỉ riêng token ID đặc biệt `special_tokens["<answer>"]` mới bị loại khỏi `allowed_token_ids` ở trạng thái `InThinking` và chỉ được mở khóa khi máy trạng thái bước vào `AfterThinking`.
+</details>
+
 ---
 
 ### 3.3. Cấu Trúc Dữ Liệu Tensor Bước Nhảy (Strided Tensor)
@@ -274,6 +302,20 @@ Các vị trí lời nhắc được đánh dấu bằng nhãn đặc biệt: $\
 
 $$\mathcal{L} = -\frac{1}{N_{\text{valid}}} \sum_{i: y_i \ne -100} \ln P_{i, y_i}$$
 Nếu mọi token trong chuỗi đều bị mask ($N_{\text{valid}} = 0$), hàm mất mát trả về chính xác $0.0$ thay vì gây ra lỗi chia cho 0 (`0.0 / 0.0 = NaN`).
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Kiểm chứng cơ chế bộ nhớ bước nhảy và ổn định số học của `Tensor` qua ba tình huống:
+
+1. Một ma trận `A` kích thước `[3, 4]` liên tục có `strides = [4, 1]` và `offset = 0`. Sau khi gọi `A.slice_2d((1, 3), (1, 3))` rồi gọi tiếp `.transpose(0, 1)`, giá trị của `shape`, `strides`, `offset` là bao nhiêu, và `is_contiguous()` trả về gì?
+2. Vì sao công thức `log_softmax` sử dụng kỹ thuật trừ cực đại $M = \max_k z_k$ trước khi tính `exp()`, và điều gì xảy ra nếu chỉ viết `(z_i.exp() / sum_exp).ln()` với `logits = [1000.0, 1001.0, 1002.0]`?
+3. Khi huấn luyện SFT với chuỗi chỉ toàn token lời nhắc của người dùng (`targets = [-100, -100, -100]`), hàm `cross_entropy_masked` và nhánh `TapeOp::CrossEntropy` trong `backward()` trả về kết quả gì?
+
+- **Phân tích**:
+  1. Sau `slice_2d((1, 3), (1, 3))`, khối con có `shape = [2, 2]`, `strides = [4, 1]`, `offset = 0 + 1 * 4 + 1 * 1 = 5`. Khi gọi tiếp `.transpose(0, 1)`, chỉ `shape` và `strides` hoán đổi nên thu được `shape = [2, 2]`, `strides = [1, 4]`, `offset = 5`. Vì `strides != [2, 1]` và `offset != 0`, `is_contiguous()` trả về `false`.
+  2. Trong chuẩn IEEE-754 `f64`, giá trị tối đa biểu diễn được xấp xỉ $1.797 \times 10^{308}$, nên $\exp(710.0) = +\infty$. Công thức ngây thơ lập tức biến tử số và mẫu số thành `inf / inf = NaN`. Nhờ trừ đi $M = 1002.0$, mọi số mũ trở thành $[-2.0, -1.0, 0.0] \le 0$, do đó $\exp(z_i - M) \in (0, 1]$ hoàn toàn hữu hạn và bảo toàn chính xác hiệu log-xác suất.
+  3. `valid_count == 0` kích hoạt nhánh bảo vệ: `cross_entropy_masked` trả về `(0.0, 0)` thay vì phép chia `0.0 / 0.0 = NaN`. Trong `backward()`, `scale = 0.0` và mọi dòng đều bị `continue` bỏ qua, nên gradient truyền xuống toàn bộ là `0.0`, bảo vệ trọng số khỏi cập nhật rác hoặc `NaN`.
+</details>
 
 ---
 
@@ -336,11 +378,74 @@ Sau khi tính toán trên kiểu `f64`, độ chênh lệch giữa đạo hàm g
 $$|g_{\text{analytic}} - g_{\text{numerical}}| < 10^{-8}$$
 Đây chính là chứng chỉ chất lượng vàng bảo đảm mạng nơ-ron có thể hội tụ ổn định khi huấn luyện.
 
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Kiểm chứng nguyên lý đồ thị tính toán, quy tắc dây chuyền và sai phân hữu hạn trên `AutogradTape`:
+
+1. Xét đồ thị kim cương $s = (2a) + (3a)$ với $a = 3.0$. Nếu trong `AutogradTape::backward()`, ta viết `self.nodes[id.id].grad = Some(grad)` thay cho `accumulate_grad` (cộng dồn), kết quả `grad(a)` sẽ sai như thế nào?
+2. Tại sao nút `TapeOp::CrossEntropy` trả về đạo hàm theo log-xác suất $\frac{\partial \mathcal{L}}{\partial \log P_{r, c}} = -\frac{g}{N_{\text{valid}}} \delta_{c, y_r}$ chứ không trả trực tiếp $\frac{g}{N_{\text{valid}}}(P_{r, c} - \delta_{c, y_r})$?
+3. Tại sao khi kiểm chứng bằng sai phân hữu hạn trung tâm `check_grad_central_diff`, ta chọn $\epsilon = 10^{-6}$ mà không chọn cực nhỏ $\epsilon = 10^{-13}$ để thu nhỏ sai số cắt cụt Taylor?
+
+- **Phân tích**:
+  1. Trong pha ngược, nhánh phải ($3a$) gửi gradient `3.0` về `a` trước, sau đó nhánh trái ($2a$) gửi gradient `2.0` về `a`. Nếu ghi đè thay vì cộng dồn (`+=`), gradient cuối cùng tại `a` chỉ còn `2.0` thay vì giá trị đúng `5.0`, phá hủy toàn bộ phép tính đạo hàm trên mọi đồ thị có nhánh chia sẻ trọng số (như kết nối tắt residual hay tái sử dụng ma trận nhúng).
+  2. Trong đồ thị `AutogradTape`, `LogSoftmax` và `CrossEntropy` là hai nút riêng biệt nối tiếp nhau. Nếu `CrossEntropy` tự ý trả về công thức gộp $(P - \text{one\_hot})$, nó sẽ sai khi đứng độc lập trên đầu vào đã là `log_probs` và bị lặp đạo hàm khi đi qua nút `LogSoftmax` ngay trước nó. Tách đúng Jacobian của từng nút giúp quy tắc dây chuyền tự động cho ra $\frac{g}{N_{\text{valid}}}(\text{softmax}(Z) - \delta)$ khi ghép nối mà vẫn đúng khi kiểm chứng từng nút riêng lẻ.
+  3. Sai phân hữu hạn chịu hai loại lỗi đối nghịch: sai số cắt cụt Taylor $\mathcal{O}(\epsilon^2)$ giảm khi $\epsilon$ nhỏ, nhưng sai số triệt tiêu số có nghĩa (*catastrophic cancellation*) khi tính $f(x + \epsilon) - f(x - \epsilon)$ chia cho $2\epsilon$ lại tỷ lệ nghịch với $\epsilon$ theo độ phân giải `f64` ($\approx 2.2 \times 10^{-16}$). Với $\epsilon = 10^{-13}$, phép trừ làm mất 13 chữ số có nghĩa, khuếch đại nhiễu làm tròn lên $\sim 10^{-3}$; còn $\epsilon \in [10^{-5}, 10^{-6}]$ cân bằng điểm tối ưu $\epsilon_{\text{opt}} \sim u^{1/3} \approx 6 \times 10^{-6}$, giữ sai số $< 10^{-8}$.
+</details>
+
+---
+
+### 3.5. Đối chiếu Liên ngôn ngữ, Kiến trúc & Chuẩn mực Rust 2024 (*Effective Rust*)
+
+Bảng đối chiếu dưới đây lý giải vì sao kiến trúc thuần `std` trong `ch92` khắc phục được các nguồn lỗi phổ biến khi xây dựng tokenizer, tensor và động cơ autograd trên `Python`, `C/C++` hay `Go`:
+
+| Khía cạnh thiết kế | `Python` (`PyTorch` / `tiktoken`) | `C / C++` (`ATen` / thủ công) | `Go` (`map` + slice) | `Rust 2024` (`ch92` thuần `std`) |
+|---|---|---|---|---|
+| **Tiền tách từ UTF-8** | Regex phức tạp phụ thuộc thư viện `regex` C-extension; cắt chuỗi thủ công dễ vỡ mã Unicode nếu thao tác byte | Xử lý `char*` thủ công dễ đọc quá biên `\0` hoặc cắt đôi ký tự đa byte UTF-8 | Chuỗi `string` hỗ trợ `rune`, nhưng duyệt chỉ số byte `s[i]` làm vỡ ký tự dấu tiếng Việt | `pre_tokenize_utf8` duyệt `text.chars()` bảo toàn tuyệt đối $\sum \text{chunk}_i = \text{text}$ cùng `256` byte cơ sở |
+| **Phá hòa BPE tất định** | Phụ thuộc thứ tự chèn `dict` hoặc cài đặt tự viết trên `heapq` | `std::unordered_map` không có thứ tự; `std::priority_queue` cần comparator riêng cho cặp | Duyệt `map[pair]int` **ngẫu nhiên hóa thứ tự mỗi lần chạy**, dễ phá vỡ tính tái lập từ điển | `BinaryHeap<(usize, Reverse<TokenPair>)>` phá hòa tất định 100%, cộng `pos`/`len` khi khớp token đặc biệt |
+| **Tensor bước nhảy & Mượn** | View không sao chép qua con trỏ C/CUDA nhưng dễ lệch hình dạng ngầm nếu dùng `as_strided` | Con trỏ thô `float*` cộng `stride` không kiểm tra biên, dễ hỏng bộ nhớ và data race | `[]float64` backing array chia sẻ ngầm dễ gây đột biến ngoài ý muốn giữa các lát cắt | `Tensor` kiểm tra biên `get`/`set`, tách `shape`/`strides`/`offset`; `transpose(&self)` mượn an toàn |
+| **Ổn định số học & SFT Mask** | `F.cross_entropy` gộp sẵn nhưng người tự cài `exp(z)/sum` hay quên max-subtraction ở $z \ge 710$ | Phải tự viết thủ công hai lượt max-reduction và guard chia `0` ở mọi kernel | Phải tự kiểm `math.Inf` và `validCount == 0` ở cả forward lẫn backward | `log_softmax` trừ cực đại $M$; `cross_entropy_masked` trả `(0.0, 0)` và gradient `0.0` khi mọi token bị mask |
+| **Autograd Tape & Kiểm chứng** | Động cơ `micrograd`/Python tạo hàng triệu đối tượng heap, phụ thuộc GC và chi phí gọi hàm cao | Đồ thị động C++ phức tạp với `std::shared_ptr` dễ tạo vòng tham chiếu rò rỉ | Thiếu quá tải toán tử và phải tự quản lý đồ thị tay, dễ mất dấu cộng dồn nhánh kim cương | Băng ghi phẳng `Vec<TapeNode>` tự động đạt thứ tự tô-pô, `accumulate_grad` kiểm chứng `< 1e-8` bằng sai phân |
+
+#### Đối mẫu (`❌`) vs Chuẩn mực Rust 2024 (`✅`)
+
+1. **Cắt lát chuỗi UTF-8 theo chỉ số byte thô**:
+   - ❌ **Đối mẫu**: Dùng `&text[..i]` hoặc tự cộng chỉ số byte khi tách từ trên văn bản tiếng Việt có dấu (`'ệ'` dài `3` byte), gây `panic: byte index is not a char boundary`.
+   - ✅ **Chuẩn mực Rust 2024**: Duyệt bằng bộ lặp `text.chars()` trong `pre_tokenize_utf8` hoặc tìm ranh giới từ điển đặc biệt bằng `remainder.find(...)` luôn nằm đúng biên ký tự hợp lệ.
+2. **Duyệt `HashMap` tìm cặp BPE cực đại hoặc token đặc biệt chồng lấn**:
+   - ❌ **Đối mẫu**: Gọi `counts.iter().max_by_key(|(_, c)| *c)` trực tiếp trên `HashMap`, khiến kết quả gộp thay đổi ngẫu nhiên giữa các lần chạy khi hòa tần suất.
+   - ✅ **Chuẩn mực Rust 2024**: Đưa ứng viên vào `BinaryHeap<(usize, Reverse<TokenPair>)>` để phá hòa tất định theo thứ tự từ điển, đồng thời phá hòa token đặc biệt ở cùng vị trí theo độ dài giảm dần.
+3. **Di chuyển quyền sở hữu trong `transpose` hoặc mượn chồng trong `AutogradTape::backward`**:
+   - ❌ **Đối mẫu**: Khai báo `pub fn transpose(self)` (gây `E0382` sau lần gọi đầu) hoặc giữ `&self.nodes[i]` trong lúc gọi `self.accumulate_grad(...)` (gây `E0502`).
+   - ✅ **Chuẩn mực Rust 2024**: Khai báo `transpose(&self)` chỉ mượn bất biến, và tách pha đọc–ghi trong `backward()` (trích/clone `op`, `parents`, tensor cha) trước khi cộng dồn gradient.
+4. **Tính `exp(z)` trực tiếp và bỏ quên `valid_count == 0` hoặc tensor phi liên tục**:
+   - ❌ **Đối mẫu**: Tính `z.exp()` trực tiếp (tràn `+inf` ở $z \ge 710$), chia `total_loss / (valid_count as f64)` ra `NaN`, hoặc nạp thẳng tensor vừa `transpose()` vào `AutogradTape::leaf` làm sai chỉ mục `.data[i]`.
+   - ✅ **Chuẩn mực Rust 2024**: Áp dụng trừ cực đại trong `log_softmax`, chặn `valid_count == 0` trả về `0.0`, và chuẩn hóa `.to_contiguous()` ngay trong `AutogradTape::leaf` khi tensor đầu vào không liên tục.
+5. **Ghi đè gradient tại nút chia sẻ và cộng thô trong PRNG `SplitMix64`**:
+   - ❌ **Đối mẫu**: Gán `node.grad = Some(grad)` làm mất gradient nhánh song song trong đồ thị kim cương, hoặc dùng `state + 0x9E37...` gây tràn số panic ở chế độ debug.
+   - ✅ **Chuẩn mực Rust 2024**: Dùng `accumulate_grad` để cộng dồn `existing += grad`, dùng `wrapping_add`/`wrapping_mul` trong `SplitMix64`, và kiểm chứng mọi phép toán qua `check_grad_central_diff`.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn hoàn chỉnh của crate `code/ch92/src/main.rs` được trình bày dưới đây. Mã nguồn tuân thủ 100% Rust 2024, không dùng bất kỳ thư viện ngoài nào (`[dependencies]` trống rỗng), tất cả các `struct` đều sử dụng trường có tên, và định danh tuân thủ quy chuẩn ASCII với chú thích tiếng Việt theo chuẩn `RiskGate`.
+### 4.1. Lộ trình Đọc nhanh & Dẫn hướng 8 Phân khu (Section Walkthrough Signposts)
+
+Đoạn mã dưới đây trình bày trọn vẹn đường ống chạy được đầu–cuối bằng **100% Rust 2024 thuần `std`** (`0` crate ngoài, `0` `#[allow(dead_code)]`, toàn bộ `struct` đều dùng trường có tên). Để bạn đọc dễ theo dõi mã nguồn dài hơn `1.300` dòng mà không bị rối, hãy đi theo **8 phân khu tuần tự** tương ứng với các ranh giới `// 1.` .. `// 7.` và hàm `main()`:
+
+| Phân khu | Tiêu đề trong mã nguồn | Kiểu & hàm cốt lõi | Vai trò trong đường ống & Bất biến bảo vệ |
+|---|---|---|---|
+| **1. PRNG tất định** | `1. BỘ SINH SỐ GIẢ NGẪU NHIÊN SPLITMIX64 & BIẾN ĐỔI BOX-MULLER` | `SplitMix64` (`next_u64`, `next_f64`, `next_signed`, `next_gaussian`) | Sinh trọng số khởi tạo tái lập 100% trên mọi OS bằng `wrapping_add`/`wrapping_mul` và chặn `u1 <= 1e-15` tránh `ln(0)`. |
+| **2. Tiền tách từ** | `2. TIỀN TÁCH TỪ UTF-8 BẢO TOÀN DỮ LIỆU` | `pre_tokenize_utf8` | Phân nhóm khoảng trắng / chữ–số / dấu câu an toàn UTF-8; giữ bất biến `chunks.concat() == text`. |
+| **3. Byte-Level BPE** | `3. BỘ TÁCH TỪ BYTE-LEVEL BPE TĂNG TỐC BẰNG HEAP` | `TokenPair`, `RankInfo`, `MergeRule`, `BpeTokenizer` | 256 byte cơ sở, `BinaryHeap` với `Reverse<TokenPair>` phá hòa tất định, bảo vệ 6 token đặc biệt nguyên khối. |
+| **4. Mặt nạ FSM** | `4. MẶT NẠ GIẢI MÃ CÓ RÀNG BUỘC` | `DecoderState`, `ConstrainedDecoderMask` (`apply_mask`, `step`) | Máy trạng thái 5 đỉnh ép ngữ pháp `<think>...</think><answer>...</answer>` bằng cách gán `f64::NEG_INFINITY`. |
+| **5. Strided Tensor** | `5. TENSOR VÙNG NHỚ PHẲNG CÓ BƯỚC NHẢY` | `Tensor` (`new`, `transpose`, `matmul`, `log_softmax`, `cross_entropy_masked`) | Tách `shape`/`strides`/`offset`; `transpose` hoán đổi bước nhảy, `log_softmax` trừ cực đại, `cross_entropy_masked` chặn chia `0`. |
+| **6. Autograd Tape** | `6. ĐỘNG CƠ VI PHÂN NGƯỢC AUTOGRAD TAPE` | `ValueId`, `TapeOp`, `TapeNode`, `AutogradTape` (`backward`, `accumulate_grad`) | Ghi nút theo thứ tự tô-pô; chuẩn hóa tensor đầu vào ở `leaf`; duyệt ngược từ `loss_id` cộng dồn gradient giải tích. |
+| **7. Sai phân kiểm chứng** | `7. HÀM KIỂM CHỨNG SAI PHÂN HỮU HẠN TRUNG TÂM` | `check_grad_central_diff` | Kiểm tra đạo hàm giải tích từng phần tử theo $(f(x+\epsilon)-f(x-\epsilon))/(2\epsilon)$ với sai số `< 1e-8`. |
+| **8. Pipeline & Crate** | `fn main()` + kiểm thử tại [`code/ch92/src/main.rs`](./code/ch92/src/main.rs) | `main()` cùng `40` unit test trong `#[cfg(test)] mod tests` | Ghép BPE $\to$ Strided `MatMul` $\to$ Micro-Network (`MatMul -> ReLU -> LogSoftmax -> CrossEntropy`) $\to$ kiểm chứng `< 1e-8`. |
+
+> **Lưu ý đồng bộ với crate thực thi**: tệp [`code/ch92/src/main.rs`](./code/ch92/src/main.rs) còn chứa sẵn lời giải của 3 bài tập thực hành (`BpeTokenizer::encode_with_dropout`, `Tensor::slice_2d`, `layernorm_forward_backward`) và bộ `40` bài kiểm thử đơn vị tất định để các lời giải ở Mục 6 được biên dịch kiểm tra trực tiếp cùng crate qua `scripts/check-book-code.py`.
+
+### 4.2. Mã nguồn Toàn bộ Pipeline & Động cơ Chương 92
 
 ```rust
 //! # Chương 92: Bộ Tách Từ Byte-Level BPE Tăng Tốc Heap, Tensor Bước Nhảy & Động Cơ Vi Phân Ngược Autograd
@@ -640,7 +745,9 @@ impl BpeTokenizer {
                     let len = special.len();
                     match earliest_special {
                         None => earliest_special = Some((pos, len, id)),
-                        Some((min_pos, _, _)) if pos < min_pos => {
+                        Some((min_pos, min_len, _))
+                            if pos < min_pos || (pos == min_pos && len > min_len) =>
+                        {
                             earliest_special = Some((pos, len, id));
                         }
                         _ => {}
@@ -1122,6 +1229,11 @@ impl AutogradTape {
     }
 
     pub fn leaf(&mut self, value: Tensor) -> ValueId {
+        let value = if value.is_contiguous() {
+            value
+        } else {
+            value.to_contiguous()
+        };
         let id = ValueId {
             id: self.nodes.len(),
         };
@@ -1672,9 +1784,30 @@ fn main() {
 }
 ```
 
+### 4.3. Giải phẫu Luồng Chạy Thực tế của `fn main()` & Kiểm chứng Đầu ra
+
+Khi biên dịch trực tiếp tệp [`code/ch92/src/main.rs`](./code/ch92/src/main.rs) bằng `rustc --edition 2024 -D warnings` và chạy tệp thực thi, toàn bộ đường ống cho kết quả tất định như sau:
+
+```text
+=== CHƯƠNG 92: BPE TOKENIZER, TENSOR BƯỚC NHẢY & AUTOGRAD TAPE ===
+Đã huấn luyện BPE Tokenizer: từ vựng có 280 token
+Encode 56 tokens -> Decode khớp nguyên bản: true
+Tensor A [2, 3] x B^T [3, 2] = C [2, 2]
+Giá trị mất mát Cross Entropy khởi đầu: 0.678150
+Chuẩn L1 của gradient w1: 0.125739
+KIỂM CHỨNG SAI PHÂN HỮU HẠN THÀNH CÔNG: Sai số < 1e-8 tuyệt đối!
+Tất cả các thành phần toán học và cấu trúc dữ liệu của Chương 92 đều hợp lệ 100%!
+```
+
+Bốn tín hiệu kiểm chứng nổi bật từ đầu ra trên:
+1. **Từ điển BPE (`280` token) & Khứ hồi (`56` token)**: Bộ từ điển giữ nguyên `256` byte cơ sở UTF-8, bổ sung các quy tắc gộp phổ biến từ ngữ liệu tiếng Việt có dấu cùng `6` token đặc biệt (`<|bos|>`, `<|eos|>`, `<think>`, `</think>`, `<answer>`, `</answer>`), và khôi phục `decoded == test_prompt` chính xác từng byte.
+2. **Nhân ma trận trên Tensor chuyển vị (`[2, 3] x [3, 2] -> [2, 2]`)**: `b.transpose(0, 1)` hoán đổi `shape` và `strides` mà không sắp xếp lại bộ nhớ phẳng, rồi `a.matmul(&b_t)` đọc thẳng theo bước nhảy `[1, 3]`.
+3. **Mạng 2 tầng & Chốt chặn ReLU sống (`L1 = 0.125739`)**: Mất mát khởi đầu `0.678150` nằm ngay quanh ngưỡng ngẫu nhiên $\ln 2 \approx 0.6931$ cho bài toán 2 lớp; việc kiểm tra `grad_l1 > 1e-3` bảo đảm các đơn vị `ReLU` không bị "chết toàn phần" (nếu chết toàn phần, gradient giải tích và sai phân cùng bằng `0.0` sẽ tạo bài kiểm chứng giả).
+4. **Chứng chỉ sai phân (`< 1e-8`)**: Mọi phần tử của `grad_w1` qua `MatMul -> ReLU -> LogSoftmax -> CrossEntropy` đều khớp sai phân hữu hạn trung tâm với sai số tuyệt đối nhỏ hơn $10^{-8}$. Song song đó, khối `#[cfg(test)] mod tests` trong [`code/ch92/src/main.rs`](./code/ch92/src/main.rs) chạy `40` bài kiểm thử đơn vị tất định đều xanh sạch không cảnh báo.
+
 ---
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
 
 Khi triển khai các thuật toán đồ thị tính toán và cấu trúc đại số tuyến tính trong Rust thuần `std`, bạn sẽ gặp những rào cản độc đáo của trình biên dịch `rustc`. Dưới đây là bảng phân tích nguyên nhân gốc rễ và giải pháp xử lý triệt để:
 
@@ -1686,6 +1819,134 @@ Khi triển khai các thuật toán đồ thị tính toán và cấu trúc đ�
 | `Numerical NaN: 0.0 / 0.0` trong hàm mất mát Cross Entropy | Toàn bộ các phần tử trong batch đều mang nhãn bỏ qua `targets = [-100, -100]`, khiến $N_{\text{valid}} = 0$. | Thêm chốt chặn an toàn: `if valid_count > 0 { total / valid_count } else { 0.0 }`. |
 | Lệch sai phân hữu hạn $> 10^{-6}$ trong phép nhân ma trận | Chọn bước sai phân $\epsilon$ quá nhỏ ($10^{-10}$), dẫn đến lỗi triệt tiêu số có nghĩa (Catastrophic Cancellation) do giới hạn độ chính xác của `f64` ($\approx 2.2 \times 10^{-16}$). | Với hàm tuyến tính như nhân ma trận, chọn $\epsilon \in [10^{-5}, 10^{-6}]$ để cân bằng tối ưu giữa sai số cắt cụt chuỗi Taylor và sai số làm tròn số học thực nghiệm. |
 | `Panic: attempt to add with overflow` / `attempt to multiply with overflow` trong `SplitMix64` | Phép cộng `state + 0x9E37...` và các phép nhân với hằng số 64-bit gây tràn số nguyên ở chế độ debug (SplitMix64 vốn dựa trên số học modulo $2^{64}$). | Sử dụng tường minh các phương thức tràn số nguyên của Rust: `wrapping_add()` và `wrapping_mul()`. |
+
+### Chẩn đoán Thực tế từ `rustc --edition 2024` (`E0502` & `E0382`)
+
+Đoạn mã dưới đây tái hiện chính xác hai lỗi kinh điển nhất khi tự viết động cơ băng ghi `AutogradTape` (`E0502`) và phương thức chuyển vị `Tensor::transpose` (`E0382`) (gắn `rust,ignore` để minh họa lỗi):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (dùng `rust,ignore` để minh họa):
+struct MiniTensor {
+    shape: [usize; 2],
+    strides: [usize; 2],
+}
+
+impl MiniTensor {
+    fn transpose(self) -> Self {
+        Self {
+            shape: [self.shape[1], self.shape[0]],
+            strides: [self.strides[1], self.strides[0]],
+        }
+    }
+}
+
+struct MiniNode {
+    value: Vec<f64>,
+    grad: Vec<f64>,
+    parent: Option<usize>,
+}
+
+struct MiniTape {
+    nodes: Vec<MiniNode>,
+}
+
+impl MiniTape {
+    fn accumulate(&mut self, id: usize, g: &[f64]) {
+        for (dst, &src) in self.nodes[id].grad.iter_mut().zip(g) {
+            *dst += src;
+        }
+    }
+
+    fn backward_step(&mut self, i: usize) {
+        let node = &self.nodes[i];
+        if let Some(p) = node.parent {
+            self.accumulate(p, &node.grad); // E0502: *self đang bị mượn bất biến qua `node`
+        }
+        println!("done {}", node.value.len());
+    }
+}
+
+fn main() {
+    let b = MiniTensor { shape: [2, 3], strides: [3, 1] };
+    let _bt = b.transpose();
+    println!("rows = {}", b.shape[0]); // E0382: `b` đã bị di chuyển vào `transpose(self)`
+    let mut tape = MiniTape { nodes: Vec::new() };
+    tape.backward_step(0);
+}
+```
+
+Đầu ra chẩn đoán thu được trực tiếp từ `rustc --edition 2024`:
+
+```text
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> /tmp/ch92_err_demo.rs:35:13
+   |
+33 |         let node = &self.nodes[i];
+   |                     ---------- immutable borrow occurs here
+34 |         if let Some(p) = node.parent {
+35 |             self.accumulate(p, &node.grad);
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+36 |         }
+37 |         println!("done {}", node.value.len());
+   |                             ---------- immutable borrow later used here
+
+error[E0382]: borrow of moved value: `b.shape`
+  --> /tmp/ch92_err_demo.rs:44:27
+   |
+42 |     let b = MiniTensor { shape: [2, 3], strides: [3, 1] };
+   |         - move occurs because `b` has type `MiniTensor`, which does not implement the `Copy` trait
+43 |     let _bt = b.transpose();
+   |                 ----------- `b` moved due to this method call
+44 |     println!("rows = {}", b.shape[0]);
+   |                           ^^^^^^^^^^ value borrowed here after move
+```
+
+Phiên bản đã sửa lỗi biên dịch sạch trên Rust 2024 bằng cách đổi `transpose(&self)` sang mượn bất biến và tách pha sao chép `node.grad.clone()` trước khi gọi `self.accumulate(...)`:
+
+```rust
+// ✅ Mã nguồn chuẩn xác biên dịch sạch trên Rust 2024:
+pub struct FixedMiniTensor {
+    pub shape: [usize; 2],
+    pub strides: [usize; 2],
+}
+
+impl FixedMiniTensor {
+    pub fn transpose(&self) -> Self {
+        Self {
+            shape: [self.shape[1], self.shape[0]],
+            strides: [self.strides[1], self.strides[0]],
+        }
+    }
+}
+
+pub struct FixedMiniNode {
+    pub value_len: usize,
+    pub grad: Vec<f64>,
+    pub parent: Option<usize>,
+}
+
+pub struct FixedMiniTape {
+    pub nodes: Vec<FixedMiniNode>,
+}
+
+impl FixedMiniTape {
+    pub fn accumulate(&mut self, id: usize, g: &[f64]) {
+        for (dst, &src) in self.nodes[id].grad.iter_mut().zip(g) {
+            *dst += src;
+        }
+    }
+
+    pub fn backward_step(&mut self, i: usize) {
+        let parent = self.nodes[i].parent;
+        let g = self.nodes[i].grad.clone();
+        let value_len = self.nodes[i].value_len;
+        if let Some(p) = parent {
+            self.accumulate(p, &g);
+        }
+        let _ = value_len;
+    }
+}
+```
 
 ---
 
@@ -1709,8 +1970,12 @@ Trong quá trình huấn luyện mô hình ngôn ngữ, để mô hình mạnh m
 **Yêu cầu**:
 Viết phương thức `encode_with_dropout(&self, text: &str, dropout_prob: f64, rng: &mut SplitMix64) -> Vec<u16>` bổ sung vào `BpeTokenizer`. Khi `dropout_prob == 0.0`, kết quả phải trùng khớp 100% với `encode()`. Khi `dropout_prob > 0.0`, chuỗi token thu được có thể dài hơn nhưng hàm `decode()` vẫn phải phục hồi chính xác văn bản ban đầu.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 1 — Gợi ý</b></summary>
+
+Sao chép cấu trúc vòng lặp `while ids.len() >= 2` từ `encode_normal_text`, sau khi tra cứu `self.ranks.get(&pair)` thì kiểm tra `if dropout_prob > 0.0 && rng.next_f64() < dropout_prob { continue; }` để bỏ qua ngẫu nhiên ứng viên gộp ở bước hiện tại.
+</details>
+
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 impl BpeTokenizer {
@@ -1783,8 +2048,12 @@ Trong các kiến trúc Transformer hiện đại, việc cắt lát ma trận �
 Viết phương thức `slice_2d(&self, row_range: (usize, usize), col_range: (usize, usize)) -> Tensor` trên `Tensor`.
 Phương thức này không được xáo trộn dữ liệu, mà chỉ tính toán lại `offset`, `shape` và bảo lưu `strides` hiện tại (nếu muốn chia sẻ bộ đệm thật sự mà không cấp phát, hãy đổi `data` sang `Rc<[f64]>`; lời giải mẫu dưới đây dùng `clone()` cho đơn giản). Viết bài test chứng minh tính đúng đắn khi đọc và sửa dữ liệu qua lát cắt.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 2 — Gợi ý</b></summary>
+
+Xác nhận `self.shape.len() == 2` cùng biên `r_start <= r_end <= self.shape[0]` và `c_start <= c_end <= self.shape[1]`. Phần tử gốc của lát cắt nằm tại `new_offset = self.offset + r_start * self.strides[0] + c_start * self.strides[1]`, còn `strides` giữ nguyên như ma trận cha.
+</details>
+
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 impl Tensor {
@@ -1843,10 +2112,14 @@ $$y_i = \frac{x_i - \mu}{\sqrt{\sigma^2 + \epsilon}} \cdot \gamma_i + \beta_i$$
 trong đó $\mu = \frac{1}{d} \sum_{j=1}^d x_j$ và $\sigma^2 = \frac{1}{d} \sum_{j=1}^d (x_j - \mu)^2$.
 
 **Yêu cầu**:
-Viết đạo hàm ngược giải tích đầy đủ cho `LayerNorm` và tích hợp vào `AutogradTape`. Sử dụng hàm `check_grad_central_diff` để kiểm chứng đạo hàm của cả đầu vào $X$, trọng số co giãn $\gamma$, và trọng số dịch chuyển $\beta$ đạt sai số tuyệt đối $< 10^{-8}$.
+Viết hàm `layernorm_forward_backward` tính toán xuôi và đạo hàm ngược giải tích đầy đủ cho `LayerNorm`, đồng thời kiểm chứng đạo hàm của cả đầu vào $X$, trọng số co giãn $\gamma$, và trọng số dịch chuyển $\beta$ bằng sai phân hữu hạn trung tâm đạt sai số tuyệt đối $< 10^{-8}$.
 
-<details>
-<summary>Gợi ý & Lời giải mẫu</summary>
+<details><summary><b>Bài tập 3 — Gợi ý</b></summary>
+
+Với $x_{\text{hat}, i} = (x_i - \mu) / \sqrt{\sigma^2 + \epsilon}$ và $g_{\gamma, i} = g_i \cdot \gamma_i$, đạo hàm theo $x_i$ thu gọn thành $\text{inv\_std} \cdot \left(g_{\gamma, i} - \frac{1}{d}\left(\sum_j g_{\gamma, j} + x_{\text{hat}, i} \sum_j g_{\gamma, j} x_{\text{hat}, j}\right)\right)$.
+</details>
+
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Hàm tính toán xuôi và đạo hàm ngược giải tích của LayerNorm
@@ -1948,3 +2221,11 @@ fn test_layernorm_analytic_grad_matches_finite_diff() {
 }
 ```
 </details>
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

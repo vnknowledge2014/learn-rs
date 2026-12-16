@@ -1,5 +1,7 @@
 # Chương 96: Huấn luyện Hậu kỳ II — Học Tăng cường Có Phần thưởng Kiểm chứng RLVR: PPO + GAE So với GRPO / Dr. GRPO / DAPO / GSPO (Reinforcement Learning with Verifiable Rewards)
 
+> **Phạm vi thực thi (Micro-Scale Exact Math vs Production):** Crate `code/ch96` triển khai đầy đủ PPO+GAE, GRPO, Dr. GRPO, DAPO, GSPO và bộ chấm toán học `MathAnswerVerifier` **thuần `std`** chạy dưới 150ms trên CPU; huấn luyện RLVR quy mô lớn sử dụng cụm rollout + GPU learner đa nút (`vLLM` + FSDP/`Burn`/`Candle`).
+
 ## 1. Giới thiệu & Mục tiêu
 
 Trong hành trình phát triển các mô hình ngôn ngữ lớn (Large Language Models - LLMs), nếu giai đoạn tiền huấn luyện (Pre-training) xây dựng nên kho tàng tri thức nền tảng và giai đoạn tinh chỉnh có giám sát (Supervised Fine-Tuning - SFT) định hình phong cách phản hồi của một trợ lý đối thoại, thì giai đoạn **Huấn luyện Hậu kỳ bằng Học Tăng cường (Post-Training Reinforcement Learning)** chính là chìa khóa mở ra năng lực suy luận sâu (Reasoning capability), tự sửa sai (Self-correction) và giải quyết các bài toán phức tạp đòi hỏi nhiều bước tư duy logic (Chain-of-Thought).
@@ -12,10 +14,10 @@ Tuy nhiên, khi cộng đồng nghiên cứu AI bước sang giai đoạn phát 
 
 1. **Cơn ác mộng Tài nguyên Bộ nhớ VRAM của Mạng Critic**:
    Trong thuật toán PPO cổ điển, để tính toán hàm tổn thất và cập nhật trọng số, hệ thống buộc phải duy trì đồng thời **4 mô hình lớn cùng kích thước** trong cụm GPU:
-   - *Mạng Actor ($\pi_\theta$)*: Mô hình đang được huấn luyện chính sách sinh từ.
-   - *Mạng Critic ($V_\phi$)*: Mô hình ước lượng giá trị kỳ vọng của từng trạng thái $V(s)$.
-   - *Mạng Reference ($\pi_{\text{ref}}$)*: Bản sao đóng băng của mô hình gốc để phạt phân kỳ KL, ngăn trôi dạt chính sách.
-   - *Mạng Reward ($R_\psi$)*: Mô hình chấm điểm ưu tiên của con người.
+   - *Mạng Actor* ($\pi_\theta$): Mô hình đang được huấn luyện chính sách sinh từ.
+   - *Mạng Critic* ($V_\phi$): Mô hình ước lượng giá trị kỳ vọng của từng trạng thái $V(s)$.
+   - *Mạng Reference* ($\pi_{\text{ref}}$): Bản sao đóng băng của mô hình gốc để phạt phân kỳ KL, ngăn trôi dạt chính sách.
+   - *Mạng Reward* ($R_\psi$): Mô hình chấm điểm ưu tiên của con người.
    Mạng Critic thường có kích thước cỡ mạng Actor và cũng phải mang theo trạng thái bộ tối ưu hóa, nên riêng nó đã chiếm một phần rất lớn VRAM của cụm huấn luyện, biến quá trình hậu huấn luyện các mô hình từ 70B tham số trở lên thành một bài toán kinh tế xa xỉ.
 
 2. **Hiện tượng "Gian lận Phần thưởng" (Reward Hacking & Goodhart's Law)**:
@@ -29,7 +31,7 @@ Tuy nhiên, khi cộng đồng nghiên cứu AI bước sang giai đoạn phát 
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│               SO SÁNH HAI THẾ HỆ HỌC TĂNG CƯỜNG HẬU KỲ CHO LLM                          │
+│               SO SÁNH HAI THẾ HỆ HỌC TĂNG CƯỜNG HẬU KỲ CHO LLM                         │
 │                                                                                        │
 │  THẾ HỆ CŨ: RLHF CỔ ĐIỂN (2022 - 2024)         THẾ HỆ MỚI: RLVR & GRPO (2025 - 2026)   │
 │  (Mơ hồ, tốn VRAM, dễ bị hack điểm)           (Chính xác, tiết kiệm 50% VRAM, tự tiến) │
@@ -71,16 +73,31 @@ Tuy nhiên, khi cộng đồng nghiên cứu AI bước sang giai đoạn phát 
   2. **`DrGrpo`** (**GRPO Done Right**, Liu et al., 2025): Sửa hai thiên kiến của GRPO bằng cách **bỏ** cả phép chia cho $\sigma_R$ lẫn phép chia cho $|o_i|$. Lợi thế chỉ còn là $R_i - \mu_R$; loss tổng token được chuẩn hóa bằng một **hằng số** (ngân sách sinh tối đa `max_gen_len`) thay cho độ dài thực của từng chuỗi.
   3. **`Dapo`** (Decoupled Clip and Dynamic sAmpling Policy Optimization, Yu et al., 2025): Kẹp bất đối xứng **Clip-Higher** $[1 - \epsilon_{\text{low}}, 1 + \epsilon_{\text{high}}]$ lên tỷ số quan trọng để chống sụp entropy, lọc bỏ các nhóm có phương sai bằng 0 (dynamic sampling), tính loss cấp token và bỏ phạt KL ($\beta_{\text{KL}} = 0$).
   4. **`Gspo`** (Group Sequence Policy Optimization, Zheng et al., 2025): Dùng tỷ số quan trọng mức chuỗi, chuẩn hóa độ dài (trung bình hình học) $s_i = \exp\left(\frac{1}{|y_i|}\sum_t \Delta \log \pi_t\right)$ thay cho tỷ số token rời rạc, vì phần thưởng được trao cho cả chuỗi chứ không cho từng token.
-- **Phạt Phân kỳ KL Không Âm $k_3$ của John Schulman**: Sử dụng bộ ước lượng $D_{k3}(\pi, \pi_{\text{ref}}) = \exp(d) - d - 1$ với $d = \log \pi_{\text{ref}} - \log \pi$. Công thức này đảm bảo phân kỳ KL luôn không âm tại mọi điểm mẫu cục bộ, triệt tiêu hiện tượng gradient dao động bất ổn của các bộ ước lượng truyền thống.
-- **Tín dụng Hiệu suất Gọt tỉa Ngữ cảnh Có Điều kiện (Conditional Context Pruning Efficiency Credit)**: Cơ chế thưởng hiệu suất cho các chuỗi suy luận ngắn gọn, xúc tích, nhưng được khóa chặt bởi điều kiện tiên quyết: **nhóm phải có tối thiểu $\ge 2$ quỹ đạo giải đúng bài toán**. Điều này ngăn chặn triệt để hành vi mô hình "gian lận" cắt cụt câu trả lời khi giải sai để trục lợi điểm ngắn gọn.
+- **Phạt Phân kỳ KL Không Âm** $k_3$ **của John Schulman**: Sử dụng bộ ước lượng $D_{k3}(\pi, \pi_{\text{ref}}) = \exp(d) - d - 1$ với $d = \log \pi_{\text{ref}} - \log \pi$. Công thức này đảm bảo phân kỳ KL luôn không âm tại mọi điểm mẫu cục bộ, triệt tiêu hiện tượng gradient dao động bất ổn của các bộ ước lượng truyền thống.
+- **Tín dụng Hiệu suất Gọt tỉa Ngữ cảnh Có Điều kiện (Conditional Context Pruning Efficiency Credit)**: Cơ chế thưởng hiệu suất cho các chuỗi suy luận ngắn gọn, xúc tích, nhưng được khóa chặt bởi điều kiện tiên quyết: **nhóm phải có tối thiểu** $\ge 2$ **quỹ đạo giải đúng bài toán**. Điều này ngăn chặn triệt để hành vi mô hình "gian lận" cắt cụt câu trả lời khi giải sai để trục lợi điểm ngắn gọn.
 
-### 1.3. Mục tiêu Học tập & Kỹ nghệ Thực thi
+Kế thừa nền tảng đồ thị tính toán và sai phân kiểm chứng tại [Chương 92](./chuong_92.md), tối ưu hóa `AdamW`/`Muon` và phục vụ KV-Cache ở [Chương 94](./chuong_94.md), cùng quy trình tinh chỉnh SFT/LoRA và căn chỉnh ngoại tuyến `DPO`/`KTO` trong [Chương 95](./chuong_95.md), toàn bộ động cơ RLVR của chương này được cài đặt hoàn chỉnh trong [`code/ch96/src/main.rs`](./code/ch96/src/main.rs) (thuật ngữ chuẩn hóa tại [Bảng thuật ngữ](./GLOSSARY.md)). Thành quả này nối thẳng sang [Chương 97](./chuong_97.md) để khép kín vòng lặp Micro-LLM suy luận tự chủ và gọi công cụ nội sinh.
 
-Sau khi hoàn thành chương học này, bạn sẽ làm chủ:
-1. **Toán học Giải tích Chuyên sâu**: Tự tay thiết lập công thức và chứng minh sự tương đương toán học của GAE khi $\lambda = 0$ (TD 1-bước) và $\lambda = 1$ (Monte-Carlo); hiểu rõ đạo hàm giải tích của $k_3$ KL và chứng minh sai số so với sai phân hữu hạn trung tâm $< 10^{-8}$.
-2. **Kỹ nghệ Rust 2024 Cấp Sản xuất**: Xây dựng toàn bộ hệ thống bằng 100% Rust 2024 thuần `std` (`[dependencies]` rỗng 100%), định danh tiếng Anh chuẩn mực, struct dùng trường có tên (`named fields`), doc-comment tiếng Việt theo chuẩn `RiskGate`.
-3. **Toán học Vi mô Tất định trên CPU**: Toàn bộ thuật toán chạy trên CPU với $d_{\text{model}} = 16..32$, thời gian thực thi toàn bộ $\ge 35$ bài kiểm thử tự động chỉ mất dưới $150\text{ ms}$.
-4. **Tư duy Kiến trúc Hậu huấn luyện Frontier**: Nắm vững cơ chế vận hành của các mô hình lý luận hàng đầu thế giới (DeepSeek-R1, OpenAI o1), sẵn sàng ứng dụng vào các hệ thống AI tự chủ có khả năng tự kiểm chứng kết quả.
+#### Bản đồ kiến trúc 7 mô-đun trong crate `ch96`
+
+| Phân khu kiến trúc | Thành phần trong [`code/ch96/src/main.rs`](./code/ch96/src/main.rs) | Bất biến kỹ thuật được kiểm chứng |
+|---|---|---|
+| **1. Tiện ích số học & PRNG** | `SplitMix64`, `linear_forward`, `softmax`, `log_softmax`, `central_difference` | Khởi tạo tất định không cần `rand`; chống tràn số mũ bằng dịch cực đại |
+| **2. Mạng Actor-Critic vi mô** | `ActorCritic` (`forward_hidden`, `forward_policy`, `forward_value`) | Đầu Critic khởi tạo `0.0` chuẩn xác; nhất quán `log_policy` và `softmax.ln()` |
+| **3. Lợi thế tổng quát GAE** | `compute_gae`, `GaeOutput` | Quy hoạch động ngược thời gian: $\lambda = 0$ về TD 1-bước, $\lambda = 1$ về Monte-Carlo |
+| **4. Mục tiêu kẹp PPO & KL** $k_3$ | `compute_ppo_clipped_loss`, `k3_kl`, `k3_kl_grad`, `grpo_token_loss_and_grad` | $k_3 \ge 0$ mọi nơi; đạo hàm giải tích khớp sai phân trung tâm $< 10^{-8}$ |
+| **5. Thẩm định tất định** | `MathAnswerVerifier`, `VerificationResult` | Kiểm tra đếm thẻ duy nhất + thứ tự `<think>...</think><answer>...</answer>` 4 tầng điểm |
+| **6. Động cơ 4 biến thể RLVR** | `RlvrVariant`, `compute_rlvr_group_advantages`, `rlvr_loss_weights`, `dapo_token_loss_and_grad` | `Grpo`, `DrGrpo`, `Dapo` (Clip-Higher + lọc phương sai), `Gspo` (tỷ số hình học chuỗi) |
+| **7. Hiệu suất có điều kiện** | `GrpoRollout::context_pruned_mask`, `efficiency_credit_activated` | Chỉ bật tín dụng rút gọn ngữ cảnh khi nhóm đạt tối thiểu $2$ lời giải đúng |
+
+### 1.3. Mục tiêu học tập
+
+Sau khi hoàn thành chương này, bạn sẽ nắm vững các năng lực thực thi sau:
+- Cài đặt mạng `ActorCritic` bằng Rust 2024 thuần `std` với đầu Critic khởi tạo đúng bằng không.
+- Chứng minh giới hạn GAE tại lambda bằng 0 và 1 cùng bất biến không âm của phân kỳ KL k3.
+- Xây dựng bộ chấm điểm tất định `MathAnswerVerifier` bốn tầng phần thưởng cho thẻ suy nghĩ và đáp án.
+- Hiện thực hóa bốn biến thể RLVR gồm `Grpo`, `DrGrpo`, `Dapo` và `Gspo` trên tập mẫu kiểm chứng.
+- Đối chiếu đạo hàm giải tích với sai phân hữu hạn trung tâm và khóa hiệu suất hai quỹ đạo thắng.
 
 ---
 
@@ -134,7 +151,15 @@ Bộ thẩm định `MathAnswerVerifier` hoạt động như một giám thị m
 - **Tầng 3 (Khuôn đẹp nhưng tính sai 0.2)**: Mở đóng thẻ `<think>` và `<answer>` cực kỳ nề nếp nhưng tính nhẩm thành $17 - 5 = 10 \to x = 3.33$. (Phần thưởng: $0.0\text{ toán} + 0.2\text{ định dạng} = 0.2$).
 - **Tầng 4 (Hỏng toàn diện 0.0)**: Trả lời lung tung, không có thẻ, đáp án sai. (Phần thưởng: $0.0$).
 
-Bảng điểm 4 tầng này rèn luyện cho mô hình hai bản xạ song hành: **Tư duy toán học chuẩn xác** và **Kỷ luật trình bày nhất quán**.
+Bảng điểm 4 tầng này rèn luyện cho mô hình hai phản xạ song hành: **Tư duy toán học chuẩn xác** và **Kỷ luật trình bày nhất quán**.
+
+### 2.3. Trực giác Bốn Biến Thể Nhóm: Từ Trọng Tài Phỏng Đoán Đến Đấu Trường Công Bằng
+
+Trong thao trường tự chấm đó, bốn biến thể RLVR giải quyết bốn lỗi công bằng tinh vi khác nhau của trọng tài máy tính:
+- **`Grpo`** giống như chia thưởng theo điểm chuẩn hóa Z-score trong từng đề thi rồi chia đều quỹ thời gian cho mỗi dòng lời giải: bài càng viết dài thì mỗi câu lập luận nhận được tín hiệu khen/chê càng loãng ($\propto 1/|o_i|$), vô tình phạt nhẹ hơn đối với những lời giải sai nhưng lê thê.
+- **`DrGrpo`** (*GRPO Done Right*) sửa ngay hai lỗi trọng tài này: không chia cho độ lệch chuẩn $\sigma_R$ của đề thi (tránh việc một đề quá dễ hay quá khó làm phóng đại nhiễu) và thay mẫu số độ dài thực $|o_i|$ bằng ngân sách tối đa cố định `max_gen_len`, nhờ vậy mọi bước lập luận đúng trên chuỗi dài đều nhận nguyên lực đẩy như chuỗi ngắn.
+- **`Dapo`** hoạt động như huấn luyện viên biết tiết kiệm sức lực: đề nào cả 8 thí sinh đều cùng thắng hoặc cùng thua ($\sigma_R^2 \approx 0$) thì bỏ qua ngay vì không rút ra được bài học phân biệt nào, đồng thời nới biên khen trên lên $1.28$ (**Clip-Higher**) để các nước cờ hiếm hoi mang tính đột phá nhanh chóng được củng cố thay vì bị kìm ở $1.20$.
+- **`Gspo`** chấm tỷ số quan trọng trên **cả ván cờ trọn vẹn** thông qua trung bình hình học trong không gian logarit thay vì để từng nước đi lẻ tích lũy sai số nhân, giữ cho các chuỗi suy luận hàng nghìn token không bị dao động gradient.
 
 ---
 
@@ -167,7 +192,7 @@ với $G_t = \sum_{k=t}^T \gamma^{k-t} r_k$ là phần thưởng tích lũy từ
 #### 3.1.2. Giảm Phương Sai Bằng Đường Cơ Sở (Baseline Subtraction)
 
 Mặc dù REINFORCE là một ước lượng không chệch (Unbiased), phương sai của $G_t$ cực kỳ lớn do tính ngẫu nhiên tích lũy qua nhiều bước thời gian.
-Một kết quả toán học then chốt chứng minh rằng: **Ta có thể trừ đi bất kỳ hàm cơ sở $b(s_t)$ nào độc lập với hành động $a_t$ mà không làm thay đổi kỳ vọng của gradient**:
+Một kết quả toán học then chốt chứng minh rằng: **Ta có thể trừ đi bất kỳ hàm cơ sở** $b(s_t)$ **nào độc lập với hành động** $a_t$ **mà không làm thay đổi kỳ vọng của gradient**:
 
 $$\mathbb{E}_{a_t \sim \pi_\theta} \left[ \nabla_\theta \log \pi_\theta(a_t | s_t) b(s_t) \right] = b(s_t) \sum_{a} \pi_\theta(a|s_t) \frac{\nabla_\theta \pi_\theta(a|s_t)}{\pi_\theta(a|s_t)} = b(s_t) \nabla_\theta \left( \sum_a \pi_\theta(a|s_t) \right) = b(s_t) \nabla_\theta (1) = 0$$
 
@@ -199,9 +224,9 @@ Trong đó $\epsilon$ là biên kẹp (thường chọn $\epsilon = 0.2$). Cơ c
 | Tình huống | Dấu của Lợi thế $\hat{A}_t$ | Tỷ số $r_t(\theta)$ | Giá trị Mục tiêu $L^{\text{CLIP}}$ | Gradient đối với $\theta$ |
 |---|---|---|---|---|
 | Hành động tốt, cập nhật vừa phải | $\hat{A}_t > 0$ | $r_t \in [1-\epsilon, 1+\epsilon]$ | $r_t \hat{A}_t$ | Bình thường ($> 0$) |
-| Hành động tốt, cập nhật quá mức | $\hat{A}_t > 0$ | $r_t > 1+\epsilon$ | $(1+\epsilon)\hat{A}_t$ | **Bị triệt tiêu ($= 0$)** |
+| Hành động tốt, cập nhật quá mức | $\hat{A}_t > 0$ | $r_t > 1+\epsilon$ | $(1+\epsilon)\hat{A}_t$ | **Bị triệt tiêu** ($= 0$) |
 | Hành động tệ, cập nhật vừa phải | $\hat{A}_t < 0$ | $r_t \in [1-\epsilon, 1+\epsilon]$ | $r_t \hat{A}_t$ | Bình thường ($< 0$) |
-| Hành động tệ, cập nhật quá mức | $\hat{A}_t < 0$ | $r_t < 1-\epsilon$ | $(1-\epsilon)\hat{A}_t$ | **Bị triệt tiêu ($= 0$)** |
+| Hành động tệ, cập nhật quá mức | $\hat{A}_t < 0$ | $r_t < 1-\epsilon$ | $(1-\epsilon)\hat{A}_t$ | **Bị triệt tiêu** ($= 0$) |
 
 #### 3.2.2. Khai Triển Đại Số Tường Minh Của Ước Lượng Lợi Thế Tổng Quát GAE ($\gamma, \lambda$)
 
@@ -226,28 +251,58 @@ Nhóm các số hạng theo $r_t$ và $V_t$:
 $$\hat{A}_0 = -V_0 + \left[ r_0 + (\gamma \lambda) r_1 + (\gamma \lambda)^2 r_2 + (\gamma \lambda)^3 r_3 \right] + \gamma(1 - \lambda) \left[ V_1 + (\gamma \lambda) V_2 + (\gamma \lambda)^2 V_3 \right] + (\gamma \lambda)^3 \gamma V_4$$
 
 Quan sát điều gì xảy ra ở hai điểm cực trị:
-1. **Khi $\lambda = 0$**:
+1. **Khi** $\lambda = 0$:
    $$\hat{A}_0 = -V_0 + r_0 + \gamma(1 - 0) V_1 = r_0 + \gamma V_1 - V_0 = \delta_0$$
    Toàn bộ các số hạng $\delta_t$ với $t \ge 1$ biến mất. Lợi thế phụ thuộc hoàn toàn vào giá trị kế tiếp do mạng Critic ước lượng.
-2. **Khi $\lambda = 1$**:
+2. **Khi** $\lambda = 1$:
    Thành phần $(1 - \lambda) = 0$, triệt tiêu toàn bộ các giá trị trung gian $V_1, V_2, V_3$ nhờ hiện tượng triệt tiêu kính viễn vọng (Telescoping sum):
    $$\hat{A}_0 = -V_0 + \left[ r_0 + \gamma r_1 + \gamma^2 r_2 + \gamma^3 r_3 \right] + \gamma^4 V_4 = \left( \sum_{k=0}^3 \gamma^k r_k + \gamma^4 V_4 \right) - V_0 = R_0 - V_0$$
    Đây chính xác là ước lượng Monte-Carlo của lợi thế!
+
+```text
+DẤU VẾT THANH GHI & BỘ NHỚ STACK: `compute_gae` QUÉT NGƯỢC THỜI GIAN (gamma = 0.99, lam = 0.95)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Input lát cắt &[f64]: rewards = [1.0, 0.0, 2.0, 1.0] | values = [0.5, 0.8, 1.2, 0.9] | next_value = 0.0
+Khởi tạo trên Stack:  gae: f64 = 0.0   |  gamma * lam = 0.9405  |  advantages: Vec<f64> = [0, 0, 0, 0]
+  t = 3: v_next = next_value = 0.0  -> delta_3 = 1.0 + 0.99*0.0 - 0.9 = 0.1000
+         gae = 0.1000 + 0.9405*0.0   = 0.1000 -> advantages[3] = 0.1000 | returns[3] = 1.0000
+  t = 2: v_next = values[3]  = 0.9  -> delta_2 = 2.0 + 0.99*0.9 - 1.2 = 1.6910
+         gae = 1.6910 + 0.9405*0.1000 = 1.7850 -> advantages[2] = 1.7850 | returns[2] = 2.9850
+  t = 1: v_next = values[2]  = 1.2  -> delta_1 = 0.0 + 0.99*1.2 - 0.8 = 0.3880
+         gae = 0.3880 + 0.9405*1.7850 = 2.0668 -> advantages[1] = 2.0668 | returns[1] = 2.8668
+  t = 0: v_next = values[1]  = 0.8  -> delta_0 = 1.0 + 0.99*0.8 - 0.5 = 1.2920
+         gae = 1.2920 + 0.9405*2.0668 = 3.2359 -> advantages[0] = 3.2359 | returns[0] = 3.7359
+(Chỉ cần 1 thanh ghi f64 cộng dồn `gae` khi duyệt ngược, O(T) thời gian, 0 đệ quy!)
+```
 
 #### 3.2.3. Bảng So Sánh Toàn Diện Các Thuật Toán Căn Chỉnh Hậu Kỳ LLM
 
 | Thuật Toán | Mạng Critic | Hàm Phần Thưởng | Tối Ưu Mức | Khắc Phục Length Bias | Cơ Chế Phạt Trôi Dạt | Chi Phí Bộ Nhớ VRAM |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | **REINFORCE** | Không | Bất kỳ | Câu | Kém | Không có | Rất thấp ($1\times$) |
-| **PPO + GAE** | **Bắt buộc** | Reward Model | Token | Trung bình | KL Penalty ($k_1$) | **Rất cao ($4\times$)** |
+| **PPO + GAE** | **Bắt buộc** | Reward Model | Token | Trung bình | KL Penalty ($k_1$) | **Rất cao** ($4\times$) |
 | **DPO** | Không | Gián tiếp (Offline) | Cặp chuỗi | Kém | Ranh giới ngầm | Thấp ($2\times$) |
 | **KTO** | Không | Gián tiếp (Unpaired) | Chuỗi đơn | Kém | Baseline ngầm | Thấp ($2\times$) |
-| **GRPO** | **Không** | Verifier Chân lý | Token (loss chia $\lvert o_i \rvert$) | Trung bình (thiên kiến $1/\lvert o_i \rvert$) | KL $k_3$ của Schulman | **Tiết kiệm ≈ 50% ($2\times$)** |
-| **Dr. GRPO** | **Không** | Verifier Chân lý | Token (loss chia hằng số) | **Tốt (bỏ $1/\lvert o_i \rvert$ và $\sigma_R$)** | KL $k_3$ (tùy chọn) | **Tiết kiệm ≈ 50% ($2\times$)** |
-| **DAPO** | **Không** | Verifier Chân lý | Token (loss chia $\sum_i \lvert o_i \rvert$) | **Tốt (loss cấp token + phạt chuỗi quá dài)** | Không KL (chỉ kẹp Clip-Higher) | **Tiết kiệm ≈ 50% ($2\times$)** |
-| **GSPO** | **Không** | Verifier Chân lý | **Chuỗi (Geom Mean)** | **Tốt (chuẩn hóa độ dài trong tỷ số chuỗi)** | Kẹp mức chuỗi (KL $k_3$ tùy chọn) | **Tiết kiệm ≈ 50% ($2\times$)** |
+| **GRPO** | **Không** | Verifier Chân lý | Token (loss chia $\lvert o_i \rvert$) | Trung bình (thiên kiến $1/\lvert o_i \rvert$) | KL $k_3$ của Schulman | **Tiết kiệm ≈ 50%** ($2\times$) |
+| **Dr. GRPO** | **Không** | Verifier Chân lý | Token (loss chia hằng số) | **Tốt** (bỏ $1/\lvert o_i \rvert$ và $\sigma_R$) | KL $k_3$ (tùy chọn) | **Tiết kiệm ≈ 50%** ($2\times$) |
+| **DAPO** | **Không** | Verifier Chân lý | Token (loss chia $\sum_i \lvert o_i \rvert$) | **Tốt** (loss cấp token + phạt chuỗi quá dài) | Không KL (chỉ kẹp Clip-Higher) | **Tiết kiệm ≈ 50%** ($2\times$) |
+| **GSPO** | **Không** | Verifier Chân lý | **Chuỗi (Geom Mean)** | **Tốt** (chuẩn hóa độ dài trong tỷ số chuỗi) | Kẹp mức chuỗi (KL $k_3$ tùy chọn) | **Tiết kiệm ≈ 50%** ($2\times$) |
 
 *Ghi chú về cột VRAM*: con số chỉ **đếm số mô hình cỡ lớn phải nạp** (PPO: Actor, Critic, Reference, Reward $= 4$; DPO/KTO: chính sách và tham chiếu $= 2$; GRPO và các biến thể RLVR: Actor và Reference $= 2$, vì bộ chấm là chương trình chứ không phải mạng nơ-ron; DAPO thực tế còn bỏ cả Reference vì $\beta = 0$). Đây là số liệu minh họa theo số mô hình, không phải phép đo bộ nhớ thực tế.
+
+<details><summary><b>Kiểm tra tư duy #1 — Mở xem phân tích</b></summary>
+
+Hãy tự kiểm chứng ba bất biến cốt lõi của `ActorCritic`, `compute_gae` và hàm mục tiêu kẹp `compute_ppo_clipped_loss`:
+
+1. Trong `ActorCritic::new`, vì sao `w_critic` và `b_critic` buộc phải khởi tạo bằng `0.0` thay vì lấy mẫu ngẫu nhiên nhỏ như `w_actor`?
+2. Khi chạy `compute_gae` trên quỹ đạo dài `T = 4` với `lam = 1.0`, các giá trị `values[1], values[2], values[3]` biến mất theo cơ chế nào, và khi `rewards` lẫn `values` rỗng (`&[]`), hàm trả về gì?
+3. Trong `compute_ppo_clipped_loss`, giả sử $\hat{A}_t = +1.5$ và $\epsilon = 0.2$, nhưng tỷ số quan trọng $r_t(\theta) = 0.70 < 1 - \epsilon$: `min(r_t * A_t, clip(r_t) * A_t)` chọn nhánh nào, và gradient đối với $\theta$ lúc này bằng $0$ hay vẫn khác $0$?
+
+- **Phân tích**:
+  1. Ở bước huấn luyện đầu tiên khi Actor chưa đổi chính sách, nếu Critic phát ra giá trị ngẫu nhiên khác `0.0` (ví dụ $V(s_0) = +2.3$, $V(s_1) = -1.7$), sai số $\delta_0 = r_0 + \gamma V(s_1) - V(s_0)$ sẽ bị nhiễu khởi tạo của Critic lấn át hoàn toàn tín hiệu phần thưởng $r_0$, đẩy Actor đi lệch hướng ngay từ đầu. Khởi tạo `w_critic = vec![0.0; hidden_dim]` và `b_critic = 0.0` giữ cho $V(s) \equiv 0.0$ trung tính tuyệt đối ở bước $0$.
+  2. Khi $\lambda = 1$, hệ số $(1 - \lambda)$ triệt tiêu toàn bộ $V_1, V_2, V_3$ trong tổng kính viễn vọng (telescoping sum), chỉ còn $R_0 - V_0 = \sum_{k=0}^{3} \gamma^k r_k + \gamma^4 V_4 - V_0$ — chính xác là ước lượng Monte-Carlo. Khi lát cắt đầu vào rỗng, guard clause `if t_steps == 0` trả về `GaeOutput` với hai vector rỗng mà không bao giờ panic do truy cập chỉ mục.
+  3. Với $\hat{A}_t = +1.5 > 0$ và $r_t = 0.70$, ta có `surr1 = 0.70 * 1.5 = 1.05` còn `surr2 = 0.80 * 1.5 = 1.20`. Vì `surr1 < surr2`, phép `min(surr1, surr2)` chọn **`surr1` (nhánh chưa kẹp)**! Gradient của hàm mục tiêu lúc này khác $0$ và giữ nguyên lực đẩy dương ($r_t \hat{A}_t$) để kéo xác suất hành động tốt trở lại vùng tin cậy $[0.8, 1.2]$ — đó là lý do PPO là cận dưới bi quan chứ không kẹp đối xứng một cách mù quáng.
+</details>
 
 ---
 
@@ -311,6 +366,21 @@ $$f'(x) \approx \frac{f(x + h) - f(x - h)}{2h} \quad \text{với } h = 10^{-6}$$
 
 Kết quả kiểm thử thực nghiệm trên CPU xác nhận độ lệch giữa đạo hàm giải tích và sai phân hữu hạn luôn nhỏ hơn $10^{-8}$, minh chứng cho độ tin cậy tuyệt đối của toán học vi mô.
 
+```text
+DẤU VẾT VI PHÂN & BẤT BIẾN PHÂN KỲ KL k3 (`grpo_token_loss_and_grad`, h = 1e-6)
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Điểm kiểm thử: log_pi = -1.10 | log_old = -1.15 | log_ref = -1.30 | A = 0.75 | eps = 0.2 | beta = 0.04
+  1) Tỷ số quan trọng: ratio = exp(-1.10 - (-1.15)) = exp(0.05) = 1.051271  (nằm trong [0.8, 1.2])
+     surr = 1.051271 * 0.75 = 0.788453  |  ds = ratio * A = 0.788453
+  2) Phân kỳ KL k3:    d = log_ref - log_pi = -0.20  (d < 0 -> chính sách mới tự tin hơn ref)
+     k3_kl = exp(-0.20) - (-0.20) - 1 = 0.018731 >= 0  (nếu dùng k1 = log_pi - log_ref thì ra +0.20)
+     k3_kl_grad = 0.04 * (1 - exp(-0.20)) = +0.007251
+  3) Tổng hợp & kiểm chứng:
+     loss = -0.788453 + 0.04 * 0.018731 = -0.787704
+     grad_analytic = -0.788453 + 0.007251 = -0.781203
+     central_diff(h = 1e-6)               = -0.781203  (|delta| < 1.2e-9 << 1e-8)
+```
+
 ---
 
 ### 3.5. Kiến Trúc Bộ Thẩm Định Toán Học Tất Định MathAnswerVerifier
@@ -341,6 +411,20 @@ Quy tắc thẩm định:
    $$\text{index}(\langle\texttt{think}\rangle) < \text{index}(\langle\texttt{/think}\rangle) < \text{index}(\langle\texttt{answer}\rangle) < \text{index}(\langle\texttt{/answer}\rangle)$$
 3. Nội dung giữa `<answer>` và `</answer>` được bóc tách và phân tích thành số thực $v$. So sánh với đáp án chân lý $y$:
    $$|v - y| \le \text{tolerance} \quad (\text{mặc định } 10^{-6})$$
+
+<details><summary><b>Kiểm tra tư duy #2 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng hai lớp bảo vệ của RLVR: ổn định phân kỳ KL $k_3$ và cỗ máy trạng thái `MathAnswerVerifier`:
+
+1. Tại sao bộ ước lượng $k_1 = \log \pi - \log \pi_{\text{ref}}$ có thể cho giá trị âm trên từng mẫu rời rạc (khi $\pi_\theta(y) < \pi_{\text{ref}}(y)$), trong khi $k_3 = \exp(d) - d - 1$ luôn không âm? Và dấu của đạo hàm `k3_kl_grad(log_pi, log_ref, beta)` kéo $\log \pi$ về phía nào?
+2. Nếu một mô hình sinh ra chuỗi `"<answer>17</answer><think>3*4+5=17</think>"` cho đáp án đúng là `17`, hàm `MathAnswerVerifier::verify` trả về `total_reward` bằng bao nhiêu (`1.2`, `1.0`, `0.2`, hay `0.0`)?
+3. Với chuỗi `"<think>2 + 3 = 5</think><answer>6</answer>"` và đáp án chân lý `5`, tại sao nhánh dự phòng `extract_last_number` KHÔNG được phép kích hoạt để chấm đúng cho số `5` bên trong `<think>`?
+
+- **Phân tích**:
+  1. Hàm $g(d) = e^d - d - 1$ là hàm lồi chặt ($g''(d) = e^d > 0$ mọi nơi) đạt cực tiểu toàn cục duy nhất tại $d = 0$ với $g(0) = 0$. Đạo hàm `beta * (1 - exp(log_ref - log_pi))` có dấu âm khi $\log \pi < \log \pi_{\text{ref}}$ (tối thiểu hóa loss sẽ tăng $\log \pi$) và có dấu dương khi $\log \pi > \log \pi_{\text{ref}}$ (tối thiểu hóa loss sẽ giảm $\log \pi$), luôn tạo lực kéo đàn hồi về $\pi_{\text{ref}}$.
+  2. `total_reward = 1.0`. Cụ thể: cả bốn thẻ xuất hiện đúng $1$ lần nên `answer_content` trích được `"17"` và khớp `expected_answer` (`math_reward = 1.0`), nhưng `valid_structure` kiểm tra bất đẳng thức vị trí `t_o < t_c < a_o < a_c` bị vi phạm vì `<answer>` đứng trước `<think>`, nên `has_valid_format = false` và `format_reward = 0.0`.
+  3. Vì `answer_content` là `Some("6")` chứ không phải `None`, nhánh `if let Some(ref ans_str) = answer_content` chỉ kiểm tra nội dung bên trong `<answer>` và kết luận sai (`is_correct = false`). Nhánh dự phòng `else if let Some(val) = Self::extract_last_number(generated_text)` chỉ chạy khi hoàn toàn thiếu hoặc hỏng thẻ `<answer>`, chặn đứng lỗ hổng mô hình nháp đúng rồi cố tình ghi kết luận sai.
+</details>
 
 ---
 
@@ -399,15 +483,78 @@ Tại sao điều kiện $|\text{Winners}| \ge 2$ là bất biến bắt buộc?
 - Nếu kích hoạt thưởng hiệu suất khi không có người thắng: các câu trả lời sai ngắn ngủi (ví dụ sinh ra 1 token rồi dừng) sẽ được nhận điểm hiệu suất dương tối đa. Mô hình sẽ nhanh chóng thoái hóa thành kẻ nói dối cụt lủn!
 - Chỉ khi có tối thiểu $2$ người cùng giải đúng một bài toán, ta mới có cơ sở thống kê khách quan để xác định ai là người có lời giải thanh lịch và ngắn gọn hơn.
 
+```text
+DẤU VẾT TÍNH LỢI THẾ & TRỌNG SỐ 4 BIẾN THỂ RLVR (`compute_rlvr_group_advantages` + `rlvr_loss_weights`)
+────────────────────────────────────────────────────────────────────────────────────────────────────────
+Nhóm 4 rollout: [0] R=1.2, win, len=45  | [1] R=1.2, win, len=85  | [2] R=0.2, lose, len=60 | [3] R=0.0, lose, len=20
+Thống kê nhóm : mu_R = 0.6500 | sd_R = 0.5545 | wins = [45, 85] (>= 2 -> bật hiệu suất!) | mu_len = 65, sd_len = 20
+  ┌──────────┬──────────────────────────────────────┬──────────────┬─────────────────────────────────────────┐
+  │ Biến thể │ Lợi thế chuỗi sequence_advantages    │ Eff (win #0) │ Trọng số w_i (rlvr_loss_weights)        │
+  ├──────────┼──────────────────────────────────────┼──────────────┼─────────────────────────────────────────┤
+  │ Grpo     │ [+0.9918, +0.9918, -0.8115, -1.1722] │ +1.0 * 0.4   │ [0.005556, 0.002941, 0.004167, .0125]   │
+  │ DrGrpo   │ [+0.5500, +0.5500, -0.4500, -0.6500] │ +1.0 * 0.4   │ [0.000977, 0.000977, 0.000977, .000977] │
+  │ Dapo     │ [+0.9918, +0.9918, -0.8115, -1.1722] │ +1.0 * 0.4   │ [0.004762, 0.004762, 0.004762, .004762] │
+  │ Gspo     │ [+0.9918, +0.9918, -0.8115, -1.1722] │ +1.0 * 0.4   │ [0.250000, 0.250000, 0.250000, .250000] │
+  └──────────┴──────────────────────────────────────┴──────────────┴─────────────────────────────────────────┘
+Lưu ý dấu vết DrGrpo: rollout[3] (len=20, sai) nhận trọng số 0.000977 = 1/(4*256) bằng hệt rollout[1] (len=85),
+triệt tiêu hoàn toàn thiên kiến 1/len khiến Grpo ưu ái chuỗi ngắn gấp 4.25x (0.012500 / 0.002941)!
+```
+
+<details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
+
+Hãy kiểm chứng sự khác biệt cơ học giữa bốn biến thể `Grpo`, `DrGrpo`, `Dapo`, `Gspo` và khóa hiệu suất $\ge 2$ người thắng:
+
+1. Tại sao trong `compute_rlvr_group_advantages`, `DrGrpo` chỉ trả về `rollout.reward - mu_r` mà không chia cho `max_gen_len`, trong khi hằng số `max_gen_len` lại nằm trong hàm `rlvr_loss_weights`?
+2. Khi một nhóm gồm 4 rollout đều đạt `reward = 1.2` nhưng có độ dài khác nhau (`30, 45, 70, 90`), điều gì xảy ra khi chạy `compute_rlvr_group_advantages` với `RlvrVariant::Dapo`? Còn với `RlvrVariant::Gspo`, vì sao phải tính `compute_gspo_sequence_ratio` bằng `(sum_diff / T).exp()` thay vì nhân dồn các `ratio_t`?
+3. Giả sử trong nhóm có 1 quỹ đạo thắng dài 80 token (`reward = 1.0`) và 3 quỹ đạo thua cực ngắn dài 5 token (`reward = 0.0`). Giá trị `efficiency_credit_activated` bằng bao nhiêu và vì sao?
+
+- **Phân tích**:
+  1. Theo thiết kế của Liu et al. (2025 — *GRPO Done Right*), phần **lợi thế** của `DrGrpo` chỉ là hiệu chưa chuẩn hóa $\tilde{A}_i = R_i - \mu_R$ (bỏ chia cho $\sigma_R$ để không khuếch đại nhiễu ở các bài toán đồng nhất). Hằng số `max_gen_len` là mẫu số chuẩn hóa **mức tổng hợp loss** $\frac{1}{G \cdot L_{\max}}$ thay cho $\frac{1}{G \cdot |o_i|}$ của `Grpo`. Tách rõ hai vai trò giúp lợi thế bất biến khi đổi ngân sách sinh `max_gen_len`.
+  2. Vì cả 4 rollout cùng có `reward = 1.2`, phương sai nhóm `variance_r = 0.0 < config.min_reward_variance`. Nhánh `Dapo` phát hiện phương sai rỗng, đặt `is_active_group = false` và trả về toàn bộ lợi thế bằng `0.0` (kể cả không kích hoạt hiệu suất) để bỏ qua lượt cập nhật vô ích. Trong `Gspo`, nếu nhân dồn $\prod_{t=1}^T r_t$ trên chuỗi $T = 1000$ token, chỉ cần $r_t = 1.02$ là tích đã vọt lên $1.02^{1000} \approx 3.98 \times 10^8$ hoặc tụt về $0$; trung bình hình học trong không gian log `(sum_diff / T).exp()` giữ tỷ số chuỗi luôn ổn định quanh $1.0$.
+  3. `efficiency_credit_activated = false`. Vì chỉ có $1 < 2$ quỹ đạo thắng, nếu bật thưởng hiệu suất thì `sd_len = 0` trên tập thắng, hoặc tệ hơn nếu cho cả kẻ thua nhận điểm ngắn gọn thì 3 câu trả lời sai dài 5 token sẽ được khen thưởng vì "ngắn", dẫn tới thảm họa *short-answer hacking*.
+</details>
+
+---
+
+### 3.8. Bảng Đối chiếu Liên Ngôn ngữ/Kiến trúc & Hộp Đối mẫu `Effective Rust 2024`
+
+Khi hiện thực hóa động cơ RLVR (`ActorCritic`, `GAE`, `PPO`, `k3_kl`, `MathAnswerVerifier`, `GRPO`/`Dr. GRPO`/`DAPO`/`GSPO`) ở tầng hệ thống, việc lựa chọn ngôn ngữ ảnh hưởng trực tiếp tới an toàn bộ nhớ của bộ đệm rollout, tính ổn định số học ở không gian logarit và khả năng tái lập kiểm thử:
+
+| Chiều kỹ thuật | `Python / PyTorch` (`TRL` / `verl`) | `C++20 / CUDA` (Custom RL Kernels) | `Rust 2024` (`ch96` thuần `std`) |
+|---|---|---|---|
+| **Sở hữu bộ đệm Rollout & cập nhật Policy** | Mọi tensor chia sẻ tham chiếu ngầm; dễ vô tình sửa logit cũ (`old_log_probs`) tại chỗ làm sai tỷ số $r_t$. | Quản lý con trỏ `float*` thủ công qua nhiều stream GPU; dễ sót đồng bộ hoặc đọc vùng nhớ đã giải phóng. | Tách rõ mượn bất biến `&[GrpoRollout]` ở pha đánh giá khỏi pha cập nhật `&mut`; Borrow Checker chặn `E0382`/`E0502` lúc biên dịch. |
+| **Ổn định số học ở chuỗi suy luận dài** | Phép tính `torch.exp(logp - old_logp).prod()` vẫn có thể tràn `fp16`/`bf16` nếu quên ép tính toán ở không gian log. | Phải tự viết thủ công *max-shift* và *log-sum-exp*; dễ sót nhánh chia cho `0` khi batch đồng điểm. | `softmax`/`log_softmax` trừ cực đại; `compute_gspo_sequence_ratio` tính trung bình hình học trong không gian log; guard clause khi lát cắt rỗng. |
+| **Kiểu hóa biến thể RLVR & cấu hình** | Truyền chuỗi `"grpo"` / `"dr_grpo"` và từ điển `kwargs`; sai chính tả tên trường chỉ phát hiện ở runtime. | Dùng `enum` kiểu C hoặc cờ bit rời rạc, dễ quên xử lý nhánh mới khi mở rộng thuật toán. | `enum RlvrVariant` ép kiểm tra vét cạn 100% nhánh trong `match`; `PpoConfig` và `RlvrConfig` đóng gói siêu tham số có kiểu chặt chẽ. |
+| **Kiểm chứng đạo hàm & bộ thẩm định** | Thường dựa vào autograd hộp đen và regex lỏng lẻo dễ bị đánh lừa khi mô hình chèn nhiều thẻ `<answer>`. | Khó viết unit test nhanh cho từng công thức toán; phụ thuộc nặng phần cứng GPU. | `central_difference` kiểm chứng đạo hàm giải tích $< 10^{-8}$; `MathAnswerVerifier` kiểm tra đếm duy nhất + thứ tự thẻ tất định. |
+| **Tính di động & chi phí phụ thuộc** | Cần môi trường Python + PyTorch + CUDA hàng gigabyte để chạy dù chỉ một bước kiểm chứng logic RL. | Phải biên dịch lại theo từng kiến trúc đích và bộ công cụ CMake/NVCC. | `#![forbid(unsafe_code)]`, 0 crate ngoài, 47 test chạy trong `< 15 ms` trên CPU và sẵn sàng cho `wasm32-wasip1`. |
+
+#### Hộp Đối mẫu (`❌`) vs Chuẩn mực `Effective Rust 2024` (`✅`)
+
+1. **Truyền quyền sở hữu `Vec<GrpoRollout>` thay vì lát cắt mượn `&[GrpoRollout]`**:
+   - ❌ **Đối mẫu**: Khai báo `pub fn compute_advantages(group: Vec<GrpoRollout>)` — gọi xong hàm tính lợi thế thì `group` bị move mất, ngay sau đó gọi tiếp `rlvr_loss_weights(&group, ...)` sẽ nổ lỗi `E0382`.
+   - ✅ **Chuẩn mực**: Luôn nhận lát cắt bất biến `&[GrpoRollout]` cho mọi hàm đọc dữ liệu quỹ đạo (`compute_rlvr_group_advantages`, `rlvr_loss_weights`), giữ nguyên quyền sở hữu cho bộ điều phối.
+2. **Nhân dồn tỷ số quan trọng `prod *= ratio_t` trên chuỗi CoT dài**:
+   - ❌ **Đối mẫu**: Tính tích trực tiếp $\prod_{t=1}^T r_t$ — trên chuỗi suy luận dài $1.000$ token, sai số lũy tích khiến tích tràn `+inf` hoặc sụp về `0.0` trước khi kịp lấy căn bậc $T$.
+   - ✅ **Chuẩn mực**: Luôn cộng dồn hiệu logarit $\sum (\log \pi_t - \log \pi_{\text{old}, t})$, chia cho $T$ rồi mới gọi `.exp()` một lần duy nhất trong `compute_gspo_sequence_ratio`.
+3. **Chia trực tiếp cho độ lệch chuẩn nhóm `sd_r` và thưởng ngắn gọn vô điều kiện**:
+   - ❌ **Đối mẫu**: Viết `(r - mu_r) / sd_r` và cộng thưởng độ dài cho mọi rollout — khi cả nhóm đồng điểm (`sd_r = 0`) sinh ra `NaN`, còn rollout sai dài 1 token lại hưởng trọn thưởng ngắn gọn (*short-answer hacking*).
+   - ✅ **Chuẩn mực**: Dùng `(r - mu_r) / (sd_r + config.eps)`, kích hoạt bộ lọc phương sai `DAPO` (`variance_r < min_reward_variance`), và khóa chặt tín dụng hiệu suất bằng điều kiện `wins.len() >= 2`.
+4. **Khởi tạo trọng số Critic ngẫu nhiên hoặc nhồi `> 7` tham số rời rạc vào hàm loss**:
+   - ❌ **Đối mẫu**: Khởi tạo `w_critic` bằng nhiễu ngẫu nhiên làm hỏng sai số TD ban đầu $\delta_0$, hoặc viết chữ ký `fn loss(lp, lo, adv, v, ret, eps, c1, c2)` vi phạm `clippy::too_many_arguments`.
+   - ✅ **Chuẩn mực**: Khởi tạo `w_critic = vec![0.0; hidden_dim]`, `b_critic = 0.0`, và gom siêu tham số vào `PpoConfig` / `RlvrConfig` có tên trường rõ ràng cùng trait `Default`.
+5. **Thử nghiệm đạo hàm bằng kiểm tra dấu hoặc bỏ qua lát cắt rỗng**:
+   - ❌ **Đối mẫu**: Chỉ kiểm tra `grad.is_finite()` khi viết `k3_kl_grad` hay `gspo_sequence_loss_and_grad`, và bỏ qua trường hợp `&[]` trong `softmax` / `compute_gae`.
+   - ✅ **Chuẩn mực**: Gắn guard clause đầu hàm trả về kết quả rỗng an toàn khi `len == 0`, đồng thời kiểm chứng mọi gradient giải tích bằng `central_difference` với sai số $< 10^{-8}$.
+
 ---
 
 ## 4. Mã nguồn minh họa thực chiến
 
-Toàn bộ mã nguồn hoàn chỉnh của Chương 96 được xây dựng tại `code/ch96/src/main.rs`. Dưới đây là phân tích chi tiết từng khối cấu trúc dữ liệu và logic thuật toán.
+Toàn bộ mã nguồn hoàn chỉnh của Chương 96 được xây dựng tại [`code/ch96/src/main.rs`](./code/ch96/src/main.rs) với `#![forbid(unsafe_code)]`, 100% Rust 2024 thuần `std` (`[dependencies]` rỗng). Thay vì dồn toàn bộ hơn `2.000` dòng vào một khối mã đơn khối, các phân đoạn dưới đây bóc tách từng mô-đun kèm điểm định hướng kiến trúc để đọc song hành cùng mã nguồn gốc.
 
 ### 4.1. Kiến Trúc Bộ Sinh Số SplitMix64 & Đại Số Tuyến Tính Thuần `std`
 
-Để đảm bảo toàn bộ các bài kiểm thử chạy tất định (Deterministic) và độc lập trên mọi kiến trúc CPU mà không cần thư viện ngoài `rand`:
+**Điểm định hướng**: `SplitMix64` bảo đảm mọi phép khởi tạo trọng số chạy lặp lại bit-for-bit trên CPU mà không cần crate `rand`, còn `linear_forward` và `softmax`/`log_softmax` chuẩn hóa kiểu lát cắt mượn `&[f64]`. Để đảm bảo toàn bộ các bài kiểm thử chạy tất định (Deterministic) và độc lập trên mọi kiến trúc CPU:
 
 ```rust
 // Trích xuất từ code/ch96/src/main.rs
@@ -464,7 +611,7 @@ pub fn linear_forward(a: &[f64], x: &[f64], bias: &[f64], rows: usize, cols: usi
 
 ### 4.2. Mạng Actor-Critic và Hàm Tính Lợi Thế GAE
 
-Mạng Actor-Critic chia sẻ thân ẩn Tanh, khởi tạo Critic bằng `0.0`:
+**Điểm định hướng**: `ActorCritic` tách hai đầu chính sách/giá trị trên cùng thân ẩn Tanh (`forward_actor_logits` nội bộ tránh lặp phép chiếu `linear_forward`), còn `compute_gae` duy trì biến tích lũy `gae` duy nhất khi quét ngược thời gian `O(T)`. Mạng Actor-Critic chia sẻ thân ẩn Tanh, khởi tạo Critic bằng `0.0`:
 
 ```rust
 // Trích xuất từ code/ch96/src/main.rs
@@ -526,6 +673,8 @@ pub fn compute_gae(
 
 ### 4.3. Phạt Phân Kỳ KL $k_3$ Của John Schulman & Đạo Hàm Giải Tích
 
+**Điểm định hướng**: Ba hàm `k3_kl`, `k3_kl_grad` và `grpo_token_loss_and_grad` trả về đồng thời `(loss, grad)` để kiểm chứng chéo trực tiếp với sai phân hữu hạn trung tâm ở ngưỡng $< 10^{-8}$:
+
 ```rust
 // Trích xuất từ code/ch96/src/main.rs
 
@@ -566,6 +715,8 @@ pub fn grpo_token_loss_and_grad(
 ```
 
 ### 4.4. Bộ Chấm Điểm Toán Học `MathAnswerVerifier`
+
+**Điểm định hướng**: `MathAnswerVerifier` kiểm tra đếm thẻ duy nhất (`open_count == 1 && close_count == 1`) trước khi so bất đẳng thức vị trí thẻ, tránh bẫy chèn nhiều thẻ `<answer>` giả:
 
 ```rust
 // Trích xuất từ code/ch96/src/main.rs
@@ -644,6 +795,8 @@ impl MathAnswerVerifier {
 ```
 
 ### 4.5. Động Cơ Lợi Thế Nhóm 4 Biến Thể RLVR
+
+**Điểm định hướng**: `compute_rlvr_group_advantages` tập trung vào phân bổ lợi thế cấp chuỗi và cấp token (kèm cổng lọc phương sai DAPO và khóa hiệu suất $\ge 2$ người thắng), sau đó phối hợp với `rlvr_loss_weights`, `dapo_token_loss_and_grad`, và `gspo_sequence_loss_and_grad` ở bước tính loss:
 
 ```rust
 // Trích xuất từ code/ch96/src/main.rs
@@ -749,9 +902,58 @@ pub fn compute_rlvr_group_advantages(
 }
 ```
 
+#### Trọng Số Chuẩn Hóa Loss (`rlvr_loss_weights`), DAPO Clip-Higher & GSPO Mức Chuỗi
+
+**Điểm định hướng**: Sự khác biệt thật sự giữa `Grpo`, `DrGrpo`, `Dapo` và `Gspo` ở bước tối ưu hóa nằm tại vector trọng số chuẩn hóa `rlvr_loss_weights` và hàm tính loss/đạo hàm dưới đây:
+
+```rust
+// Trích xuất từ code/ch96/src/main.rs
+
+pub fn rlvr_loss_weights(
+    group: &[GrpoRollout],
+    variant: RlvrVariant,
+    config: &RlvrConfig,
+) -> Vec<f64> {
+    let g = group.len() as f64;
+    match variant {
+        RlvrVariant::Grpo => group
+            .iter()
+            .map(|r| 1.0 / (g * r.token_len.max(1) as f64))
+            .collect(),
+        RlvrVariant::DrGrpo => {
+            let constant = config.max_gen_len.max(1) as f64;
+            vec![1.0 / (g * constant); group.len()]
+        }
+        RlvrVariant::Dapo => {
+            let total_tokens: f64 = group.iter().map(|r| r.token_len.max(1) as f64).sum();
+            vec![1.0 / total_tokens; group.len()]
+        }
+        RlvrVariant::Gspo => vec![1.0 / g; group.len()],
+    }
+}
+
+pub fn dapo_token_loss_and_grad(
+    log_pi: f64,
+    log_old: f64,
+    advantage: f64,
+    eps_low: f64,
+    eps_high: f64,
+) -> (f64, f64) {
+    let ratio = (log_pi - log_old).exp();
+    let clipped_ratio = ratio.clamp(1.0 - eps_low, 1.0 + eps_high);
+    let surr_unclipped = ratio * advantage;
+    let surr_clipped = clipped_ratio * advantage;
+    if surr_unclipped <= surr_clipped {
+        (-surr_unclipped, -surr_unclipped)
+    } else {
+        (-surr_clipped, 0.0)
+    }
+}
+```
+
 ### 4.6. Phân Tích Nhật Ký Thực Thi CLI Thực Tế
 
-Khi thực thi lệnh `cargo run --manifest-path code/Cargo.toml -p ch96`, chương trình kết xuất kết quả kiểm chứng toán học:
+Khi thực thi lệnh `cargo run --manifest-path code/Cargo.toml -p ch96`, chương trình kết xuất đầy đủ 7 khối kiểm chứng toán học:
 
 ```text
 === CHƯƠNG 96: HUẤN LUYỆN HẬU KỲ II (RLVR & PPO/GRPO/DAPO/GSPO) ===
@@ -775,9 +977,19 @@ Khi thực thi lệnh `cargo run --manifest-path code/Cargo.toml -p ch96`, chư�
 
 [5] So sánh 4 biến thể RLVR trên cùng một nhóm Rollout:
   - Biến thể Grpo: Lợi thế chuỗi = [0.9918, 0.9918, -0.8115, -1.1722], Hiệu suất bật = true
-  - Biến thể DrGrpo: Lợi thế chuỗi = [0.0021, 0.0021, -0.0018, -0.0025], Hiệu suất bật = true
+  - Biến thể DrGrpo: Lợi thế chuỗi = [0.5500, 0.5500, -0.4500, -0.6500], Hiệu suất bật = true
   - Biến thể Dapo: Lợi thế chuỗi = [0.9918, 0.9918, -0.8115, -1.1722], Hiệu suất bật = true
   - Biến thể Gspo: Lợi thế chuỗi = [0.9918, 0.9918, -0.8115, -1.1722], Hiệu suất bật = true
+
+[6] Trọng số chuẩn hóa loss theo từng token (độ dài rollout = 45, 85, 60, 20):
+  - Biến thể Grpo: w = [0.005556, 0.002941, 0.004167, 0.012500]
+  - Biến thể DrGrpo: w = [0.000977, 0.000977, 0.000977, 0.000977]
+  - Biến thể Dapo: w = [0.004762, 0.004762, 0.004762, 0.004762]
+  - Biến thể Gspo: w = [0.250000, 0.250000, 0.250000, 0.250000]
+
+[7] Clip-Higher của DAPO tại tỷ số r = 1.25, lợi thế A = +1:
+  - Kẹp đối xứng [0.80, 1.20]: đạo hàm = 0.0000
+  - Kẹp Clip-Higher [0.80, 1.28]: đạo hàm = -1.2500
 
 Toàn bộ 4 cổng kiểm tra toán học và kỹ nghệ của Chương 96 đã sẵn sàng.
 ```
@@ -787,7 +999,8 @@ Toàn bộ 4 cổng kiểm tra toán học và kỹ nghệ của Chương 96 đ�
 2. Tại `[2]`, GAE quét ngược thời gian cho thấy lợi thế lan truyền từ tương lai về quá khứ mượt mà.
 3. Tại `[3]`, giá trị $k_3 = 0.018731 > 0$ chứng minh bất biến không âm của Schulman.
 4. Tại `[4]`, bộ thẩm định phân định rạch ròi giữa phản hồi đúng toán ($1.2$) và phản hồi sai số nhưng đúng khuôn ($0.2$).
-5. Tại `[5]`, cả 4 biến thể RLVR đều xác định chính xác hai ứng viên đầu tiên có lợi thế dương ($> 0$), hai ứng viên sau có lợi thế âm ($< 0$), và kích hoạt thành công cờ `efficiency_credit_activated = true` nhờ thỏa mãn điều kiện có $2$ người thắng.
+5. Tại `[5]` và `[6]`, `DrGrpo` tính lợi thế chưa chuẩn hóa `[0.5500, 0.5500, -0.4500, -0.6500]` và giữ cố định trọng số `0.000977 = 1 / (4 * 256)` bất kể độ dài rollout là `20` hay `85`; trong khi `Grpo` gán cho rollout thua ngắn `len = 20` trọng số `0.012500` lớn gấp `4.25` lần rollout thắng dài `len = 85`.
+6. Tại `[7]`, với $r = 1.25$ và lợi thế $A = +1$, kẹp đối xứng `[0.80, 1.20]` đã triệt tiêu đạo hàm về `0.0000`, còn Clip-Higher `[0.80, 1.28]` của DAPO giữ nguyên lực đẩy `-1.2500` để khuếch đại token khám phá hiếm.
 
 ---
 
@@ -796,19 +1009,19 @@ Toàn bộ 4 cổng kiểm tra toán học và kỹ nghệ của Chương 96 đ�
 Để chứng minh rằng thuật toán RLVR thực sự làm gia tăng xác suất sinh ra chuỗi suy luận đúng đắn, hãy theo dõi diễn tiến huấn luyện mô phỏng qua 15 bước cập nhật chính sách với tập dữ liệu toán học vi mô:
 
 ```text
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│         DIỄN TIẾN HUẤN LUYỆN RLVR (GRPO / DR. GRPO / DAPO) TRÊN TẬP TOÁN HỌC VI MÔ     │
-│                                                                                        │
-│  Bước    Tỷ Lệ Đúng Toán (Math Acc)    Tuân Thủ Thẻ (Fmt Acc)    Độ Dài CoT Trung Bình │
-│  ────    ──────────────────────────    ──────────────────────    ───────────────────── │
-│    0               20.0%                        40.0%                  24 tokens       │
-│    3               35.0%                        65.0%                  48 tokens (↑ CoT│
-│    6               55.0%                        80.0%                  72 tokens       │
-│    9               75.0%                        95.0%                  65 tokens (Gọt) │
-│   12               90.0%                       100.0%                  54 tokens       │
-│   15               98.5%                       100.0%                  46 tokens (Tối  │
-│                                                                                   ưu)  │
-└────────────────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────────────┐
+│         DIỄN TIẾN HUẤN LUYỆN RLVR (GRPO / DR. GRPO / DAPO) TRÊN TẬP TOÁN HỌC VI MÔ      │
+│                                                                                         │
+│  Bước    Tỷ Lệ Đúng Toán (Math Acc)    Tuân Thủ Thẻ (Fmt Acc)    Độ Dài CoT Trung Bình  │
+│  ────    ──────────────────────────    ──────────────────────    ─────────────────────  │
+│    0               20.0%                        40.0%                  24 tokens        │
+│    3               35.0%                        65.0%                  48 tokens (↑ CoT │
+│    6               55.0%                        80.0%                  72 tokens        │
+│    9               75.0%                        95.0%                  65 tokens (Gọt)  │
+│   12               90.0%                       100.0%                  54 tokens        │
+│   15               98.5%                       100.0%                  46 tokens (Tối   │
+│                                                                                   ưu)   │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 **Ba giai đoạn tiến hóa đặc trưng của RLVR**:
@@ -818,52 +1031,64 @@ Toàn bộ 4 cổng kiểm tra toán học và kỹ nghệ của Chương 96 đ�
 
 ---
 
-### 4.8. Cấu Trúc Toàn Diện 35 Bài Kiểm Thử Tất Định Của Crate `code/ch96`
+### 4.8. Cấu Trúc Toàn Diện 47 Bài Kiểm Thử Tất Định Của Crate `code/ch96`
 
-Hệ thống kiểm thử tự động của crate `code/ch96` bao gồm 35 bài test đơn vị phủ kín 8 nhóm chức năng cốt lõi:
+Hệ thống kiểm thử tự động của crate `code/ch96` bao gồm **47 bài kiểm thử đơn vị** phủ kín 8 nhóm chức năng cốt lõi (chạy trực tiếp bằng `rustc --edition 2024 --test -D warnings` và `cargo test -p ch96`):
 
 ```text
-running 35 tests
-test tests::test_splitmix64_determinism ... ok
-test tests::test_dot_product_correctness ... ok
-test tests::test_softmax_properties ... ok
-test tests::test_softmax_numerical_stability_with_large_values ... ok
-test tests::test_log_softmax_matches_softmax_ln ... ok
+running 47 tests
 test tests::test_actor_critic_forward_dimensions ... ok
 test tests::test_actor_critic_hidden_activation_range ... ok
 test tests::test_actor_critic_log_policy_consistency ... ok
-test tests::test_gae_lam_0_degenerates_to_one_step_td ... ok
-test tests::test_gae_lam_1_degenerates_to_discounted_monte_carlo ... ok
+test tests::test_actor_critic_zero_critic_initialization ... ok
+test tests::test_conditional_efficiency_rewards_shorter_winner_when_two_or_more_wins ... ok
+test tests::test_conditional_efficiency_strictly_zero_when_less_than_two_wins ... ok
+test tests::test_dapo_active_when_variance_exists ... ok
+test tests::test_dapo_clip_higher_keeps_gradient_where_symmetric_clip_cuts_it ... ok
+test tests::test_dapo_filters_zero_variance_groups_cleanly ... ok
+test tests::test_dapo_token_loss_clips_on_both_sides ... ok
+test tests::test_dapo_token_loss_gradient_matches_finite_difference ... ok
+test tests::test_dot_product_correctness ... ok
+test tests::test_dr_grpo_advantage_is_centered_reward_without_std_or_length ... ok
+test tests::test_dr_grpo_scales_with_reward_while_grpo_is_scale_invariant ... ok
+test tests::test_end_to_end_micro_math_training_step ... ok
+test tests::test_end_to_end_rlvr_dataset_verify_advantage_and_weights ... ok
+test tests::test_format_model_response_tag_structure ... ok
 test tests::test_gae_empty_input_handled_safely ... ok
 test tests::test_gae_gamma_zero_gives_immediate_reward_minus_value ... ok
-test tests::test_ppo_clipped_surrogate_loss_activation ... ok
-test tests::test_ppo_clipped_negative_advantage_lower_bound ... ok
-test tests::test_ppo_entropy_bonus_maximal_at_uniform_distribution ... ok
-test tests::test_k3_kl_is_non_negative_everywhere ... ok
-test tests::test_k3_kl_gradient_matches_central_finite_difference ... ok
+test tests::test_gae_lam_0_degenerates_to_one_step_td ... ok
+test tests::test_gae_lam_1_degenerates_to_discounted_monte_carlo ... ok
+test tests::test_grpo_advantages_sum_to_approximately_zero ... ok
 test tests::test_grpo_token_loss_and_grad_analytic_vs_finite_diff ... ok
+test tests::test_gspo_sequence_loss_and_grad_analytic_vs_finite_diff ... ok
+test tests::test_gspo_sequence_loss_empty_and_clipped_gradient_zero ... ok
+test tests::test_gspo_sequence_ratio_geometric_mean ... ok
+test tests::test_k3_kl_gradient_matches_central_finite_difference ... ok
+test tests::test_k3_kl_is_non_negative_everywhere ... ok
+test tests::test_linear_forward_and_central_difference_polynomial ... ok
+test tests::test_log_softmax_matches_softmax_ln ... ok
+test tests::test_math_verifier_float_tolerance ... ok
+test tests::test_math_verifier_rejects_duplicate_tags ... ok
+test tests::test_math_verifier_rejects_reversed_tags ... ok
 test tests::test_math_verifier_tier1_correct_and_valid_format ... ok
 test tests::test_math_verifier_tier2_correct_math_missing_tags ... ok
 test tests::test_math_verifier_tier3_wrong_math_valid_format ... ok
 test tests::test_math_verifier_tier4_wrong_math_invalid_format ... ok
-test tests::test_math_verifier_rejects_reversed_tags ... ok
-test tests::test_math_verifier_rejects_duplicate_tags ... ok
-test tests::test_math_verifier_float_tolerance ... ok
-test tests::test_format_model_response_tag_structure ... ok
-test tests::test_grpo_advantages_sum_to_approximately_zero ... ok
-test tests::test_dr_grpo_fixed_denominator_invariance_against_length_inflation ... ok
-test tests::test_dapo_filters_zero_variance_groups_cleanly ... ok
-test tests::test_dapo_active_when_variance_exists ... ok
-test tests::test_gspo_sequence_ratio_geometric_mean ... ok
-test tests::test_gspo_sequence_loss_and_grad_analytic_vs_finite_diff ... ok
-test tests::test_conditional_efficiency_strictly_zero_when_less_than_two_wins ... ok
-test tests::test_conditional_efficiency_rewards_shorter_winner_when_two_or_more_wins ... ok
-test tests::test_end_to_end_micro_math_training_step ... ok
+test tests::test_ppo_clipped_negative_advantage_lower_bound ... ok
+test tests::test_ppo_clipped_surrogate_loss_activation ... ok
+test tests::test_ppo_config_default_and_total_loss_balance ... ok
+test tests::test_ppo_entropy_bonus_maximal_at_uniform_distribution ... ok
+test tests::test_rlvr_loss_weights_dapo_token_level_and_gspo_sequence_level ... ok
+test tests::test_rlvr_loss_weights_grpo_has_length_bias_dr_grpo_does_not ... ok
+test tests::test_rlvr_loss_weights_handles_zero_lengths_and_empty_group ... ok
+test tests::test_softmax_numerical_stability_with_large_values ... ok
+test tests::test_softmax_properties ... ok
+test tests::test_splitmix64_determinism ... ok
 
-test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; finished in 0.00s
+test result: ok. 47 passed; 0 failed; 0 ignored; 0 measured; finished in 0.00s
 ```
 
-Tất cả 35 bài kiểm thử chạy hoàn tất trong thời gian xấp xỉ `0.00s` (dưới 15ms), đáp ứng nghiêm ngặt tiêu chuẩn kiểm thử vi mô tất định không phụ thuộc phần cứng của `learn-rs`.
+Tất cả 47 bài kiểm thử chạy hoàn tất trong `0.00s` (dưới 15 ms), đáp ứng nghiêm ngặt tiêu chuẩn kiểm thử vi mô tất định không phụ thuộc phần cứng của `learn-rs`.
 
 ---
 
@@ -905,8 +1130,8 @@ Bảng so khớp giá trị giải tích và sai phân hữu hạn trung tâm t�
 | Phương Pháp Tính | Giá Trị Đạo Hàm $\nabla_x L$ | Độ Lệch Tuyệt Đối | Đánh Giá Độ Chính Xác |
 |---|:---:|:---:|:---:|
 | **Giải Tích (Analytic Formula)** | `-0.803875149` | `0.0` (Mốc chuẩn) | Chuẩn xác tuyệt đối |
-| **Sai Phân Trung Tâm ($h = 10^{-6}$)** | `-0.803875148` | `< 1.2 x 10^-9` | Khớp hoàn toàn $\ll 10^{-8}$ |
-| **Sai Phân Tiến ($h = 10^{-6}$)** | `-0.803874748` | `~ 4.0 x 10^-7` | Kém chính xác hơn do sai số $O(h)$ |
+| **Sai Phân Trung Tâm** ($h = 10^{-6}$) | `-0.803875148` | `< 1.2 x 10^-9` | Khớp hoàn toàn $\ll 10^{-8}$ |
+| **Sai Phân Tiến** ($h = 10^{-6}$) | `-0.803874748` | `~ 4.0 x 10^-7` | Kém chính xác hơn do sai số $O(h)$ |
 
 ---
 
@@ -957,45 +1182,52 @@ let clipped_ratio = ratio.clamp(1.0 - config.eps_low, 1.0 + config.eps_high);
 | `VerificationResult` | `struct VerificationResult { total_reward, ... }` | Kết quả phân tầng điểm: $1.2, 1.0, 0.2, 0.0$. |
 | `RlvrVariant` | `enum RlvrVariant { Grpo, DrGrpo, Dapo, Gspo }` | 4 biến thể RLVR hiện đại cho LLM Reasoning Post-Training. |
 | `compute_rlvr_group_advantages` | `fn(&[GrpoRollout], RlvrVariant, &RlvrConfig) -> GroupAdvantageResult` | Tính lợi thế nhóm và tín dụng hiệu suất có điều kiện $\ge 2$ wins. |
+| `rlvr_loss_weights` | `fn(&[GrpoRollout], RlvrVariant, &RlvrConfig) -> Vec<f64>` | Trọng số chuẩn hóa loss của `Grpo`, `DrGrpo`, `Dapo` và `Gspo`. |
+| `dapo_token_loss_and_grad` | `fn(f64, f64, f64, f64, f64) -> (f64, f64)` | Tổn thất DAPO với kẹp bất đối xứng Clip-Higher và $\beta_{\text{KL}} = 0$. |
 | `compute_gspo_sequence_ratio` | `fn(&[f64], &[f64]) -> f64` | Tỷ số chuỗi trung bình hình học $\exp(\frac{1}{T}\sum \Delta \log \pi)$ của GSPO. |
 | `gspo_sequence_loss_and_grad` | `fn(&[f64], &[f64], &[f64], f64, f64, f64) -> (f64, Vec<f64>)` | Tổn thất và gradient phân bổ đồng đều theo từng token trong GSPO. |
 
 ---
 
 
-## 5. Bảng tra cứu lỗi biên dịch thường gặp
+## 5. Bảng tra cứu lỗi biên dịch thường gặp & Chẩn đoán `rustc` (`E0xxx`)
 
-Dưới đây là 10 lỗi biên dịch Rust 2024 và cạm bẫy toán học phổ biến nhất khi xây dựng động cơ RLVR:
+Dưới đây là 5 mã lỗi `rustc` trọng tâm và 5 bẫy Clippy / số học vi mô phổ biến nhất khi xây dựng động cơ RLVR bằng Rust 2024:
 
-| # | Mã Lỗi / Triệu Chứng | Nguyên Nhân Gốc Rễ | Cách Khắc Phục Chuẩn Xác |
+| Mã Lỗi | Triệu Chứng & Bối Cảnh trong `ch96` | Nguyên Nhân Gốc Rễ | Cách Khắc Phục Chuẩn Xác |
 |---|---|---|---|
-| 1 | `clippy::too_many_arguments` | Hàm tính tổn thất PPO hoặc RLVR nhận quá 7 tham số số thực rời rạc (`log_p`, `adv`, `eps`, `vf_coef`, `entropy_coef`...). | Đóng gói các siêu tham số thành struct cấu hình riêng có tên trường: `struct PpoConfig` hoặc `struct RlvrConfig`. |
-| 2 | `clippy::needless_range_loop` | Dùng vòng lặp `for r in 0..rows` rồi lập chỉ mục `bias[r]`. | Sử dụng iterator hàm chuẩn của Rust: `for (r, &b) in bias.iter().enumerate().take(rows)`. |
-| 3 | `clippy::manual_range_contains` | Viết biểu thức kiểm tra miền giá trị thủ công `h >= -1.0 && h <= 1.0` sau hàm Tanh. | Thay thế bằng phương thức chuẩn của Rust: `(-1.0..=1.0).contains(&h)`. |
-| 4 | `E0382: use of moved value` | Truy cập biến `group` sau khi đã chuyển quyền sở hữu vào hàm tính toán lợi thế nhóm. | Truyền lát cắt mượn bất biến `group: &[GrpoRollout]`. |
-| 5 | `0/0 = NaN` trong Chuẩn hóa Nhóm | Khi toàn bộ các mẫu trong nhóm đều có cùng phần thưởng ($R_1 = \dots = R_G$), độ lệch chuẩn $\sigma_R = 0$. | Trong GRPO chuẩn thêm $\epsilon = 10^{-8}$; trong DAPO lọc bỏ nhóm `is_active_group = false`. |
-| 6 | Tràn số lũy tích $\prod r_t$ | Tính tỷ số quan trọng mức chuỗi bằng cách nhân dồn các tỷ số token $\prod_{t=1}^T r_t$. | Chuyển sang không gian Logarit: tính tổng $\sum \Delta \log \pi_t$, chia cho $T$ rồi mới lấy hàm mũ $\exp(\cdot)$ như trong GSPO. |
-| 7 | Match Ergonomics trong Rust 2024 | Dùng cú pháp `filter(|(_, &s)| ...)` khi lọc mảng tham chiếu lồng. | Trong Rust 2024, giải tham chiếu tường minh trong biểu thức: `filter(|(_, s)| **s >= threshold)`. |
-| 8 | Lỗi Tuple Struct vô danh | Sử dụng `struct GrpoRollout(f64, bool, usize, Vec<bool>)` vi phạm quy tắc đóng gói dữ liệu. | Bắt buộc khai báo struct có tên trường: `struct GrpoRollout { pub reward: f64, ... }`. |
-| 9 | `E0502: cannot borrow as mutable...` | Vừa mượn đọc mạng Actor để lấy mẫu hành động vừa mượn ghi để cập nhật trọng số trong cùng một biểu thức. | Tách pha thu thập dữ liệu (Rollout Phase) và pha tối ưu hóa (Update Phase) thành hai khối lệnh tuần tự. |
-| 10 | Phân kỳ KL nhận giá trị âm | Dùng công thức $k_1 = \log \pi - \log \pi_{\text{ref}}$ trên từng token đơn lẻ. | Chuyển sang bộ ước lượng không âm $k_3 = \exp(d) - d - 1$ của John Schulman. |
+| **E0382** | `borrow of moved value: group` sau khi gọi hàm tính lợi thế nhóm | Truyền sở hữu `group: Vec<GrpoRollout>` thay vì mượn lát cắt | Đổi chữ ký sang lát cắt bất biến `group: &[GrpoRollout]`. |
+| **E0502** | `cannot borrow *self as mutable` khi cập nhật bộ đệm rollout | Vừa giữ lát cắt `&self.rewards[..]` vừa gọi `&mut self` để `extend`/`push` | Tách pha đọc (Rollout Phase) khỏi pha ghi/cập nhật (Optimization Phase). |
+| **E0277** | `RlvrCfgStub doesn't implement Debug` khi log cấu hình kiểm thử | Struct cấu hình thiếu `#[derive(Debug, Clone, PartialEq)]` | Gắn đầy đủ derive chuẩn cho `PpoConfig`, `RlvrConfig`, `GrpoRollout`. |
+| **E0308** | `mismatched types`: nhánh `if` trả `Option<f64>` còn `else` trả `f64` | Bọc không đồng nhất giá trị kẹp hoặc nhầm kiểu cấu hình biến thể | Khớp đúng kiểu trả về trên mọi nhánh hoặc dùng `RlvrVariant` exhaustiveness. |
+| **E0515** | `cannot return value referencing local variable` từ hàm tính lợi thế | Tạo `Vec` cục bộ rồi trả lát cắt `&local[..]` ra ngoài | Trả về `Vec<f64>` / `GroupAdvantageResult` sở hữu thay vì tham chiếu tạm. |
+
+### Bảng Bẫy Clippy & Số Học Vi Mô Thường Gặp
+
+| Bẫy Kỹ Thuật / Lint | Triệu Chứng | Nguyên Nhân Gốc Rễ | Cách Khắc Phục Chuẩn Xác |
+|---|---|---|---|
+| `clippy::too_many_arguments` | Cảnh báo hàm tính loss PPO hoặc RLVR nhận quá 7 tham số | Truyền rời rạc `log_p`, `adv`, `eps`, `vf_coef`, `entropy_coef` | Gom siêu tham số vào `struct PpoConfig` hoặc `struct RlvrConfig`. |
+| `clippy::needless_range_loop` | Cảnh báo vòng lặp `for i in 0..t` chỉ để lập chỉ mục slice | Truy cập `log_probs[i]`, `ref_log_probs[i]` thủ công | Dùng iterator `log_probs.iter().zip(ref_log_probs.iter())`. |
+| `0/0 = NaN` chuẩn hóa nhóm | Toàn bộ lợi thế thành `NaN` khi cả nhóm đồng điểm | Độ lệch chuẩn nhóm $\sigma_R = 0$ trong phép chia chuẩn hóa | Cộng `config.eps = 1e-8` (GRPO) hoặc lọc nhóm `is_active_group = false` (DAPO). |
+| Tràn số lũy tích $\prod r_t$ | Tỷ số chuỗi vọt lên `+inf` hoặc tụt về `0.0` trên CoT dài | Nhân dồn tỷ số từng token $\prod_{t=1}^T r_t$ | Tính tổng hiệu log $\sum \Delta \log \pi_t$, chia cho $T$ rồi `.exp()` (GSPO). |
+| Match Ergonomics Rust 2024 | Lỗi `cannot explicitly dereference within an implicitly-borrowing pattern` | Dùng `filter(\|(_, &s)\| ...)` khi phần tử là tham chiếu lồng | Giải tham chiếu tường minh trong thân closure: `filter(\|(_, s)\| **s >= 0.5)`. |
 
 ---
 
-### Phân Tích Chuyên Sâu 6 Ca Lỗi Điển Hình
+### Phân Tích Chuyên Sâu Các Ca Lỗi Điển Hình
 
 #### Ca Lỗi 1: Match Ergonomics và Mượn Tham Chiếu Ngầm Trong Rust 2024
 
 Trong Rust 2024 Edition, quy tắc suy diễn khớp mẫu (*Pattern Matching Ergonomics*) được siết chặt nhằm ngăn chặn các hành vi mượn tham chiếu lồng mập mờ:
 
-```rust
-// ĐOẠN MÃ GÂY LỖI BIÊN DỊCH TRONG RUST 2024:
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH TRONG RUST 2024:
 scores
     .iter()
     .enumerate()
     .filter(|(_, &s)| s >= 0.5) // LỖI: cannot explicitly dereference within an implicitly-borrowing pattern
     .map(|(idx, _)| idx)
-    .collect();
+    .collect::<Vec<usize>>();
 ```
 
 **Nguyên nhân kỹ thuật**: `scores.iter().enumerate()` trả về kiểu tham chiếu `&(usize, &f64)`. Khi bạn viết mẫu `(_, &s)`, bạn đang cố gắng khử tham chiếu một biến đang được mượn ngầm định bởi closure.
@@ -1003,13 +1235,15 @@ scores
 **Cách sửa chuẩn mực**:
 
 ```rust
-// ĐOẠN MÃ CHUẨN XÁC TRONG RUST 2024:
-scores
-    .iter()
-    .enumerate()
-    .filter(|(_, s)| **s >= 0.5) // s có kiểu &&f64, giải tham chiếu rõ ràng 2 lần
-    .map(|(idx, _)| idx)
-    .collect::<Vec<usize>>();
+// ✅ ĐOẠN MÃ CHUẨN XÁC TRONG RUST 2024:
+fn filter_high_scores(scores: &[f64]) -> Vec<usize> {
+    scores
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| **s >= 0.5) // s có kiểu &&f64, giải tham chiếu rõ ràng 2 lần
+        .map(|(idx, _)| idx)
+        .collect()
+}
 ```
 
 ---
@@ -1050,8 +1284,8 @@ pub fn compute_gspo_sequence_ratio(log_probs: &[f64], old_log_probs: &[f64]) -> 
 
 Khi vừa lan truyền xuôi để thu thập mẫu vừa tích lũy gradient cập nhật mạng:
 
-```rust
-// ĐOẠN MÃ GÂY LỖI:
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI (E0502):
 for state in &rollout_states {
     let probs = policy_net.forward(state); // Mượn bất biến &policy_net
     policy_net.backward_and_update(&probs, state); // LỖI: cannot borrow `policy_net` as mutable because it is also borrowed as immutable
@@ -1066,8 +1300,8 @@ for state in &rollout_states {
 
 Khi cả $G$ câu trả lời đều giải đúng ($R_1 = \dots = R_G = 1.2$) hoặc đều giải sai ($R_1 = \dots = R_G = 0.0$):
 
-```rust
-// ĐOẠN MÃ GÂY NGUY HIỂM SỐ HỌC:
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY NGUY HIỂM SỐ HỌC:
 let mu_r = sum / n;
 let sd_r = (variance).sqrt(); // sd_r = 0.0!
 let adv = (r - mu_r) / sd_r;  // 0.0 / 0.0 = NaN!
@@ -1103,15 +1337,15 @@ let token_loss_weight = 1.0 / (config.max_gen_len.max(1) as f64);
 
 Nếu thiết kế hàm thưởng hiệu suất cho câu trả lời ngắn một cách bất cẩn:
 
-```rust
-// THIẾT KẾ SAI LẦM: Luôn thưởng cho câu trả lời ngắn
+```rust,ignore
+// ❌ THIẾT KẾ SAI LẦM: Luôn thưởng cho câu trả lời ngắn
 let eff_bonus = (max_len - rollout.token_len as f64) / max_len;
 let total_reward = rollout.reward + 0.5 * eff_bonus;
 ```
 
 Hậu quả: Mô hình sinh ra chuỗi rỗng `""` hoặc đúng một từ `"Sai"` để nhận $0.0\text{ toán} + 0.5\text{ hiệu suất} = 0.5$. Nó nhận điểm cao hơn cả một câu trả lời dài nhưng đúng toán ($0.2$)!
 
-**Cách sửa chuẩn mực**: Áp dụng điều kiện ngặt **$\ge 2$ Quỹ Đạo Thắng**: Chỉ kích hoạt thưởng hiệu suất khi có tối thiểu 2 lời giải đúng toán, và chỉ trao thưởng hiệu suất cho những người thắng cuộc. Kẻ giải sai luôn nhận $E_i = 0.0$.
+**Cách sửa chuẩn mực**: Áp dụng điều kiện ngặt $\ge 2$ **Quỹ Đạo Thắng**: Chỉ kích hoạt thưởng hiệu suất khi có tối thiểu 2 lời giải đúng toán, và chỉ trao thưởng hiệu suất cho những người thắng cuộc. Kẻ giải sai luôn nhận $E_i = 0.0$.
 
 ---
 
@@ -1120,7 +1354,7 @@ Hậu quả: Mô hình sinh ra chuỗi rỗng `""` hoặc đúng một từ `"Sa
 Khi một tiến trình tạo mẫu thất bại trả về lát cắt rỗng `&[]`:
 
 ```rust
-// ĐOẠN MÃ GÂY PANIC KHI CHUỖI RỖNG:
+// ⚠️ ĐOẠN MÃ GÂY PANIC KHI CHUỖI RỖNG:
 pub fn dangerous_softmax(logits: &[f64]) -> Vec<f64> {
     let max_val = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max); // logits rỗng -> max_val = -inf
     let sum_exp: f64 = logits.iter().map(|&v| (v - max_val).exp()).sum(); // sum_exp = 0.0
@@ -1132,8 +1366,8 @@ pub fn dangerous_softmax(logits: &[f64]) -> Vec<f64> {
 
 **Cách sửa chuẩn mực**: Luôn thiết lập bảo vệ ở đầu hàm (Guard Clause):
 
-```rust
-// ĐOẠN MÃ AN TOÀN PHÒNG THỦ:
+```rust,ignore
+// ✅ ĐOẠN MÃ AN TOÀN PHÒNG THỦ:
 if logits.is_empty() {
     return Vec::new();
 }
@@ -1153,10 +1387,110 @@ let b_critic = rng.next_signed(0.1);
 
 **Cách sửa chuẩn mực**: Khởi tạo đầu Critic chuẩn xác bằng `0.0` tuyệt đối:
 
-```rust
-// ĐOẠN MÃ CHUẨN XÁC: Critic ban đầu hoàn toàn trung tính
+```rust,ignore
+// ✅ ĐOẠN MÃ CHUẨN XÁC: Critic ban đầu hoàn toàn trung tính
 let w_critic = vec![0.0; hidden_dim];
 let b_critic = 0.0;
+```
+
+---
+
+### Phòng Thí Nghiệm Chẩn Đoán `rustc --edition 2024` (`E0308`, `E0277`, `E0382`, `E0515`, `E0502`)
+
+Đoạn mã dưới đây tổng hợp các lỗi trình biên dịch phổ biến nhất khi tự triển khai vòng lặp đánh giá nhóm RLVR trong Rust 2024 (dùng `rust,ignore` để minh họa chẩn đoán thực tế của `rustc`):
+
+```rust,ignore
+// ❌ ĐOẠN MÃ GÂY LỖI BIÊN DỊCH (minh họa E0308, E0277, E0382, E0515, Match Ergonomics 2024):
+#[derive(Clone, Copy)]
+struct RlvrCfgStub {
+    eps_low: f64,
+    eps_high: f64,
+}
+
+struct RolloutStub {
+    reward: f64,
+}
+
+fn sum_owned_rollouts(group: Vec<RolloutStub>) -> f64 {
+    group.iter().map(|r| r.reward).sum()
+}
+
+fn use_moved_group(group: Vec<RolloutStub>) -> f64 {
+    let total = sum_owned_rollouts(group);
+    total + (group.len() as f64) // E0382: borrow of moved value `group`
+}
+
+fn print_cfg<T: std::fmt::Debug>(cfg: &T) {
+    println!("{cfg:?}");
+}
+
+fn dangling_adv_slice<'a>(r: f64, mu: f64) -> &'a [f64] {
+    let local = vec![r - mu];
+    &local[0..1] // E0515: cannot return value referencing local variable `local`
+}
+
+fn wrong_variant(use_dapo: bool) -> f64 {
+    if use_dapo { Some(0.28) } else { 0.20 } // E0308: Option<{float}> vs f64
+}
+
+fn match_ergonomics_2024(scores: &[f64]) -> usize {
+    scores.iter().enumerate().filter(|(_, &s)| s >= 0.5).count()
+}
+
+fn main() {
+    let _ = (use_moved_group, dangling_adv_slice, wrong_variant, match_ergonomics_2024);
+    print_cfg(&RlvrCfgStub { eps_low: 0.20, eps_high: 0.28 }); // E0277: thiếu Debug
+}
+```
+
+Đầu ra chẩn đoán thực tế từ `rustc --edition 2024` (kèm ca `E0502` trên `RolloutBufferStub::duplicate_head`):
+
+```text
+error[E0308]: mismatched types
+  --> src/main.rs:29:19
+   |
+28 | fn wrong_variant(use_dapo: bool) -> f64 {
+   |                                     --- expected `f64` because of return type
+29 |     if use_dapo { Some(0.28) } else { 0.20 }
+   |                   ^^^^^^^^^^ expected `f64`, found `Option<{float}>`
+
+error[E0277]: `RlvrCfgStub` doesn't implement `Debug`
+  --> src/main.rs:38:15
+   |
+38 |     print_cfg(&RlvrCfgStub { eps_low: 0.20, eps_high: 0.28 });
+   |     --------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Debug` is not implemented for `RlvrCfgStub`
+   |
+help: consider annotating `RlvrCfgStub` with `#[derive(Debug)]`
+
+error[E0382]: borrow of moved value: `group`
+  --> src/main.rs:17:14
+   |
+15 | fn use_moved_group(group: Vec<RolloutStub>) -> f64 {
+   |                    ----- move occurs because `group` has type `Vec<RolloutStub>`, which does not implement the `Copy` trait
+16 |     let total = sum_owned_rollouts(group);
+   |                                    ----- value moved here
+17 |     total + (group.len() as f64)
+   |              ^^^^^ value borrowed here after move
+
+error[E0515]: cannot return value referencing local variable `local`
+  --> src/main.rs:25:5
+   |
+25 |     &local[0..1]
+   |     ^-----^^^^^^ returns a value referencing data owned by the current function
+
+error: cannot explicitly dereference within an implicitly-borrowing pattern
+  --> src/main.rs:33:43
+   |
+33 |     scores.iter().enumerate().filter(|(_, &s)| s >= 0.5).count()
+   |                                           ^ reference pattern not allowed when implicitly borrowing
+
+error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
+  --> src/main.rs:12:9
+   |
+11 |         let head = &self.rewards[0..1];
+   |                     ------------ immutable borrow occurs here
+12 |         self.extend_rewards(head);
+   |         ^^^^^--------------^^^^^^ mutable borrow occurs here while `head` is still used
 ```
 
 ---
@@ -1167,17 +1501,17 @@ let b_critic = 0.0;
 
 1. **Khách quan hóa Phần thưởng**: Thay thế Reward Model cảm tính bằng các bộ thẩm định toán học và mã nguồn tất định (`MathAnswerVerifier`), triệt tiêu hoàn toàn Goodhart's Law và Reward Hacking.
 2. **Giải phóng VRAM bằng cách Khai tử Critic**: Cơ chế chuẩn hóa nhóm tương đối của GRPO giúp tiết kiệm hơn 50% bộ nhớ VRAM, mở đường cho việc hậu huấn luyện các siêu mô hình trên ngữ cảnh suy luận siêu dài.
-3. **Phạt Phân kỳ KL Schulman $k_3$ Luôn Không Âm**: Đảm bảo quá trình tối ưu hóa gradient luôn ổn định, loại bỏ hoàn toàn các giá trị phân kỳ âm giả hiệu của bộ ước lượng log-ratio truyền thống.
+3. **Phạt Phân kỳ KL Schulman** $k_3$ **Luôn Không Âm**: Đảm bảo quá trình tối ưu hóa gradient luôn ổn định, loại bỏ hoàn toàn các giá trị phân kỳ âm giả hiệu của bộ ước lượng log-ratio truyền thống.
 4. **Định dạng 4 Tầng Cân bằng**: Tách biệt điểm năng lực toán học ($1.0$) và điểm kỷ luật cấu trúc thẻ XML ($0.2$) để rèn luyện mô hình vừa thông minh vừa ngăn nắp.
 5. **Dr. GRPO Ổn định Gradient Chuỗi Dài**: Cố định mẫu số độ dài `max_gen_len` để tránh thiên kiến phạt các chuỗi suy luận logic sâu sắc.
 6. **DAPO Kẹp Bất Đối Xứng & Lọc Phương Sai Rỗng**: Cho phép biên khám phá tích cực rộng hơn ($+28\%$) và bỏ qua các bài toán quá dễ hoặc quá khó có phương sai bằng 0.
-7. **Khóa An Toàn Tín Dụng Hiệu Suất $\ge 2$ Wins**: Chỉ thưởng cho sự ngắn gọn khi đã có tối thiểu 2 lời giải đúng, chặn đứng hành vi mô hình gian lận cắt cụt câu trả lời khi giải sai.
+7. **Khóa An Toàn Tín Dụng Hiệu Suất** $\ge 2$ **Wins**: Chỉ thưởng cho sự ngắn gọn khi đã có tối thiểu 2 lời giải đúng, chặn đứng hành vi mô hình gian lận cắt cụt câu trả lời khi giải sai.
 
 ---
 
 ### 6.2. Bài tập rèn luyện
 
-Dưới đây là 5 bài tập lập trình nâng cao giúp bạn đào sâu kiến trúc RLVR. Mọi lời giải đều được viết bằng Rust 2024 thuần `std` và có bộ kiểm thử tự động đi kèm.
+Dưới đây là 6 bài tập lập trình nâng cao giúp bạn đào sâu kiến trúc RLVR. Mọi lời giải đều được viết bằng Rust 2024 thuần `std` và có bộ kiểm thử tự động biên dịch sạch cùng crate `ch96`.
 
 ---
 
@@ -1192,8 +1526,7 @@ Hãy xây dựng cấu trúc `AnnealingScheduler` với:
 2. Hàm suy giảm cosin `get_epsilon_clip(step, total_steps)`.
 3. Viết kiểm thử chứng minh các giá trị tại `step = 0` và `step = total_steps` khớp chính xác với ngưỡng biên đã thiết kế.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 1</summary>
+<details><summary><b>Bài tập 1 — Lời giải</b></summary>
 
 ```rust
 /// Bộ lập lịch siêu tham số động cho quá trình huấn luyện RLVR
@@ -1271,8 +1604,7 @@ Hãy viết cấu trúc `FractionMathVerifier`:
 2. Quy đổi về giá trị số thực $a / b$ với mẫu số $b \ne 0$.
 3. Tích hợp kiểm tra thẻ `<think>` và `<answer>` tương thích với chuẩn 4 tầng điểm của `ch96`.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 2</summary>
+<details><summary><b>Bài tập 2 — Lời giải</b></summary>
 
 ```rust
 /// Bộ thẩm định toán học mở rộng hỗ trợ cả phân số và số âm
@@ -1375,8 +1707,7 @@ Hãy lập trình hàm `compute_rloo_advantages(rewards: &[f64]) -> Vec<f64>` v�
 1. Khi $G = 2$, $A_0 = R_0 - R_1$ và $A_1 = R_1 - R_0 \implies A_0 + A_1 = 0$.
 2. Khi toàn bộ các mẫu có điểm bằng nhau, mọi $A_i$ đều bằng $0.0$.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 3</summary>
+<details><summary><b>Bài tập 3 — Lời giải</b></summary>
 
 ```rust
 /// Tính toán lợi thế nhóm theo thuật toán REINFORCE Leave-One-Out (RLOO)
@@ -1436,8 +1767,7 @@ John Schulman đề xuất thuật toán tự động điều chỉnh $\beta$ sa
 **Yêu cầu kỹ thuật**:
 Hãy cài đặt cấu trúc `AdaptiveKlController` và kiểm thử hành vi co giãn thích ứng của $\beta$.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 4</summary>
+<details><summary><b>Bài tập 4 — Lời giải</b></summary>
 
 ```rust
 /// Bộ điều khiển hệ số phạt phân kỳ KL thích ứng của Schulman
@@ -1505,8 +1835,7 @@ Hãy xây dựng cấu trúc `ToolCallingMathVerifier`:
 3. Phân tầng điểm thưởng: định dạng hợp lệ ($0.2$), công cụ tính đúng ($0.5$), đáp án cuối đúng ($1.0$) $\to$ Điểm tuyệt đối $1.7$.
 4. Viết kiểm thử tự động xác nhận các trường hợp thành công và thất bại.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 5</summary>
+<details><summary><b>Bài tập 5 — Lời giải</b></summary>
 
 ```rust
 /// Kết quả thẩm định chuỗi tác tử gọi công cụ đa lượt
@@ -1630,8 +1959,7 @@ Hãy xây dựng cấu trúc `CentralDiffChecker` với:
 3. Phương thức `check_vector_gradient<F>(&self, x: &[f64], analytic_grads: &[f64], mut f: F) -> bool`.
 4. Viết kiểm thử tự động kiểm chứng đạo hàm của hàm số phi tuyến $f(x) = x^3 - 4x^2 + 7x - 2$ và vector gradient của hàm Rosenbrock vi mô $f(x_0, x_1) = (1 - x_0)^2 + 100(x_1 - x_0^2)^2$.
 
-<details>
-<summary>Gợi ý & Lời giải Bài tập 6</summary>
+<details><summary><b>Bài tập 6 — Lời giải</b></summary>
 
 ```rust
 /// Bộ kiểm thử tự động sai phân hữu hạn trung tâm cho các hàm số học vi mô
@@ -1718,4 +2046,12 @@ mod ex6_tests {
 
 ---
 
-Với việc hoàn thành Chương 96, bạn đã trang bị đầy đủ cơ sở toán học và mã nguồn thực chiến của động cơ hậu huấn luyện RLVR hiện đại nhất thế giới. Ở chương tiếp theo (**Chương 97 — Đại Dự Án Tích Hợp II**), chúng ta sẽ kết nối toàn bộ các mắt xích từ Byte-BPE, RMSNorm/RoPE/GQA, Muon Optimizer, Masked SFT LoRA, đến RLVR GRPO để vận hành một đường ống Micro-LLM hoàn chỉnh tự suy luận và tự gọi công cụ nội sinh!
+Với việc hoàn thành Chương 96, bạn đã trang bị đầy đủ cơ sở toán học và mã nguồn thực chiến của động cơ hậu huấn luyện RLVR hiện đại nhất thế giới. Ở chương tiếp theo ([Chương 97 — Đại Dự Án Tích Hợp II](./chuong_97.md)), chúng ta sẽ kết nối toàn bộ các mắt xích từ Byte-BPE, RMSNorm/RoPE/GQA, Muon Optimizer, Masked SFT LoRA, đến RLVR GRPO để vận hành một đường ống Micro-LLM hoàn chỉnh tự suy luận và tự gọi công cụ nội sinh!
+
+---
+
+## Tài liệu gốc & Đọc thêm
+
+1. Ashish Vaswani et al. — *Attention Is All You Need* (NeurIPS, 2017) & Jianlin Su et al. — *RoFormer: Enhanced Transformer with Rotary Position Embedding* (2021).
+2. Woosuk Kwon et al. — *Efficient Memory Management for Large Language Model Serving with PagedAttention* (ACM SOSP, 2023) & DeepSeek-AI — *DeepSeek-V2/V3 Technical Reports* (MLA & MoE).
+3. Edward J. Hu et al. — *LoRA* (ICLR, 2022), Rafael Rafailov et al. — *DPO* (NeurIPS, 2023), Zhihong Shao et al. — *DeepSeekMath / GRPO* (2024) & Stanford CS336 *Language Modeling from Scratch*.

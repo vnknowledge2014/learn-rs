@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![forbid(unsafe_code)]
 //! Chương 76 — Ghi & Phát lại phiên giao dịch: định dạng bản ghi, đồng hồ ảo,
 //! phát lại đúng dòng thời gian hoặc tua nhanh, mô hình độ trễ, và mô phỏng
 //! khớp lệnh có xét vị trí hàng đợi.

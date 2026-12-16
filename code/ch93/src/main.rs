@@ -12,6 +12,8 @@
 //! - Trạng thái tuyến tính đệ quy: `GatedDeltaNet` (Linear RNN O(N) với luật Delta)
 //! - Hỗn hợp chuyên gia thưa: `SparseMoeLayer` (Top-k + chuyên gia dùng chung + aux_loss cân bằng tải)
 
+#![forbid(unsafe_code)]
+
 use std::f64::consts::PI;
 
 // ============================================================================
@@ -137,6 +139,10 @@ impl LayerNorm {
     /// Lan truyền xuôi của LayerNorm trên từng token.
     pub fn forward(&self, x: &[f64]) -> Vec<f64> {
         let d = self.normalized_shape;
+        assert!(
+            x.len().is_multiple_of(d),
+            "Số phần tử đầu vào LayerNorm phải là bội của normalized_shape"
+        );
         let num_tokens = x.len() / d;
         let mut out = vec![0.0; x.len()];
 
@@ -211,6 +217,10 @@ impl Linear {
 
     /// Tính `Y = X * W^T + b` trong đó X là ma trận `(batch_or_tokens x in_features)`.
     pub fn forward(&self, x: &[f64]) -> Vec<f64> {
+        assert!(
+            x.len().is_multiple_of(self.in_features),
+            "Số phần tử đầu vào Linear phải là bội của in_features"
+        );
         let num_tokens = x.len() / self.in_features;
         let mut out = matmul(
             x,
@@ -423,6 +433,10 @@ impl RmsNorm {
     /// Lan truyền xuôi trên mảng nhiều token.
     pub fn forward(&self, x: &[f64]) -> Vec<f64> {
         let d = self.dim;
+        assert!(
+            x.len().is_multiple_of(d),
+            "Số phần tử đầu vào RmsNorm phải là bội của dim"
+        );
         let num_tokens = x.len() / d;
         let mut out = Vec::with_capacity(x.len());
         for t in 0..num_tokens {
@@ -438,6 +452,12 @@ impl RmsNorm {
     /// $\frac{\partial \mathcal{L}}{\partial w_i} = g_i \cdot \hat{x}_i$
     /// $\frac{\partial \mathcal{L}}{\partial x_i} = \text{inv} \cdot \left( g_i w_i - \hat{x}_i \cdot \frac{1}{d} \sum_j g_j w_j \hat{x}_j \right)$
     pub fn forward_backward(&self, x: &[f64], grad_out: &[f64]) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+        assert_eq!(x.len(), self.dim, "Đầu vào x phải đúng kích thước dim");
+        assert_eq!(
+            grad_out.len(),
+            self.dim,
+            "grad_out phải đúng kích thước dim"
+        );
         let n = x.len();
         let d = n as f64;
         let sum_sq: f64 = x.iter().map(|&v| v * v).sum();
@@ -683,6 +703,10 @@ impl SwiGluMlp {
 
     /// Lan truyền xuôi trên chuỗi nhiều token.
     pub fn forward(&self, x: &[f64]) -> Vec<f64> {
+        assert!(
+            x.len().is_multiple_of(self.in_features),
+            "Số phần tử đầu vào SwiGluMlp phải là bội của in_features"
+        );
         let num_tokens = x.len() / self.in_features;
         let mut out = Vec::with_capacity(num_tokens * self.out_features);
         for t in 0..num_tokens {
@@ -1345,8 +1369,7 @@ impl SparseMoeLayer {
             // 2. Tìm top-k chuyên gia
             let mut indexed_logits: Vec<(usize, f64)> =
                 logits.iter().copied().enumerate().collect();
-            indexed_logits
-                .sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            indexed_logits.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
             let selected: Vec<usize> = indexed_logits.iter().take(k).map(|item| item.0).collect();
             let mut selected_probs: Vec<f64> = selected.iter().map(|&idx| probs[idx]).collect();
@@ -2349,6 +2372,224 @@ mod tests {
         assert_eq!(res1.aux_loss, res2.aux_loss);
         for &val in &res1.output {
             assert!(val.is_finite());
+        }
+    }
+
+    #[test]
+    fn test_rmsnorm_backward_grad_w_and_unit_offset_vs_finite_diff() {
+        for unit_offset in [false, true] {
+            let mut norm = RmsNorm::new(4, 1e-5, unit_offset);
+            norm.weight = if unit_offset {
+                vec![0.2, -0.15, 0.35, -0.05]
+            } else {
+                vec![1.2, 0.85, 1.35, 0.95]
+            };
+            let x = vec![0.7, -1.1, 1.9, 0.3];
+            let grad_out = vec![0.8, -0.4, 0.6, -0.25];
+
+            let (y, grad_x_analytic, grad_w_analytic) = norm.forward_backward(&x, &grad_out);
+            assert_eq!(y, norm.forward_token(&x));
+
+            let h = 1e-6;
+            for i in 0..4 {
+                let mut x_plus = x.clone();
+                let mut x_minus = x.clone();
+                x_plus[i] += h;
+                x_minus[i] -= h;
+                let loss_plus: f64 = norm
+                    .forward_token(&x_plus)
+                    .iter()
+                    .zip(&grad_out)
+                    .map(|(&a, &b)| a * b)
+                    .sum();
+                let loss_minus: f64 = norm
+                    .forward_token(&x_minus)
+                    .iter()
+                    .zip(&grad_out)
+                    .map(|(&a, &b)| a * b)
+                    .sum();
+                let grad_x_num = (loss_plus - loss_minus) / (2.0 * h);
+                assert!(
+                    (grad_x_analytic[i] - grad_x_num).abs() < 1e-8,
+                    "grad_x mismatch (unit_offset={unit_offset}) at {i}"
+                );
+
+                let mut norm_plus = norm.clone();
+                let mut norm_minus = norm.clone();
+                norm_plus.weight[i] += h;
+                norm_minus.weight[i] -= h;
+                let lw_plus: f64 = norm_plus
+                    .forward_token(&x)
+                    .iter()
+                    .zip(&grad_out)
+                    .map(|(&a, &b)| a * b)
+                    .sum();
+                let lw_minus: f64 = norm_minus
+                    .forward_token(&x)
+                    .iter()
+                    .zip(&grad_out)
+                    .map(|(&a, &b)| a * b)
+                    .sum();
+                let grad_w_num = (lw_plus - lw_minus) / (2.0 * h);
+                assert!(
+                    (grad_w_analytic[i] - grad_w_num).abs() < 1e-8,
+                    "grad_w mismatch (unit_offset={unit_offset}) at {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn test_gqa_sliding_window_ignores_outside_tokens() {
+        let mut rng = SplitMix64::new(58);
+        let d_model = 8;
+        let cfg = GqaConfig {
+            n_heads: 2,
+            n_kv_heads: 1,
+            head_dim: 4,
+            sliding_window: Some(2),
+            eps: 1e-5,
+        };
+        let gqa = GroupedQueryAttention::new(d_model, cfg, 16, 10000.0, &mut rng);
+
+        let x1: Vec<f64> = (0..4 * d_model)
+            .map(|i| ((i as f64) * 0.13).sin())
+            .collect();
+        let mut x2 = x1.clone();
+        // Biến đổi mạnh token tại t=0
+        for slot in &mut x2[0..d_model] {
+            *slot += 25.0;
+        }
+
+        let out1 = gqa.forward_causal(&x1, 4);
+        let out2 = gqa.forward_causal(&x2, 4);
+
+        // Token t=1 (trong cửa sổ W=2 của [0, 1]) phải bị ảnh hưởng
+        let diff_t1: f64 = out1[d_model..2 * d_model]
+            .iter()
+            .zip(&out2[d_model..2 * d_model])
+            .map(|(&a, &b)| (a - b).abs())
+            .sum();
+        assert!(diff_t1 > 1e-6, "Token t=1 phải nhìn thấy thay đổi ở t=0");
+
+        // Với W=2: t=2 chỉ nhìn [1, 2], t=3 chỉ nhìn [2, 3] -> hoàn toàn bất biến trước t=0
+        for (idx, (&a, &b)) in out1[2 * d_model..4 * d_model]
+            .iter()
+            .zip(&out2[2 * d_model..4 * d_model])
+            .enumerate()
+        {
+            assert!(
+                (a - b).abs() < 1e-12,
+                "Sliding window bị rò rỉ token ngoài cửa sổ tại offset {idx}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_mla_step_decode_matches_forward_causal_and_no_future_leak() {
+        let mut rng = SplitMix64::new(61);
+        let cfg = MlaConfig {
+            n_heads: 2,
+            d_model: 8,
+            d_c: 4,
+            d_r: 2,
+            v_dim: 4,
+            eps: 1e-5,
+        };
+        let mla = MultiHeadLatentAttention::new(cfg, 16, 10000.0, &mut rng);
+        let x1: Vec<f64> = (0..3 * 8).map(|i| ((i as f64) * 0.21).cos()).collect();
+        let full_out = mla.forward_causal(&x1, 3);
+
+        let mut cache = MlaKvCache::default();
+        let mut step_out = Vec::new();
+        for t in 0..3 {
+            step_out.extend(mla.step_decode(&mut cache, &x1[t * 8..(t + 1) * 8], t));
+        }
+        for (i, (&a, &b)) in full_out.iter().zip(&step_out).enumerate() {
+            assert!((a - b).abs() < 1e-12, "MLA step_decode lệch tại {i}");
+        }
+
+        let mut x2 = x1.clone();
+        for slot in &mut x2[2 * 8..3 * 8] {
+            *slot += 15.0;
+        }
+        let out2 = mla.forward_causal(&x2, 3);
+        for (i, (&a, &b)) in full_out[0..2 * 8].iter().zip(&out2[0..2 * 8]).enumerate() {
+            assert!((a - b).abs() < 1e-12, "MLA rò rỉ tương lai tại {i}");
+        }
+    }
+
+    #[test]
+    fn test_gated_deltanet_orthogonal_associative_recall() {
+        let k1 = [1.0, 0.0, 0.0];
+        let k2 = [0.0, 1.0, 0.0];
+        let v1_old = [2.0, -1.0, 0.5];
+        let v2 = [-0.5, 3.0, 1.2];
+        let v1_new = [9.0, 4.0, -2.0];
+
+        let mut s = vec![0.0; 9];
+        s = gated_delta_step(&s, &k1, &v1_old, 1.0, 1.0);
+        s = gated_delta_step(&s, &k2, &v2, 1.0, 1.0);
+        // Ghi đè riêng khóa k1 bằng v1_new khi beta = 1.0 và alpha = 0.8
+        s = gated_delta_step(&s, &k1, &v1_new, 0.8, 1.0);
+
+        let recall_k1 = matmul(&s, &k1, 3, 3, 1);
+        let recall_k2 = matmul(&s, &k2, 3, 3, 1);
+        for i in 0..3 {
+            assert!((recall_k1[i] - v1_new[i]).abs() < 1e-12);
+            assert!((recall_k2[i] - 0.8 * v2[i]).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn test_sparse_moe_routing_weights_sum_to_one() {
+        let mut rng = SplitMix64::new(73);
+        let cfg = SparseMoeConfig {
+            n_routed_experts: 6,
+            n_shared_experts: 1,
+            top_k: 2,
+            d_model: 8,
+            d_hidden: 16,
+            aux_loss_coef: 0.01,
+        };
+        let moe = SparseMoeLayer::new(cfg, &mut rng);
+        let x: Vec<f64> = (0..5 * 8).map(|_| rng.next_signed(1.0)).collect();
+        let res = moe.forward(&x, 5);
+
+        for (selected, weights) in res.selected_experts.iter().zip(&res.routing_weights) {
+            assert_eq!(selected.len(), 2);
+            assert_ne!(selected[0], selected[1]);
+            assert!(selected.iter().all(|&id| id < 6));
+            let sum: f64 = weights.iter().sum();
+            assert!((sum - 1.0).abs() < 1e-12, "Tổng trọng số top-k phải = 1");
+            assert!(weights.iter().all(|&w| w >= 0.0));
+        }
+    }
+
+    #[test]
+    fn test_gpt2_block_causal_no_future_leak() {
+        let mut rng = SplitMix64::new(105);
+        let d_model = 8;
+        let block = Gpt2Block::new(d_model, 2, 1e-5, &mut rng);
+        let x1: Vec<f64> = (0..3 * d_model)
+            .map(|i| ((i as f64) * 0.19).sin())
+            .collect();
+        let mut x2 = x1.clone();
+        for slot in &mut x2[2 * d_model..3 * d_model] {
+            *slot += 12.0;
+        }
+
+        let out1 = block.forward(&x1, 3);
+        let out2 = block.forward(&x2, 3);
+        for (i, (&a, &b)) in out1[0..2 * d_model]
+            .iter()
+            .zip(&out2[0..2 * d_model])
+            .enumerate()
+        {
+            assert!(
+                (a - b).abs() < 1e-12,
+                "Gpt2Block bị rò rỉ tương lai tại {i}"
+            );
         }
     }
 }

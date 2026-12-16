@@ -1,5 +1,4 @@
 #![forbid(unsafe_code)]
-#![allow(dead_code)]
 
 //! Tác tử OSINT thụ động và đồ thị bằng chứng trên fixture hoàn toàn tổng hợp.
 //! Không có kết nối mạng, DNS/WHOIS/API thật, thu thập dữ liệu cá nhân (PII),
