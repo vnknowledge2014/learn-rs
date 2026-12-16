@@ -1972,7 +1972,7 @@ impl VirtualVfs {
     /// kiểm tra biên theo **thành phần/dấu `/`** (tránh lọt `/srv/uploads_secret` khi root là `/srv/uploads`).
     pub fn read_contained(&self, root: &str, raw_url_segment: &str) -> Result<&[u8], PathError> {
         let joined = safe_decoded_path(root, raw_url_segment)?;
-        let joined_str = joined.to_string_lossy();
+        let joined_str = joined.to_string_lossy().replace('\\', "/");
         let canonical_root = self.canonicalize(root)?;
         let canonical_target = self.canonicalize(&joined_str)?;
 
