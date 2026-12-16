@@ -466,7 +466,7 @@ pub mod inventory {
 
 pub mod wal {
     use std::ffi::OsString;
-    use std::fs::{self, File};
+    use std::fs;
     use std::io;
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -606,7 +606,7 @@ pub mod wal {
             Some(p) if !p.as_os_str().is_empty() => p,
             _ => Path::new("."),
         };
-        let dir = File::open(parent)?;
+        let dir = fs::File::open(parent)?;
         dir.sync_all()
     }
 
