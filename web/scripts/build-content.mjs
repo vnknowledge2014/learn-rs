@@ -713,6 +713,8 @@ function diagramKindForChapter(num, id) {
   if (num === 126) return 'iterator-fp';
   if (num === 127) return 'agent-pure-core';
   if (num === 129) return 'ownership-move';
+  if (num === 130 || num === 131 || num === 133) return 'agent-pure-core';
+  if (num === 132) return 'async-actor-system';
   return 'async-actor-system';
 }
 
@@ -722,7 +724,7 @@ function stageForTopic(topicId) {
   return 3;
 }
 
-const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120, 124]);
+const CAPSTONE_NUMS = new Set([36, 47, 54, 85, 91, 97, 104, 105, 112, 120, 124, 133]);
 
 function texToReadable(tex) {
   return String(tex ?? '')
@@ -769,7 +771,19 @@ function sanitizeEnSte100(text) {
     .replace(/\bParadigms\b/g, 'Models')
     .replace(/\bparadigms\b/g, 'models')
     .replace(/\bParadigm\b/g, 'Model')
-    .replace(/\bparadigm\b/g, 'model');
+    .replace(/\bparadigm\b/g, 'model')
+    .replace(/\bUtilize\b/g, 'Use')
+    .replace(/\butilize\b/g, 'use')
+    .replace(/\bLeverage\b/g, 'Use')
+    .replace(/\bleverage\b/g, 'use')
+    .replace(/\bFacilitate\b/g, 'Help')
+    .replace(/\bfacilitate\b/g, 'help')
+    .replace(/\bEnsure\b/g, 'Make sure')
+    .replace(/\bensure\b/g, 'make sure')
+    .replace(/\bSeamless\b/g, 'Direct')
+    .replace(/\bseamless\b/g, 'direct')
+    .replace(/\bRobust\b/g, 'Reliable')
+    .replace(/\brobust\b/g, 'reliable');
 }
 
 function finalizeSentence(s) {
@@ -1268,7 +1282,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 4238,
+    testsCount: 4362,
   },
   topics,
   chapters: chapterMetaOut,
@@ -1312,7 +1326,7 @@ const chapterIndexLines = chapterMetaOut.map(
 );
 const llmsTxt = `# learn-rs — SOTA Interactive Rust 2024 Curriculum
 
-> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI & agent harness curriculum (${metaJson.stats.chapters} chapters + Appendix A, ${topics.length} topics, ${workspaceMembers.length} pure-std Cargo crates, ${metaJson.stats.testsCount} unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and ${glossaryEntries.length} glossary terms).
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.4.0 & agent harness curriculum (${metaJson.stats.chapters} chapters + Appendix A, ${topics.length} topics, ${workspaceMembers.length} pure-std Cargo crates, ${metaJson.stats.testsCount} unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and ${glossaryEntries.length} glossary terms).
 
 ## Core Entrypoints
 - Home & Reader: ${siteUrl}/
@@ -1321,6 +1335,7 @@ const llmsTxt = `# learn-rs — SOTA Interactive Rust 2024 Curriculum
 - WASM Rust 2024 Sandbox: ${siteUrl}/#/sandbox
 - Glossary & rustc Error Reference: ${siteUrl}/#/reference
 - Progress & Quiz Inspector: ${siteUrl}/#/progress
+- Agent Skill Pack (agentskills.io ZIP): ${siteUrl}/learn-rs-skill.zip
 
 ## Topics (${topics.length})
 ${topicIndexLines.join('\n')}
@@ -1329,6 +1344,77 @@ ${topicIndexLines.join('\n')}
 ${chapterIndexLines.join('\n')}
 `;
 writeFileSync(join(WEB_ROOT, 'public/llms.txt'), llmsTxt, 'utf8');
+
+// Package deterministic single-entry Store ZIP for `skills/learn-rs/SKILL.md`
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let b = 0; b < 8; b++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function buildSingleFileZip(entryName, contentBuf) {
+  const nameBuf = Buffer.from(entryName, 'utf8');
+  const sum = crc32(contentBuf);
+  const dosTime = 0x0000;
+  const dosDate = 0x5421; // 2022-01-01 fixed timestamp for reproducible builds
+  const lfh = Buffer.alloc(30 + nameBuf.length);
+  lfh.writeUInt32LE(0x04034b50, 0);
+  lfh.writeUInt16LE(20, 4);
+  lfh.writeUInt16LE(0x0800, 6);
+  lfh.writeUInt16LE(0, 8);
+  lfh.writeUInt16LE(dosTime, 10);
+  lfh.writeUInt16LE(dosDate, 12);
+  lfh.writeUInt32LE(sum, 14);
+  lfh.writeUInt32LE(contentBuf.length, 18);
+  lfh.writeUInt32LE(contentBuf.length, 22);
+  lfh.writeUInt16LE(nameBuf.length, 26);
+  lfh.writeUInt16LE(0, 28);
+  nameBuf.copy(lfh, 30);
+
+  const cdh = Buffer.alloc(46 + nameBuf.length);
+  cdh.writeUInt32LE(0x02014b50, 0);
+  cdh.writeUInt16LE(20, 4);
+  cdh.writeUInt16LE(20, 6);
+  cdh.writeUInt16LE(0x0800, 8);
+  cdh.writeUInt16LE(0, 10);
+  cdh.writeUInt16LE(dosTime, 12);
+  cdh.writeUInt16LE(dosDate, 14);
+  cdh.writeUInt32LE(sum, 16);
+  cdh.writeUInt32LE(contentBuf.length, 20);
+  cdh.writeUInt32LE(contentBuf.length, 24);
+  cdh.writeUInt16LE(nameBuf.length, 28);
+  cdh.writeUInt16LE(0, 30);
+  cdh.writeUInt16LE(0, 32);
+  cdh.writeUInt16LE(0, 34);
+  cdh.writeUInt16LE(0, 36);
+  cdh.writeUInt32LE(0, 38);
+  cdh.writeUInt32LE(0, 42);
+  nameBuf.copy(cdh, 46);
+
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cdh.length, 12);
+  eocd.writeUInt32LE(lfh.length + contentBuf.length, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([lfh, contentBuf, cdh, eocd]);
+}
+
+const skillMdPath = join(REPO_ROOT, 'skills/learn-rs/SKILL.md');
+if (existsSync(skillMdPath)) {
+  const skillBytes = readFileSync(skillMdPath);
+  const zipBytes = buildSingleFileZip('learn-rs/SKILL.md', skillBytes);
+  writeFileSync(join(WEB_ROOT, 'public/learn-rs-skill.zip'), zipBytes);
+}
 
 console.log(
   `Built content: ${metaJson.stats.chapters} chapters (+ Appendix A), ${topics.length} topics, ${workspaceMembers.length} crates, ${glossaryEntries.length} glossary terms, ${rustcErrors.length} rustc error codes.`,

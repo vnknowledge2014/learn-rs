@@ -2498,4 +2498,23 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Bản ghi nhật ký bù đắp | Compensation Log Record (CLR) | Ghi chép bước hoàn tác kèm `undo_next_lsn`, đảm bảo lũy đẳng ngay cả khi mất điện lặp lại lúc Undo |
 | Lập trình thời gian hằng | Constant-time & Montgomery ladder | Loại trừ rẽ nhánh bí mật bằng `ct_eq`, `ct_cswap` và đối chiếu byte-for-byte RFC 8439/5869/7748/8446 |
 
+## 26. Giao thức Agent Hiệu năng cao & GraphProtocol GAP v1.4.0 (Chủ đề 33: Ch 130–133)
+
+| Tiếng Việt | English | Ghi chú |
+|---|---|---|
+| Đồ thị năng lực hợp nhất | Unified GAP Capability Graph | Chuẩn hóa MCP tools, API và CLI qua `OperationSpec` định kiểu mạnh trong `SchemaCatalog` |
+| Khám phá lũy tiến hằng số | Constant-prompt progressive discovery (`gap.discover`) | Giữ prompt tĩnh `651` token cho `N = 10..1,000`, kèm phân tích điểm hòa vốn `ADR-017` |
+| Bản chụp schema nguyên tử | Atomic schema `SnapshotRegistry` | Công bố và rollback tức thì theo `generation` mà không khóa phiên đang ghim bản cũ |
+| Bộ gom nhóm chống N+1 | `DataLoaderBatcher` (`INV-18`) | Khử trùng lặp khóa theo lô giới hạn kích thước, bảo toàn thứ tự và lỗi cục bộ |
+| Gộp cây nhị phân kết hợp | Confluent binary tree-fold (`FLOW-013`) | Tổng hợp `O(log N)` tầng bằng toán tử kết hợp để kết quả bất biến theo shard |
+| Định tuyến System-1 không sinh chữ | System-1 non-generative router (`Query.gap.decide`) | Phân loại Softmax hiệu chỉnh nhiệt độ + ngưỡng kiềm chế `InsufficientEvidence` (`output_tokens == 0`) |
+| Đánh dấu vùng nhiễm độc | Rule-of-Two `<gap:untrusted>` taint spotlighting | Vô hiệu hóa thẻ thoát ranh giới và chặn bộ ba (dữ liệu ngoài + bí mật + egress) |
+| Bộ gác kết nối ra ngoài | IPv4/IPv6 CIDR `EgressGuard` | Chặn dải riêng RFC1918, CGNAT, IMDS `169.254.169.254`, ULA `fc00::/7`, `::ffff:127.0.0.1` & DNS rebinding |
+| Chống vét cạn đồ thị | Graph `AntiHarvestGuard` (`GQL-063..064`) | Tắt introspection sản xuất, chặn lọc wildcard và giới hạn độ sâu/độ phức tạp truy vấn |
+| Ghép đôi LAN ngoại tuyến TOFU | Offline PQC LAN pairing (`ADR-049` SAS/QR TOFU) | Đối chiếu mã SAS 6 số bằng `ct_eq`, ghim vân tay SHA-256 và báo động MITM nếu tráo khóa |
+| Sổ cái biên lai nối chuỗi | Chained `ReceiptLedger` (`REC-005`) | Khử bí mật qua `Redactor` và nối chuỗi băm SHA-256 chống chỉnh sửa lùi thời gian |
+| Vòng đệm Safe-Rust căn lề cache | Safe-Rust `CachePadded<64B>` Disruptor (`RUN-100..105`) | Triệt tiêu False Sharing không dùng `unsafe`, tối ưu `drain_batch` trên SPSC/MPSC/SPMC |
+| Hàng đợi kim cương kiểm toán | Three-lane Diamond WAL audit sequencer (`ADR-051`) | Ba làn MPSC ghi không chặn gộp thành lô WAL băm nối chuỗi (`125x` batching) |
+| Khung nhị phân và bộ đệm hai tầng | `GAPB v1` binary frame & two-tier fast-path (`RUN-106..108`) | Header `10B` big-endian auto-negotiate NDJSON/GAPB, `stream_id` pipelining & Pre-Parse `ResponseCache` |
+
 ## Ghi chú về cách dịch

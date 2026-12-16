@@ -237,7 +237,7 @@
 {/snippet}
 
 <figure class="diagram-canvas card">
-  <svg width="1" height="1" class="visually-hidden" aria-hidden="true">
+  <svg width="1" height="1" viewBox="0 0 1 1" class="visually-hidden" aria-hidden="true">
     <defs>
       <pattern id="rust-hatch" width="8" height="8" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
         <rect width="8" height="8" fill="var(--cube-side)" />

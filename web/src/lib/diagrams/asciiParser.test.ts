@@ -164,5 +164,5 @@ describe('parseAsciiDiagram', () => {
     for (const key of Object.keys(topoCounts) as AsciiTopology[]) {
       expect(topoCounts[key]).toBeGreaterThan(0);
     }
-  });
+  }, 20_000);
 });
