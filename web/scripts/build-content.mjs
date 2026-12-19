@@ -713,7 +713,7 @@ function diagramKindForChapter(num, id) {
   if (num === 126) return 'iterator-fp';
   if (num === 127) return 'agent-pure-core';
   if (num === 129) return 'ownership-move';
-  if (num === 130 || num === 131 || num === 133) return 'agent-pure-core';
+  if (num === 130 || num === 131 || num === 133 || num === 134) return 'agent-pure-core';
   if (num === 132) return 'async-actor-system';
   return 'async-actor-system';
 }
@@ -1282,7 +1282,7 @@ const metaJson = {
     crates: workspaceMembers.length,
     glossaryTerms: glossaryEntries.length,
     rustcErrors: rustcErrors.length,
-    testsCount: 4362,
+    testsCount: 4410,
   },
   topics,
   chapters: chapterMetaOut,
@@ -1326,7 +1326,7 @@ const chapterIndexLines = chapterMetaOut.map(
 );
 const llmsTxt = `# learn-rs — SOTA Interactive Rust 2024 Curriculum
 
-> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.4.0 & agent harness curriculum (${metaJson.stats.chapters} chapters + Appendix A, ${topics.length} topics, ${workspaceMembers.length} pure-std Cargo crates, ${metaJson.stats.testsCount} unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and ${glossaryEntries.length} glossary terms).
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.5.0 & agent harness curriculum (${metaJson.stats.chapters} chapters + Appendix A, ${topics.length} topics, ${workspaceMembers.length} pure-std Cargo crates, ${metaJson.stats.testsCount} unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and ${glossaryEntries.length} glossary terms).
 
 ## Core Entrypoints
 - Home & Reader: ${siteUrl}/

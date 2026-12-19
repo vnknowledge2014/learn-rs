@@ -1,6 +1,6 @@
 # Chương 130: Cổng GAP Hợp nhất, Khám phá Lũy tiến & Định tuyến System-1 (Unified GAP Gateway, Progressive Discovery & System-1 Routing)
 
-> **Chủ đề 33 — Kiến trúc Giao thức Agent Hiệu năng cao (GraphProtocol GAP v1.4.0, Apache-2.0):** Toàn bộ bốn chương `ch130`–`ch133` chuyển thể **clean-room từ đầu** các nguyên lý cốt lõi của **GraphProtocol (`vnknowledge2014/GraphProtocol` v1.4.0 / Milestone M17)** sang Rust 2024 thuần `std` (`0` crate ngoài, `#![forbid(unsafe_code)]`, chạy tất định ngoại tuyến và sẵn sàng cho `wasm32-wasip1`). Trong sản xuất, hãy đánh giá bản triển khai gốc hoặc crate chuyên dụng (`tokio`, `hyper`, `rkyv`, `cedar-policy`); mục tiêu ở đây là hiểu tường tận từng bất biến toán học và hệ thống.
+> **Chủ đề 33 — Kiến trúc Giao thức Agent Hiệu năng cao (GraphProtocol GAP v1.5.0, Apache-2.0):** Toàn bộ năm chương `ch130`–`ch134` chuyển thể **clean-room từ đầu** các nguyên lý cốt lõi của **GraphProtocol (`vnknowledge2014/GraphProtocol` v1.5.0 / Milestones M17–M19)** sang Rust 2024 thuần `std` (`0` crate ngoài, `#![forbid(unsafe_code)]`, chạy tất định ngoại tuyến và sẵn sàng cho `wasm32-wasip1`). Trong sản xuất, hãy đánh giá bản triển khai gốc hoặc crate chuyên dụng (`tokio`, `hyper`, `rkyv`, `cedar-policy`); mục tiêu ở đây là hiểu tường tận từng bất biến toán học và hệ thống.
 
 ## Giới thiệu & Mục tiêu học tập
 
@@ -177,6 +177,24 @@ Trong bộ chuẩn `G-S1` của GraphProtocol v1.4.0, bộ phân loại phi sinh
    Selected(op_id, output_tokens=0)             InsufficientEvidence(fallback_to_planner=true,
    ~0.887 ms, 0 LLM output tokens               output_tokens=0 -> chuyển về System-2)
 ```
+
+### Mở rộng Milestone M18 (GAP v1.4.1 / v1.5.0): Ba họ System-1, NOUL & Conformal Prediction
+
+Trên bản nâng cấp **GAP v1.4.1 (M18, `ADR-054`, `RTE-047..051`, `RTE-067`)**, lớp định tuyến `System1Router` mở rộng sang ba họ nhà cung cấp đối xứng mà vẫn giữ nguyên đường dẫn legacy (chỉ phát cảnh báo khi `profile = "prod"`):
+
+| Họ provider (`RouterProviderFamily`) | Tiền tố khóa `model_id()` | Model mặc định | Trạng thái ở `prod` |
+|---|---|---|---|
+| `GeminiDecisions` | `gemini:*` | `gemini-decision-2` | Chuẩn hiện hành (`gemini_decision_1` cảnh báo) |
+| `JevLts` | `jev:*` | `jev-1.16.0` | Chuẩn hiện hành (`jev` / `jev-latest` cảnh báo) |
+| `LayaServe` | `laya-serve:*` | `vega-u` (`head_max_len = 73,728`) | Chuẩn hiện hành (`POST /v1/systemone`) |
+| `ReceptronLayaLegacy` | `receptron-laya:*` | `laya-legacy` | Legacy deprecated (`POST /systemOne`, cảnh báo) |
+
+Ba bất biến M18 quan trọng nhất được cài trực tiếp trong [code/ch130/src/main.rs](./code/ch130/src/main.rs):
+1. **Câu hỏi nhị phân `NOUL` (`decide_noul`)**: nhận tiêu chí bắt buộc đủ 2 khóa phân biệt `{"true", "false"}` qua `NoulCriteria::validate()`, trả về xác suất `prob_true_bps` trong `[0..=10_000]` với **`output_tokens == 0`**.
+2. **Hiệu chỉnh Conformal (`AnswerCalibratedMeta`)**: `decide_calibrated` ưu tiên `answer_confidence_bps` thay vì entropy thô, sinh tập dự đoán `conformal_set` đạt khối lượng mục tiêu, và ghi nhận hai cờ `truncated` (cắt input vượt `max_len` kẹp `[64..=131_072]`) cùng **`unbound`** (chỉ mang tính thông tin — không bao giờ chặn tác vụ chỉ vì `unbound == true`).
+3. **Vô hiệu hóa hiệu chỉnh theo `model_id()` (`CalibrationTable`, `RTE-067`)**: đổi phiên bản model hoặc đổi họ provider sẽ xóa nhiệt độ cũ tất định để không trộn thông số giữa hai bộ phân loại khác nhau.
+
+> **Ghi chú vận hành Linux từ M18:** Trên Linux, luồng worker có thể gặp tràn ngăn xếp **`1.8 MiB`** nếu lưu mảng `OnceLock<T>` cỡ lớn của `LockFreeLog` trực tiếp trên stack. Bản vá upstream chuyển sang `Box<[OnceLock<T>]>` (cấp phát heap) và bọc `Box::pin` cho các chuyển chế độ `EmbeddedGateway`. Ngoài ra, `gap-net` bổ sung `ParsedEndpoint::parse_http_or_https` với TLS fail-closed (`pqc_tls_mode = "hybrid_preferred"`).
 
 <details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
 
@@ -365,7 +383,7 @@ mod ex3_tests {
 
 ## Tài liệu gốc & Đọc thêm
 
-1. `vnknowledge2014/GraphProtocol` (`GAP v1.4.0`, Apache-2.0) — *Unified Gateway, Progressive Discovery (ADR-017), DataLoader Batching (INV-18), Confluent Tree-Fold (FLOW-013) & System-1 Non-Generative Routing (INV-17 / G-S1)*.
+1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.0`, Milestones M17–M18, Apache-2.0) — *Unified Gateway, Progressive Discovery (ADR-017), DataLoader Batching (INV-18), Confluent Tree-Fold (FLOW-013), System-1 Routing (INV-17 / G-S1), NOUL/Conformal & CalibrationTable (ADR-054, RTE-047..051, RTE-067)*.
 2. GraphQL Foundation — *GraphQL Over HTTP & DataLoader Pattern* (batching và khử trùng lặp khóa trên một tick thực thi).
 3. Daniel Kahneman — *Thinking, Fast and Slow*: nền tảng nhận thức cho việc tách biệt định tuyến System-1 tốc độ mili-giây (`output_tokens == 0`) khỏi System-2 lập kế hoạch đắt đỏ.
 4. Tiếp theo: [Chương 131: Zero-Trust Agent Governance — Cedar RBAC, Rule-of-Two Taint, SSRF CIDR & Chained Receipts](./chuong_131.md).

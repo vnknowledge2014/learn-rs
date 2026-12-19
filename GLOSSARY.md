@@ -1,6 +1,6 @@
 # Bảng thuật ngữ Việt–Anh (Vietnamese–English Glossary)
 
-Tài liệu này chốt cách dịch thuật ngữ được dùng **nhất quán trong toàn bộ 124 chương**. Mục đích không chỉ là tra cứu: nó còn là **chiếc cầu bắc sang tài liệu tiếng Anh**. Khi bạn đọc xong giáo trình này và mở tài liệu chính thức của Rust hay một cuốn sách quốc tế, những từ bên cột phải sẽ không còn xa lạ.
+Tài liệu này chốt cách dịch thuật ngữ được dùng **nhất quán trong toàn bộ 134 chương**. Mục đích không chỉ là tra cứu: nó còn là **chiếc cầu bắc sang tài liệu tiếng Anh**. Khi bạn đọc xong giáo trình này và mở tài liệu chính thức của Rust hay một cuốn sách quốc tế, những từ bên cột phải sẽ không còn xa lạ.
 
 ## Quy ước xử lý thuật ngữ kỹ thuật
 
@@ -2498,7 +2498,7 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Bản ghi nhật ký bù đắp | Compensation Log Record (CLR) | Ghi chép bước hoàn tác kèm `undo_next_lsn`, đảm bảo lũy đẳng ngay cả khi mất điện lặp lại lúc Undo |
 | Lập trình thời gian hằng | Constant-time & Montgomery ladder | Loại trừ rẽ nhánh bí mật bằng `ct_eq`, `ct_cswap` và đối chiếu byte-for-byte RFC 8439/5869/7748/8446 |
 
-## 26. Giao thức Agent Hiệu năng cao & GraphProtocol GAP v1.4.0 (Chủ đề 33: Ch 130–133)
+## 26. Giao thức Agent Hiệu năng cao & GraphProtocol GAP v1.5.0 (Chủ đề 33: Ch 130–134)
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
@@ -2508,6 +2508,8 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Bộ gom nhóm chống N+1 | `DataLoaderBatcher` (`INV-18`) | Khử trùng lặp khóa theo lô giới hạn kích thước, bảo toàn thứ tự và lỗi cục bộ |
 | Gộp cây nhị phân kết hợp | Confluent binary tree-fold (`FLOW-013`) | Tổng hợp `O(log N)` tầng bằng toán tử kết hợp để kết quả bất biến theo shard |
 | Định tuyến System-1 không sinh chữ | System-1 non-generative router (`Query.gap.decide`) | Phân loại Softmax hiệu chỉnh nhiệt độ + ngưỡng kiềm chế `InsufficientEvidence` (`output_tokens == 0`) |
+| Tập dự đoán Conformal và câu hỏi nhị phân | Conformal prediction set & `NOUL` criteria (M18) | Siêu dữ liệu `AnswerCalibratedMeta`, cờ `unbound` chỉ mang thông tin và tiêu chí `{"true","false"}` |
+| Bảng hiệu chỉnh theo tiền tố mô hình | `CalibrationTable` invalidation (`RTE-067`) | Hủy nhiệt độ hiệu chỉnh tất định khi đổi họ nhà cung cấp hoặc phiên bản model |
 | Đánh dấu vùng nhiễm độc | Rule-of-Two `<gap:untrusted>` taint spotlighting | Vô hiệu hóa thẻ thoát ranh giới và chặn bộ ba (dữ liệu ngoài + bí mật + egress) |
 | Bộ gác kết nối ra ngoài | IPv4/IPv6 CIDR `EgressGuard` | Chặn dải riêng RFC1918, CGNAT, IMDS `169.254.169.254`, ULA `fc00::/7`, `::ffff:127.0.0.1` & DNS rebinding |
 | Chống vét cạn đồ thị | Graph `AntiHarvestGuard` (`GQL-063..064`) | Tắt introspection sản xuất, chặn lọc wildcard và giới hạn độ sâu/độ phức tạp truy vấn |
@@ -2516,5 +2518,11 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Vòng đệm Safe-Rust căn lề cache | Safe-Rust `CachePadded<64B>` Disruptor (`RUN-100..105`) | Triệt tiêu False Sharing không dùng `unsafe`, tối ưu `drain_batch` trên SPSC/MPSC/SPMC |
 | Hàng đợi kim cương kiểm toán | Three-lane Diamond WAL audit sequencer (`ADR-051`) | Ba làn MPSC ghi không chặn gộp thành lô WAL băm nối chuỗi (`125x` batching) |
 | Khung nhị phân và bộ đệm hai tầng | `GAPB v1` binary frame & two-tier fast-path (`RUN-106..108`) | Header `10B` big-endian auto-negotiate NDJSON/GAPB, `stream_id` pipelining & Pre-Parse `ResponseCache` |
+| Điều khiển giao diện ngữ nghĩa | Semantic-first computer use (`AXTree` / `CUA-001..016`) | Layer `L4` không chạy ML trên hot path, dùng `AXUIElement`/`AT-SPI2`/`UIA` & panic-free |
+| Chú thích công cụ trình duyệt | W3C WebMCP (`navigator.modelContext`, `CUA-004`) | Khai báo cờ `readOnly`/`consequential`/`destructive` và tôn trọng `Permissions-Policy: tools=()` |
+| Tọa độ chuẩn hóa và sai phân cây | Normalized rect `[0..=1000]` & `diff_ax_snapshots` (`CUA-013`) | Tọa độ độc lập DPI và sai phân tăng dần theo `handle` ổn định thay vì chụp lại toàn bộ cây |
+| Trình điều khiển OS đối số cố định | Fixed-argv OS driver (`CUA-009`) | Chặn hoàn toàn `sh -c`, `cmd /c`, `pwsh -Command` và kiểm tra denylist shell/password manager |
+| Thứ bậc ưu tiên thực thi UI | `ExecutionTier` routing priority (`CUA-015`) | Ưu tiên `StructuredApi` < `WebMcp` < `BrowserAx` < `ComputerAx` < `ScreenshotFallback` |
+| Công tắc ngắt và hủy theo phạm vi | `KillSwitch` & RAII cancel-on-drop guard (`CUA-010`) | Ngân sách hành động/timeout có trần và tự động hủy phiên khi rời scope chưa hoàn tất |
 
 ## Ghi chú về cách dịch

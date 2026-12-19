@@ -28,11 +28,11 @@ function collectInlineNodes(blocks: ContentBlock[]): InlineNode[] {
 
 describe('Single-source curriculum content pipeline', () => {
   it('exposes full repository statistics, topics, tracks, and quiz metadata', () => {
-    expect(REPO_STATS.chapters).toBe(133);
+    expect(REPO_STATS.chapters).toBe(134);
     expect(REPO_STATS.topics).toBe(33);
-    expect(REPO_STATS.crates).toBe(141);
+    expect(REPO_STATS.crates).toBe(142);
     expect(TOPICS).toHaveLength(33);
-    expect(CHAPTER_INDEX).toHaveLength(134); // 133 chapters + phu-luc-a
+    expect(CHAPTER_INDEX).toHaveLength(135); // 134 chapters + phu-luc-a
     expect(TRACKS.map((t) => t.id)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     expect(QUIZ_INDEX).toHaveLength(6);
   });
@@ -80,13 +80,16 @@ describe('Single-source curriculum content pipeline', () => {
       loadChapter('ch124'),
       loadChapter('ch130'),
       loadChapter('ch133'),
+      loadChapter('ch134'),
     ]);
 
     const ch130 = sampleChapters[6];
     const ch133 = sampleChapters[7];
+    const ch134 = sampleChapters[8];
     expect(ch130?.crateName).toBe('ch130');
     expect(ch133?.crateName).toBe('ch133');
     expect(ch133?.isCapstone).toBe(true);
+    expect(ch134?.crateName).toBe('ch134');
 
     let hasMathMl = false;
     let hasInternalChapterLink = false;

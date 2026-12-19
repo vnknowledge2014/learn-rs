@@ -892,6 +892,326 @@ impl System1Router {
             output_tokens: 0,
         }
     }
+
+    fn softmax_probs(&self, query_tokens: &[String]) -> Option<Vec<(usize, u16)>> {
+        if self.candidates.is_empty() || query_tokens.is_empty() {
+            return None;
+        }
+        let raw_scores: Vec<f64> = self
+            .candidates
+            .iter()
+            .map(|c| Self::raw_logit(query_tokens, c))
+            .collect();
+        let max_raw = raw_scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        if max_raw <= 0.0 {
+            return None;
+        }
+        let scaled: Vec<f64> = raw_scores
+            .iter()
+            .map(|&s| ((s - max_raw) / self.temperature).exp())
+            .collect();
+        let sum_exp: f64 = scaled.iter().sum();
+        let mut probs: Vec<(usize, u16)> = scaled
+            .iter()
+            .enumerate()
+            .map(|(idx, &e)| {
+                let bps = ((e / sum_exp) * 10_000.0).round().clamp(0.0, 10_000.0) as u16;
+                (idx, bps)
+            })
+            .collect();
+        probs.sort_by(|a, b| {
+            b.1.cmp(&a.1).then_with(|| {
+                self.candidates[a.0]
+                    .operation_id
+                    .cmp(&self.candidates[b.0].operation_id)
+            })
+        });
+        Some(probs)
+    }
+
+    /// M18 (`ADR-054`, `RTE-047..051`): định tuyến System-1 kèm tập dự đoán Conformal,
+    /// ưu tiên `answer_confidence_bps` và đánh dấu `truncated`/`unbound` (không tự chặn chỉ vì `unbound`).
+    pub fn decide_calibrated(
+        &self,
+        query: &str,
+        max_len: usize,
+        conformal_mass_bps: u16,
+    ) -> (DecisionOutcome, AnswerCalibratedMeta) {
+        let clamped_max = max_len.clamp(64, 131_072);
+        let truncated = query.len() > clamped_max;
+        let effective_query = if truncated {
+            let mut end = clamped_max;
+            while end > 0 && !query.is_char_boundary(end) {
+                end -= 1;
+            }
+            &query[..end]
+        } else {
+            query
+        };
+
+        let outcome = self.decide(effective_query);
+        let query_tokens = Self::tokenize(effective_query);
+        let target_mass = conformal_mass_bps.clamp(1, 10_000);
+
+        let Some(probs) = self.softmax_probs(&query_tokens) else {
+            return (
+                outcome,
+                AnswerCalibratedMeta {
+                    answer_confidence_bps: 0,
+                    conformal_set: Vec::new(),
+                    abstain: true,
+                    unbound: true,
+                    truncated,
+                },
+            );
+        };
+
+        let mut cumulative: u32 = 0;
+        let mut conformal_set = Vec::new();
+        for &(idx, bps) in &probs {
+            conformal_set.push(self.candidates[idx].operation_id.clone());
+            cumulative += u32::from(bps);
+            if cumulative >= u32::from(target_mass) {
+                break;
+            }
+        }
+
+        let answer_confidence_bps = probs[0].1;
+        let abstain = matches!(outcome, DecisionOutcome::InsufficientEvidence { .. });
+        let unbound = conformal_set.len() > 1;
+
+        (
+            outcome,
+            AnswerCalibratedMeta {
+                answer_confidence_bps,
+                conformal_set,
+                abstain,
+                unbound,
+                truncated,
+            },
+        )
+    }
+
+    /// M18 (`DecisionQuestion::NoulWithCriteria`): câu hỏi nhị phân `{"true","false"}`
+    /// trả xác suất đầy đủ `[0..=10_000]` bps và đảm bảo tuyệt đối `output_tokens == 0`.
+    pub fn decide_noul(
+        &self,
+        query: &str,
+        criteria: &NoulCriteria,
+    ) -> Result<NoulDecision, &'static str> {
+        criteria.validate()?;
+        let query_tokens = Self::tokenize(query);
+        let true_tokens = Self::tokenize(&criteria.true_criterion);
+        let false_tokens = Self::tokenize(&criteria.false_criterion);
+
+        let true_hits = query_tokens
+            .iter()
+            .filter(|qt| true_tokens.iter().any(|tt| tt == *qt))
+            .count() as f64;
+        let false_hits = query_tokens
+            .iter()
+            .filter(|qt| false_tokens.iter().any(|ft| ft == *qt))
+            .count() as f64;
+
+        let norm = (query_tokens.len().max(1) as f64).sqrt();
+        let diff = (true_hits - false_hits) / (norm * self.temperature);
+        let prob_true = 1.0 / (1.0 + (-diff).exp());
+        let prob_true_bps = (prob_true * 10_000.0).round().clamp(0.0, 10_000.0) as u16;
+        let confidence_bps = prob_true_bps.max(10_000u16.saturating_sub(prob_true_bps));
+        let abstain =
+            (true_hits == 0.0 && false_hits == 0.0) || confidence_bps < self.min_confidence_bps;
+        let conformal_set = if abstain {
+            vec!["true".to_string(), "false".to_string()]
+        } else if prob_true_bps >= 5_000 {
+            vec!["true".to_string()]
+        } else {
+            vec!["false".to_string()]
+        };
+
+        Ok(NoulDecision {
+            prob_true_bps,
+            confidence_bps,
+            output_tokens: 0,
+            meta: AnswerCalibratedMeta {
+                answer_confidence_bps: confidence_bps,
+                conformal_set,
+                abstain,
+                unbound: abstain,
+                truncated: false,
+            },
+        })
+    }
+}
+
+// ============================================================================
+// 6b. M18 System-1 Providers, NOUL Criteria & CalibrationTable (ADR-054, RTE-067)
+// ============================================================================
+
+/// Ba họ nhà cung cấp System-1 hiện hành + đường dẫn legacy (GAP v1.4.1 / M18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RouterProviderFamily {
+    GeminiDecisions,
+    JevLts,
+    LayaServe,
+    ReceptronLayaLegacy,
+}
+
+impl RouterProviderFamily {
+    /// Định danh chuẩn `provider:model` dùng làm khóa hủy hiệu chỉnh (`RTE-067`).
+    pub fn model_id(&self, model: &str) -> String {
+        let m = if model.trim().is_empty() {
+            self.default_model()
+        } else {
+            model.trim()
+        };
+        match self {
+            Self::GeminiDecisions => format!("gemini:{m}"),
+            Self::JevLts => format!("jev:{m}"),
+            Self::LayaServe => format!("laya-serve:{m}"),
+            Self::ReceptronLayaLegacy => format!("receptron-laya:{m}"),
+        }
+    }
+
+    /// Tên model mặc định theo M18 (`ADR-054`).
+    pub fn default_model(&self) -> &'static str {
+        match self {
+            Self::GeminiDecisions => "gemini-decision-2",
+            Self::JevLts => "jev-1.16.0",
+            Self::LayaServe => "vega-u",
+            Self::ReceptronLayaLegacy => "laya-legacy",
+        }
+    }
+
+    /// Đường dẫn legacy cần phát cảnh báo khi chạy ở `profile = "prod"`.
+    pub fn is_prod_deprecated(&self) -> bool {
+        matches!(self, Self::ReceptronLayaLegacy)
+    }
+
+    /// Kiểm tra cảnh báo deprecated theo cả họ provider lẫn alias model cũ.
+    pub fn warn_in_prod(&self, model: &str) -> bool {
+        if self.is_prod_deprecated() {
+            return true;
+        }
+        let lower = model.trim().to_ascii_lowercase();
+        matches!(
+            (self, lower.as_str()),
+            (
+                Self::GeminiDecisions,
+                "gemini_decision_1" | "gemini-decision-1"
+            ) | (Self::JevLts, "jev" | "jev-latest")
+        )
+    }
+}
+
+/// Tiêu chí 2 khóa bắt buộc `{"true","false"}` cho câu hỏi `NOUL` (M18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoulCriteria {
+    pub true_criterion: String,
+    pub false_criterion: String,
+}
+
+impl NoulCriteria {
+    pub fn new(true_criterion: impl Into<String>, false_criterion: impl Into<String>) -> Self {
+        Self {
+            true_criterion: true_criterion.into(),
+            false_criterion: false_criterion.into(),
+        }
+    }
+
+    /// Đảm bảo cả hai khóa đều khác rỗng và khác biệt về nội dung.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let t = self.true_criterion.trim();
+        let f = self.false_criterion.trim();
+        if t.is_empty() || f.is_empty() {
+            return Err("noul criteria must define non-empty true and false descriptions");
+        }
+        if t.eq_ignore_ascii_case(f) {
+            return Err("noul true and false criteria must be distinct");
+        }
+        Ok(())
+    }
+}
+
+/// Siêu dữ liệu hiệu chỉnh Conformal đi kèm quyết định System-1 (M18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnswerCalibratedMeta {
+    pub answer_confidence_bps: u16,
+    pub conformal_set: Vec<String>,
+    pub abstain: bool,
+    pub unbound: bool,
+    pub truncated: bool,
+}
+
+/// Kết quả phán đoán nhị phân `NOUL` với `output_tokens == 0`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NoulDecision {
+    pub prob_true_bps: u16,
+    pub confidence_bps: u16,
+    pub output_tokens: usize,
+    pub meta: AnswerCalibratedMeta,
+}
+
+/// Bảng nhiệt độ hiệu chỉnh khóa theo tiền tố `model_id()` (`RTE-067`).
+/// Khi đổi nhà cung cấp hoặc phiên bản model, các mục cũ bị vô hiệu hóa tất định.
+#[derive(Debug, Clone)]
+pub struct CalibrationTable {
+    active_model_id: String,
+    temperature_by_model: BTreeMap<String, f64>,
+    invalidations: u64,
+}
+
+impl CalibrationTable {
+    pub fn new(initial_model_id: &str, temperature: f64) -> Self {
+        let mut table = BTreeMap::new();
+        table.insert(initial_model_id.to_string(), temperature.max(0.05));
+        Self {
+            active_model_id: initial_model_id.to_string(),
+            temperature_by_model: table,
+            invalidations: 0,
+        }
+    }
+
+    /// Chuyển model đang hoạt động; nếu tiền tố provider/model khác thì xóa hiệu chỉnh cũ (`RTE-067`).
+    pub fn switch_model(&mut self, new_model_id: &str, default_temperature: f64) -> bool {
+        let old_prefix = self
+            .active_model_id
+            .split(':')
+            .next()
+            .unwrap_or(&self.active_model_id);
+        let new_prefix = new_model_id.split(':').next().unwrap_or(new_model_id);
+
+        if self.active_model_id != new_model_id {
+            if old_prefix != new_prefix {
+                self.temperature_by_model.clear();
+            } else {
+                self.temperature_by_model.remove(&self.active_model_id);
+            }
+            self.active_model_id = new_model_id.to_string();
+            self.temperature_by_model
+                .insert(self.active_model_id.clone(), default_temperature.max(0.05));
+            self.invalidations += 1;
+            return true;
+        }
+        false
+    }
+
+    pub fn active_model_id(&self) -> &str {
+        &self.active_model_id
+    }
+
+    pub fn active_temperature(&self) -> Option<f64> {
+        self.temperature_by_model
+            .get(&self.active_model_id)
+            .copied()
+    }
+
+    pub fn invalidation_count(&self) -> u64 {
+        self.invalidations
+    }
+
+    pub fn contains_model(&self, model_id: &str) -> bool {
+        self.temperature_by_model.contains_key(model_id)
+    }
 }
 
 fn demo_catalog() -> SchemaCatalog {
@@ -1432,5 +1752,132 @@ mod tests {
         let out = batcher.load_many(&[1, 2], |_| vec![(1, Ok(10))]);
         assert_eq!(out[0], Ok(10));
         assert!(out[1].is_err());
+    }
+
+    #[test]
+    fn test_m18_provider_model_id_prefixes_and_prod_deprecation() {
+        assert_eq!(
+            RouterProviderFamily::GeminiDecisions.model_id("gemini-decision-2"),
+            "gemini:gemini-decision-2"
+        );
+        assert_eq!(RouterProviderFamily::JevLts.model_id(""), "jev:jev-1.16.0");
+        assert_eq!(
+            RouterProviderFamily::LayaServe.model_id("vega-u"),
+            "laya-serve:vega-u"
+        );
+        assert_eq!(
+            RouterProviderFamily::ReceptronLayaLegacy.model_id("legacy"),
+            "receptron-laya:legacy"
+        );
+        assert!(!RouterProviderFamily::GeminiDecisions.is_prod_deprecated());
+        assert!(!RouterProviderFamily::JevLts.is_prod_deprecated());
+        assert!(!RouterProviderFamily::LayaServe.is_prod_deprecated());
+        assert!(RouterProviderFamily::ReceptronLayaLegacy.is_prod_deprecated());
+        assert!(RouterProviderFamily::GeminiDecisions.warn_in_prod("gemini_decision_1"));
+        assert!(RouterProviderFamily::JevLts.warn_in_prod("jev-latest"));
+        assert!(!RouterProviderFamily::LayaServe.warn_in_prod("vega-u"));
+    }
+
+    #[test]
+    fn test_m18_noul_criteria_validation_rejects_empty_or_duplicate() {
+        assert!(NoulCriteria::new("", "safe read").validate().is_err());
+        assert!(NoulCriteria::new("refund", "   ").validate().is_err());
+        assert!(NoulCriteria::new("Same", "same").validate().is_err());
+        assert!(
+            NoulCriteria::new("refund invoice", "check order")
+                .validate()
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn test_m18_decide_noul_zero_output_tokens_and_probability() {
+        let router = sample_router();
+        let criteria = NoulCriteria::new(
+            "issue refund invoice payment",
+            "read shipping order status tracking",
+        );
+        let yes = router
+            .decide_noul("please issue refund for invoice", &criteria)
+            .unwrap();
+        assert_eq!(yes.output_tokens, 0);
+        assert!(yes.prob_true_bps > 5_000);
+        assert_eq!(yes.meta.answer_confidence_bps, yes.confidence_bps);
+
+        let no = router
+            .decide_noul("check shipping order tracking", &criteria)
+            .unwrap();
+        assert_eq!(no.output_tokens, 0);
+        assert!(no.prob_true_bps < 5_000);
+    }
+
+    #[test]
+    fn test_m18_decide_noul_abstains_when_no_evidence() {
+        let router = sample_router();
+        let criteria = NoulCriteria::new("refund money", "ship package");
+        let res = router
+            .decide_noul("quantum lattice eigenstate", &criteria)
+            .unwrap();
+        assert_eq!(res.prob_true_bps, 5_000);
+        assert!(res.meta.abstain);
+        assert!(res.meta.unbound);
+        assert_eq!(res.meta.conformal_set, vec!["true", "false"]);
+    }
+
+    #[test]
+    fn test_m18_decide_calibrated_conformal_set_and_truncation() {
+        let router = sample_router();
+        let long_query = format!("issue refund invoice {}", "x".repeat(120));
+        let (outcome, meta) = router.decide_calibrated(&long_query, 64, 8_500);
+        assert_eq!(outcome.output_tokens(), 0);
+        assert!(meta.truncated);
+        assert!(!meta.conformal_set.is_empty());
+        assert!(meta.answer_confidence_bps > 0);
+    }
+
+    #[test]
+    fn test_m18_decide_calibrated_unbound_is_informational() {
+        let router = System1Router::new(
+            vec![
+                RouteCandidate {
+                    operation_id: "a.op".into(),
+                    canonical_phrases: vec!["sync alpha".into()],
+                    intent_tags: vec!["sync".into()],
+                },
+                RouteCandidate {
+                    operation_id: "b.op".into(),
+                    canonical_phrases: vec!["sync beta".into()],
+                    intent_tags: vec!["sync".into()],
+                },
+            ],
+            1.2,
+            4_000,
+            100,
+        );
+        let (outcome, meta) = router.decide_calibrated("sync alpha beta", 128, 9_500);
+        assert_eq!(outcome.output_tokens(), 0);
+        assert!(meta.unbound);
+        assert!(meta.conformal_set.len() >= 2);
+    }
+
+    #[test]
+    fn test_m18_calibration_table_invalidates_on_model_switch_rte067() {
+        let m1 = RouterProviderFamily::LayaServe.model_id("vega-u");
+        let m2 = RouterProviderFamily::LayaServe.model_id("vega-u-r2");
+        let m3 = RouterProviderFamily::GeminiDecisions.model_id("gemini-decision-2");
+        let mut cal = CalibrationTable::new(&m1, 0.35);
+        assert!(!cal.switch_model(&m1, 0.35));
+        assert_eq!(cal.invalidation_count(), 0);
+
+        assert!(cal.switch_model(&m2, 0.42));
+        assert!(!cal.contains_model(&m1));
+        assert!(cal.contains_model(&m2));
+        assert_eq!(cal.active_temperature(), Some(0.42));
+        assert_eq!(cal.invalidation_count(), 1);
+
+        assert!(cal.switch_model(&m3, 0.50));
+        assert!(!cal.contains_model(&m2));
+        assert_eq!(cal.active_model_id(), "gemini:gemini-decision-2");
+        assert_eq!(cal.invalidation_count(), 2);
     }
 }

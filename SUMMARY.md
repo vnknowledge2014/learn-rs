@@ -284,14 +284,15 @@
 - [Chương 128: Động cơ Thực thi SQL, Bộ Tối ưu Hóa Truy vấn & Phục hồi ARIES (SQL Query Execution, CBO & ARIES Crash Recovery)](chuong_128.md)
 - [Chương 129: Mật mã Học Ứng dụng Hiện đại — Constant-Time, ChaCha20-Poly1305, HKDF, X25519 & TLS 1.3 (Applied Modern Cryptography & TLS 1.3)](chuong_129.md)
 
-# Chủ đề 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.4.0 (High-Throughput Agent Protocol: GraphProtocol GAP v1.4.0) — Chương 130 đến 133
+# Chủ đề 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.5.0 (High-Throughput Agent Protocol: GraphProtocol GAP v1.5.0) — Chương 130 đến 134
 
-<!-- Chuyển thể clean-room GraphProtocol (`GAP v1.4.0` / Milestone M17, Apache-2.0) sang Rust 2024 thuần std (`#![forbid(unsafe_code)]`, 0 crate ngoài): Unified GAP Gateway, Progressive Discovery 651 token tĩnh & điểm hòa vốn ADR-017, DataLoaderBatcher chống N+1 (INV-18), Confluent Tree-Fold (FLOW-013), System-1 Routing không sinh token (INV-17); Zero-Trust Cedar RBAC (INV-04/09), Rule-of-Two Taint Spotlighting, Redactor, SSRF IPv4/IPv6 CIDR, AntiHarvest (GQL-063..064), Offline LAN TOFU (ADR-049) & Biên lai băm nối chuỗi (REC-005); Safe-Rust LMAX Disruptor (`RUN-100..105`, CachePadded<64B>, SPSC/MPSC/SPMC, Diamond 3 làn WAL, Cancel-on-Drop INV-12, MicroBatchCoalescer); và Capstone V GAPB 10-byte Binary Wire, Auto-Negotiation, Two-Tier Fast-Path Cache (`RUN-106..108`) & Hot-Toggle Transports. -->
+<!-- Chuyển thể clean-room GraphProtocol (`GAP v1.5.0` / Milestones M17–M19, Apache-2.0) sang Rust 2024 thuần std (`#![forbid(unsafe_code)]`, 0 crate ngoài): Unified GAP Gateway, Progressive Discovery 651 token tĩnh & điểm hòa vốn ADR-017, DataLoaderBatcher chống N+1 (INV-18), Confluent Tree-Fold (FLOW-013), System-1 Routing không sinh token (INV-17), M18 NOUL/Conformal & CalibrationTable (ADR-054, RTE-067); Zero-Trust Cedar RBAC (INV-04/09), Rule-of-Two Taint Spotlighting, Redactor, SSRF IPv4/IPv6 CIDR, AntiHarvest (GQL-063..064), Offline LAN TOFU (ADR-049) & Biên lai băm nối chuỗi (REC-005); Safe-Rust LMAX Disruptor (`RUN-100..105`, CachePadded<64B>, SPSC/MPSC/SPMC, Diamond 3 làn WAL, Cancel-on-Drop INV-12, MicroBatchCoalescer); Capstone V GAPB 10-byte Binary Wire, Auto-Negotiation, Two-Tier Fast-Path Cache (`RUN-106..108`), Hot-Toggle Transports & CUA-014/015; và Semantic-First Computer Use, W3C WebMCP, RFC 6455 & Panic-Free UI Graph (`CUA-001..016`, `ADR-055`, `ADR-056`). -->
 
 - [Chương 130: Cổng GAP Hợp nhất, Khám phá Lũy tiến & Định tuyến System-1 (Unified GAP Gateway, Progressive Discovery & System-1 Routing)](chuong_130.md)
 - [Chương 131: Quản trị Tác tử Zero-Trust — Cedar RBAC, Rule-of-Two, SSRF CIDR & Biên lai Nối chuỗi (Zero-Trust Agent Governance: Cedar RBAC, Taint Spotlighting, SSRF & Receipts)](chuong_131.md)
 - [Chương 132: Động cơ LMAX Disruptor Thuần Safe Rust — Ring Buffers, Cache Padding & Diamond Audit (Safe-Rust LMAX Disruptor: Ring Buffers, Cache Padding & Micro-Batching)](chuong_132.md)
-- [Chương 133: Đại Dự Án Tích Hợp V — Giao thức Nhị phân GAPB, Cache Hai Tầng & Kênh Bật Tắt Nóng (Capstone V: GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports)](chuong_133.md) — **đọc sau cùng trong nhóm này**
+- [Chương 133: Đại Dự Án Tích Hợp V — Giao thức Nhị phân GAPB, Cache Hai Tầng & Kênh Bật Tắt Nóng (Capstone V: GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports)](chuong_133.md)
+- [Chương 134: Điều khiển Máy tính & Trình duyệt Ngữ nghĩa — W3C WebMCP, RFC 6455 & Panic-Free UI Graph (Semantic-First Computer Use, W3C WebMCP & Panic-Free UI Graph)](chuong_134.md) — **đọc sau cùng trong nhóm này**
 
 ---
 

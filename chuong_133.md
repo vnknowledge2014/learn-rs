@@ -1,6 +1,6 @@
 # Chương 133: Đại Dự Án Tích Hợp V — Giao thức Nhị phân GAPB, Cache Hai Tầng & Kênh Bật Tắt Nóng (Capstone V: GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports)
 
-> **Capstone V — Tổng hợp trọn vẹn GraphProtocol (`GAP v1.4.0` / Milestone M17, `RUN-106..108`):** Nếu ba chương trước lần lượt dựng đồ thị năng lực + System-1 (Chương 130), hàng rào Zero-Trust (Chương 131) và lõi vòng đệm LMAX Disruptor (Chương 132), thì chương kết **Capstone V** ghép toàn bộ các lớp đó sau cánh cổng dây nhị phân **`GAPB v1`**, **Two-Tier Fast-Path Cache**, **`0–3` kênh truyền tải bật tắt nóng** và **`Thread-Per-Core` Sharding** trong [code/ch133/src/main.rs](./code/ch133/src/main.rs).
+> **Capstone V — Tổng hợp trọn vẹn GraphProtocol (`GAP v1.5.0` / Milestones M17–M19, `RUN-106..108`, `CUA-014..015`):** Nếu các chương trước lần lượt dựng đồ thị năng lực + System-1 (Chương 130), hàng rào Zero-Trust (Chương 131) và lõi vòng đệm LMAX Disruptor (Chương 132), thì chương **Capstone V** ghép toàn bộ các lớp đó sau cánh cổng dây nhị phân **`GAPB v1`**, **Two-Tier Fast-Path Cache**, **`0–3` kênh truyền tải bật tắt nóng**, **`Thread-Per-Core` Sharding** và hai chốt tích hợp **M19 (`CUA-014` bỏ qua cache cho UI sống & `CUA-015` thứ bậc ưu tiên thực thi)** trong [code/ch133/src/main.rs](./code/ch133/src/main.rs).
 
 ## Giới thiệu & Mục tiêu học tập
 
@@ -137,7 +137,7 @@ Về kiến trúc luồng thực thi (**`RuntimeProfile`**), Milestone M17 cho t
 
 ## 4. Toàn cảnh Chủ đề 33 — Bản đồ Unified GapGatewayV14
 
-Kết thúc Chương 133, hãy nhìn lại toàn bộ hành trình 4 chương xây dựng hoàn chỉnh hệ thống **GAP v1.4.0** bằng Rust 2024 thuần `std`, `#![forbid(unsafe_code)]`:
+Kết thúc phần lõi `GapGatewayV14`, hãy nhìn lại toàn bộ hành trình 5 chương xây dựng hoàn chỉnh hệ thống **GAP v1.5.0** bằng Rust 2024 thuần `std`, `#![forbid(unsafe_code)]` (tiếp nối bằng **Chương 134** cho Semantic-First Computer Use):
 
 ```text
   +------------------------------------------------------------------------+
@@ -163,6 +163,17 @@ Kết thúc Chương 133, hãy nhìn lại toàn bộ hành trình 4 chương x�
   |   SnapshotRegistry | Progressive Discovery (ADR-017) | DataLoader | S1 |
   +------------------------------------------------------------------------+
 ```
+
+---
+
+## 5. Tích hợp Computer Use M19 — Bỏ qua Cache & Thứ bậc Ưu tiên (CUA-014, CUA-015)
+
+Trong **GAP v1.5.0 (Milestone M19)**, khi cổng `GapGatewayV14` phục vụ đồng thời cả API có cấu trúc lẫn thao tác trình duyệt/desktop (xem chi tiết tại [Chương 134](./chuong_134.md)), hai ràng buộc bảo vệ phải được áp ngay tại tầng định tuyến và cache:
+
+1. **Loại trừ truy vấn UI sống khỏi `ResponseCache` (`CUA-007`, `CUA-014`)**: Ảnh chụp màn hình hoặc cây trợ năng (`AXTree`) biến đổi liên tục theo từng miligiây — trả về bản cache cũ gây nhấp chuột sai nút hoặc rò rỉ dữ liệu phiên khác! Mọi thao tác được đánh dấu bằng `mark_live_ui_op` hoặc mang tiền tố `browser.` / `computer.` luôn đi qua nhánh **`"live-ui-bypass"`**, từ chối cả đọc lẫn ghi `ResponseCache` (kể cả khi cache bị bơm sẵn bản ghi trùng SHA-256) nhưng vẫn giữ nguyên `active_generation` đang ghim và quyền phủ quyết Cedar `Forbid`.
+2. **Thứ bậc ưu tiên thực thi `ExecutionTier` (`CUA-015`)**: Bộ định tuyến `gap-route` luôn ưu tiên đường đi có cấu trúc và tất định nhất trước khi chạm vào GUI:
+   `StructuredApi` (API/SQL/gRPC/CLI) `<` `WebMcp` `<` `BrowserAx` `<` `ComputerAx` `<` `ScreenshotFallback`.
+   Hàm `select_preferred_tier` chọn ứng cử viên có thứ bậc nhỏ nhất và phá hòa theo tên tăng dần một cách tất định.
 
 ---
 
@@ -327,6 +338,7 @@ mod ex3_tests {
 
 ## Tài liệu gốc & Đọc thêm
 
-1. `vnknowledge2014/GraphProtocol` (`GAP v1.4.0` / Milestone M17, Apache-2.0) — *crates/gap-proto/src/wire.rs (`GAPB`), RUN-106..108 Fast-Path Cache, Thread-Per-Core Sharding & TransportModes*.
+1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.0` / Milestones M17–M19, Apache-2.0) — *crates/gap-proto/src/wire.rs (`GAPB`), RUN-106..108 Fast-Path Cache, Thread-Per-Core Sharding, TransportModes & CUA-014/015*.
 2. IETF RFC 9112 / gRPC Wire Framing Concepts — thiết kế chiều dài khung nhị phân xác định trước và ghép kênh `stream_id` chống Head-of-Line Blocking ở tầng ứng dụng.
 3. Quay lại mở đầu Chủ đề 33: [Chương 130: Unified GAP Gateway, Progressive Discovery & System-1 Non-Generative Routing](./chuong_130.md).
+4. Tiếp theo (`GAP v1.5.0` / Milestone M19): [Chương 134: Điều khiển Máy tính & Trình duyệt Ngữ nghĩa — W3C WebMCP, RFC 6455 & Panic-Free UI Graph](./chuong_134.md).
