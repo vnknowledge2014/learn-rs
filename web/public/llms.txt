@@ -1,6 +1,6 @@
 # learn-rs — SOTA Interactive Rust 2024 Curriculum
 
-> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.4.0 & agent harness curriculum (133 chapters + Appendix A, 33 topics, 141 pure-std Cargo crates, 4362 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 742 glossary terms).
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.5.0 & agent harness curriculum (134 chapters + Appendix A, 33 topics, 142 pure-std Cargo crates, 4410 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 750 glossary terms).
 
 ## Core Entrypoints
 - Home & Reader: https://vnknowledge2014.github.io/learn-rs/
@@ -44,9 +44,9 @@
 - 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm / Building Modern AI Developer Tools from Scratch in Pure Rust & FP (8 chapters)
 - 31: Tác Tử AI Thực Chiến Bằng Rust Thuần std — Agent Harness / Practical AI Agent Harness in Pure std Rust (4 chapters)
 - 32: Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao / Advanced CS & Systems Core (5 chapters)
-- 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.4.0 / High-Throughput Agent Protocol: GraphProtocol GAP v1.4.0 (4 chapters)
+- 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.5.0 / High-Throughput Agent Protocol: GraphProtocol GAP v1.5.0 (5 chapters)
 
-## Chapters (134)
+## Chapters (135)
 - [ch01](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch01/1): Máy tính hoạt động thế nào? CPU, RAM và Ngôn ngữ máy | EN: How Computers Work: CPU, RAM, Bits & Bytes | Run: `cargo run -p ch01`
 - [ch02](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch02/1): Bắt đầu với Rust & Cargo: Cài đặt và chương trình đầu tiên | EN: Getting Started with Rust & Cargo: Installation and First Program | Run: `cargo run -p ch02`
 - [ch03](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch03/1): Biến, Bất biến và Kiểu dữ liệu nguyên bản | EN: Variables, Mutability & Primitive Types | Run: `cargo run -p ch03`
@@ -180,4 +180,5 @@
 - [ch131](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch131/1): Quản trị Tác tử Zero-Trust — Cedar RBAC, Rule-of-Two, SSRF CIDR & Biên lai Nối chuỗi | EN: Zero-Trust Agent Governance: Cedar RBAC, Taint Spotlighting, SSRF & Receipts | Run: `cargo run -p ch131`
 - [ch132](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch132/1): Động cơ LMAX Disruptor Thuần Safe Rust — Ring Buffers, Cache Padding & Diamond Audit | EN: Safe-Rust LMAX Disruptor: Ring Buffers, Cache Padding & Micro-Batching | Run: `cargo run -p ch132`
 - [ch133](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch133/1): Đại Dự Án Tích Hợp V — Giao thức Nhị phân GAPB, Cache Hai Tầng & Kênh Bật Tắt Nóng | EN: Capstone V: GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports | Run: `cargo run -p ch133`
+- [ch134](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch134/1): Điều khiển Máy tính & Trình duyệt Ngữ nghĩa — W3C WebMCP, RFC 6455 & Panic-Free UI Graph | EN: Semantic-First Computer Use, W3C WebMCP & Panic-Free UI Graph | Run: `cargo run -p ch134`
 - [phu-luc-a](https://vnknowledge2014.github.io/learn-rs/#/chapter/phu-luc-a/1): Phụ lục A: Bản đồ đầy đủ 24 Cấu trúc Đại số Fantasy Land trong Rust | EN: Appendix A: All 24 Fantasy Land Algebraic Structures in Rust | Run: `cargo run -p phu_luc_a`

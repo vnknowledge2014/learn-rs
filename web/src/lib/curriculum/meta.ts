@@ -70,10 +70,10 @@ export const STAGES: StageMeta[] = [
     code: 'STAGE III',
     title: { en: 'III · Deep Domain Specialization', vi: 'III · Chuyên sâu 12 Lĩnh vực Mũi nhọn' },
     subtitle: {
-      en: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, AI Agents & Harness, Micro-LLM, Offensive Sec, Functional AI Studio, CS Core & GAP v1.4.0.',
-      vi: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, Tác tử & Harness AI, Micro-LLM, Bảo mật, Xưởng AI, KHMT Cốt lõi & GAP v1.4.0.',
+      en: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, AI Agents & Harness, Micro-LLM, Offensive Sec, Functional AI Studio, CS Core & GAP v1.5.0.',
+      vi: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, Tác tử & Harness AI, Micro-LLM, Bảo mật, Xưởng AI, KHMT Cốt lõi & GAP v1.5.0.',
     },
-    chapterRange: 'Ch 70–133',
+    chapterRange: 'Ch 70–134',
     topicIds: [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33],
   },
 ];
@@ -96,7 +96,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Engine lưu trữ, Tokio bất đồng bộ, Actor channel, Axum/gRPC, đồng thuận Raft, HĐH.',
     },
     prerequisites: { en: 'Chapters 01–30 (mandatory sequential)', vi: 'Chương 01–30 (tuần tự)' },
-    chapterIds: [...rangeIds(1, 12), ...rangeIds(21, 36), ...rangeIds(48, 55), 'ch58', 'ch59', 'ch61', 'ch62', 'ch63', 'ch64', 'ch65', ...rangeIds(125, 133)],
+    chapterIds: [...rangeIds(1, 12), ...rangeIds(21, 36), ...rangeIds(48, 55), 'ch58', 'ch59', 'ch61', 'ch62', 'ch63', 'ch64', 'ch65', ...rangeIds(125, 134)],
     capstoneId: 'ch54',
     starterCmd: 'cargo run -p ch54',
     caveat: {
@@ -164,7 +164,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Vòng lặp SSE, KV-cache, SKILL.md, WAL/Saga, MCP/A2A và Bộ khung Agent Harness 15 mô-đun thuần std.',
     },
     prerequisites: { en: 'Chapters 01–30 + 34–35 + 48–50 + 55–57', vi: 'Chương 01–30, 34–35, 48–50, 55–57' },
-    chapterIds: ['ch34', 'ch35', ...rangeIds(43, 50), 'ch54', 'ch55', 'ch56', 'ch57', 'ch59', 'ch70', 'ch76', 'ch77', ...rangeIds(86, 91), ...rangeIds(121, 124), ...rangeIds(130, 133)],
+    chapterIds: ['ch34', 'ch35', ...rangeIds(43, 50), 'ch54', 'ch55', 'ch56', 'ch57', 'ch59', 'ch70', 'ch76', 'ch77', ...rangeIds(86, 91), ...rangeIds(121, 124), ...rangeIds(130, 134)],
     capstoneId: 'ch124',
     starterCmd: 'cargo run -p ch124',
     caveat: {
@@ -198,7 +198,7 @@ export const TRACKS: TrackMeta[] = [
       vi: 'Binary lab, SOCKS5, Web/LLM, Kerberos, PrivEsc, OSWP WiFi, AD, OSINT, CVSS 3.1, Red-vs-Blue.',
     },
     prerequisites: { en: 'Chapters 01–30 + 37–42 + 57 + 65 + 70', vi: 'Chương 01–30, 37–42, 57, 65, 70' },
-    chapterIds: ['ch37', 'ch38', 'ch39', 'ch40', 'ch41', 'ch42', 'ch57', 'ch65', 'ch70', ...rangeIds(98, 112), 'ch129', 'ch131'],
+    chapterIds: ['ch37', 'ch38', 'ch39', 'ch40', 'ch41', 'ch42', 'ch57', 'ch65', 'ch70', ...rangeIds(98, 112), 'ch129', 'ch131', 'ch134'],
     capstoneId: 'ch112',
     starterCmd: 'cargo run -p ch112',
     caveat: {
@@ -268,7 +268,7 @@ export const QUIZ_INDEX: QuizMeta[] = [
   {
     id: 'quiz-frontier',
     stage: 3,
-    title: { en: 'Checkpoint 6 · Deep Tech: HFT, LLM, Security, CS & GAP (Ch 70–133)', vi: 'Kiểm tra 6 · Chuyên sâu: HFT, LLM, Bảo mật, KHMT & GAP (Ch 70–133)' },
+    title: { en: 'Checkpoint 6 · Deep Tech: HFT, LLM, Security, CS & GAP (Ch 70–134)', vi: 'Kiểm tra 6 · Chuyên sâu: HFT, LLM, Bảo mật, KHMT & GAP (Ch 70–134)' },
     questionCount: 4,
     relatedChapterId: 'ch124',
   },

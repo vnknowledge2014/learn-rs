@@ -718,8 +718,31 @@ impl RuntimeProfile {
 }
 
 // ============================================================================
-// 4. Unified `GapGatewayV14` — Kết hợp trọn vẹn Chủ đề 33 (ch130..ch133)
+// 4. Execution Tier Priority (CUA-015) & Unified `GapGatewayV14` (GAP v1.5.0)
 // ============================================================================
+
+/// Thứ bậc ưu tiên thực thi của `gap-route` theo M19 (`CUA-015`):
+/// Structured API/SQL/gRPC/CLI > W3C WebMCP > Browser AX > Computer AX > Screenshot fallback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ExecutionTier {
+    StructuredApi,
+    WebMcp,
+    BrowserAx,
+    ComputerAx,
+    ScreenshotFallback,
+}
+
+/// Chọn ứng cử viên có bậc ưu tiên cao nhất (giá trị `Ord` nhỏ nhất); hòa bậc thì chọn theo tên tăng dần tất định.
+pub fn select_preferred_tier(
+    candidates: &[(String, ExecutionTier)],
+) -> Option<(&str, ExecutionTier)> {
+    candidates
+        .iter()
+        .min_by(|(name_a, tier_a), (name_b, tier_b)| {
+            tier_a.cmp(tier_b).then_with(|| name_a.cmp(name_b))
+        })
+        .map(|(name, tier)| (name.as_str(), *tier))
+}
 
 /// Lịch sử xử lý của một phiên giao dịch qua `GapGatewayV14`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -733,7 +756,7 @@ pub struct DispatchReceipt {
 
 /// Cổng Unified `GapGatewayV14` hợp nhất:
 /// Framing (`GAPB` v1 / NDJSON), Two-Tier Cache, Cedar Forbid/Permit/Tenant Isolation,
-/// Mutation Fail-Closed, Chained SHA-256 Receipt & Hot-Toggle Transports.
+/// Mutation Fail-Closed, Live UI Bypass (`CUA-014`), Chained SHA-256 Receipt & Hot-Toggle Transports.
 pub struct GapGatewayV14 {
     pub active_generation: u64,
     pub transports: TransportModes,
@@ -741,6 +764,7 @@ pub struct GapGatewayV14 {
     pub cache: TwoTierFastPathCache,
     forbidden_ops: BTreeSet<(String, String)>, // (role, op)
     permitted_ops: BTreeSet<(String, String)>, // (role, op)
+    live_ui_ops: BTreeSet<String>,
     ledger_head: [u8; 32],
     pub receipt_count: u64,
 }
@@ -755,9 +779,22 @@ impl GapGatewayV14 {
             cache: TwoTierFastPathCache::new(),
             forbidden_ops: BTreeSet::new(),
             permitted_ops: BTreeSet::new(),
+            live_ui_ops: BTreeSet::new(),
             ledger_head: sha256(b"GAP_CAPSTONE_V_GENESIS"),
             receipt_count: 0,
         }
+    }
+
+    /// Đánh dấu thao tác là truy vấn UI/screenshot trực tiếp — cấm đọc/ghi `ResponseCache` (`CUA-007`, `CUA-014`).
+    pub fn mark_live_ui_op(&mut self, op_name: &str) {
+        self.live_ui_ops.insert(op_name.to_string());
+    }
+
+    /// Kiểm tra xem thao tác có thuộc nhóm UI trực tiếp hay không (theo danh sách đăng ký hoặc tiền tố `browser.`/`computer.`).
+    pub fn is_live_ui_op(&self, op_name: &str) -> bool {
+        self.live_ui_ops.contains(op_name)
+            || op_name.starts_with("browser.")
+            || op_name.starts_with("computer.")
     }
 
     /// Đăng ký luật cho phép hoặc phủ quyết (Forbid luôn ưu tiên cao hơn Permit).
@@ -840,7 +877,8 @@ impl GapGatewayV14 {
             ));
         }
 
-        // Tier-2 Fast-Path: Pre-Parse ResponseCache (bỏ qua parser nếu trúng SHA-256 cùng tenant/role/gen).
+        // Tier-2 Fast-Path: Pre-Parse ResponseCache (bỏ qua parser nếu trúng SHA-256 cùng tenant/role/gen),
+        // ngoại trừ thao tác UI trực tiếp (`CUA-007`, `CUA-014`) luôn bỏ qua cache.
         if let Some(hit) =
             self.cache
                 .get_pre_parse_response(tenant_id, role, self.active_generation, raw_bytes)
@@ -850,29 +888,31 @@ impl GapGatewayV14 {
                 GapWireMessage::Request(r) => r,
                 _ => return Err(WireError::MalformedPayload("expected single request")),
             };
-            let entry_hash = self.append_receipt(tenant_id, role, &req.operation_name, true);
-            let resp = GapWireResponse {
-                stream_id: req.stream_id,
-                status_code: hit.status_code,
-                body_json: hit.body_json,
-                content_type: hit.content_type,
-                cache_hit: true,
-            };
-            let encoded =
-                encode_gapb_frame(&GapWireMessage::Response(resp), DEFAULT_MAX_FRAME_BYTES)?;
-            return Ok((
-                encoded,
-                DispatchReceipt {
+            if !self.is_live_ui_op(&req.operation_name) {
+                let entry_hash = self.append_receipt(tenant_id, role, &req.operation_name, true);
+                let resp = GapWireResponse {
                     stream_id: req.stream_id,
-                    shard_id: self.profile.route_shard(tenant_id),
-                    framing,
-                    fast_path_tier: "tier2-preparse-hit",
-                    entry_hash,
-                },
-            ));
+                    status_code: hit.status_code,
+                    body_json: hit.body_json,
+                    content_type: hit.content_type,
+                    cache_hit: true,
+                };
+                let encoded =
+                    encode_gapb_frame(&GapWireMessage::Response(resp), DEFAULT_MAX_FRAME_BYTES)?;
+                return Ok((
+                    encoded,
+                    DispatchReceipt {
+                        stream_id: req.stream_id,
+                        shard_id: self.profile.route_shard(tenant_id),
+                        framing,
+                        fast_path_tier: "tier2-preparse-hit",
+                        entry_hash,
+                    },
+                ));
+            }
         }
 
-        // Cache Miss -> Decode khung và thực thi kiểm tra quyền + Tier-1 plan.
+        // Cache Miss hoặc Live UI Bypass -> Decode khung và thực thi kiểm tra quyền + Tier-1 plan.
         let (msg, _) = decode_gapb_frame(raw_bytes, DEFAULT_MAX_FRAME_BYTES)?;
         let req = match msg {
             GapWireMessage::Request(r) => r,
@@ -908,7 +948,10 @@ impl GapGatewayV14 {
         }
 
         let is_mutation = req.query.trim_start().starts_with("mutation");
-        let tier_label = if self
+        let is_live_ui = self.is_live_ui_op(&req.operation_name);
+        let tier_label = if is_live_ui {
+            "live-ui-bypass"
+        } else if self
             .cache
             .get_operation_plan("*", self.active_generation, &req.operation_name)
             .is_some()
@@ -924,18 +967,20 @@ impl GapGatewayV14 {
         )
         .into_bytes();
 
-        self.cache.put_pre_parse_response(
-            tenant_id,
-            role,
-            self.active_generation,
-            is_mutation,
-            raw_bytes,
-            CachedWirePayload {
-                status_code: 200,
-                body_json: body_json.clone(),
-                content_type: "application/json".into(),
-            },
-        );
+        if !is_live_ui {
+            self.cache.put_pre_parse_response(
+                tenant_id,
+                role,
+                self.active_generation,
+                is_mutation,
+                raw_bytes,
+                CachedWirePayload {
+                    status_code: 200,
+                    body_json: body_json.clone(),
+                    content_type: "application/json".into(),
+                },
+            );
+        }
 
         let entry_hash = self.append_receipt(tenant_id, role, &req.operation_name, true);
         let resp = GapWireResponse {
@@ -1641,6 +1686,141 @@ mod tests {
             msg1,
             GapWireMessage::Response(GapWireResponse {
                 status_code: 200,
+                cache_hit: false,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn test_cua015_execution_tier_priority_order() {
+        assert!(ExecutionTier::StructuredApi < ExecutionTier::WebMcp);
+        assert!(ExecutionTier::WebMcp < ExecutionTier::BrowserAx);
+        assert!(ExecutionTier::BrowserAx < ExecutionTier::ComputerAx);
+        assert!(ExecutionTier::ComputerAx < ExecutionTier::ScreenshotFallback);
+
+        let all = vec![
+            ("vision.snap".to_string(), ExecutionTier::ScreenshotFallback),
+            ("computer.click".to_string(), ExecutionTier::ComputerAx),
+            ("browser.ax_tree".to_string(), ExecutionTier::BrowserAx),
+            ("webmcp.search".to_string(), ExecutionTier::WebMcp),
+            ("api.orders".to_string(), ExecutionTier::StructuredApi),
+        ];
+        assert_eq!(
+            select_preferred_tier(&all),
+            Some(("api.orders", ExecutionTier::StructuredApi))
+        );
+    }
+
+    #[test]
+    fn test_cua015_execution_tier_tie_breaks_deterministically() {
+        let candidates = vec![
+            ("zeta.webmcp".to_string(), ExecutionTier::WebMcp),
+            ("alpha.webmcp".to_string(), ExecutionTier::WebMcp),
+            ("desktop.ax".to_string(), ExecutionTier::ComputerAx),
+        ];
+        assert_eq!(
+            select_preferred_tier(&candidates),
+            Some(("alpha.webmcp", ExecutionTier::WebMcp))
+        );
+        assert_eq!(select_preferred_tier(&[]), None);
+    }
+
+    #[test]
+    fn test_cua014_browser_and_computer_prefixes_bypass_response_cache() {
+        let mut gw = GapGatewayV14::new(4, RuntimeProfile::ThreadPerCore { shards: 4 });
+        gw.grant_role_op("cua_agent", "browser.snapshot", false);
+        gw.grant_role_op("cua_agent", "computer.screenshot", false);
+
+        for op in ["browser.snapshot", "computer.screenshot"] {
+            let wire = encode_gapb_frame(
+                &GapWireMessage::Request(sample_req(9, op, "query { ui }")),
+                DEFAULT_MAX_FRAME_BYTES,
+            )
+            .unwrap();
+            let (out1, rec1) = gw
+                .handle_raw_gapb("acme", "acme", "cua_agent", &wire)
+                .unwrap();
+            let (out2, rec2) = gw
+                .handle_raw_gapb("acme", "acme", "cua_agent", &wire)
+                .unwrap();
+            assert_eq!(rec1.fast_path_tier, "live-ui-bypass");
+            assert_eq!(rec2.fast_path_tier, "live-ui-bypass");
+            assert!(
+                gw.cache
+                    .get_pre_parse_response("acme", "cua_agent", 4, &wire)
+                    .is_none()
+            );
+            for raw in [out1, out2] {
+                let (msg, _) = decode_gapb_frame(&raw, DEFAULT_MAX_FRAME_BYTES).unwrap();
+                assert!(matches!(
+                    msg,
+                    GapWireMessage::Response(GapWireResponse {
+                        status_code: 200,
+                        cache_hit: false,
+                        ..
+                    })
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn test_cua014_explicit_mark_live_ui_op_ignores_prepopulated_cache() {
+        let mut gw = GapGatewayV14::new(2, RuntimeProfile::ThreadPerCore { shards: 4 });
+        gw.grant_role_op("agent", "desktop.capture_window", false);
+        gw.mark_live_ui_op("desktop.capture_window");
+
+        let wire = encode_gapb_frame(
+            &GapWireMessage::Request(sample_req(12, "desktop.capture_window", "query { w }")),
+            DEFAULT_MAX_FRAME_BYTES,
+        )
+        .unwrap();
+        // Giả lập một mục cache bị bơm sẵn cho cùng SHA-256 khung dây.
+        gw.cache.put_pre_parse_response(
+            "acme",
+            "agent",
+            2,
+            false,
+            &wire,
+            CachedWirePayload {
+                status_code: 200,
+                body_json: b"{\"stale\":true}".to_vec(),
+                content_type: "application/json".into(),
+            },
+        );
+
+        let (out, rec) = gw.handle_raw_gapb("acme", "acme", "agent", &wire).unwrap();
+        assert_eq!(rec.fast_path_tier, "live-ui-bypass");
+        let (msg, _) = decode_gapb_frame(&out, DEFAULT_MAX_FRAME_BYTES).unwrap();
+        match msg {
+            GapWireMessage::Response(resp) => {
+                assert!(!resp.cache_hit);
+                assert!(String::from_utf8_lossy(&resp.body_json).contains("\"gen\":2"));
+                assert!(!String::from_utf8_lossy(&resp.body_json).contains("stale"));
+            }
+            other => panic!("expected Response, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn test_cua014_live_ui_op_still_enforces_cedar_forbid() {
+        let mut gw = GapGatewayV14::new(5, RuntimeProfile::ThreadPerCore { shards: 4 });
+        gw.grant_role_op("agent", "computer.click", false);
+        gw.forbid_role_op("agent", "computer.click");
+
+        let wire = encode_gapb_frame(
+            &GapWireMessage::Request(sample_req(18, "computer.click", "query { click }")),
+            DEFAULT_MAX_FRAME_BYTES,
+        )
+        .unwrap();
+        let (out, rec) = gw.handle_raw_gapb("acme", "acme", "agent", &wire).unwrap();
+        assert_eq!(rec.fast_path_tier, "denied-policy");
+        let (msg, _) = decode_gapb_frame(&out, DEFAULT_MAX_FRAME_BYTES).unwrap();
+        assert!(matches!(
+            msg,
+            GapWireMessage::Response(GapWireResponse {
+                status_code: 403,
                 cache_hit: false,
                 ..
             })
