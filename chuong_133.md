@@ -1,6 +1,6 @@
 # Chương 133: Đại Dự Án Tích Hợp V — Giao thức Nhị phân GAPB, Cache Hai Tầng & Kênh Bật Tắt Nóng (Capstone V: GAPB Binary Wire, Two-Tier Fast-Path & Hot-Toggle Transports)
 
-> **Capstone V — Tổng hợp trọn vẹn GraphProtocol (`GAP v1.5.0` / Milestones M17–M19, `RUN-106..108`, `CUA-014..015`):** Nếu các chương trước lần lượt dựng đồ thị năng lực + System-1 (Chương 130), hàng rào Zero-Trust (Chương 131) và lõi vòng đệm LMAX Disruptor (Chương 132), thì chương **Capstone V** ghép toàn bộ các lớp đó sau cánh cổng dây nhị phân **`GAPB v1`**, **Two-Tier Fast-Path Cache**, **`0–3` kênh truyền tải bật tắt nóng**, **`Thread-Per-Core` Sharding** và hai chốt tích hợp **M19 (`CUA-014` bỏ qua cache cho UI sống & `CUA-015` thứ bậc ưu tiên thực thi)** trong [code/ch133/src/main.rs](./code/ch133/src/main.rs).
+> **Capstone V — Tổng hợp trọn vẹn GraphProtocol (`GAP v1.5.1` / Milestones M17–M20, `RUN-106..108`, `CUA-014..015`):** Nếu các chương trước lần lượt dựng đồ thị năng lực + System-1 (Chương 130), hàng rào Zero-Trust (Chương 131) và lõi vòng đệm LMAX Disruptor (Chương 132), thì chương **Capstone V** ghép toàn bộ các lớp đó sau cánh cổng dây nhị phân **`GAPB v1`**, **Two-Tier Fast-Path Cache**, **`0–3` kênh truyền tải bật tắt nóng**, **`Thread-Per-Core` Sharding**, hai chốt tích hợp **M19 (`CUA-014` & `CUA-015`)** và bản vá **M20 (`GAPB_KNOWN_FLAGS_MASK`, `RUN-060`, `GatewayAdmission`)** trong [code/ch133/src/main.rs](./code/ch133/src/main.rs).
 
 ## Giới thiệu & Mục tiêu học tập
 
@@ -137,7 +137,7 @@ Về kiến trúc luồng thực thi (**`RuntimeProfile`**), Milestone M17 cho t
 
 ## 4. Toàn cảnh Chủ đề 33 — Bản đồ Unified GapGatewayV14
 
-Kết thúc phần lõi `GapGatewayV14`, hãy nhìn lại toàn bộ hành trình 5 chương xây dựng hoàn chỉnh hệ thống **GAP v1.5.0** bằng Rust 2024 thuần `std`, `#![forbid(unsafe_code)]` (tiếp nối bằng **Chương 134** cho Semantic-First Computer Use):
+Kết thúc phần lõi `GapGatewayV14`, hãy nhìn lại toàn bộ hành trình 5 chương xây dựng hoàn chỉnh hệ thống **GAP v1.5.1** bằng Rust 2024 thuần `std`, `#![forbid(unsafe_code)]` (tiếp nối bằng **Chương 134** cho Semantic-First Computer Use):
 
 ```text
   +------------------------------------------------------------------------+
@@ -174,6 +174,15 @@ Trong **GAP v1.5.0 (Milestone M19)**, khi cổng `GapGatewayV14` phục vụ đ�
 2. **Thứ bậc ưu tiên thực thi `ExecutionTier` (`CUA-015`)**: Bộ định tuyến `gap-route` luôn ưu tiên đường đi có cấu trúc và tất định nhất trước khi chạm vào GUI:
    `StructuredApi` (API/SQL/gRPC/CLI) `<` `WebMcp` `<` `BrowserAx` `<` `ComputerAx` `<` `ScreenshotFallback`.
    Hàm `select_preferred_tier` chọn ứng cử viên có thứ bậc nhỏ nhất và phá hòa theo tên tăng dần một cách tất định.
+
+### Bản vá gia cố Milestone M20 (GAP v1.5.1): Khung GAPB & Cổng Gateway
+
+Bản vá **`GAP v1.5.1` (`M20`, `c2a0ef7`, `8c01842`)** bổ sung năm chốt an toàn cho tầng giao thức và gateway:
+1. **`GAPB_KNOWN_FLAGS_MASK = 0x07`**: `decode_gapb_frame` từ chối mọi bit cờ dự trữ/lạ (`0x08..0xFF`) và khung payload rỗng (`len == 0`).
+2. **Số học chống tràn `checked_add`**: kiểm tra biên `GAPB_HEADER_LEN.checked_add(len)` và `self.pos.checked_add(len)` trong `Cursor::read_bytes` chống tràn số trên đích 32-bit/`wasm32`.
+3. **`GatewayAdmission`**: giới hạn backpressure `max_inflight` cho yêu cầu đang xử lý đồng thời.
+4. **`enforce_max_response_bytes` (`RUN-060`)**: chặn phản hồi vượt trần cấu hình trước khi đóng gói gửi về khách.
+5. **Cô lập `snapshot.tenant_id` hai lớp & bắt buộc `Idempotency-Key`**: `check_snapshot_tenant_isolation` đảm bảo `principal_tenant == request_tenant == snapshot_tenant`, còn `validate_mutation_idempotency` chặn mọi đột biến thiếu khóa chống lặp.
 
 ---
 
@@ -338,7 +347,7 @@ mod ex3_tests {
 
 ## Tài liệu gốc & Đọc thêm
 
-1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.0` / Milestones M17–M19, Apache-2.0) — *crates/gap-proto/src/wire.rs (`GAPB`), RUN-106..108 Fast-Path Cache, Thread-Per-Core Sharding, TransportModes & CUA-014/015*.
+1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.1` / Milestones M17–M20, Apache-2.0) — *crates/gap-proto/src/wire.rs (`GAPB`), RUN-106..108 Fast-Path Cache, Thread-Per-Core Sharding, TransportModes, CUA-014/015 & M20 Wire/Gateway Hardening*.
 2. IETF RFC 9112 / gRPC Wire Framing Concepts — thiết kế chiều dài khung nhị phân xác định trước và ghép kênh `stream_id` chống Head-of-Line Blocking ở tầng ứng dụng.
 3. Quay lại mở đầu Chủ đề 33: [Chương 130: Unified GAP Gateway, Progressive Discovery & System-1 Non-Generative Routing](./chuong_130.md).
 4. Tiếp theo (`GAP v1.5.0` / Milestone M19): [Chương 134: Điều khiển Máy tính & Trình duyệt Ngữ nghĩa — W3C WebMCP, RFC 6455 & Panic-Free UI Graph](./chuong_134.md).

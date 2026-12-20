@@ -1,6 +1,6 @@
 # Chương 130: Cổng GAP Hợp nhất, Khám phá Lũy tiến & Định tuyến System-1 (Unified GAP Gateway, Progressive Discovery & System-1 Routing)
 
-> **Chủ đề 33 — Kiến trúc Giao thức Agent Hiệu năng cao (GraphProtocol GAP v1.5.0, Apache-2.0):** Toàn bộ năm chương `ch130`–`ch134` chuyển thể **clean-room từ đầu** các nguyên lý cốt lõi của **GraphProtocol (`vnknowledge2014/GraphProtocol` v1.5.0 / Milestones M17–M19)** sang Rust 2024 thuần `std` (`0` crate ngoài, `#![forbid(unsafe_code)]`, chạy tất định ngoại tuyến và sẵn sàng cho `wasm32-wasip1`). Trong sản xuất, hãy đánh giá bản triển khai gốc hoặc crate chuyên dụng (`tokio`, `hyper`, `rkyv`, `cedar-policy`); mục tiêu ở đây là hiểu tường tận từng bất biến toán học và hệ thống.
+> **Chủ đề 33 — Kiến trúc Giao thức Agent Hiệu năng cao (GraphProtocol GAP v1.5.1, Apache-2.0):** Toàn bộ năm chương `ch130`–`ch134` chuyển thể **clean-room từ đầu** các nguyên lý cốt lõi của **GraphProtocol (`vnknowledge2014/GraphProtocol` v1.5.1 / Milestones M17–M20)** sang Rust 2024 thuần `std` (`0` crate ngoài, `#![forbid(unsafe_code)]`, chạy tất định ngoại tuyến và sẵn sàng cho `wasm32-wasip1`). Trong sản xuất, hãy đánh giá bản triển khai gốc hoặc crate chuyên dụng (`tokio`, `hyper`, `rkyv`, `cedar-policy`); mục tiêu ở đây là hiểu tường tận từng bất biến toán học và hệ thống.
 
 ## Giới thiệu & Mục tiêu học tập
 
@@ -196,6 +196,13 @@ Ba bất biến M18 quan trọng nhất được cài trực tiếp trong [code/
 
 > **Ghi chú vận hành Linux từ M18:** Trên Linux, luồng worker có thể gặp tràn ngăn xếp **`1.8 MiB`** nếu lưu mảng `OnceLock<T>` cỡ lớn của `LockFreeLog` trực tiếp trên stack. Bản vá upstream chuyển sang `Box<[OnceLock<T>]>` (cấp phát heap) và bọc `Box::pin` cho các chuyển chế độ `EmbeddedGateway`. Ngoài ra, `gap-net` bổ sung `ParsedEndpoint::parse_http_or_https` với TLS fail-closed (`pqc_tls_mode = "hybrid_preferred"`).
 
+### Bản vá gia cố Milestone M20 (GAP v1.5.1): 100% Safe Rust, chặn NaN và lỗi clamp
+
+Bản vá bảo mật **`GAP v1.5.1` (`M20`, commit `8c01842305`)** đóng toàn bộ các lỗ hổng soundness cuối cùng ở tầng định tuyến và suy luận System-1:
+1. **Loại bỏ ngoại lệ `unsafe` cuối cùng (`40/40` crate `#![forbid(unsafe_code)]`, `UNS-001..005`)**: Trong `crates/gap-s1/src/candle/mmap.rs`, FFI `mmap`/`munmap` được thay hoàn toàn bằng đọc `std::fs` có giới hạn an toàn (`symlink_metadata`, `O_NOFOLLOW`, kiểm tra `(dev, ino)` trên Unix và `.take(MAX_MMAP_BYTES + 1)`).
+2. **Sửa lỗi panic `first >= 65` của `gap-route` (`safe_fetch_limit`)**: Trước M20, `element_count.clamp(first * 8, 512)` gây panic `min > max` khi `first >= 65`! Bản vá kẹp `min_fetch = capped_first.saturating_mul(8).min(512)` trước khi `clamp`; đồng thời `discover` kẹp `limit.clamp(1, 512)` và cộng bão hòa `cursor.saturating_add(...)`.
+3. **Chặn fail-open `NaN`/`±inf` (`sanitize_temperature`, `conformal_select_checked`)**: Mọi nhiệt độ không hữu hạn đều rơi về `0.05`, còn tập dự đoán Conformal từ chối fail-closed nếu bất kỳ xác suất hoặc `target_mass` nào là `NaN`, `±inf` hay số âm.
+
 <details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
 
 Trong `System1Router::decide`, tại sao khi tính hàm mũ của Softmax ta lại lấy `(s - max_raw) / temperature` thay vì tính trực tiếp `exp(s / temperature)`?
@@ -383,7 +390,7 @@ mod ex3_tests {
 
 ## Tài liệu gốc & Đọc thêm
 
-1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.0`, Milestones M17–M18, Apache-2.0) — *Unified Gateway, Progressive Discovery (ADR-017), DataLoader Batching (INV-18), Confluent Tree-Fold (FLOW-013), System-1 Routing (INV-17 / G-S1), NOUL/Conformal & CalibrationTable (ADR-054, RTE-047..051, RTE-067)*.
+1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.1`, Milestones M17–M20, Apache-2.0) — *Unified Gateway, Progressive Discovery (ADR-017), DataLoader Batching (INV-18), Confluent Tree-Fold (FLOW-013), System-1 Routing (INV-17 / G-S1), NOUL/Conformal & CalibrationTable (ADR-054, RTE-047..051, RTE-067), Safe `gap-s1` & M20 `gap-route` hardening*.
 2. GraphQL Foundation — *GraphQL Over HTTP & DataLoader Pattern* (batching và khử trùng lặp khóa trên một tick thực thi).
 3. Daniel Kahneman — *Thinking, Fast and Slow*: nền tảng nhận thức cho việc tách biệt định tuyến System-1 tốc độ mili-giây (`output_tokens == 0`) khỏi System-2 lập kế hoạch đắt đỏ.
 4. Tiếp theo: [Chương 131: Zero-Trust Agent Governance — Cedar RBAC, Rule-of-Two Taint, SSRF CIDR & Chained Receipts](./chuong_131.md).

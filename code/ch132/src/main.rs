@@ -8,10 +8,10 @@
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering, fence};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // ============================================================================
 // 0. SHA-256 thuần std — Bảo toàn chuỗi WAL kiểm toán
@@ -156,17 +156,103 @@ impl WaitStrategy {
     }
 }
 
-/// Con trỏ chuỗi đơn điệu căn lề cache line (`AtomicU64`).
+/// Tín hiệu đánh thức chi phí thấp kèm rào `SeqCst` StoreLoad (`GAP v1.5.1` / M20):
+/// dùng `AtomicUsize` + RAII `WaiterGuard` để triệt tiêu lỗi mất wakeup (lost wakeup).
+#[derive(Debug, Default)]
+pub struct ParkSignal {
+    waiters: AtomicUsize,
+    lock: Mutex<()>,
+    cv: Condvar,
+}
+
+struct WaiterGuard<'a>(&'a AtomicUsize);
+
+impl Drop for WaiterGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl ParkSignal {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn has_waiters(&self) -> bool {
+        self.waiters.load(Ordering::SeqCst) > 0
+    }
+
+    pub fn notify_one(&self) {
+        fence(Ordering::SeqCst);
+        if self.waiters.load(Ordering::SeqCst) > 0
+            && let Ok(_guard) = self.lock.lock()
+        {
+            self.cv.notify_one();
+        }
+    }
+
+    pub fn notify_all(&self) {
+        fence(Ordering::SeqCst);
+        if self.waiters.load(Ordering::SeqCst) > 0
+            && let Ok(_guard) = self.lock.lock()
+        {
+            self.cv.notify_all();
+        }
+    }
+
+    pub fn wait_until<F>(&self, max_wait: Duration, should_wake: F)
+    where
+        F: Fn() -> bool,
+    {
+        if should_wake() {
+            return;
+        }
+        self.waiters.fetch_add(1, Ordering::SeqCst);
+        let _guard = WaiterGuard(&self.waiters);
+        if should_wake() {
+            return;
+        }
+        if let Ok(lock_guard) = self.lock.lock()
+            && !should_wake()
+        {
+            let _ = self.cv.wait_timeout(lock_guard, max_wait);
+        }
+    }
+}
+
+/// Con trỏ chuỗi đơn điệu căn lề cache line (`AtomicU64`), hỗ trợ đánh thức mọi barrier phụ thuộc (M20).
 #[derive(Debug)]
 pub struct SequenceCursor {
     seq: CachePadded<AtomicU64>,
+    signal: Arc<ParkSignal>,
+    barrier_signals: Mutex<Vec<Weak<ParkSignal>>>,
 }
 
 impl SequenceCursor {
     /// Khởi tạo con trỏ ở giá trị `initial`.
-    pub const fn new(initial: u64) -> Self {
+    pub fn new(initial: u64) -> Self {
         Self {
             seq: CachePadded::new(AtomicU64::new(initial)),
+            signal: Arc::new(ParkSignal::new()),
+            barrier_signals: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn register_barrier_signal(&self, weak: Weak<ParkSignal>) {
+        if let Ok(mut list) = self.barrier_signals.lock() {
+            list.retain(|existing| existing.strong_count() > 0);
+            list.push(weak);
+        }
+    }
+
+    fn notify_waiters(&self) {
+        self.signal.notify_all();
+        if let Ok(list) = self.barrier_signals.lock() {
+            for weak in list.iter() {
+                if let Some(sig) = weak.upgrade() {
+                    sig.notify_all();
+                }
+            }
         }
     }
 
@@ -175,14 +261,17 @@ impl SequenceCursor {
         self.seq.get().load(Ordering::Acquire)
     }
 
-    /// Ghi chuỗi với `Release`.
+    /// Ghi chuỗi với `Release` và đánh thức toàn bộ barrier đang chờ.
     pub fn store(&self, val: u64) {
         self.seq.get().store(val, Ordering::Release);
+        self.notify_waiters();
     }
 
-    /// Tăng nguyên tử thêm 1 và trả về giá trị trước khi tăng.
+    /// Tăng nguyên tử thêm 1, trả về giá trị trước khi tăng và đánh thức barrier.
     pub fn fetch_add_one(&self) -> u64 {
-        self.seq.get().fetch_add(1, Ordering::AcqRel)
+        let prev = self.seq.get().fetch_add(1, Ordering::AcqRel);
+        self.notify_waiters();
+        prev
     }
 }
 
@@ -190,17 +279,33 @@ impl SequenceCursor {
 #[derive(Debug, Clone)]
 pub struct SequenceBarrier {
     upstream: Vec<Arc<SequenceCursor>>,
+    signal: Arc<ParkSignal>,
     strategy: WaitStrategy,
 }
 
-/// Lỗi hết số lần thử khi chờ `SequenceBarrier`.
+/// Lỗi hết số lần thử hoặc hết hạn khi chờ `SequenceBarrier`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BarrierTimeout;
 
 impl SequenceBarrier {
-    /// Tạo barrier theo dõi danh sách con trỏ đầu nguồn.
+    /// Tạo barrier theo dõi danh sách con trỏ đầu nguồn, đánh thức khi **bất kỳ** nhánh nào tiến lên (M20).
     pub fn new(upstream: Vec<Arc<SequenceCursor>>, strategy: WaitStrategy) -> Self {
-        Self { upstream, strategy }
+        let signal = match upstream.as_slice() {
+            [] => Arc::new(ParkSignal::new()),
+            [only] => Arc::clone(&only.signal),
+            many => {
+                let shared = Arc::new(ParkSignal::new());
+                for dep in many {
+                    dep.register_barrier_signal(Arc::downgrade(&shared));
+                }
+                shared
+            }
+        };
+        Self {
+            upstream,
+            signal,
+            strategy,
+        }
     }
 
     /// Trả về chỉ số thấp nhất đã hoàn tất trên toàn bộ các nhánh phụ thuộc.
@@ -218,6 +323,47 @@ impl SequenceBarrier {
             self.strategy.backoff_step(attempt, None);
         }
         Err(BarrierTimeout)
+    }
+
+    /// Chờ theo thời hạn an toàn bằng `Instant::checked_add` (`GAP v1.5.1` / M20):
+    /// không bao giờ panic ngay cả khi truyền `Duration::MAX`.
+    pub fn wait_for_timeout(
+        &self,
+        target: u64,
+        timeout: Option<Duration>,
+    ) -> Result<u64, BarrierTimeout> {
+        let avail = self.minimum_available();
+        if avail >= target {
+            return Ok(avail);
+        }
+        let deadline = timeout.and_then(|d| Instant::now().checked_add(d));
+        loop {
+            let wait_slice = match deadline {
+                Some(dl) => {
+                    let rem = dl.saturating_duration_since(Instant::now());
+                    if rem.is_zero() {
+                        let cur = self.minimum_available();
+                        return if cur >= target {
+                            Ok(cur)
+                        } else {
+                            Err(BarrierTimeout)
+                        };
+                    }
+                    rem.min(Duration::from_millis(5))
+                }
+                None => Duration::from_millis(5),
+            };
+            self.signal
+                .wait_until(wait_slice, || self.minimum_available() >= target);
+            let cur = self.minimum_available();
+            if cur >= target {
+                return Ok(cur);
+            }
+            if deadline.is_none() && timeout.is_some() {
+                // `Duration::MAX` làm tràn `Instant::checked_add`: trả lỗi fail-closed khi chưa đủ sau 1 nhịp.
+                return Err(BarrierTimeout);
+            }
+        }
     }
 }
 
@@ -274,7 +420,7 @@ impl<T> SpscRing<T> {
     pub fn try_push(&self, item: T) -> Result<(), RingError> {
         let tail = self.tail.get().load(Ordering::Relaxed);
         let head = self.head.get().load(Ordering::Acquire);
-        if (tail - head) as usize >= self.slots.len() {
+        if tail.saturating_sub(head) as usize >= self.slots.len() {
             return Err(RingError::Full);
         }
         let idx = (tail as usize) & self.mask;
@@ -380,7 +526,7 @@ impl<T> MpscRing<T> {
         loop {
             let cur = self.write_claim.get().load(Ordering::Acquire);
             let head = self.read_head.get().load(Ordering::Acquire);
-            if cur - head >= cap {
+            if cur.saturating_sub(head) >= cap {
                 return Err(RingError::Full);
             }
             if self
@@ -440,12 +586,23 @@ struct BroadcastSlot<T> {
     value: Option<T>,
 }
 
-/// Bộ đệm vòng `SpmcBroadcastRing` (1 Producer — K Subscribers độc lập):
-/// Producer không bao giờ bị chặn bởi một subscriber chậm; subscriber chậm nhận `RecvError::Lagged`.
+struct PublishGuard<'a>(&'a AtomicBool);
+
+impl Drop for PublishGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Bộ đệm vòng `SpmcBroadcastRing` (1+ Producer — K Subscribers độc lập):
+/// Producer không bao giờ bị chặn bởi subscriber chậm (`RecvError::Lagged`).
+/// M20: dùng `publishing` atomic claim + RAII `PublishGuard` để tuần tự hóa nhiều publisher
+/// đồng thời, đảm bảo slot luôn được ghi xong trước khi tăng `tail`.
 pub struct SpmcBroadcastRing<T: Clone> {
     slots: Vec<Mutex<BroadcastSlot<T>>>,
     mask: usize,
     tail: CachePadded<AtomicU64>,
+    publishing: CachePadded<AtomicBool>,
 }
 
 /// Bộ nhận độc lập gắn vào `SpmcBroadcastRing`.
@@ -470,6 +627,7 @@ impl<T: Clone> SpmcBroadcastRing<T> {
             slots,
             mask: cap - 1,
             tail: CachePadded::new(AtomicU64::new(0)),
+            publishing: CachePadded::new(AtomicBool::new(false)),
         })
     }
 
@@ -481,13 +639,34 @@ impl<T: Clone> SpmcBroadcastRing<T> {
         }
     }
 
-    /// Phát sự kiện tới toàn bộ subscriber trong O(1) không chờ ai.
+    /// Phát sự kiện an toàn trước cả nhiều publisher đồng thời (`PublishGuard`, M20):
+    /// luôn ghi `slot` xong hoàn toàn trước khi công bố `tail = seq + 1` (`Release`).
     pub fn publish(&self, item: T) -> u64 {
-        let seq = self.tail.get().fetch_add(1, Ordering::AcqRel);
+        let mut spin = 0u32;
+        while self
+            .publishing
+            .get()
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            spin = spin.saturating_add(1);
+            if spin <= 32 {
+                std::hint::spin_loop();
+            } else {
+                thread::yield_now();
+            }
+        }
+        let _guard = PublishGuard(self.publishing.get());
+        let seq = self.tail.get().load(Ordering::Relaxed);
         let idx = (seq as usize) & self.mask;
-        let mut slot = self.slots[idx].lock().expect("broadcast slot poisoned");
-        slot.seq = seq + 1;
-        slot.value = Some(item);
+        {
+            let mut slot = self.slots[idx].lock().expect("broadcast slot poisoned");
+            slot.seq = seq + 1;
+            slot.value = Some(item);
+        }
+        self.tail
+            .get()
+            .store(seq.wrapping_add(1), Ordering::Release);
         seq
     }
 }
@@ -1464,5 +1643,100 @@ mod tests {
         let mtx = Mutex::new(());
         let cv = Condvar::new();
         WaitStrategy::Blocking.backoff_step(0, Some((&mtx, &cv)));
+    }
+
+    #[test]
+    fn test_m20_park_signal_seqcst_wakeup_and_waiter_count() {
+        let sig = Arc::new(ParkSignal::new());
+        assert!(!sig.has_waiters());
+        let ready = Arc::new(AtomicBool::new(false));
+        let sig_c = Arc::clone(&sig);
+        let ready_c = Arc::clone(&ready);
+        let handle = thread::spawn(move || {
+            sig_c.wait_until(Duration::from_millis(500), || {
+                ready_c.load(Ordering::Acquire)
+            });
+            ready_c.load(Ordering::Acquire)
+        });
+        thread::sleep(Duration::from_millis(10));
+        ready.store(true, Ordering::Release);
+        sig.notify_all();
+        assert!(handle.join().unwrap());
+        assert!(!sig.has_waiters());
+    }
+
+    #[test]
+    fn test_m20_sequence_barrier_multi_dep_wakes_on_second_cursor() {
+        let c1 = Arc::new(SequenceCursor::new(5));
+        let c2 = Arc::new(SequenceCursor::new(0));
+        let barrier = SequenceBarrier::new(
+            vec![Arc::clone(&c1), Arc::clone(&c2)],
+            WaitStrategy::Blocking,
+        );
+        let c2_writer = Arc::clone(&c2);
+        let t = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(15));
+            c2_writer.store(5);
+        });
+        let avail = barrier.wait_for_timeout(5, Some(Duration::from_millis(500)));
+        t.join().unwrap();
+        assert_eq!(avail, Ok(5));
+    }
+
+    #[test]
+    fn test_m20_sequence_barrier_timeout_duration_max_no_panic() {
+        let c = Arc::new(SequenceCursor::new(0));
+        let barrier = SequenceBarrier::new(vec![c], WaitStrategy::Blocking);
+        assert_eq!(
+            barrier.wait_for_timeout(1, Some(Duration::MAX)),
+            Err(BarrierTimeout)
+        );
+    }
+
+    #[test]
+    fn test_m20_spmc_concurrent_publishers_no_torn_slots() {
+        let ring = SpmcBroadcastRing::<u64>::new(256);
+        let mut sub = ring.subscribe();
+        let mut handles = Vec::new();
+        for p in 0..4u64 {
+            let r = Arc::clone(&ring);
+            handles.push(thread::spawn(move || {
+                for i in 0..40u64 {
+                    let _ = r.publish(p * 1_000 + i);
+                }
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+        let items = sub.try_recv_batch(200).unwrap();
+        assert_eq!(items.len(), 160);
+        let unique: BTreeSet<u64> = items.into_iter().collect();
+        assert_eq!(unique.len(), 160);
+    }
+
+    #[test]
+    fn test_m20_mpsc_saturating_sub_high_contention() {
+        let ring = Arc::new(MpscRing::<u64>::with_capacity(64));
+        let mut producers = Vec::new();
+        for p in 0..4u64 {
+            let r = Arc::clone(&ring);
+            producers.push(thread::spawn(move || {
+                for i in 0..25u64 {
+                    while r.try_push(p * 100 + i).is_err() {
+                        thread::yield_now();
+                    }
+                }
+            }));
+        }
+        let mut drained = Vec::new();
+        while drained.len() < 100 {
+            drained.extend(ring.drain_batch(16));
+            thread::yield_now();
+        }
+        for h in producers {
+            h.join().unwrap();
+        }
+        assert_eq!(drained.len(), 100);
     }
 }

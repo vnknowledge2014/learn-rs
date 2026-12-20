@@ -70,8 +70,8 @@ export const STAGES: StageMeta[] = [
     code: 'STAGE III',
     title: { en: 'III · Deep Domain Specialization', vi: 'III · Chuyên sâu 12 Lĩnh vực Mũi nhọn' },
     subtitle: {
-      en: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, AI Agents & Harness, Micro-LLM, Offensive Sec, Functional AI Studio, CS Core & GAP v1.5.0.',
-      vi: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, Tác tử & Harness AI, Micro-LLM, Bảo mật, Xưởng AI, KHMT Cốt lõi & GAP v1.5.0.',
+      en: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, AI Agents & Harness, Micro-LLM, Offensive Sec, Functional AI Studio, CS Core & GAP v1.5.1.',
+      vi: 'Blockchain, HFT, FPGA/CPU/GPU, Quant, Tác tử & Harness AI, Micro-LLM, Bảo mật, Xưởng AI, KHMT Cốt lõi & GAP v1.5.1.',
     },
     chapterRange: 'Ch 70–134',
     topicIds: [22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33],

@@ -473,13 +473,13 @@ impl ProgressiveDirectory {
         // Thứ tự tất định: điểm cao trước, sau đó theo bảng chữ cái ID.
         scored.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.id.cmp(&b.id)));
         let total_matches = scored.len();
-        let effective_limit = limit.max(1);
+        let effective_limit = limit.clamp(1, 512);
         let page_hits: Vec<DiscoveryHit> = scored
             .into_iter()
             .skip(cursor)
             .take(effective_limit)
             .collect();
-        let consumed = cursor + page_hits.len();
+        let consumed = cursor.saturating_add(page_hits.len());
         let next_cursor = if consumed < total_matches {
             Some(consumed)
         } else {
@@ -730,6 +730,64 @@ impl DecisionOutcome {
     }
 }
 
+/// Làm sạch tham số nhiệt độ hiệu chỉnh (`GAP v1.5.1` / M20):
+/// chặn `NaN` và `+inf` gây fail-open trong Softmax / `CalibrationTable`.
+fn sanitize_temperature(temperature: f64) -> f64 {
+    if temperature.is_finite() && temperature > 0.05 {
+        temperature
+    } else {
+        0.05
+    }
+}
+
+/// Khắc phục lỗi panic `.clamp(min, max)` của `gap-route` khi `first >= 65` (`GAP v1.5.1` / M20):
+/// luôn kẹp `min_fetch` không vượt quá trần `upper = 512`.
+pub fn safe_fetch_limit(element_count: usize, first: usize) -> usize {
+    let upper = 512usize;
+    let capped_first = if first == 0 { 5 } else { first }.min(upper);
+    let min_fetch = capped_first.saturating_mul(8).min(upper);
+    element_count.clamp(min_fetch, upper)
+}
+
+/// Chọn tập dự đoán Conformal theo kiểu fail-closed (`GAP v1.5.1` / M20):
+/// trả `Err` ngay nếu phát hiện xác suất `NaN`, `±inf`, âm, hoặc `target_mass` không hữu hạn.
+pub fn conformal_select_checked<'a>(
+    probs: &[f64],
+    candidates: &[&'a str],
+    target_mass: f64,
+    max_candidates: usize,
+) -> Result<Vec<&'a str>, &'static str> {
+    if probs.is_empty()
+        || probs.len() != candidates.len()
+        || !target_mass.is_finite()
+        || probs.iter().any(|p| !p.is_finite() || *p < 0.0)
+    {
+        return Err("non-finite probability or target_mass");
+    }
+    let cap = max_candidates.clamp(1, 10);
+    let mut ranked: Vec<(f64, &'a str)> = probs
+        .iter()
+        .copied()
+        .zip(candidates.iter().copied())
+        .collect();
+    ranked.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+
+    let clamped_target = target_mass.clamp(0.0, 1.0);
+    let mut cumulative = 0.0;
+    let mut selected = Vec::new();
+    for (p, label) in ranked {
+        if selected.len() >= cap {
+            break;
+        }
+        selected.push(label);
+        cumulative += p;
+        if cumulative >= clamped_target {
+            break;
+        }
+    }
+    Ok(selected)
+}
+
 /// Bộ định tuyến System-1 không sinh chữ (calibrated logits -> softmax + abstention).
 #[derive(Debug, Clone)]
 pub struct System1Router {
@@ -749,11 +807,7 @@ impl System1Router {
     ) -> Self {
         Self {
             candidates,
-            temperature: if temperature > 0.05 {
-                temperature
-            } else {
-                0.05
-            },
+            temperature: sanitize_temperature(temperature),
             min_confidence_bps: min_confidence_bps.min(10_000),
             min_margin_bps: min_margin_bps.min(10_000),
         }
@@ -1163,7 +1217,10 @@ pub struct CalibrationTable {
 impl CalibrationTable {
     pub fn new(initial_model_id: &str, temperature: f64) -> Self {
         let mut table = BTreeMap::new();
-        table.insert(initial_model_id.to_string(), temperature.max(0.05));
+        table.insert(
+            initial_model_id.to_string(),
+            sanitize_temperature(temperature),
+        );
         Self {
             active_model_id: initial_model_id.to_string(),
             temperature_by_model: table,
@@ -1187,8 +1244,10 @@ impl CalibrationTable {
                 self.temperature_by_model.remove(&self.active_model_id);
             }
             self.active_model_id = new_model_id.to_string();
-            self.temperature_by_model
-                .insert(self.active_model_id.clone(), default_temperature.max(0.05));
+            self.temperature_by_model.insert(
+                self.active_model_id.clone(),
+                sanitize_temperature(default_temperature),
+            );
             self.invalidations += 1;
             return true;
         }
@@ -1879,5 +1938,68 @@ mod tests {
         assert!(!cal.contains_model(&m2));
         assert_eq!(cal.active_model_id(), "gemini:gemini-decision-2");
         assert_eq!(cal.invalidation_count(), 2);
+    }
+
+    #[test]
+    fn test_m20_non_finite_temperature_sanitized() {
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -2.0, 0.0] {
+            let mut cal = CalibrationTable::new("laya-serve:vega-u", bad);
+            assert_eq!(cal.active_temperature(), Some(0.05));
+            assert!(cal.switch_model("jev:jev-1.16.0", bad));
+            assert_eq!(cal.active_temperature(), Some(0.05));
+            let router = System1Router::new(
+                vec![RouteCandidate {
+                    operation_id: "orders.get_status".into(),
+                    canonical_phrases: vec!["check order".into()],
+                    intent_tags: vec!["order".into()],
+                }],
+                bad,
+                5_000,
+                500,
+            );
+            assert_eq!(router.decide("check order").output_tokens(), 0);
+        }
+    }
+
+    #[test]
+    fn test_m20_safe_fetch_limit_never_panics_for_first_ge_65() {
+        assert_eq!(safe_fetch_limit(100, 0), 100);
+        assert_eq!(safe_fetch_limit(10, 0), 40);
+        assert_eq!(safe_fetch_limit(100, 65), 512);
+        assert_eq!(safe_fetch_limit(2000, 100), 512);
+        assert_eq!(safe_fetch_limit(10, 10_000), 512);
+        assert_eq!(safe_fetch_limit(10, 1), 10);
+        assert_eq!(safe_fetch_limit(4, 1), 8);
+    }
+
+    #[test]
+    fn test_m20_discover_clamps_limit_and_saturates_cursor() {
+        let cat = build_n_catalog(5, 180);
+        let reg = SnapshotRegistry::new(&cat);
+        let dir = ProgressiveDirectory::from_snapshot(reg.active());
+        let page = dir.discover("", usize::MAX, usize::MAX);
+        assert!(page.hits.is_empty());
+        assert_eq!(page.next_cursor, None);
+    }
+
+    #[test]
+    fn test_m20_conformal_select_rejects_nan_and_inf_fail_closed() {
+        let cands = ["a", "b"];
+        assert!(conformal_select_checked(&[f64::NAN, 0.5], &cands, 0.9, 5).is_err());
+        assert!(conformal_select_checked(&[f64::INFINITY, 0.1], &cands, 0.9, 5).is_err());
+        assert!(conformal_select_checked(&[-0.1, 0.9], &cands, 0.9, 5).is_err());
+        assert!(conformal_select_checked(&[0.5, 0.5], &cands, f64::NAN, 5).is_err());
+        assert!(conformal_select_checked(&[], &[], 0.9, 5).is_err());
+        assert!(conformal_select_checked(&[0.5], &cands, 0.9, 5).is_err());
+    }
+
+    #[test]
+    fn test_m20_conformal_select_valid_sorted_set() {
+        let cands = ["zeta", "alpha", "beta"];
+        let probs = [0.25, 0.65, 0.10];
+        let set = conformal_select_checked(&probs, &cands, 0.85, 5).unwrap();
+        assert_eq!(set, vec!["alpha", "zeta"]);
+        let capped = conformal_select_checked(&probs, &cands, 0.99, 1).unwrap();
+        assert_eq!(capped, vec!["alpha"]);
     }
 }
