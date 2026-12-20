@@ -288,14 +288,17 @@ pub struct TaintedPayload {
 }
 
 /// Bảo vệ mô hình khỏi Prompt Injection trong kết quả tool ngoài bằng cách vô hiệu hóa
-/// các thẻ thoát ranh giới (`</gap:untrusted>`, `</system>`, v.v.) trước khi bọc lại.
+/// các thẻ thoát ranh giới (`</gap:untrusted>`, `</system>`, v.v.) và escape cả thuộc tính `source`
+/// (`&`, `"`, `<`, `>`) theo `GAP v1.5.1` / M20 trước khi bọc lại.
 pub fn spotlight_untrusted(source_tool: &str, raw_output: &str) -> TaintedPayload {
+    let escaped_source = source_tool
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
     let sanitized = raw_output.replace('<', "&lt;").replace('>', "&gt;");
-    let framed = format!(
-        "<gap:untrusted source=\"{}\">\n{}\n</gap:untrusted>",
-        source_tool.replace('"', "'"),
-        sanitized
-    );
+    let framed =
+        format!("<gap:untrusted source=\"{escaped_source}\">\n{sanitized}\n</gap:untrusted>");
     TaintedPayload {
         level: TaintLevel::Untrusted,
         source_tool: source_tool.to_string(),
@@ -319,10 +322,13 @@ pub enum GuardError {
     UnsafeUrlScheme(String),
     BlockedPrivateIp(String),
     DnsRebindingDetected(String),
+    InvalidCidrPolicy(String),
     IntrospectionDisabledInProd,
     WildcardPaginationBlocked,
     QueryDepthExceeded { depth: usize, max_depth: usize },
     QueryComplexityExceeded { cost: usize, max_cost: usize },
+    FragmentBombBlocked,
+    UntrustedSdlExtendBlocked,
 }
 
 /// Kiểm tra tam giác Rule-of-Two: chỉ cho phép tối đa 2 trong 3 yếu tố nguy hiểm.
@@ -342,24 +348,59 @@ pub fn enforce_rule_of_two(ctx: RuleOfTwoContext) -> Result<(), GuardError> {
 pub struct Redactor;
 
 impl Redactor {
-    /// Khử Bearer token, khóa AWS (`AKIA...`), chuỗi kết nối có mật khẩu và khối khóa PEM.
+    /// Khử Bearer token (không phân biệt hoa thường), khóa AWS/OpenAI/GitHub (`AKIA...`, `sk-`, `ghp_`),
+    /// cặp key-value nhạy cảm (`db_password=`, `\"secret\":\"...\"`), **mọi** URI có mật khẩu
+    /// và khối khóa PEM (`GAP v1.5.1` / M20).
     pub fn scrub(input: &str) -> String {
         let mut out = input.to_string();
 
         // 1. Khử khối khóa bí mật PEM.
-        if let Some(start) = out.find("-----BEGIN ")
-            && let Some(end_rel) = out[start..].find("-----END ")
-        {
+        let mut pem_from = 0usize;
+        while pem_from < out.len() {
+            let Some(start_rel) = out[pem_from..].find("-----BEGIN ") else {
+                break;
+            };
+            let start = pem_from + start_rel;
+            let Some(end_rel) = out[start..].find("-----END ") else {
+                break;
+            };
             let tail_start = start + end_rel;
             let end_line = out[tail_start..]
                 .find('\n')
                 .map_or(out.len(), |off| tail_start + off);
-            out.replace_range(start..end_line, "[REDACTED_PEM_KEY]");
+            let replacement = "[REDACTED_PEM_KEY]";
+            out.replace_range(start..end_line, replacement);
+            pem_from = start + replacement.len();
         }
 
-        // 2. Khử các token theo từ khóa phổ biến trong log/header (tiến con trỏ tránh lặp vô hạn).
-        let prefixes = ["Bearer ", "sk-", "AKIA", "ghp_"];
-        for pfx in prefixes {
+        // 2a. Khử Bearer token không phân biệt hoa thường kèm biên từ.
+        let mut bearer_from = 0usize;
+        while bearer_from < out.len() {
+            let lower = out.to_ascii_lowercase();
+            let Some(rel) = lower[bearer_from..].find("bearer ") else {
+                break;
+            };
+            let idx = bearer_from + rel;
+            let boundary_ok = idx == 0
+                || (!out.as_bytes()[idx - 1].is_ascii_alphanumeric()
+                    && out.as_bytes()[idx - 1] != b'_');
+            let after = idx + "bearer ".len();
+            if boundary_ok && after < out.len() {
+                let tok_end = out[after..]
+                    .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';'))
+                    .map_or(out.len(), |off| after + off);
+                if tok_end > after && &out[after..tok_end] != "[REDACTED_TOKEN]" {
+                    let replacement = "Bearer [REDACTED_TOKEN]";
+                    out.replace_range(idx..tok_end, replacement);
+                    bearer_from = idx + replacement.len();
+                    continue;
+                }
+            }
+            bearer_from = after;
+        }
+
+        // 2b. Khử các tiền tố token phổ biến (tiến con trỏ tránh lặp vô hạn).
+        for pfx in ["sk-", "AKIA", "ghp_"] {
             let mut search_from = 0usize;
             while search_from < out.len() {
                 let Some(rel) = out[search_from..].find(pfx) else {
@@ -368,14 +409,10 @@ impl Redactor {
                 let idx = search_from + rel;
                 let after = idx + pfx.len();
                 let tok_end = out[after..]
-                    .find(|c: char| c.is_whitespace() || c == '"' || c == '\'' || c == ',')
+                    .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ',' | ';'))
                     .map_or(out.len(), |off| after + off);
                 if tok_end > after {
-                    let replacement = if pfx == "Bearer " {
-                        "Bearer [REDACTED_TOKEN]"
-                    } else {
-                        "[REDACTED_SECRET]"
-                    };
+                    let replacement = "[REDACTED_SECRET]";
                     out.replace_range(idx..tok_end, replacement);
                     search_from = idx + replacement.len();
                 } else {
@@ -384,19 +421,98 @@ impl Redactor {
             }
         }
 
-        // 3. Che mật khẩu trong URI dạng scheme://user:password@host.
+        // 2c. Khử cặp khóa-giá trị nhạy cảm (kể cả `db_password=` và JSON escape `\"secret\":\"...\"`).
+        for key in [
+            "client_secret",
+            "access_token",
+            "password",
+            "passwd",
+            "api_key",
+            "api-key",
+            "secret",
+        ] {
+            let mut kv_from = 0usize;
+            while kv_from < out.len() {
+                let lower = out.to_ascii_lowercase();
+                let Some(rel) = lower[kv_from..].find(key) else {
+                    break;
+                };
+                let idx = kv_from + rel;
+                let after_key = idx + key.len();
+                // Hỗ trợ khóa dạng `\"secret\":\"val\"`.
+                let escaped_kv = out[after_key..].starts_with("\\\":\\\"");
+                let mut sep = if escaped_kv {
+                    after_key + 2
+                } else if out[after_key..].starts_with('"') || out[after_key..].starts_with('\'') {
+                    after_key + 1
+                } else {
+                    after_key
+                };
+                while sep < out.len() && matches!(out.as_bytes()[sep], b' ' | b'\t') {
+                    sep += 1;
+                }
+                if sep >= out.len() || !matches!(out.as_bytes()[sep], b'=' | b':') {
+                    kv_from = after_key;
+                    continue;
+                }
+                let mut val_start = sep + 1;
+                while val_start < out.len() && matches!(out.as_bytes()[val_start], b' ' | b'\t') {
+                    val_start += 1;
+                }
+                if out[val_start..].starts_with("\\\"") {
+                    let inner_start = val_start + 2;
+                    let end_rel = out[inner_start..]
+                        .find("\\\"")
+                        .unwrap_or(out.len() - inner_start);
+                    let inner_end = inner_start + end_rel;
+                    let replacement = "[REDACTED_SECRET]";
+                    out.replace_range(inner_start..inner_end, replacement);
+                    kv_from = inner_start + replacement.len();
+                } else if out[val_start..].starts_with('"') || out[val_start..].starts_with('\'') {
+                    let q = out.as_bytes()[val_start] as char;
+                    let inner_start = val_start + 1;
+                    let end_rel = out[inner_start..]
+                        .find(q)
+                        .unwrap_or(out.len() - inner_start);
+                    let inner_end = inner_start + end_rel;
+                    let replacement = "[REDACTED_SECRET]";
+                    out.replace_range(inner_start..inner_end, replacement);
+                    kv_from = inner_start + replacement.len();
+                } else {
+                    let val_end = out[val_start..]
+                        .find(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '&' | '"'))
+                        .map_or(out.len(), |off| val_start + off);
+                    if val_end > val_start && &out[val_start..val_end] != "[REDACTED_SECRET]" {
+                        let replacement = "[REDACTED_SECRET]";
+                        out.replace_range(val_start..val_end, replacement);
+                        kv_from = val_start + replacement.len();
+                    } else {
+                        kv_from = val_end.max(val_start + 1);
+                    }
+                }
+            }
+        }
+
+        // 3. Che mật khẩu trong MỌI URI dạng scheme://user:password@host (sửa lỗi bỏ sót URI thứ 2).
         for scheme in ["postgres://", "mysql://", "redis://", "https://", "http://"] {
-            if let Some(s_idx) = out.find(scheme) {
-                let auth_start = s_idx + scheme.len();
+            let mut uri_from = 0usize;
+            while uri_from < out.len() {
+                let Some(rel) = out[uri_from..].find(scheme) else {
+                    break;
+                };
+                let auth_start = uri_from + rel + scheme.len();
                 let seg_end = out[auth_start..]
-                    .find(|c: char| c.is_whitespace() || c == '/' || c == '"')
+                    .find(|c: char| c.is_whitespace() || matches!(c, '/' | '"' | '\'' | ','))
                     .map_or(out.len(), |off| auth_start + off);
-                if let Some(at_rel) = out[auth_start..seg_end].find('@')
+                if let Some(at_rel) = out[auth_start..seg_end].rfind('@')
                     && let Some(colon_rel) = out[auth_start..auth_start + at_rel].find(':')
                 {
                     let pass_start = auth_start + colon_rel + 1;
                     let pass_end = auth_start + at_rel;
                     out.replace_range(pass_start..pass_end, "****");
+                    uri_from = pass_start + 4;
+                } else {
+                    uri_from = seg_end.max(auth_start);
                 }
             }
         }
@@ -408,12 +524,160 @@ impl Redactor {
 // 3. EgressGuard (SSRF IPv4/IPv6 CIDR) & AntiHarvestGuard (GQL-063..064)
 // ============================================================================
 
+/// Khối CIDR IPv4/IPv6 dùng để phát hiện allow-rule wildcard hoặc chồng lấn IMDS (`GAP v1.5.1` / M20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CidrBlock {
+    V4 { network: u32, prefix: u8 },
+    V6 { network: u128, prefix: u8 },
+}
+
+impl CidrBlock {
+    /// Phân tích chuỗi CIDR IPv4/IPv6 (hoặc IP đơn -> `/32` hay `/128`).
+    pub fn parse(raw: &str) -> Result<Self, GuardError> {
+        let trimmed = raw.trim();
+        let (addr_str, prefix_opt) = match trimmed.split_once('/') {
+            Some((a, p)) => (a, Some(p)),
+            None => (trimmed, None),
+        };
+        let ip: IpAddr = addr_str
+            .parse()
+            .map_err(|_| GuardError::InvalidCidrPolicy(format!("invalid ip/cidr `{trimmed}`")))?;
+        match ip {
+            IpAddr::V4(v4) => {
+                let prefix = match prefix_opt {
+                    Some(p) => p
+                        .parse::<u8>()
+                        .map_err(|_| GuardError::InvalidCidrPolicy(format!("bad prefix `{p}`")))?,
+                    None => 32,
+                };
+                if prefix > 32 {
+                    return Err(GuardError::InvalidCidrPolicy(format!(
+                        "IPv4 prefix > 32 in `{trimmed}`"
+                    )));
+                }
+                let mask = if prefix == 0 {
+                    0
+                } else {
+                    u32::MAX << (32 - prefix)
+                };
+                Ok(Self::V4 {
+                    network: u32::from(v4) & mask,
+                    prefix,
+                })
+            }
+            IpAddr::V6(v6) => {
+                let prefix = match prefix_opt {
+                    Some(p) => p
+                        .parse::<u8>()
+                        .map_err(|_| GuardError::InvalidCidrPolicy(format!("bad prefix `{p}`")))?,
+                    None => 128,
+                };
+                if prefix > 128 {
+                    return Err(GuardError::InvalidCidrPolicy(format!(
+                        "IPv6 prefix > 128 in `{trimmed}`"
+                    )));
+                }
+                let mask = if prefix == 0 {
+                    0
+                } else {
+                    u128::MAX << (128 - prefix)
+                };
+                Ok(Self::V6 {
+                    network: u128::from(v6) & mask,
+                    prefix,
+                })
+            }
+        }
+    }
+
+    /// Kiểm tra hai khối CIDR cùng họ có giao nhau ít nhất 1 địa chỉ IP hay không.
+    pub fn overlaps(&self, other: &Self) -> bool {
+        match (*self, *other) {
+            (
+                Self::V4 {
+                    network: a,
+                    prefix: pa,
+                },
+                Self::V4 {
+                    network: b,
+                    prefix: pb,
+                },
+            ) => {
+                let min_p = pa.min(pb);
+                let mask = if min_p == 0 {
+                    0
+                } else {
+                    u32::MAX << (32 - min_p)
+                };
+                (a & mask) == (b & mask)
+            }
+            (
+                Self::V6 {
+                    network: a,
+                    prefix: pa,
+                },
+                Self::V6 {
+                    network: b,
+                    prefix: pb,
+                },
+            ) => {
+                let min_p = pa.min(pb);
+                let mask = if min_p == 0 {
+                    0
+                } else {
+                    u128::MAX << (128 - min_p)
+                };
+                (a & mask) == (b & mask)
+            }
+            _ => false,
+        }
+    }
+}
+
 /// Bộ chặn SSRF nghiêm ngặt cho kết nối mạng ra ngoài: chặn dải riêng, link-local, CGNAT,
 /// loopback và mọi địa chỉ IPv4 nhúng trong IPv6 (`::ffff:...`).
 #[derive(Debug, Default)]
 pub struct EgressGuard;
 
 impl EgressGuard {
+    /// Trả về `true` nếu CIDR là wildcard `/0` hoặc chồng lấn bất kỳ endpoint IMDS đám mây nào
+    /// (`169.254.169.254/32`, `169.254.170.2/32`, `100.100.100.200/32`, `fd00:ec2::254/128`).
+    pub fn is_wildcard_or_imds_cidr(cidr: &CidrBlock) -> bool {
+        const IMDS_LIST: [CidrBlock; 4] = [
+            CidrBlock::V4 {
+                network: u32::from_be_bytes([169, 254, 169, 254]),
+                prefix: 32,
+            },
+            CidrBlock::V4 {
+                network: u32::from_be_bytes([169, 254, 170, 2]),
+                prefix: 32,
+            },
+            CidrBlock::V4 {
+                network: u32::from_be_bytes([100, 100, 100, 200]),
+                prefix: 32,
+            },
+            CidrBlock::V6 {
+                network: 0xfd00_0ec2_0000_0000_0000_0000_0000_0254,
+                prefix: 128,
+            },
+        ];
+        let is_wildcard = matches!(
+            *cidr,
+            CidrBlock::V4 { prefix: 0, .. } | CidrBlock::V6 { prefix: 0, .. }
+        );
+        is_wildcard || IMDS_LIST.iter().any(|imds| cidr.overlaps(imds))
+    }
+
+    /// Kiểm duyệt allow-rule CIDR theo M20 (`SEC-075`, `FED-026`): chặn wildcard và chồng lấn IMDS.
+    pub fn validate_allow_cidr(raw: &str) -> Result<CidrBlock, GuardError> {
+        let cidr = CidrBlock::parse(raw)?;
+        if Self::is_wildcard_or_imds_cidr(&cidr) {
+            return Err(GuardError::InvalidCidrPolicy(format!(
+                "egress allow CIDR `{raw}` is wildcard or overlaps cloud IMDS"
+            )));
+        }
+        Ok(cidr)
+    }
     /// Kiểm tra xem một địa chỉ IPv4 có nằm trong dải không được phép truy cập công cộng hay không.
     pub fn is_blocked_ipv4(ip: Ipv4Addr) -> bool {
         let octets = ip.octets();
@@ -526,6 +790,36 @@ impl AntiHarvestGuard {
                 cost: shape.estimated_complexity,
                 max_cost: self.max_complexity,
             });
+        }
+        Ok(())
+    }
+
+    /// Ngăn chặn tấn công fragment bomb "billion-laughs" (`GAP v1.5.1` / M20).
+    pub fn check_fragment_expansions(
+        &self,
+        total_expansions: usize,
+        max_expansions: usize,
+    ) -> Result<(), GuardError> {
+        if total_expansions > max_expansions {
+            return Err(GuardError::FragmentBombBlocked);
+        }
+        Ok(())
+    }
+
+    /// Chặn nhánh `T2` không tin cậy chiếm quyền mở rộng kiểu hoặc giả mạo `__typename` (`GAP v1.5.1` / M20).
+    pub fn check_sdl_trust(sdl: &str, is_t2_untrusted: bool) -> Result<(), GuardError> {
+        if !is_t2_untrusted {
+            return Ok(());
+        }
+        for line in sdl.lines() {
+            let t = line.trim();
+            if t.starts_with("extend type ")
+                || t.starts_with("extend interface ")
+                || t.starts_with("extend input ")
+                || t.contains("__typename")
+            {
+                return Err(GuardError::UntrustedSdlExtendBlocked);
+            }
         }
         Ok(())
     }
@@ -1254,8 +1548,11 @@ mod tests {
 
     #[test]
     fn test_spotlight_escapes_quote_in_source_name() {
-        let p = spotlight_untrusted("tool\"injected", "hello");
-        assert!(p.spotlighted_text.contains("source=\"tool'injected\""));
+        let p = spotlight_untrusted("tool\"injected<tag>&x", "hello");
+        assert!(
+            p.spotlighted_text
+                .contains("source=\"tool&quot;injected&lt;tag&gt;&amp;x\"")
+        );
     }
 
     #[test]
@@ -1289,5 +1586,100 @@ mod tests {
         let a = TofuPairingStore::derive_sas_code(b"l", b"r", b"salt-1");
         let b = TofuPairingStore::derive_sas_code(b"l", b"r", b"salt-2");
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn test_m20_redactor_scrubs_multiple_uris_and_case_insensitive_bearer() {
+        let raw = "first=postgres://u:passOne@db1/a second=https://bob:passTwo@api.example.com/v1 hdr=bEaReR eyJabc123";
+        let scrubbed = Redactor::scrub(raw);
+        assert!(!scrubbed.contains("passOne"));
+        assert!(!scrubbed.contains("passTwo"));
+        assert!(!scrubbed.contains("eyJabc123"));
+        assert!(scrubbed.contains("Bearer [REDACTED_TOKEN]"));
+        assert_eq!(scrubbed.matches("****").count(), 2);
+    }
+
+    #[test]
+    fn test_m20_redactor_scrubs_sensitive_kv_and_escaped_json() {
+        let raw = r#"db_password=s3cr3tVal api-key: key999 \"secret\":\"jsonPw\""#;
+        let scrubbed = Redactor::scrub(raw);
+        assert!(!scrubbed.contains("s3cr3tVal"));
+        assert!(!scrubbed.contains("key999"));
+        assert!(!scrubbed.contains("jsonPw"));
+    }
+
+    #[test]
+    fn test_m20_egress_rejects_wildcard_and_imds_overlapping_cidrs() {
+        for bad in [
+            "0.0.0.0/0",
+            "::/0",
+            "169.254.0.0/16",
+            "169.254.169.254/32",
+            "169.254.170.2/32",
+            "100.64.0.0/10",
+            "100.100.100.200/32",
+            "fd00:ec2::254/128",
+        ] {
+            assert!(
+                matches!(
+                    EgressGuard::validate_allow_cidr(bad),
+                    Err(GuardError::InvalidCidrPolicy(_))
+                ),
+                "must reject {bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_m20_egress_allows_narrow_non_imds_cidr() {
+        assert!(EgressGuard::validate_allow_cidr("203.0.113.0/24").is_ok());
+        assert!(EgressGuard::validate_allow_cidr("192.168.10.0/24").is_ok());
+        assert!(EgressGuard::validate_allow_cidr("fd12:3456::/48").is_ok());
+    }
+
+    #[test]
+    fn test_m20_egress_rejects_malformed_cidr_prefix() {
+        assert!(EgressGuard::validate_allow_cidr("10.0.0.0/33").is_err());
+        assert!(EgressGuard::validate_allow_cidr("fd00::/129").is_err());
+        assert!(EgressGuard::validate_allow_cidr("not-an-ip/24").is_err());
+    }
+
+    #[test]
+    fn test_m20_anti_harvest_blocks_fragment_bomb() {
+        let guard = AntiHarvestGuard {
+            production_mode: true,
+            max_depth: 5,
+            max_complexity: 500,
+            max_page_size: 50,
+        };
+        assert_eq!(guard.check_fragment_expansions(100, 100), Ok(()));
+        assert_eq!(
+            guard.check_fragment_expansions(101, 100),
+            Err(GuardError::FragmentBombBlocked)
+        );
+    }
+
+    #[test]
+    fn test_m20_sdl_trust_blocks_t2_extend_type_and_typename_spoofing() {
+        assert_eq!(
+            AntiHarvestGuard::check_sdl_trust("extend type User { admin: Boolean }", true),
+            Err(GuardError::UntrustedSdlExtendBlocked)
+        );
+        assert_eq!(
+            AntiHarvestGuard::check_sdl_trust("type Item { __typename: String }", true),
+            Err(GuardError::UntrustedSdlExtendBlocked)
+        );
+        assert_eq!(
+            AntiHarvestGuard::check_sdl_trust("extend interface Node { id: ID! }", true),
+            Err(GuardError::UntrustedSdlExtendBlocked)
+        );
+        assert_eq!(
+            AntiHarvestGuard::check_sdl_trust("extend type User { role: String }", false),
+            Ok(())
+        );
+        assert_eq!(
+            AntiHarvestGuard::check_sdl_trust("type SafeNote { body: String }", true),
+            Ok(())
+        );
     }
 }

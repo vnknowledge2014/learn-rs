@@ -100,6 +100,8 @@ pub const GAPB_FLAG_BATCH: u8 = 0x01;
 pub const GAPB_FLAG_REQUEST: u8 = 0x02;
 /// Cờ đánh dấu khung phản hồi (`Response`).
 pub const GAPB_FLAG_RESPONSE: u8 = 0x04;
+/// Mặt nạ mọi bit cờ hợp lệ của `GAPB v1` (`GAP v1.5.1` / M20: từ chối mọi bit dự trữ/lạ).
+pub const GAPB_KNOWN_FLAGS_MASK: u8 = GAPB_FLAG_BATCH | GAPB_FLAG_REQUEST | GAPB_FLAG_RESPONSE;
 /// Giới hạn mặc định chống phân bổ khổng lồ OOM (4 MiB).
 pub const DEFAULT_MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
 
@@ -222,13 +224,17 @@ impl<'a> Cursor<'a> {
 
     fn read_bytes(&mut self) -> Result<Vec<u8>, WireError> {
         let len = self.read_u32()? as usize;
-        if self.pos + len > self.data.len() {
+        let end = self
+            .pos
+            .checked_add(len)
+            .ok_or(WireError::MalformedPayload("length overflow"))?;
+        if end > self.data.len() {
             return Err(WireError::MalformedPayload(
                 "length-prefixed bytes exceed frame",
             ));
         }
-        let slice = self.data[self.pos..self.pos + len].to_vec();
-        self.pos += len;
+        let slice = self.data[self.pos..end].to_vec();
+        self.pos = end;
         Ok(slice)
     }
 
@@ -371,6 +377,9 @@ pub fn decode_gapb_frame(
         return Err(WireError::UnsupportedVersion(version));
     }
     let flags = bytes[5];
+    if (flags & !GAPB_KNOWN_FLAGS_MASK) != 0 {
+        return Err(WireError::ConflictingFlags(flags));
+    }
     let has_req = (flags & GAPB_FLAG_REQUEST) != 0;
     let has_resp = (flags & GAPB_FLAG_RESPONSE) != 0;
     let is_batch = (flags & GAPB_FLAG_BATCH) != 0;
@@ -379,13 +388,21 @@ pub fn decode_gapb_frame(
     }
 
     let len = u32::from_be_bytes(bytes[6..10].try_into().expect("4 bytes")) as usize;
+    if len == 0 {
+        return Err(WireError::MalformedPayload("empty frame payload"));
+    }
     if len > max_frame_bytes {
         return Err(WireError::FrameTooLarge {
             len,
             max: max_frame_bytes,
         });
     }
-    let total = GAPB_HEADER_LEN + len;
+    let total = GAPB_HEADER_LEN
+        .checked_add(len)
+        .ok_or(WireError::FrameTooLarge {
+            len: usize::MAX,
+            max: max_frame_bytes,
+        })?;
     if bytes.len() < total {
         return Err(WireError::TruncatedPayload {
             expected: len,
@@ -742,6 +759,78 @@ pub fn select_preferred_tier(
             tier_a.cmp(tier_b).then_with(|| name_a.cmp(name_b))
         })
         .map(|(name, tier)| (name.as_str(), *tier))
+}
+
+/// Cổng điều tiết backpressure cho số request đang xử lý đồng thời (`GAP v1.5.1` / M20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GatewayAdmission {
+    max_inflight: usize,
+    inflight: usize,
+}
+
+impl GatewayAdmission {
+    pub fn new(max_inflight: usize) -> Self {
+        Self {
+            max_inflight: max_inflight.max(1),
+            inflight: 0,
+        }
+    }
+
+    pub fn try_acquire(&mut self) -> Result<(), &'static str> {
+        if self.inflight >= self.max_inflight {
+            return Err("gateway overloaded: max_inflight reached");
+        }
+        self.inflight += 1;
+        Ok(())
+    }
+
+    pub fn release(&mut self) {
+        self.inflight = self.inflight.saturating_sub(1);
+    }
+
+    pub fn inflight(&self) -> usize {
+        self.inflight
+    }
+}
+
+/// Kiểm soát trần kích thước phản hồi theo bất biến `RUN-060` (`GAP v1.5.1` / M20).
+pub fn enforce_max_response_bytes(body: &[u8], max_bytes: usize) -> Result<(), WireError> {
+    if body.len() > max_bytes {
+        return Err(WireError::FrameTooLarge {
+            len: body.len(),
+            max: max_bytes,
+        });
+    }
+    Ok(())
+}
+
+/// Kiểm tra cô lập tenant hai lớp (`RequestContext::try_new`, M20 `bench/gapbench` `m17`):
+/// cả `principal_tenant`, `request_tenant` lẫn `snapshot_tenant` đều phải khớp chính xác và khác rỗng.
+pub fn check_snapshot_tenant_isolation(
+    principal_tenant: &str,
+    request_tenant: &str,
+    snapshot_tenant: &str,
+) -> Result<(), &'static str> {
+    if principal_tenant.is_empty()
+        || request_tenant.is_empty()
+        || snapshot_tenant.is_empty()
+        || principal_tenant != request_tenant
+        || principal_tenant != snapshot_tenant
+    {
+        return Err("cross-tenant snapshot mismatch");
+    }
+    Ok(())
+}
+
+/// Bắt buộc `Idempotency-Key` khác rỗng cho mọi đột biến `Mutation` (`GAP v1.5.1` / M20).
+pub fn validate_mutation_idempotency(
+    is_mutation: bool,
+    idempotency_key: &str,
+) -> Result<(), &'static str> {
+    if is_mutation && idempotency_key.trim().is_empty() {
+        return Err("mutation requires non-empty Idempotency-Key");
+    }
+    Ok(())
 }
 
 /// Lịch sử xử lý của một phiên giao dịch qua `GapGatewayV14`.
@@ -1825,5 +1914,77 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn test_m20_gapb_rejects_unknown_reserved_flag_bits() {
+        let valid = encode_gapb_frame(
+            &GapWireMessage::Request(sample_req(1, "ping", "query { ping }")),
+            DEFAULT_MAX_FRAME_BYTES,
+        )
+        .unwrap();
+        for bad_flags in [0x08u8, 0x10, 0x80, 0xFF, 0x0A, 0x01] {
+            let mut mutated = valid.clone();
+            mutated[5] = bad_flags;
+            assert_eq!(
+                decode_gapb_frame(&mutated, DEFAULT_MAX_FRAME_BYTES),
+                Err(WireError::ConflictingFlags(bad_flags)),
+                "must reject flag byte {bad_flags:#x}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_m20_gapb_rejects_zero_length_payload() {
+        let mut frame = Vec::from(GAPB_MAGIC);
+        frame.push(GAPB_VERSION_V1);
+        frame.push(GAPB_FLAG_REQUEST);
+        frame.extend_from_slice(&0u32.to_be_bytes());
+        assert_eq!(
+            decode_gapb_frame(&frame, DEFAULT_MAX_FRAME_BYTES),
+            Err(WireError::MalformedPayload("empty frame payload"))
+        );
+    }
+
+    #[test]
+    fn test_m20_cursor_read_bytes_overflow_safe() {
+        let buf = [0xFFu8, 0xFF, 0xFF, 0xFF];
+        let mut cur = Cursor::new(&buf);
+        assert!(cur.read_bytes().is_err());
+    }
+
+    #[test]
+    fn test_m20_gateway_admission_backpressure() {
+        let mut adm = GatewayAdmission::new(2);
+        assert_eq!(adm.try_acquire(), Ok(()));
+        assert_eq!(adm.try_acquire(), Ok(()));
+        assert!(adm.try_acquire().is_err());
+        assert_eq!(adm.inflight(), 2);
+        adm.release();
+        assert_eq!(adm.inflight(), 1);
+        assert_eq!(adm.try_acquire(), Ok(()));
+    }
+
+    #[test]
+    fn test_m20_enforce_max_response_bytes_run060() {
+        assert_eq!(enforce_max_response_bytes(b"ok", 2), Ok(()));
+        assert_eq!(
+            enforce_max_response_bytes(b"abc", 2),
+            Err(WireError::FrameTooLarge { len: 3, max: 2 })
+        );
+    }
+
+    #[test]
+    fn test_m20_snapshot_tenant_and_mutation_idempotency_guards() {
+        assert_eq!(
+            check_snapshot_tenant_isolation("acme", "acme", "acme"),
+            Ok(())
+        );
+        assert!(check_snapshot_tenant_isolation("acme", "acme", "globex").is_err());
+        assert!(check_snapshot_tenant_isolation("acme", "globex", "acme").is_err());
+        assert!(check_snapshot_tenant_isolation("", "", "").is_err());
+        assert_eq!(validate_mutation_idempotency(false, ""), Ok(()));
+        assert_eq!(validate_mutation_idempotency(true, "idem-1"), Ok(()));
+        assert!(validate_mutation_idempotency(true, "   ").is_err());
     }
 }

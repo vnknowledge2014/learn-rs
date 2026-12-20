@@ -1,6 +1,6 @@
 # Chương 134: Điều khiển Máy tính & Trình duyệt Ngữ nghĩa — W3C WebMCP, RFC 6455 & Panic-Free UI Graph (Semantic-First Computer Use, W3C WebMCP & Panic-Free UI Graph)
 
-> **Chủ đề 33 — Mở rộng Milestone M19 (`GAP v1.5.0`, `spec/19-computer-use.md` `CUA-001..016`, `ADR-055`, `ADR-056`, Apache-2.0):** Chương này chuyển thể **clean-room từ đầu** toàn bộ hợp đồng **Semantic-First Computer Use** của GraphProtocol v1.5.0 sang Rust 2024 thuần `std` (`0` crate ngoài, `#![forbid(unsafe_code)]`, **panic-free** ngoài `#[cfg(test)]` nhờ `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo, clippy::unimplemented))]`). Mọi trình điều khiển OS và WebSocket CDP được mô hình hóa tất định ngoại tuyến, chạy an toàn trên macOS, Linux, Windows và `wasm32-wasip1`.
+> **Chủ đề 33 — Mở rộng Milestone M19 & Bản vá M20 (`GAP v1.5.1`, `spec/19-computer-use.md` `CUA-001..016`, `ADR-055`, `ADR-056`, Apache-2.0):** Chương này chuyển thể **clean-room từ đầu** toàn bộ hợp đồng **Semantic-First Computer Use** của GraphProtocol v1.5.1 sang Rust 2024 thuần `std` (`0` crate ngoài, `#![forbid(unsafe_code)]`, **panic-free** ngoài `#[cfg(test)]` nhờ `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::todo, clippy::unimplemented))]`). Mọi trình điều khiển OS và WebSocket CDP được mô hình hóa tất định ngoại tuyến, chạy an toàn trên macOS, Linux, Windows và `wasm32-wasip1`.
 
 ## Giới thiệu & Mục tiêu học tập
 
@@ -146,11 +146,20 @@ Ba cơ chế cuối khép kín vòng đời thực thi của một phiên Comput
 
 </details>
 
+### Bản vá bảo mật Milestone M20 (GAP v1.5.1): URL, Hotkey, Spotlighting & Approval V2
+
+Bản vá **`GAP v1.5.1` (`M20`, `13de0d9`, `111c22b`, `0827cd7`)** gia cố trực tiếp cả trình duyệt lẫn máy tính:
+1. **Chặn ký tự điều khiển và `\` trong URL (`validate_cua_url`)**: từ chối mọi byte `< 0x20`, `0x7f` (CRLF, NUL, tab) và dấu `\` để ngăn CRLF smuggling hoặc nhầm lẫn authority.
+2. **Chuẩn hóa phím tắt `canonicalize_hotkey`**: tách cả `+` lẫn `-`, quy đổi đồng nghĩa (`command`/`super`/`win` -> `meta`, `del` -> `delete`, `bksp` -> `backspace`) rồi sắp xếp trước khi so khớp, chặn hoàn toàn việc đảo thứ tự như `Delete+Control+Option`.
+3. **Escape toàn diện `<gap:untrusted source="...">` (`spotlight_with_source`)**: escape mọi dấu `<`/`>` trong thân (chặn biến thể chữ hoa `</GAP:UNTRUSTED>`) và escape `&`, `"`, `<`, `>` ở thuộc tính `source`.
+4. **Nâng cấp `gap-approval-v2` (`ApprovalProofV2`, `validate_approval_v2`)**: ràng buộc chặt `tenant_id`, `branch_id`, `operation`, `args_hash`, `idempotency_key` cùng cửa sổ TTL `±300s` bằng so sánh thời gian hằng (ghi chú: bản upstream dùng chữ ký **Ed25519**, bản thuần `std` minh họa bằng keyed SHA-256 MAC).
+5. **Tương thích SDL/Seatbelt upstream**: `gap-ngc-computer` đồng bộ đầu ra phẳng nhiều dòng (`[ComputerWindow!]!` / `[ComputerAxNode!]!`) và camelCase `AxNode`; macOS Seatbelt thêm luật `(literal "/")` để tránh `dyld` bị `SIGABRT` khi khởi chạy trong cô lập deny-default.
+
 ---
 
 ## Bảng lỗi thường gặp & Cách xử lý
 
-| Mã lỗi (`CuaError`) | Nguyên nhân gốc rễ | Cách khắc phục chuẩn GAP v1.5.0 |
+| Mã lỗi (`CuaError`) | Nguyên nhân gốc rễ | Cách khắc phục chuẩn GAP v1.5.1 |
 |---|---|---|
 | `ForbiddenScheme` / `UserinfoNotAllowed` | URL CDP chứa `file:`, `javascript:`, `data:` hoặc `user:pass@` | Chỉ dùng `ws://`, `wss://`, `http://`, `https://` không nhúng userinfo |
 | `CoordOutOfRange` | Tọa độ khung vượt biên `[0..=1000]` | Chuẩn hóa tọa độ theo kích thước cửa sổ thực tế trước khi tạo `NormRect` |
@@ -319,7 +328,7 @@ mod ex3_tests {
 
 ## Tài liệu gốc & Đọc thêm
 
-1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.0` / Milestone M19, Apache-2.0) — *`spec/19-computer-use.md` (`CUA-001..016`), `ADR-055` & `ADR-056`*.
+1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.1` / Milestones M19–M20, Apache-2.0) — *`spec/19-computer-use.md` (`CUA-001..016`), `ADR-055`, `ADR-056`, `gap-approval-v2` & M20 Adapter Hardening*.
 2. IETF RFC 6455 (*The WebSocket Protocol*), RFC 3174 (*US Secure Hash Algorithm 1*) & RFC 4648 (*Base64*).
 3. W3C WebMCP (`navigator.modelContext`) & HTTP `Permissions-Policy` (`tools=()`).
 4. Quay lại các chương trước trong Chủ đề 33: [Chương 130](./chuong_130.md), [Chương 131](./chuong_131.md), [Chương 132](./chuong_132.md), [Chương 133](./chuong_133.md).

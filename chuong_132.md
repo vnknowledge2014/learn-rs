@@ -1,6 +1,6 @@
 # Chương 132: Động cơ LMAX Disruptor Thuần Safe Rust — Ring Buffers, Cache Padding & Diamond Audit (Safe-Rust LMAX Disruptor: Ring Buffers, Cache Padding & Micro-Batching)
 
-> **Bối cảnh GAP v1.4.0 / Milestone M17 (`RUN-100..105`, `ADR-051`):** Phần lớn hệ thống Rust hiệu năng cao rơi vào cái bẫy dùng `unsafe` `SyncUnsafeCell` khi cài đặt *LMAX Disruptor*, mở toang rủi ro *data race* hoặc *Undefined Behavior* khó dò. Chương này trình bày thiết kế **Safe-Rust LMAX Disruptor** của GraphProtocol (`#![forbid(unsafe_code)]`, `0` crate ngoài trong [code/ch132/src/main.rs](./code/ch132/src/main.rs)): tận dụng **Smart Batching**, **`CachePadded<T>` (`#[repr(align(64))]`)** và cấu trúc **3-Lane Diamond Sequencer** để bứt tốc gấp nhiều lần `Mutex<VecDeque>` truyền thống mà hoàn toàn an toàn bộ nhớ.
+> **Bối cảnh GAP v1.5.1 / Milestones M17 & M20 (`RUN-100..105`, `ADR-051`):** Phần lớn hệ thống Rust hiệu năng cao rơi vào cái bẫy dùng `unsafe` `SyncUnsafeCell` khi cài đặt *LMAX Disruptor*, mở toang rủi ro *data race* hoặc *Undefined Behavior* khó dò. Chương này trình bày thiết kế **Safe-Rust LMAX Disruptor** của GraphProtocol (`#![forbid(unsafe_code)]`, `0` crate ngoài trong [code/ch132/src/main.rs](./code/ch132/src/main.rs)): tận dụng **Smart Batching**, **`CachePadded<T>` (`#[repr(align(64))]`)** và cấu trúc **3-Lane Diamond Sequencer** để bứt tốc gấp nhiều lần `Mutex<VecDeque>` truyền thống mà hoàn toàn an toàn bộ nhớ.
 
 ## Giới thiệu & Mục tiêu học tập
 
@@ -128,6 +128,14 @@ Tuy nhiên, việc gộp nhóm (*request coalescing*) cực kỳ nguy hiểm n�
 2. **Fail-closed tuyệt đối với mọi `OpClass::Mutation`**: Hai yêu cầu rút tiền `wallet.debit(amt=50)` giống hệt nhau là hai giao dịch độc lập, **tuyệt đối không bao giờ được gộp thành một**! Mọi `Mutation` luôn đi thẳng (`mutations_bypassed`), mỗi request gọi upstream riêng.
 3. **Phân phối kết quả theo từng `request_id`**: Giữ chính xác ánh xạ đầu ra trả về từng người gọi trong wave.
 
+### Bản vá gia cố đồng thời Milestone M20 (GAP v1.5.1): PublishGuard, StoreLoad Fence & Multi-Dep Barrier
+
+Bản vá **`GAP v1.5.1` (`M20`, commit `30953767e3`)** đóng bốn lỗi đồng thời tinh vi trong `gap-core::ring`:
+1. **`PublishGuard` trên `SpmcBroadcastRing::publish`**: dùng cờ nguyên tử `publishing` kèm guard RAII để tuần tự hóa nhiều publisher đồng thời, đảm bảo nội dung `slot` luôn được ghi **trước khi** tăng `tail` (`Release`), triệt tiêu khả năng subscriber đọc phải slot dở dang.
+2. **`ParkSignal` với rào `SeqCst` StoreLoad & `AtomicUsize`**: thay `AtomicBool` dễ bị mất tín hiệu (*lost wakeup*) bằng bộ đếm waiter RAII `WaiterGuard` + `fence(Ordering::SeqCst)` trước khi kiểm tra số waiter.
+3. **Đánh thức `SequenceBarrier` đa phụ thuộc**: `SequenceCursor` giữ danh sách `Weak<ParkSignal>` để khi **bất kỳ** con trỏ đầu nguồn nào tiến lên (`store`/`fetch_add_one`), barrier đều tỉnh dậy kiểm tra lại `minimum_available()`.
+4. **An toàn số học `Instant::checked_add` & `saturating_sub`**: `wait_for_timeout` không panic với `Duration::MAX`, còn `SpscRing::try_push`/`MpscRing::try_push` dùng `saturating_sub` chống tràn ngược khi tranh chấp cao.
+
 <details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
 
 Điều gì sẽ xảy ra nếu `MicroBatchCoalescer` dùng khóa gộp chỉ gồm `(op_id, args_canonical)` mà bỏ quên `tenant_id` và `generation`?
@@ -140,7 +148,7 @@ Tuy nhiên, việc gộp nhóm (*request coalescing*) cực kỳ nguy hiểm n�
 
 ## Bảng lỗi thường gặp & Cách xử lý
 
-| Triệu chứng / Lỗi (`RingError`, `RecvError`, Race Logic) | Nguyên nhân gốc rễ | Giải pháp chuẩn GAP M17 |
+| Triệu chứng / Lỗi (`RingError`, `RecvError`, Race Logic) | Nguyên nhân gốc rễ | Giải pháp chuẩn GAP v1.5.1 |
 |---|---|---|
 | Thông lượng đa luồng tụt thảm hại dù ít tranh chấp Mutex | False Sharing giữa `head` và `tail` trên cùng dòng cache 64B | Bọc các con trỏ nóng bằng `#[repr(align(64))] CachePadded<T>` |
 | Consumer đọc nhầm slot `None` trong `MpscRing` | Bỏ qua biến `ready_seq` (`Release/Acquire`) sau khi CAS ticket | Kiểm tra `ready_seq == head + 1` trước khi lấy phần tử khỏi slot |

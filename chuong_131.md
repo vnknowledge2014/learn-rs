@@ -6,9 +6,9 @@
 
 Một Agent có quyền gọi công cụ bên ngoài (đọc web, truy vấn SQL, gọi API thanh toán, ghi log kiểm toán) đặt ra bề mặt tấn công hoàn toàn khác với chương trình CRUD truyền thống: **dữ liệu trả về từ tool ngoài có thể chứa chỉ dẫn độc hại nhằm thao túng bước gọi hàm kế tiếp (Indirect Prompt Injection)**, hoặc lừa gateway gọi tới dịch vụ nội bộ (`169.254.169.254`, `127.0.0.1`, `::ffff:127.0.0.1`), hoặc vét cạn toàn bộ bảng dữ liệu qua các truy vấn wildcard sâu.
 
-**GraphProtocol (`GAP v1.4.0`)** thiết kế lớp bảo vệ theo triết lý **Zero-Trust Defense-in-Depth**: mọi lớp biên giới đều *fail-closed* (từ chối mặc định khi thiếu bằng chứng hợp lệ). Tất cả năm tuyến phòng thủ cốt lõi được triển khai và kiểm chứng trong [code/ch131/src/main.rs](./code/ch131/src/main.rs):
+**GraphProtocol (`GAP v1.5.1`)** thiết kế lớp bảo vệ theo triết lý **Zero-Trust Defense-in-Depth**: mọi lớp biên giới đều *fail-closed* (từ chối mặc định khi thiếu bằng chứng hợp lệ). Tất cả năm tuyến phòng thủ cốt lõi (kèm bản vá bảo mật M20) được triển khai và kiểm chứng trong [code/ch131/src/main.rs](./code/ch131/src/main.rs):
 
-| Lớp phòng thủ (`ch131`) | Bất biến GAP v1.4.0 | Cơ chế khóa chặt bề mặt tấn công |
+| Lớp phòng thủ (`ch131`) | Bất biến GAP v1.5.1 | Cơ chế khóa chặt bề mặt tấn công |
 |---|---|---|
 | `PolicyEngine` | Cedar RBAC & Tenant (`INV-04`, `INV-09`) | `Forbid > Permit > DefaultDeny`; khóa chéo tenant + mask `@pii` |
 | `spotlight_untrusted` & `enforce_rule_of_two` | Rule-of-Two Taint Spotlighting | Escaping thẻ `<gap:untrusted>` + chặn bộ ba (bẩn + bí mật + tác động ngoài) |
@@ -138,6 +138,14 @@ Mọi quyết định cho phép hay từ chối trong GAP đều có thể đư�
 
 Nhờ băm đính kèm `prev_hash` vào từng phần tử và kiểm chứng lại bằng `ct_eq`, bất kỳ hành vi sửa lén một bit (thay đổi `allowed`, lùi `timestamp_ms`, đổi `operation_id` hoặc xóa bản ghi giữa chuỗi) đều làm `verify_chain()` chỉ đích danh số thứ tự `Err(seq)` bị giả mạo! Tại Chương 132, chúng ta sẽ thấy cách GraphProtocol ghép `ReceiptLedger` này với kiến trúc **Diamond Ring Buffer** để ghi nhận hàng chục nghìn biên lai mỗi giây mà không chặn luồng chính.
 
+### Bản vá gia cố Milestone M20 (GAP v1.5.1): IMDS CIDR, Multi-URI Redactor & SDL Trust
+
+Bản vá bảo mật **`GAP v1.5.1` (`M20`, commit `8c01842305`)** đóng thêm bốn nhóm lỗ hổng trọng yếu trên tầng Zero-Trust:
+1. **Chặn chồng lấn IMDS & wildcard CIDR (`SEC-075`, `FED-026`)**: `CidrBlock::overlaps` + `EgressGuard::validate_allow_cidr` từ chối mọi allow-rule `/0` hoặc chồng lấn với `169.254.169.254/32`, `169.254.170.2/32`, `100.100.100.200/32` và `fd00:ec2::254/128` (ví dụ `169.254.0.0/16` hay `100.64.0.0/10`).
+2. **Escape thuộc tính `source` của `<gap:untrusted>`**: `spotlight_untrusted` chuyển `&`, `"`, `<`, `>` sang thực thể HTML/XML (`&amp;`, `&quot;`, `&lt;`, `&gt;`), bịt lỗ hổng thoát thuộc tính XML.
+3. **Nâng cấp `Redactor::scrub`**: duyệt **toàn bộ** URI lặp lại trong cùng một chuỗi log (vá lỗi lọt mật khẩu URI thứ 2), khớp `Bearer` không phân biệt hoa thường và khử cặp khóa-giá trị nhạy cảm (`db_password=`, `api-key:`, `\"secret\":\"...\"`).
+4. **Chống bom fragment & chiếm quyền SDL `T2`**: `check_fragment_expansions` chặn billion-laughs và `check_sdl_trust` cấm nhánh `T2` dùng `extend type` / `extend interface` / `extend input` hoặc giả mạo `__typename`. Trong upstream GAP, M20 còn áp quyền tệp SQLite `0o700`/`0o600`, Ed25519 thời gian hằng kèm loại bỏ điểm xoắn bậc nhỏ (*small-order torsion*) và chặn tiêm trường dự trữ JWT / parse `NumericDate` dạng số thực.
+
 <details><summary><b>Kiểm tra tư duy #3 — Mở xem phân tích</b></summary>
 
 Tại sao `TofuPairingStore` dùng hàm `ct_eq` khi so sánh `expected_sas` với `user_confirmed_sas` và khi đối chiếu `pinned` với `remote_fp` thay vì toán tử `==` thông thường?
@@ -150,7 +158,7 @@ Tại sao `TofuPairingStore` dùng hàm `ct_eq` khi so sánh `expected_sas` vớ
 
 ## Bảng lỗi thường gặp & Cách xử lý
 
-| Triệu chứng / Lỗi (`GuardError`, `AuthDecision`, `verify_chain`) | Nguyên nhân gốc rễ | Giải pháp chuẩn GAP v1.4.0 |
+| Triệu chứng / Lỗi (`GuardError`, `AuthDecision`, `verify_chain`) | Nguyên nhân gốc rễ | Giải pháp chuẩn GAP v1.5.1 |
 |---|---|---|
 | Wildcard `Permit` lọt quyền đọc sang tenant khác | Kiểm tra tenant đặt sau luật `Permit` hoặc thiếu check chuỗi rỗng | Đặt check `INV-04/INV-09` ở đầu `PolicyEngine::evaluate` trước mọi rule |
 | Prompt Injection thoát khung phân tích nội dung ngoài | Nối chuỗi trực tiếp để lộ thẻ đóng `</gap:untrusted>` | Dùng `spotlight_untrusted` thoát `<`/`>` trước khi gắn thẻ ranh giới |
@@ -376,7 +384,7 @@ mod ex3_tests {
 
 ## Tài liệu gốc & Đọc thêm
 
-1. `vnknowledge2014/GraphProtocol` (`GAP v1.4.0`, Apache-2.0) — *Zero-Trust Security Architecture: Cedar RBAC (`INV-04`, `INV-09`), Rule-of-Two Taint Spotlighting, Egress SSRF Guard, Anti-Harvest (`GQL-063..064`), Offline PQC LAN Pairing (`ADR-049`) & Chained Receipts (`REC-005`)*.
+1. `vnknowledge2014/GraphProtocol` (`GAP v1.5.1`, Milestones M17–M20, Apache-2.0) — *Zero-Trust Security Architecture: Cedar RBAC (`INV-04`, `INV-09`), Rule-of-Two Taint Spotlighting, Egress SSRF/IMDS CIDR Guard, Anti-Harvest (`GQL-063..064`), Offline PQC LAN Pairing (`ADR-049`), Chained Receipts (`REC-005`) & M20 Security Hardening*.
 2. Amazon Web Services — *Cedar Policy Language Specification*: mô hình `Forbid > Permit > DefaultDeny` chứng minh được tính nhất quán bằng kiểm định hình thức.
 3. OWASP Foundation — *Server-Side Request Forgery (SSRF) Prevention Cheat Sheet* & *GraphQL Security Cheat Sheet*.
 4. Tiếp theo: [Chương 132: Safe-Rust LMAX Disruptor — Ring Buffers, Cache Padding, Diamond Audit & Micro-Batching](./chuong_132.md).

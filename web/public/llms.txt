@@ -1,6 +1,6 @@
 # learn-rs — SOTA Interactive Rust 2024 Curriculum
 
-> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.5.0 & agent harness curriculum (134 chapters + Appendix A, 33 topics, 142 pure-std Cargo crates, 4410 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 750 glossary terms).
+> Vietnamese & English Rust 2024 systems, concurrency, OS/DBMS, networking, Web/AI, GAP v1.5.1 & agent harness curriculum (134 chapters + Appendix A, 33 topics, 142 pure-std Cargo crates, 4439 unit tests, browser WASM rustc lab, isometric diagrams, 3D hardware teardowns, and 753 glossary terms).
 
 ## Core Entrypoints
 - Home & Reader: https://vnknowledge2014.github.io/learn-rs/
@@ -44,7 +44,7 @@
 - 30: Xây Dựng Công Cụ AI Hiện Đại Từ Số Không Bằng Rust Thuần & Lập Trình Hàm / Building Modern AI Developer Tools from Scratch in Pure Rust & FP (8 chapters)
 - 31: Tác Tử AI Thực Chiến Bằng Rust Thuần std — Agent Harness / Practical AI Agent Harness in Pure std Rust (4 chapters)
 - 32: Nền tảng Khoa học Máy tính & Hệ thống Cốt lõi Nâng cao / Advanced CS & Systems Core (5 chapters)
-- 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.5.0 / High-Throughput Agent Protocol: GraphProtocol GAP v1.5.0 (5 chapters)
+- 33: Kiến trúc Giao thức Agent Hiệu năng cao — GraphProtocol GAP v1.5.1 / High-Throughput Agent Protocol: GraphProtocol GAP v1.5.1 (5 chapters)
 
 ## Chapters (135)
 - [ch01](https://vnknowledge2014.github.io/learn-rs/#/chapter/ch01/1): Máy tính hoạt động thế nào? CPU, RAM và Ngôn ngữ máy | EN: How Computers Work: CPU, RAM, Bits & Bytes | Run: `cargo run -p ch01`

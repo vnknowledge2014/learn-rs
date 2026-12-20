@@ -2498,7 +2498,7 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Bản ghi nhật ký bù đắp | Compensation Log Record (CLR) | Ghi chép bước hoàn tác kèm `undo_next_lsn`, đảm bảo lũy đẳng ngay cả khi mất điện lặp lại lúc Undo |
 | Lập trình thời gian hằng | Constant-time & Montgomery ladder | Loại trừ rẽ nhánh bí mật bằng `ct_eq`, `ct_cswap` và đối chiếu byte-for-byte RFC 8439/5869/7748/8446 |
 
-## 26. Giao thức Agent Hiệu năng cao & GraphProtocol GAP v1.5.0 (Chủ đề 33: Ch 130–134)
+## 26. Giao thức Agent Hiệu năng cao & GraphProtocol GAP v1.5.1 (Chủ đề 33: Ch 130–134)
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
@@ -2524,5 +2524,8 @@ Bảng dưới đối chiếu tên cũ với tên mới, dành cho ai đã đọ
 | Trình điều khiển OS đối số cố định | Fixed-argv OS driver (`CUA-009`) | Chặn hoàn toàn `sh -c`, `cmd /c`, `pwsh -Command` và kiểm tra denylist shell/password manager |
 | Thứ bậc ưu tiên thực thi UI | `ExecutionTier` routing priority (`CUA-015`) | Ưu tiên `StructuredApi` < `WebMcp` < `BrowserAx` < `ComputerAx` < `ScreenshotFallback` |
 | Công tắc ngắt và hủy theo phạm vi | `KillSwitch` & RAII cancel-on-drop guard (`CUA-010`) | Ngân sách hành động/timeout có trần và tự động hủy phiên khi rời scope chưa hoàn tất |
+| Bằng chứng phê duyệt ràng buộc miền | Domain-bound approval proof (`gap-approval-v2`, M20) | Ràng buộc chữ ký với `tenant_id`, `branch_id`, `operation`, `args_hash`, `idempotency_key` & TTL |
+| Chuẩn hóa phím tắt phá hủy | Canonical hotkey matcher (`canonicalize_hotkey`, M20) | Tách `+`/`-`, quy đổi đồng nghĩa và sắp xếp modifier chống né bộ lọc |
+| Rào tín hiệu chống mất wakeup | `ParkSignal` StoreLoad fence (`M20`) | `AtomicUsize` + RAII `WaiterGuard` + `fence(Ordering::SeqCst)` chặn lost wakeup đa barrier |
 
 ## Ghi chú về cách dịch

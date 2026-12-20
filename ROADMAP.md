@@ -2,7 +2,7 @@
 
 Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) không trả lời được: **học theo thứ tự nào**, **bỏ qua được gì**, và **cái gì cố tình không có trong giáo trình**.
 
-- 134 chương · 33 chủ đề · 142 crate · 4.410 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
+- 134 chương · 33 chủ đề · 142 crate · 4.439 bài kiểm thử · toàn bộ mã nguồn biên dịch và kiểm thử được
 - `cargo test --workspace` phải xanh trước khi bạn tin bất cứ điều gì trong sách
 
 ---
@@ -13,7 +13,7 @@ Tài liệu này trả lời ba câu hỏi mà [`SUMMARY.md`](./SUMMARY.md) khô
 |---|---|---|
 | **I — Nền tảng** | 01–30 | Viết Rust thành thạo: sở hữu, lập trình hàm, macro, cấu trúc dữ liệu |
 | **II — Hệ thống** | 31–69 | Dựng sản phẩm thật: CSDL, bảo mật, phân tán, web, nhúng, HĐH, game |
-| **III — Chuyên sâu** | 70–134 | Mười hai lĩnh vực Rust, Khoa học Máy tính & Giao thức Agent GAP v1.5.0 |
+| **III — Chuyên sâu** | 70–134 | Mười hai lĩnh vực Rust, Khoa học Máy tính & Giao thức Agent GAP v1.5.1 |
 
 Chặng I là **bắt buộc và tuần tự**. Chặng II và III chia thành các nhánh đọc song song được.
 
@@ -208,7 +208,7 @@ ch01–36 + ch48–54 + ch74–80 (tự chủ độc lập từng chương sau C
                                               │
                                               ▼
                           ┌─────────────────────────────────────────┐
-                          │ CHỦ ĐỀ 33: GAP v1.5.0 / M17–M19 (130–134)│
+                          │ CHỦ ĐỀ 33: GAP v1.5.1 / M17–M20 (130–134)│
                           │ 130 Progressive/System-1/M18 NOUL       │
                           │ 131 Zero-Trust Cedar/SSRF/TOFU/Receipts │
                           │ 132 Safe-Rust LMAX Disruptor & Diamond  │
@@ -264,11 +264,11 @@ ch01–36 + ch48–54 + ch74–80 (tự chủ độc lập từng chương sau C
 | 127 | **01–30** | Trình biên dịch & Máy ảo bytecode: zero-copy `Lexer`, Pratt Parser, `TypeChecker`, `Compiler` backpatching, Stack `Vm` & Mark-Sweep `GcHeap` |
 | 128 | **01–30, 31–36** | Động cơ SQL & Phục hồi sự cố: `parse_sql`, CBO (Pushdown, Pruning, Join-Order), Volcano vs Vectorized 64-Row `ColumnBatch`, ARIES 3 pha kèm `CLR` |
 | 129 | **01–30, 70, 101** | Mật mã học ứng dụng chuẩn RFC: `ct_eq`/`ct_cswap`, SHA-256, HMAC, HKDF, ChaCha20-Poly1305 AEAD, X25519 & TLS 1.3 Key Schedule |
-| 130 | **01–30, 86, 121** | Unified GAP Gateway (`GAP v1.5.0`), `SnapshotRegistry`, Progressive Discovery `651` token + `ADR-017` crossover, `DataLoaderBatcher`, `confluent_tree_fold`, System-1 (`output_tokens == 0`), M18 `NOUL`/Conformal & `CalibrationTable` (`RTE-067`) |
-| 131 | **130, 57, 70, 129** | Zero-Trust GAP Governance: Cedar `Forbid > Permit > DefaultDeny`, cô lập tenant (`INV-04/09`), `<gap:untrusted>` Spotlighting, `Redactor`, SSRF IPv4/IPv6 CIDR, `AntiHarvest`, PQC LAN TOFU & `ReceiptLedger` |
-| 132 | **130, 74, 125** | Safe-Rust LMAX Disruptor (`RUN-100..105`, `ADR-051`): `CachePadded<64B>`, SPSC/MPSC/SPMC rings, Diamond 3-Lane WAL, Cancel-on-Drop (`INV-12`) & `MicroBatchCoalescer` |
-| **133** | **130, 131, 132** | **Capstone V (`GAP v1.5.0`)**: Khung nhị phân `GAPB v1` 10-byte big-endian, Auto-Negotiate NDJSON/GAPB, Two-Tier Fast-Path Cache (`RUN-106..108`, `35.15x`), `0–3` Hot-Toggle Transports, `ExecutionTier` (`CUA-015`) & live UI bypass (`CUA-014`) |
-| 134 | **130, 131, 133** | Semantic-First Computer Use (`GAP v1.5.0` / M19, `CUA-001..016`): Pure-`std` RFC 3174 SHA-1/Base64/RFC 6455 URL Guard, `AxSnapshot` + `<gap:untrusted>` + `diff_ax_snapshots`, W3C WebMCP + `Permissions-Policy`, `SecretVault`, `evaluate_action_gate`, `ScreenshotPolicy`, `CuaIsolationMode` (`prod` fail-closed), `FixedArgvInvocation`, `KillSwitch`/RAII & panic-free UI graph |
+| 130 | **01–30, 86, 121** | Unified GAP Gateway (`GAP v1.5.1`), `SnapshotRegistry`, Progressive Discovery `651` token + `ADR-017` crossover, `DataLoaderBatcher`, `confluent_tree_fold`, System-1 (`output_tokens == 0`), M18 `NOUL`/Conformal/`CalibrationTable` & M20 `safe_fetch_limit`/NaN fail-closed |
+| 131 | **130, 57, 70, 129** | Zero-Trust GAP Governance: Cedar `Forbid > Permit > DefaultDeny`, cô lập tenant (`INV-04/09`), `<gap:untrusted source="...">`, Multi-URI `Redactor`, SSRF/IMDS CIDR, fragment bomb/`T2 extend type`, PQC LAN TOFU & `ReceiptLedger` |
+| 132 | **130, 74, 125** | Safe-Rust LMAX Disruptor (`RUN-100..105`, `ADR-051`): `CachePadded<64B>`, `ParkSignal` `SeqCst` fence, `PublishGuard`, Diamond 3-Lane WAL, Cancel-on-Drop (`INV-12`) & `MicroBatchCoalescer` |
+| **133** | **130, 131, 132** | **Capstone V (`GAP v1.5.1`)**: Khung nhị phân `GAPB v1` (`GAPB_KNOWN_FLAGS_MASK = 0x07`, `checked_add`), Two-Tier Fast-Path Cache (`35.15x`), `GatewayAdmission`, `RUN-060`, `ExecutionTier` (`CUA-015`) & live UI bypass (`CUA-014`) |
+| 134 | **130, 131, 133** | Semantic-First Computer Use (`GAP v1.5.1` / M19–M20, `CUA-001..016`): Pure-`std` RFC 6455 URL Guard (blocks CRLF/`\`), `AxSnapshot` + `spotlight_with_source` + `diff_ax_snapshots`, W3C WebMCP, `SecretVault`, `canonicalize_hotkey`, `ApprovalProofV2` (`gap-approval-v2`), `CuaIsolationMode` (`prod` fail-closed), `FixedArgvInvocation`, `KillSwitch`/RAII & panic-free UI graph |
 
 ---
 
@@ -277,7 +277,7 @@ ch01–36 + ch48–54 + ch74–80 (tự chủ độc lập từng chương sau C
 Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng đọc song song tám nhánh.
 
 ### Nhánh A — Kỹ sư hệ thống / backend
-`01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng) → **`125–134`** (đồng thời tầng thấp, DSA nâng cao, trình biên dịch/VM, SQL CBO/ARIES, mật mã học hiện đại & Giao thức Agent Hiệu năng cao GAP v1.5.0)
+`01–30` → `31–36` (CSDL) → `48–54` (phân tán) → `55` (kiểm thử) → `59` (mở rộng) → `61–63` (web/desktop) → `64–65` (HĐH/mạng) → **`125–134`** (đồng thời tầng thấp, DSA nâng cao, trình biên dịch/VM, SQL CBO/ARIES, mật mã học hiện đại & Giao thức Agent Hiệu năng cao GAP v1.5.1)
 
 ### Nhánh B — Giao dịch định lượng & HFT
 `01–30` → `26` → `69` (sổ lệnh nhập môn) → `74–78` → **`85`** → `82–84` (định lượng) → `79–81` (khi cần chạm trần hiệu năng)
@@ -291,7 +291,7 @@ Chọn một nhánh, đọc hết, rồi quay lại chọn nhánh khác. Đừng
 `01–30` → `74` (bố cục bộ nhớ) → `80` (CPU sâu) → `81` (GPU) → `66–67` (nhúng, phần cứng số) → `79` (FPGA cho giao dịch) → `132` (Safe-Rust LMAX Disruptor & Cache Padding 64B)
 
 ### Nhánh E — Kỹ sư Tác tử AI, Bộ khung & Hệ tự hành
-`01–30` → `34–35` (CSDL/WAL/MVCC) → `48–50, 54` (hệ phân tán/Actor/lũy đẳng) → `55–57, 59` (kiểm thử/bảo mật web/mở rộng) → `70, 76–77` (mã hóa/đồng hồ ảo/quản trị rủi ro) → `86–90` → **`91` ★** → `121–123` (chuyển thể M00–M11 Agent Harness thuần `std`: JSON/Tools, Context Pinning, Typestate DAG, Semaphore, HITL, JSONL Tracer, SubAgents) → **`124` ★** (Capstone IV M12–M14: `PromptRegistry`, `MicroUsd`, Cache FNV-1a, MCP JSON-RPC 2.0 thuần `std` & Kiểm toán Sản xuất 7 điểm) → `130–132` (GAP v1.5.0 Progressive Discovery, M18 NOUL/Conformal, Zero-Trust Cedar/SSRF & LMAX Disruptor) → **`133` ★** (Capstone V: `GAPB v1` 10-byte Binary Wire, Two-Tier Fast-Path, Hot-Toggle Transports & `CUA-014/015`) → `134` (Semantic-First Computer Use `CUA-001..016`, W3C WebMCP & Panic-Free UI Graph)
+`01–30` → `34–35` (CSDL/WAL/MVCC) → `48–50, 54` (hệ phân tán/Actor/lũy đẳng) → `55–57, 59` (kiểm thử/bảo mật web/mở rộng) → `70, 76–77` (mã hóa/đồng hồ ảo/quản trị rủi ro) → `86–90` → **`91` ★** → `121–123` (chuyển thể M00–M11 Agent Harness thuần `std`: JSON/Tools, Context Pinning, Typestate DAG, Semaphore, HITL, JSONL Tracer, SubAgents) → **`124` ★** (Capstone IV M12–M14: `PromptRegistry`, `MicroUsd`, Cache FNV-1a, MCP JSON-RPC 2.0 thuần `std` & Kiểm toán Sản xuất 7 điểm) → `130–132` (GAP v1.5.1 Progressive Discovery, M18 NOUL/Conformal, Zero-Trust Cedar/SSRF/IMDS, LMAX Disruptor + M20 Hardening) → **`133` ★** (Capstone V: `GAPB v1` 10-byte Binary Wire, Two-Tier Fast-Path, Hot-Toggle Transports & `CUA-014/015`) → `134` (Semantic-First Computer Use `CUA-001..016`, W3C WebMCP & Panic-Free UI Graph)
 
 > Nhánh chuyên sâu về kỹ nghệ harness, quản lý ngân sách KV-cache, chuẩn hóa SKILL.md, đồ thị kép, độ bền WAL/Saga, điều phối đa tác tử cấp sản xuất và lộ trình thực chiến M00–M14 từ số không (`jiminelee/agent-harness-course`, MIT) bằng Rust 2024 thuần `std`. Chương 91 và Chương 124 lần lượt khép lại hai giai đoạn xây dựng bộ khung tác tử lập trình tự hành và đóng gói khai thác sản xuất.
 
@@ -351,11 +351,11 @@ Giáo trình có 6 cụm chương về AI / Tác tử phục vụ 6 mục tiêu 
 | **Ch 86–91** *(Agent SOTA Sản xuất)* | Mẫu sản xuất chuyên sâu: SSE streaming, kinh tế KV-cache, nén 2 tầng, InfoGraph/PlanDag + HITL StateGraph, WAL/Saga, LoopDrill & Coding-Agent ★ | Cần xây dựng nền tảng điều phối tác tử quy mô sản xuất với độ tin cậy cao |
 | **Ch 113–120** *(Tái cấu trúc CLI AI Thuần hàm)* | Giải phẫu 7 công cụ thật (`opencode`, `oh-my-openagent`, `rune`, `pi`, `oh-my-pi`, `open-seo`, `open-design`) theo **Lõi Thuần Hàm / Vỏ Mệnh Lệnh** & Capstone III ★ | Cần thiết kế IDE/CLI AI thuần hàm tái lập từng bit, CQRS, Policy đại số, CoW/Zipper |
 | **Ch 121–124** *(Agent Harness Thuần `std`)* | Chuyển thể trực tiếp 15 mô-đun `agent-harness-course` từ single LLM call (`--ollama` tùy chọn) → Typestate Plan → Semaphore + HITL → JSON-RPC MCP & Capstone IV ★ | Cần lộ trình thực hành gọn nhẹ từ số 0 tới Harness & MCP hoàn chỉnh chỉ bằng Rust `std` |
-| **Ch 130–134** *(GAP v1.5.0 Agent Protocol & Computer Use)* | Chuyển thể clean-room `vnknowledge2014/GraphProtocol` (`GAP v1.5.0`/M17–M19): Progressive Discovery `651` token + `ADR-017`, System-1 + M18 `NOUL`/Conformal (`output_tokens == 0`), Cedar RBAC/SSRF/TOFU/`ReceiptLedger`, Safe-Rust LMAX Disruptor, Capstone V `GAPB v1` + `CUA-014/015` ★ & Semantic-First Computer Use `CUA-001..016` | Cần thiết kế Gateway đa công cụ hiệu năng cực cao, Zero-Trust đa tenant, giao thức nhị phân tốc độ micro-giây và điều khiển UI ngữ nghĩa an toàn |
+| **Ch 130–134** *(GAP v1.5.1 Agent Protocol & Computer Use)* | Chuyển thể clean-room `vnknowledge2014/GraphProtocol` (`GAP v1.5.1`/M17–M20): Progressive Discovery `651` token + `ADR-017`, System-1 + M18 `NOUL`/Conformal + M20 `safe_fetch_limit`/NaN fail-closed, Cedar RBAC/SSRF/IMDS/Multi-URI `Redactor`, Safe-Rust LMAX Disruptor + `PublishGuard`/`ParkSignal`, Capstone V `GAPB v1` + `GatewayAdmission`/`RUN-060` ★ & Computer Use `CUA-001..016` + `gap-approval-v2` | Cần thiết kế Gateway đa công cụ hiệu năng cực cao, Zero-Trust đa tenant, giao thức nhị phân tốc độ micro-giây và điều khiển UI ngữ nghĩa an toàn |
 
 ---
 
-## 3.4 Bản đồ phủ `vnknowledge2014/GraphProtocol` (`GAP v1.5.0` / Milestones M17–M19, Apache-2.0)
+## 3.4 Bản đồ phủ `vnknowledge2014/GraphProtocol` (`GAP v1.5.1` / Milestones M17–M20, Apache-2.0)
 
 | Thành phần `GraphProtocol` | Chương | Thành phần Rust 2024 thuần `std` (`#![forbid(unsafe_code)]`) |
 |---|---|---|
@@ -520,7 +520,7 @@ cargo run -p ch129               # Mật mã học hiện đại: Constant-Time,
 cargo run -p ch130               # Unified GAP Gateway: Progressive Discovery (651 tokens), ADR-017 crossover & System-1 (0 tokens)
 cargo run -p ch131               # Zero-Trust GAP Governance: Cedar RBAC, Rule-of-Two, SSRF IPv4/IPv6 CIDR & Chained ReceiptLedger
 cargo run -p ch132               # Safe-Rust LMAX Disruptor: CachePadded<64B>, SPSC/MPSC/SPMC, Diamond 3-Lane WAL & MicroBatchCoalescer
-cargo run -p ch133               # Capstone V (GAP v1.5.0): GAPB 10-byte Binary Wire, Two-Tier Fast-Path Cache, Hot-Toggle Transports & CUA-014/015
+cargo run -p ch133               # Capstone V (GAP v1.5.1): GAPB 10-byte Binary Wire, Two-Tier Cache, GatewayAdmission, RUN-060 & CUA-014/015
 cargo run -p ch134               # Semantic-First Computer Use (M19 / CUA-001..016): RFC 6455, W3C WebMCP, SecretVault, Fixed-Argv & Panic-Free UI Graph
 ```
 
